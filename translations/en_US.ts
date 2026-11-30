@@ -106,8 +106,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>Finish setup</translation>
     </message>
     <message id="setup.welcome">
-        <source>Welcome to Better Miacode</source>
-        <translation>Welcome to Better Miacode</translation>
+        <source>Welcome to Miacode EX</source>
+        <translation>Welcome to Miacode EX</translation>
     </message>
     <message id="setup.configure">
         <source>Set up appearance and the editor. You can change these later in Preferences.</source>
@@ -494,8 +494,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>--chart is required in --export-video mode</translation>
     </message>
     <message id="cli.video_export.description">
-        <source>Better Miacode CLI video export</source>
-        <translation>Better Miacode CLI video export</translation>
+        <source>Miacode EX CLI video export</source>
+        <translation>Miacode EX CLI video export</translation>
     </message>
     <message id="cli.video_export.difficulty">
         <source>Difficulty short name or id (ESY/BAS/ADV/EXP/MAS/REM/UTG or 1..7).</source>
@@ -638,8 +638,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>unsupported export worker command</translation>
     </message>
     <message id="cli.worker.description">
-        <source>Better Miacode export worker</source>
-        <translation>Better Miacode export worker</translation>
+        <source>Miacode EX export worker</source>
+        <translation>Miacode EX export worker</translation>
     </message>
     <message id="cli.worker.dispatch_error">
         <source>internal CLI dispatch error: --export-video-worker not set</source>
@@ -1076,8 +1076,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>This difficulty has no chart notes to render.</translation>
     </message>
     <message id="cover.this_file_is_not_a">
-        <source>This file is not a Better Miacode cover layout.</source>
-        <translation>This file is not a Better Miacode cover layout.</translation>
+        <source>This file is not a Miacode EX cover layout.</source>
+        <translation>This file is not a Miacode EX cover layout.</translation>
     </message>
     <message id="cover.this_preset_needs_a_renderable">
         <source>This preset needs a renderable chart frame</source>
@@ -1806,10 +1806,10 @@ Failed: %2</translation>
         <translation>Visual Settings</translation>
     </message>
     <message id="dialog.restore_backup.abnormal_exit_confirm">
-        <source>Better Miacode did not exit normally last time.
+        <source>Miacode EX did not exit normally last time.
 
 Restore the backup from %1?</source>
-        <translation>Better Miacode did not exit normally last time.
+        <translation>Miacode EX did not exit normally last time.
 
 Restore the backup from %1?</translation>
     </message>
@@ -1874,8 +1874,8 @@ Restore the backup from %1?</translation>
         <translation>Open download page</translation>
     </message>
     <message id="dialog.update.message">
-        <source>Better Miacode %1 has been released.</source>
-        <translation>Better Miacode %1 has been released.</translation>
+        <source>Miacode EX %1 has been released.</source>
+        <translation>Miacode EX %1 has been released.</translation>
     </message>
     <message id="dialog.update.released">
         <source>Released: %1</source>
@@ -1902,8 +1902,8 @@ Restore the backup from %1?</translation>
         <translation>Choose intro background</translation>
     </message>
     <message id="dialog.video_export.error.executable_missing">
-        <source>Failed to locate Better Miacode executable.</source>
-        <translation>Failed to locate Better Miacode executable.</translation>
+        <source>Failed to locate Miacode EX executable.</source>
+        <translation>Failed to locate Miacode EX executable.</translation>
     </message>
     <message id="dialog.video_export.error.failed">
         <source>Export failed.</source>
@@ -1978,8 +1978,8 @@ Restore the backup from %1?</translation>
         <translation>Could not write %1. Another app may be using the file.</translation>
     </message>
     <message id="dialog.video_export.error.ffmpeg_missing">
-        <source>The ffmpeg component is missing. Reinstall MiaCode and try again.</source>
-        <translation>The ffmpeg component is missing. Reinstall MiaCode and try again.</translation>
+        <source>The ffmpeg component is missing. Reinstall Miacode EX and try again.</source>
+        <translation>The ffmpeg component is missing. Reinstall Miacode EX and try again.</translation>
     </message>
     <message id="dialog.video_export.error.render_failed">
         <source>Rendering the export frames failed.</source>
@@ -3374,8 +3374,8 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>Touch</translation>
     </message>
     <message id="pet.accessible_name">
-        <source>Better Miacode desktop pet</source>
-        <translation>Better Miacode desktop pet</translation>
+        <source>Miacode EX desktop pet</source>
+        <translation>Miacode EX desktop pet</translation>
     </message>
     <message id="pet.camera_mirror">
         <source>Mirror Camera</source>
@@ -3402,8 +3402,8 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>Shrink Desktop Pet</translation>
     </message>
     <message id="pet.window_title">
-        <source>Better Miacode Desktop Pet</source>
-        <translation>Better Miacode Desktop Pet</translation>
+        <source>Miacode EX Desktop Pet</source>
+        <translation>Miacode EX Desktop Pet</translation>
     </message>
     <message id="preferences.auto_completion">
         <source>Auto-completion</source>
@@ -3526,8 +3526,8 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>%1x</translation>
     </message>
     <message id="qml.about_miacode">
-        <source>About Better Miacode</source>
-        <translation>About Better Miacode</translation>
+        <source>About Miacode EX</source>
+        <translation>About Miacode EX</translation>
     </message>
     <message id="qml.add">
         <source>Add</source>

@@ -12,7 +12,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-// Better Miacode owns a marked, explicit portable data root. No fallback to
+// Miacode EX owns a marked, explicit portable data root. No fallback to
 // upstream profile directories or a caller's current working directory.
 namespace miacode::better_portable {
 
@@ -34,7 +34,7 @@ inline bool initializePackagedRuntime(QString* error = nullptr)
     QFile packageMarker(macos.filePath(QStringLiteral("../Resources/.better-miacode-package")));
     if (QFileInfo(packageMarker).isSymLink() || !packageMarker.open(QIODevice::ReadOnly)
         || packageMarker.readAll().trimmed() != QByteArrayLiteral("BetterMiacode.package.v1")) {
-        if (error) *error = QStringLiteral("The app bundle is missing its Better Miacode package marker.");
+        if (error) *error = QStringLiteral("The app bundle is missing its Miacode EX package marker.");
         return false;
     }
     const QString runtime = QDir::home().filePath(QStringLiteral("Library/Application Support/BetterMiacode"));
@@ -47,7 +47,7 @@ inline bool initializePackagedRuntime(QString* error = nullptr)
         const QByteArray identity = QByteArrayLiteral("BetterMiacode.runtime.v1\n");
         if (!marker.open(QIODevice::WriteOnly | QIODevice::NewOnly)
             || marker.write(identity) != identity.size()) {
-            if (error) *error = QStringLiteral("Cannot create the Better Miacode runtime marker.");
+            if (error) *error = QStringLiteral("Cannot create the Miacode EX runtime marker.");
             return false;
         }
     }
@@ -80,7 +80,7 @@ inline bool validateRoot(const QString& candidate, QString* error = nullptr)
     QFile marker(QDir(clean).filePath(QStringLiteral(".better-miacode-runtime")));
     if (QFileInfo(marker).isSymLink() || !marker.open(QIODevice::ReadOnly)
         || marker.readAll().trimmed() != QByteArrayLiteral("BetterMiacode.runtime.v1"))
-        return fail(QStringLiteral("Runtime root is missing its Better Miacode identity marker."));
+        return fail(QStringLiteral("Runtime root is missing its Miacode EX identity marker."));
     const QStringList directories{QStringLiteral("config"), QStringLiteral("cache"),
         QStringLiteral("sessions"), QStringLiteral("projects"), QStringLiteral("data"), QStringLiteral("exports"), QStringLiteral("logs"),
         QStringLiteral("temp")};
@@ -99,7 +99,7 @@ inline QString root()
 {
     if (validatedRoot().isEmpty()) {
         QString error;
-        if (!initialize(&error)) qFatal("Better Miacode runtime isolation: %s", qPrintable(error));
+        if (!initialize(&error)) qFatal("Miacode EX runtime isolation: %s", qPrintable(error));
     }
     return validatedRoot();
 }
@@ -161,7 +161,7 @@ inline bool initialize(QString* error)
 inline bool configure(QString* error)
 {
     if (validatedRoot().isEmpty()) {
-        if (error) *error = QStringLiteral("Better Miacode runtime is not initialized.");
+        if (error) *error = QStringLiteral("Miacode EX runtime is not initialized.");
         return false;
     }
     QCoreApplication::setOrganizationName(QStringLiteral("BetterMiacode"));

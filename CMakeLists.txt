@@ -5,7 +5,7 @@ set(MIACODE_VERSION_MINOR "1")
 set(MIACODE_VERSION_PATCH "0")
 # Single source of truth for the prerelease tag and package version. The
 # About dialog appends its compile date to this version at runtime.
-set(MIACODE_VERSION_PRERELEASE "better.16")
+set(MIACODE_VERSION_PRERELEASE "ex.17")
 set(MIACODE_BUILD_LAYOUT_REVISION "2026-04-21-first-unification")
 set(MIACODE_VERSION "${MIACODE_VERSION_MAJOR}.${MIACODE_VERSION_MINOR}.${MIACODE_VERSION_PATCH}")
 set(MIACODE_VERSION_STRING "${MIACODE_VERSION}")
@@ -602,7 +602,7 @@ qt_add_shaders(MiaCode "ui_shaders"
         src/app/ui/pet/shaders/pet.frag
 )
 set_target_properties(MiaCode PROPERTIES
-    MACOSX_BUNDLE_BUNDLE_NAME "BetterMiacode"
+    MACOSX_BUNDLE_BUNDLE_NAME "Miacode EX"
     MACOSX_BUNDLE_GUI_IDENTIFIER "com.fanfaredash.BetterMiacode"
 )
 
@@ -612,10 +612,14 @@ if(UNIX AND NOT APPLE)
     )
 endif()
 
-if (WIN32 AND EXISTS "${MIACODE_APP_ICON}")
-    file(TO_CMAKE_PATH "${MIACODE_APP_ICON}" MIACODE_APP_ICON_RC_PATH)
-    set(MIACODE_APP_RC "${CMAKE_CURRENT_BINARY_DIR}/generated/miacode_app_icon.rc")
-    file(WRITE "${MIACODE_APP_RC}" "IDI_APP_ICON ICON \"${MIACODE_APP_ICON_RC_PATH}\"\n")
+if (WIN32)
+    set(MIACODE_ICON_RESOURCE "")
+    if (EXISTS "${MIACODE_APP_ICON}")
+        file(TO_CMAKE_PATH "${MIACODE_APP_ICON}" MIACODE_APP_ICON_RC_PATH)
+        set(MIACODE_ICON_RESOURCE "IDI_APP_ICON ICON \"${MIACODE_APP_ICON_RC_PATH}\"")
+    endif()
+    set(MIACODE_APP_RC "${CMAKE_CURRENT_BINARY_DIR}/generated/miacode_app.rc")
+    configure_file(resources/miacode_windows.rc.in "${MIACODE_APP_RC}" @ONLY)
     target_sources(MiaCode PRIVATE "${MIACODE_APP_RC}")
 endif()
 
@@ -1263,7 +1267,7 @@ if (WIN32)
     # user-clickable face of MiaCode in File Explorer, so it must show
     # the same icon as the real binary inside app/. Reuses the generated
     # .rc emitted alongside the MiaCode target above.
-    if (EXISTS "${MIACODE_APP_ICON}" AND DEFINED MIACODE_APP_RC)
+    if (DEFINED MIACODE_APP_RC)
         target_sources(MiaCodeLauncher PRIVATE "${MIACODE_APP_RC}")
     endif()
 endif()

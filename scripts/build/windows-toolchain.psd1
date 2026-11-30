@@ -65,7 +65,7 @@
             x64   = 'third_party\ffmpeg\windows\win64'
             arm64 = 'third_party\ffmpeg\windows\winarm64'
         }
-        # Better Miacode uses the pinned FFmpeg 8.1 shared SDK ABI on both architectures.
+        # Miacode EX uses the pinned FFmpeg 8.1 shared SDK ABI on both architectures.
         RuntimeDllsByArch = @{
             x64 = @(
                 'avcodec-62.dll', 'avformat-62.dll', 'avutil-60.dll',
@@ -102,7 +102,7 @@
         # {channel} expands to '_<channel>' when MIACODE_PACKAGE_CHANNEL is set.
         # Separators stay underscores except inside the version, which keeps its
         # own dots and hyphens (e.g. 2.0.0-alpha).
-        DistNamePattern = 'Better_Miacode_{version}{channel}_win_{arch}'
+        DistNamePattern = 'Miacode_EX_{version}{channel}_win_{arch}'
         DistArchName = @{
             x64   = 'x64'
             arm64 = 'arm64'

@@ -258,7 +258,7 @@ int main(int argc, char* argv[])
     if (!miacode::runtime_paths::initializePackagedRuntime(&runtimePathError)
         || !miacode::runtime_paths::initializeFromEnvironment(&runtimePathError)
         || !miacode::runtime_paths::configureProcessEnvironment(&runtimePathError)) {
-        std::fprintf(stderr, "Better Miacode runtime initialization failed: %s\n",
+        std::fprintf(stderr, "Miacode EX runtime initialization failed: %s\n",
                      runtimePathError.toUtf8().constData());
         return 78;
     }
@@ -267,7 +267,7 @@ int main(int argc, char* argv[])
         std::fputs("CLI tasks are disabled. Enable command-line integration in Preferences → Advanced.\n", stderr);
         return 77;
     }
-    // Every GUI, legacy CLI and worker role has validated the Better Miacode root
+    // Every GUI, legacy CLI and worker role has validated the Miacode EX root
     // and replaced inherited official-build log/temp overrides before logging.
     miacode::oplog::writeStartupBeacon(MIACODE_DISPLAY_VERSION_STRING);
 
@@ -520,6 +520,7 @@ int main(int argc, char* argv[])
     app.setOrganizationName(QStringLiteral("BetterMiacode"));
     app.setOrganizationDomain(QStringLiteral("better-miacode.local"));
     app.setApplicationName(QStringLiteral("BetterMiacode"));
+    app.setApplicationDisplayName(QStringLiteral("Miacode EX"));
     app.setApplicationVersion(MIACODE_DISPLAY_VERSION_STRING);
 #ifdef Q_OS_WIN
     setWindowsAppUserModelId();

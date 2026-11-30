@@ -1,10 +1,10 @@
-# Better Miacode
+# Miacode EX
 
-基于 [MiaCode](https://github.com/Team-MiaCode/MiaCode) 的谱面编辑器，以下仅列出 Better 的新增与改进。
+基于 [MiaCode](https://github.com/Team-MiaCode/MiaCode) 的谱面编辑器，由 Miacode EX 项目维护。
 
-最新发布：[2.1.0-better.16](https://github.com/albertoBradish/Better_Miacode/releases/tag/v2.1.0-better.16)。
+最新发布：[2.1.0-better.16](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-better.16)。
 
-[下载](https://github.com/albertoBradish/Better_Miacode/releases) · [对应源码](https://github.com/albertoBradish/Better_Miacode/tree/v2.1.0-better.16) · [English](README_EN.md) · [问题反馈](https://github.com/albertoBradish/Better_Miacode/issues)
+[下载](https://github.com/albertoBradish/Miacode_EX/releases) · [对应源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-better.16) · [English](README_EN.md) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
 
 功能快速查阅：
 基于 MiaCode 的独立改进版本，保留原版的谱面编辑、实时预览、语法与无理检测、音视频工具、Net 谱面服务和封面制作等功能，并提供以下改进：
@@ -25,7 +25,7 @@
 14. 封面文字支持描边和阴影，可调整颜色、宽度、透明度、模糊和偏移，并随布局保存、加载和复制。（已合并至官方Dev分支）
 15. 添加“无判定线”选项，可与小节参考线、判定骨骼等辅助显示分别控制。
 16. 视频导出的 HUD、小节线、判定骨骼和 Slide 判定时值选项统一收纳在“更多显示”中，方便按需展开设置。
-17. 支持通过 better-miacode 命令行查询谱面统计、列出封面模板、导出视频、封面和 BPM；支持 JSON 请求、进度和结果输出，方便批量处理。默认关闭，可在「首选项 → 高级」中开启。
+17. 支持通过 miacode-ex 命令行查询谱面统计、列出封面模板、导出视频、封面和 BPM；支持 JSON 请求、进度和结果输出，方便批量处理。默认关闭，可在「首选项 → 高级」中开启。
 18. 打开文件时校验谱面格式，支持 .txt、.simai 和包含 maidata.txt 的文件夹，避免把其他类型文件误读为谱面。（已合并至官方Dev分支）
 19. 使用独立的配置、缓存、会话和运行目录，与原版、手序版分别保存数据。可共存。
 20. 在「首选项 → 高级」中开启高级信息编辑后，可编辑更多谱面元数据字段。此选项默认关闭。（Updated）
@@ -84,7 +84,7 @@
 
     
 
-# Better Miacode 更新日志
+# Miacode EX 更新日志
 
 ## 一、谱面编辑与音符操作
 
@@ -273,8 +273,8 @@
 
 ## 七、自动化与命令行支持
 
-### Better Miacode CLI
-- 支持通过 `better-miacode` 命令行执行：
+### Miacode EX CLI
+- 支持通过 `miacode-ex` 命令行执行：
   - 查询谱面统计
   - 列出封面模板
   - 导出视频
@@ -299,7 +299,7 @@
 <details>
 <summary>查看完整更新长图</summary>
 
-![Better Miacode updates](resources/demos/better11/updates-overview.png)
+![Miacode EX updates](resources/demos/better11/updates-overview.png)
 
 </details>
 
@@ -307,7 +307,7 @@
 
 Windows 包完整解压到可写目录后，从根目录 `MiaCode.exe` 启动。更新时保留 `runtime/`；其他平台以 Release 附件为准。
 
-在「首选项 → 高级」启用命令行集成后，可使用 `better-miacode`。自动整理谱面、高级信息编辑和低性能模式默认关闭。空格防误触与空难度提醒默认开启。
+在「首选项 → 高级」启用命令行集成后，可使用 `miacode-ex`，原命令 `better-miacode` 也可使用。自动整理谱面、高级信息编辑和低性能模式默认关闭。空格防误触与空难度提醒默认开启。
 
 预览支持自由比例；视频预设为 1:1、4:3、16:9，命令行导出的视频宽度不能小于高度。压力估算供编排参考，不等同于官方定数。
 

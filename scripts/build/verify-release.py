@@ -84,10 +84,10 @@ def verify_archive(archive: Path):
 
         invoke('--help')
         version = json.loads(invoke('--version', '--json'))['data']['version']
-        assert archive.name.startswith(f'Better_Miacode_{version}_'), (version, archive.name)
+        assert archive.name.startswith(f'Miacode_EX_{version}_'), (version, archive.name)
         notes = executable.parents[3] if executable.suffix != '.exe' else executable.parent
-        release_number = version.split('-better.', 1)[1]
-        assert (notes / 'docs' / 'releases' / f'better_{release_number}.md').is_file()
+        release_number = version.split('-ex.', 1)[1]
+        assert (notes / 'docs' / 'releases' / f'ex_{release_number}.md').is_file()
         invoke('capabilities', '--json')
         invoke('stats', '--chart', chart, '--difficulty', 4, '--json', expected=77)
         preferences = runtime / 'config' / 'preferences_v2.json'

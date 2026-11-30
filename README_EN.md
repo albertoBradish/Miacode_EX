@@ -1,10 +1,10 @@
-# Better Miacode
+# Miacode EX
 
-An independent enhancement fork of [MiaCode](https://github.com/Team-MiaCode/MiaCode). The list below covers only Better Miacode additions and improvements.
+An independent enhancement fork of [MiaCode](https://github.com/Team-MiaCode/MiaCode).
 
-Latest release: [2.1.0-better.16](https://github.com/albertoBradish/Better_Miacode/releases/tag/v2.1.0-better.16).
+Latest release: [2.1.0-better.16](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-better.16).
 
-[Download](https://github.com/albertoBradish/Better_Miacode/releases) · [Release source](https://github.com/albertoBradish/Better_Miacode/tree/v2.1.0-better.16) · [中文](README.md) · [Issues](https://github.com/albertoBradish/Better_Miacode/issues)
+[Download](https://github.com/albertoBradish/Miacode_EX/releases) · [Release source](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-better.16) · [中文](README.md) · [Issues](https://github.com/albertoBradish/Miacode_EX/issues)
 
 ## Selection & editing
 
@@ -79,7 +79,7 @@ Latest release: [2.1.0-better.16](https://github.com/albertoBradish/Better_Miaco
 <details>
 <summary>Shareable update image</summary>
 
-![Better Miacode updates](resources/demos/better11/updates-overview.png)
+![Miacode EX updates](resources/demos/better11/updates-overview.png)
 
 </details>
 
@@ -87,7 +87,7 @@ Latest release: [2.1.0-better.16](https://github.com/albertoBradish/Better_Miaco
 
 Extract the complete Windows package to a writable folder and launch the root `MiaCode.exe`. Keep the isolated `runtime/` directory when updating. Available platform packages are listed with each release.
 
-Enable command-line integration in Preferences → Advanced before using `better-miacode`. Automatic chart formatting, advanced metadata, and low-performance mode are off by default. The spacebar guard and empty-difficulty warning are on by default.
+Enable command-line integration in Preferences → Advanced to install `miacode-ex` and its `better-miacode` alias. Automatic chart formatting, advanced metadata, and low-performance mode are off by default. The spacebar guard and empty-difficulty warning are on by default.
 
 Preview supports arbitrary aspect ratios. Video presets remain 1:1, 4:3, and 16:9; command-line video width must be at least its height. Pressure is an estimate, not an official level constant.
 

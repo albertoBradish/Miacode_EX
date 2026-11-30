@@ -1,5 +1,10 @@
 # 更新日志
 
+## 2.1.0-ex.17
+
+- Better Miacode 更名为 Miacode EX，更新应用、命令行与便携包的名称。
+- 在「首选项 → 高级」启用命令行时，同时注册 `miacode-ex` 和 `better-miacode`。
+
 ## 2.1.0-better.16
 
 - 合入 MiaCode 2.1.0。Better 谱库支持按一个或多个难度筛选，从结果打开曲目时会选中匹配的难度。

@@ -313,7 +313,7 @@ QString ChartLibraryModel::journalPath() const
 void ChartLibraryModel::chooseRoot()
 {
     if(busy_)return;
-    miacode::FileRequest request;request.nameFilters={QStringLiteral("Better Miacode (*.miabundle miacode-library.json)")};request.title=qtTrId("library.choose_root");request.startPath=root_;
+    miacode::FileRequest request;request.nameFilters={QStringLiteral("Miacode EX (*.miabundle miacode-library.json)")};request.title=qtTrId("library.choose_root");request.startPath=root_;
     QPointer<ChartLibraryModel> guard(this);
     requests_->requestFile(request,[guard](const QString& path){if(guard&&!path.isEmpty())guard->setRoot(path);});
 }

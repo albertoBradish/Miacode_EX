@@ -9,7 +9,7 @@ struct VideoWatermarkSettings {
     static constexpr int kMaximumFontSize = 120;
 
     bool enabled = false;
-    QString text = QStringLiteral("Better Miacode");
+    QString text = QStringLiteral("Miacode EX");
     int fontSize = 48;
 
     QJsonObject toJson() const

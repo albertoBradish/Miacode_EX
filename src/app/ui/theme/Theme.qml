@@ -5,7 +5,7 @@ import "ThemePalettes.js" as PaletteData
 
 QtObject {
     property bool miaMiaCode: false
-    readonly property string brandName: miaMiaCode ? "MiaMiaCode" : "Better Miacode"
+    readonly property string brandName: miaMiaCode ? "MiaMiaCode" : "Miacode EX"
     readonly property string brandDisplayText: {
         if (!miaMiaCode)
             return brandName

@@ -17,6 +17,8 @@
 #endif
 
 namespace {
+const QString legacyCommand = QStringLiteral("better-miacode");
+
 struct FileState {
     QString path;
     bool exists = false;
@@ -138,9 +140,9 @@ bool updateWindowsPath(const QString& bin, bool install, bool* added, Transactio
 bool updateProfiles(const QString& bin, const QString& profileDirectory, bool install,
     bool* added, QJsonArray* ownedProfiles, Transaction* transaction)
 {
-    const QByteArray block = (QStringLiteral("\n# BEGIN ") + miacode::CliIntegration::commandName()
+    const QByteArray block = (QStringLiteral("\n# BEGIN ") + legacyCommand
         + QStringLiteral(" CLI\nexport PATH=") + quoteShell(bin)
-        + QStringLiteral(":\"$PATH\"\n# END ") + miacode::CliIntegration::commandName()
+        + QStringLiteral(":\"$PATH\"\n# END ") + legacyCommand
         + QStringLiteral(" CLI\n")).toUtf8();
     std::vector<FileState> profiles;
     const bool legacyPair = !install && *added && ownedProfiles->isEmpty();
@@ -202,7 +204,7 @@ CliIntegration::CliIntegration(QObject* parent, QString testDirectory, QString t
 
 QString CliIntegration::commandName()
 {
-    return QStringLiteral("better-miacode");
+    return QStringLiteral("miacode-ex");
 }
 bool CliIntegration::tasksEnabled()
 {
@@ -224,19 +226,28 @@ bool CliIntegration::setEnabled(bool enable)
     const auto originalPreferences = preferences;
     auto settings = preferences.value(QStringLiteral("command_line")).toObject();
     const QString path = commandPath();
-    FileState previous;
+    const QDir bin(QFileInfo(path).absolutePath());
+    const QString legacyPath = bin.filePath(QFileInfo(path).fileName().replace(commandName(), legacyCommand));
     Transaction transaction;
     const auto fail = [this, &transaction](QString message) {
         if (!transaction.rollback()) message += tr(" Some changes could not be rolled back.");
         status_ = message; emit changed(); return false;
     };
-    const bool readable = snapshotFile(path, &previous);
-    if (!readable && enable)
-        return fail(tr("Cannot safely read the existing command: %1").arg(path));
-    const QByteArray owned = settings.value(QStringLiteral("contents")).toString().toUtf8();
-    const bool owns = readable && settings.value(QStringLiteral("path")).toString() == path && previous.bytes == owned;
-    if (enable && (QFileInfo(path).isSymLink() || (QFileInfo::exists(path) && !owns)))
-        return fail(tr("A different command already exists at %1. It was not changed.").arg(path));
+    const QStringList registeredPaths{settings.value(QStringLiteral("path")).toString(),
+                                      settings.value(QStringLiteral("exPath")).toString()};
+    const QByteArray ownedContent = settings.value(QStringLiteral("contents")).toString().toUtf8();
+    QList<FileState> commands;
+    for (const QString& target : {path, legacyPath}) {
+        FileState previous;
+        if (!snapshotFile(target, &previous)) {
+            if (enable) return fail(tr("Cannot safely read the existing command: %1").arg(target));
+            continue;
+        }
+        const bool owned = registeredPaths.contains(target) && previous.bytes == ownedContent;
+        if (enable && previous.exists && !owned)
+            return fail(tr("A different command already exists at %1. It was not changed.").arg(target));
+        if (enable || (owned && previous.exists)) commands.append(previous);
+    }
 
     bool pathAdded = settings.value(QStringLiteral("pathAdded")).toBool();
     QJsonArray ownedProfiles = settings.value(QStringLiteral("pathProfiles")).toArray();
@@ -272,27 +283,33 @@ bool CliIntegration::setEnabled(bool enable)
             + QStringLiteral("\nexport ") + runtimeVariable + '=' + quoteShell(runtime)
             + QStringLiteral("\nexec ") + quoteShell(executable) + QStringLiteral(" \"$@\"\n")).toUtf8();
 #endif
-        transaction.rollbackActions.push_back([previous] { return restoreFile(previous); });
-        if (!QDir().mkpath(QFileInfo(path).absolutePath()) || !writeFile(path, content))
+        if (!QDir().mkpath(bin.absolutePath()))
             return fail(tr("Cannot write the user command: %1").arg(path));
+        for (const auto& previous : commands) {
+            transaction.rollbackActions.push_back([previous] { return restoreFile(previous); });
+            if (!writeFile(previous.path, content))
+                return fail(tr("Cannot write the user command: %1").arg(previous.path));
 #ifndef Q_OS_WIN
-        if (!QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner
-            | QFileDevice::ReadGroup | QFileDevice::ExeGroup | QFileDevice::ReadOther | QFileDevice::ExeOther))
-            return fail(tr("Cannot make the command executable."));
+            if (!QFile::setPermissions(previous.path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner
+                | QFileDevice::ReadGroup | QFileDevice::ExeGroup | QFileDevice::ReadOther | QFileDevice::ExeOther))
+                return fail(tr("Cannot make the command executable."));
 #endif
+        }
         if (!updatePath(true)) return fail(tr("Cannot register the command in the user PATH."));
         settings.insert(QStringLiteral("contents"), QString::fromUtf8(content));
-        settings.insert(QStringLiteral("path"), path);
+        settings.insert(QStringLiteral("path"), legacyPath);
+        settings.insert(QStringLiteral("exPath"), path);
         settings.insert(QStringLiteral("pathAdded"), pathAdded);
         settings.insert(QStringLiteral("pathProfiles"), ownedProfiles);
     } else {
         // A different installation's registration must never be removed.
-        if (settings.value(QStringLiteral("path")).toString() == path && pathAdded && !updatePath(false))
+        if (registeredPaths.contains(legacyPath) && pathAdded && !updatePath(false))
             return fail(tr("Cannot remove the user PATH registration."));
-        if (owns && previous.exists) {
+        for (const auto& previous : commands) {
             transaction.rollbackActions.push_back([previous] { return restoreFile(previous); });
-            if (!QFile::remove(path)) return fail(tr("Cannot remove the user command: %1").arg(path));
+            if (!QFile::remove(previous.path)) return fail(tr("Cannot remove the user command: %1").arg(previous.path));
         }
+        settings.remove(QStringLiteral("exPath"));
         settings.remove(QStringLiteral("contents"));
         settings.remove(QStringLiteral("path"));
         settings.remove(QStringLiteral("pathAdded"));

@@ -448,7 +448,7 @@ int runPublicCli(int argc, char** argv, const QStringList& arguments)
             || !miacode::runtime_paths::configureProcessEnvironment(&error))
             return result(request, 78, {}, error, QStringLiteral("runtime_isolation"));
         if (!miacode::CliIntegration::tasksEnabled())
-            return result(request, 77, {}, QStringLiteral("CLI tasks are disabled. Enable command-line integration in Better Miacode Preferences → Advanced."), QStringLiteral("cli_disabled"));
+            return result(request, 77, {}, QStringLiteral("CLI tasks are disabled. Enable command-line integration in Miacode EX Preferences → Advanced."), QStringLiteral("cli_disabled"));
     }
     std::unique_ptr<QCoreApplication> application;
     if (request.needsGui()) {
@@ -466,17 +466,17 @@ int runPublicCli(int argc, char** argv, const QStringList& arguments)
     application->setApplicationName(QStringLiteral("BetterMiacode"));
     application->setApplicationVersion(QStringLiteral(MIACODE_DISPLAY_VERSION_STRING));
     const QString command = request.values.value(QStringLiteral("command")).toString();
-    if (command == QLatin1String("version")) return result(request, 0, {{QStringLiteral("version"), QStringLiteral(MIACODE_DISPLAY_VERSION_STRING)}, {QStringLiteral("text"), QStringLiteral("Better Miacode ") + QStringLiteral(MIACODE_DISPLAY_VERSION_STRING)}});
+    if (command == QLatin1String("version")) return result(request, 0, {{QStringLiteral("version"), QStringLiteral(MIACODE_DISPLAY_VERSION_STRING)}, {QStringLiteral("text"), QStringLiteral("Miacode EX ") + QStringLiteral(MIACODE_DISPLAY_VERSION_STRING)}});
     if (command == QLatin1String("capabilities")) return result(request, 0, capabilities());
     if (command == QLatin1String("help")) return result(request, 0, {{QStringLiteral("text"), QStringLiteral(
-        "Better Miacode CLI\n"
-        "  better-miacode help | version | capabilities [--json]\n"
-        "  better-miacode stats --chart PATH [--difficulty 4] [--slide-judgement-timing] [--slide-timing-from-launch-beat] [--slide-timing-early-perfect-from-head] [--json]\n"
-        "  better-miacode presets [--json]\n"
-        "  better-miacode export video --chart PATH --output FILE.mp4 [--width 1080 --height 1080 --fps 60 --start 0 --duration SECONDS] [--slide-judgement-timing] [--slide-timing-from-launch-beat] [--slide-timing-early-perfect-from-head]\n"
-        "  better-miacode export cover --chart PATH --output FILE.png [--preset builtin:card --time SECONDS]\n"
-        "  better-miacode export bpm --chart PATH --output FILE.txt [--format sequence|audio-time|maidata]\n"
-        "  better-miacode --request FILE|- [--json]\n"
+        "Miacode EX CLI\n"
+        "  miacode-ex help | version | capabilities [--json]\n"
+        "  miacode-ex stats --chart PATH [--difficulty 4] [--slide-judgement-timing] [--slide-timing-from-launch-beat] [--slide-timing-early-perfect-from-head] [--json]\n"
+        "  miacode-ex presets [--json]\n"
+        "  miacode-ex export video --chart PATH --output FILE.mp4 [--width 1080 --height 1080 --fps 60 --start 0 --duration SECONDS] [--slide-judgement-timing] [--slide-timing-from-launch-beat] [--slide-timing-early-perfect-from-head]\n"
+        "  miacode-ex export cover --chart PATH --output FILE.png [--preset builtin:card --time SECONDS]\n"
+        "  miacode-ex export bpm --chart PATH --output FILE.txt [--format sequence|audio-time|maidata]\n"
+        "  miacode-ex --request FILE|- [--json]\n"
         "Render modes: --hand-order annotated|original (default annotated); JSON key handOrderExportMode.\n"
         "Video and cover/preset rendering use the same explicit mode; disk tasks never inherit preview state.\n"
         "Video: --rate-mode quality|file_size|bitrate, --quality high|standard|small, --size-limit-mb 5..1000, --video-bitrate 0.1..100, --no-pv, --debug-render.\n"

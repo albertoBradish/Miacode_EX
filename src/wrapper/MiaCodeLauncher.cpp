@@ -406,7 +406,7 @@ void showBilingualError(const std::wstring& zh, const std::wstring& en, DWORD la
         zh + errZh +
         L"\n\n────────────────────────────────────\n\n" +
         en + errEn;
-    ::MessageBoxW(nullptr, body.c_str(), L"Better Miacode",
+    ::MessageBoxW(nullptr, body.c_str(), L"Miacode EX",
                   MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
 }
 
@@ -454,26 +454,26 @@ void showMissingDllMessage(const std::wstring& missingDll, DWORD lastError)
              L"  2. 杀毒软件误判删除\n"
              L"  3. 从 OneDrive 等云端目录运行,文件尚未同步\n\n"
              L"解决方案:\n"
-             L"重新解压 MiaCode-*.zip 到本地非云端目录";
+             L"重新解压 Miacode_EX_*.7z 到本地非云端目录";
         en = L"Missing Qt platform plugin: " + missingDll + L"\n\n"
              L"Possible causes:\n"
              L"  1. app\\platforms\\ subfolder is missing\n"
              L"  2. Antivirus false-positive removal\n"
              L"  3. Running from a OneDrive cloud folder with unsynced files\n\n"
              L"Solution:\n"
-             L"Re-extract MiaCode-*.zip to a local non-cloud folder";
+             L"Re-extract Miacode_EX_*.7z to a local non-cloud folder";
         break;
     case DllCategory::Qt:
         zh = L"缺少 Qt 运行库: " + missingDll + L"\n\n"
              L"解决方案:\n"
              L"  1. 确认 app\\ 子目录已完整解压\n"
              L"  2. 若 zip 解压中断, 请重新下载并解压\n"
-             L"  3. 杀毒软件可能误删文件, 请将 MiaCode 加入排除列表";
+             L"  3. 杀毒软件可能误删文件, 请将 Miacode EX 加入排除列表";
         en = L"Missing Qt runtime: " + missingDll + L"\n\n"
              L"Solution:\n"
              L"  1. Verify the app\\ subfolder is fully extracted\n"
              L"  2. If extraction was interrupted, re-download and re-extract\n"
-             L"  3. Antivirus may have removed the file — add MiaCode to exclusions";
+             L"  3. Antivirus may have removed the file — add Miacode EX to exclusions";
         break;
     case DllCategory::DirectX:
         zh = L"缺少 DirectX 运行库: " + missingDll + L"\n\n"
@@ -490,20 +490,20 @@ void showMissingDllMessage(const std::wstring& missingDll, DWORD lastError)
     case DllCategory::BASS:
         zh = L"缺少 BASS 音频运行库: " + missingDll + L"\n\n"
              L"解决方案:\n"
-             L"重新解压 MiaCode-*.zip, 保留完整的 app\\ 子目录";
+             L"重新解压 Miacode_EX_*.7z, 保留完整的 app\\ 子目录";
         en = L"Missing BASS audio runtime: " + missingDll + L"\n\n"
              L"Solution:\n"
-             L"Re-extract MiaCode-*.zip preserving the full app\\ subfolder";
+             L"Re-extract Miacode_EX_*.7z preserving the full app\\ subfolder";
         break;
     case DllCategory::Generic:
     default:
         zh = L"缺少必要 DLL: " + missingDll + L"\n\n"
              L"解决方案:\n"
-             L"  1. 重新解压 MiaCode-*.zip 到本地目录\n"
+             L"  1. 重新解压 Miacode_EX_*.7z 到本地目录\n"
              L"  2. 确认杀毒软件未误删文件";
         en = L"Missing required DLL: " + missingDll + L"\n\n"
              L"Solution:\n"
-             L"  1. Re-extract MiaCode-*.zip to a local folder\n"
+             L"  1. Re-extract Miacode_EX_*.7z to a local folder\n"
              L"  2. Confirm antivirus did not remove the file";
         break;
     }
@@ -595,7 +595,7 @@ void showLaunchFailureMessage(const std::wstring& realExe, DWORD lastError)
     std::wstring en;
     switch (failure) {
     case LaunchFailure::CodeIntegrityPolicy:
-        zh = L"系统安全策略阻止了 MiaCode 启动\n" + realExe + L"\n\n"
+        zh = L"系统安全策略阻止了 Miacode EX 启动\n" + realExe + L"\n\n"
              L"程序文件本身完好, 依赖检查也已通过, 是 Windows 拒绝创建进程.\n"
              L"通常由「智能应用控制」或企业代码完整性(WDAC)策略拦截未签名程序引起.\n\n"
              L"排查方案:\n"
@@ -603,8 +603,8 @@ void showLaunchFailureMessage(const std::wstring& realExe, DWORD lastError)
              L"     (注意: 该开关一旦关闭将无法再次开启, 只能重装系统恢复)\n"
              L"  2. 事件查看器 → 应用程序和服务日志 → Microsoft → Windows →\n"
              L"     CodeIntegrity → Operational, 查看具体拦截记录\n"
-             L"  3. 若为公司/学校设备, 请联系 IT 管理员将 MiaCode 加入白名单";
-        en = L"A system security policy blocked MiaCode from starting\n" + realExe + L"\n\n"
+             L"  3. 若为公司/学校设备, 请联系 IT 管理员将 Miacode EX 加入白名单";
+        en = L"A system security policy blocked Miacode EX from starting\n" + realExe + L"\n\n"
              L"The program files are intact and the dependency check passed —\n"
              L"Windows itself refused to create the process. This is usually\n"
              L"Smart App Control or a WDAC code-integrity policy blocking an\n"
@@ -615,53 +615,53 @@ void showLaunchFailureMessage(const std::wstring& realExe, DWORD lastError)
              L"      can turn it back on)\n"
              L"  2. Event Viewer → Applications and Services Logs → Microsoft →\n"
              L"     Windows → CodeIntegrity → Operational, for the block record\n"
-             L"  3. On a managed device, ask IT to allow-list MiaCode";
+             L"  3. On a managed device, ask IT to allow-list Miacode EX";
         break;
     case LaunchFailure::AntivirusBlock:
-        zh = L"杀毒软件阻止了 MiaCode 启动\n" + realExe + L"\n\n"
+        zh = L"杀毒软件阻止了 Miacode EX 启动\n" + realExe + L"\n\n"
              L"文件被判定为威胁并拦截 —— 这是对未签名程序的常见误报.\n\n"
              L"解决方案:\n"
              L"  1. 打开杀毒软件的「保护历史 / 隔离区」, 恢复被拦截的文件\n"
-             L"  2. 将 MiaCode 整个文件夹加入排除列表\n"
-             L"  3. 重新解压 MiaCode-*.zip (文件可能已被删改)";
-        en = L"Antivirus blocked MiaCode from starting\n" + realExe + L"\n\n"
+             L"  2. 将 Miacode EX 整个文件夹加入排除列表\n"
+             L"  3. 重新解压 Miacode_EX_*.7z (文件可能已被删改)";
+        en = L"Antivirus blocked Miacode EX from starting\n" + realExe + L"\n\n"
              L"The file was flagged as a threat — a common false positive for\n"
              L"unsigned applications.\n\n"
              L"Solution:\n"
              L"  1. Open your antivirus quarantine / protection history and restore it\n"
-             L"  2. Add the whole MiaCode folder to the exclusion list\n"
-             L"  3. Re-extract MiaCode-*.zip (the file may have been altered)";
+             L"  2. Add the whole Miacode EX folder to the exclusion list\n"
+             L"  3. Re-extract Miacode_EX_*.7z (the file may have been altered)";
         break;
     case LaunchFailure::RestrictedByPolicy:
         zh = L"组策略禁止运行 MiaCode\n" + realExe + L"\n\n"
              L"设备上的软件限制策略 / AppLocker 规则不允许从该位置运行程序.\n\n"
              L"解决方案:\n"
-             L"  1. 将 MiaCode 移动到策略允许的目录 (如 C:\\Program Files\\)\n"
+             L"  1. 将 Miacode EX 移动到策略允许的目录 (如 C:\\Program Files\\)\n"
              L"  2. 若为公司/学校设备, 请联系 IT 管理员";
         en = L"Group Policy is blocking MiaCode\n" + realExe + L"\n\n"
              L"A software restriction policy / AppLocker rule forbids running\n"
              L"programs from this location.\n\n"
              L"Solution:\n"
-             L"  1. Move MiaCode to an allowed folder (e.g. C:\\Program Files\\)\n"
+             L"  1. Move Miacode EX to an allowed folder (e.g. C:\\Program Files\\)\n"
              L"  2. On a managed device, contact your IT administrator";
         break;
     case LaunchFailure::AccessDenied:
         zh = L"没有权限启动 MiaCode\n" + realExe + L"\n\n"
              L"解决方案:\n"
-             L"  1. 将 MiaCode 移出受保护目录 (如 Program Files, 系统盘根目录)\n"
+             L"  1. 将 Miacode EX 移出受保护目录 (如 Program Files, 系统盘根目录)\n"
              L"  2. 检查该文件夹的读取/执行权限\n"
              L"  3. 杀毒软件或安全软件可能正在锁定文件";
         en = L"Access denied while starting MiaCode\n" + realExe + L"\n\n"
              L"Solution:\n"
-             L"  1. Move MiaCode out of a protected folder (Program Files, drive root)\n"
+             L"  1. Move Miacode EX out of a protected folder (Program Files, drive root)\n"
              L"  2. Check read/execute permissions on the folder\n"
              L"  3. Antivirus or security software may be locking the file";
         break;
     case LaunchFailure::ElevationRequired:
-        zh = L"MiaCode 需要管理员权限才能启动\n" + realExe + L"\n\n"
+        zh = L"Miacode EX 需要管理员权限才能启动\n" + realExe + L"\n\n"
              L"解决方案:\n"
              L"右键点击 MiaCode.exe → 以管理员身份运行";
-        en = L"MiaCode requires administrator privileges to start\n" + realExe + L"\n\n"
+        en = L"Miacode EX requires administrator privileges to start\n" + realExe + L"\n\n"
              L"Solution:\n"
              L"Right-click MiaCode.exe → Run as administrator";
         break;
@@ -669,11 +669,11 @@ void showLaunchFailureMessage(const std::wstring& realExe, DWORD lastError)
         zh = L"程序文件损坏或架构不匹配\n" + realExe + L"\n\n"
              L"解决方案:\n"
              L"  1. 确认使用的是 64 位 Windows\n"
-             L"  2. 重新下载并解压 MiaCode-*.zip (文件可能下载不完整)";
+             L"  2. 重新下载并解压 Miacode_EX_*.7z (文件可能下载不完整)";
         en = L"Corrupt executable or architecture mismatch\n" + realExe + L"\n\n"
              L"Solution:\n"
              L"  1. Confirm you are on 64-bit Windows\n"
-             L"  2. Re-download and re-extract MiaCode-*.zip (it may be truncated)";
+             L"  2. Re-download and re-extract Miacode_EX_*.7z (it may be truncated)";
         break;
     case LaunchFailure::Resources:
         zh = L"系统资源不足, 无法启动 MiaCode\n" + realExe + L"\n\n"
@@ -690,14 +690,14 @@ void showLaunchFailureMessage(const std::wstring& realExe, DWORD lastError)
              L"排查方案:\n"
              L"  1. 在命令提示符执行 net helpmsg <下方错误代码> 查看系统说明\n"
              L"  2. 暂时关闭杀毒软件后重试\n"
-             L"  3. 重新解压 MiaCode-*.zip 到本地非云端目录";
+             L"  3. 重新解压 Miacode_EX_*.7z 到本地非云端目录";
         en = L"Failed to start MiaCode\n" + realExe + L"\n\n"
              L"The executable exists and its dependencies loaded, but Windows\n"
              L"refused to create the process.\n\n"
              L"What to try:\n"
              L"  1. Run: net helpmsg <the error code below>, for the system description\n"
              L"  2. Temporarily disable antivirus and retry\n"
-             L"  3. Re-extract MiaCode-*.zip to a local, non-cloud folder";
+             L"  3. Re-extract Miacode_EX_*.7z to a local, non-cloud folder";
         break;
     }
 
@@ -822,12 +822,12 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
     wchar_t modulePath[MAX_PATH];
     const DWORD len = ::GetModuleFileNameW(nullptr, modulePath, MAX_PATH);
     if (len == 0 || len >= MAX_PATH) {
-        ::MessageBoxW(nullptr, L"Failed to resolve launcher path.", L"Better Miacode", MB_ICONERROR);
+        ::MessageBoxW(nullptr, L"Failed to resolve launcher path.", L"Miacode EX", MB_ICONERROR);
         return 1;
     }
     wchar_t* lastSep = ::wcsrchr(modulePath, L'\\');
     if (lastSep == nullptr) {
-        ::MessageBoxW(nullptr, L"Launcher path has no directory component.", L"Better Miacode", MB_ICONERROR);
+        ::MessageBoxW(nullptr, L"Launcher path has no directory component.", L"Miacode EX", MB_ICONERROR);
         return 1;
     }
     *lastSep = L'\0';
@@ -838,10 +838,10 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
 
     if (!initializePortableRuntime(rootDir)) {
         ::MessageBoxW(nullptr,
-            L"Better Miacode runtime isolation failed. Use a complete Better Miacode package.\n"
+            L"Miacode EX runtime isolation failed. Use a complete Miacode EX package.\n"
             L"BETTER_MIACODE_RUNTIME_ROOT, when supplied, must be an absolute, writable directory\n"
             L"with a valid .better-miacode-runtime marker. Redirected directories are rejected.",
-            L"Better Miacode", MB_OK | MB_ICONERROR);
+            L"Miacode EX", MB_OK | MB_ICONERROR);
         return 78;
     }
 
@@ -854,12 +854,12 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
         const std::wstring msg =
             L"找不到 app\\MiaCode.exe\n" + realExe + L"\n\n"
             L"解决方案:\n"
-            L"重新解压 MiaCode-*.zip, 保留完整的 app\\ 子目录"
+            L"重新解压 Miacode_EX_*.7z, 保留完整的 app\\ 子目录"
             L"\n\n────────────────────────────────────\n\n"
             L"Real MiaCode.exe not found at:\n" + realExe + L"\n\n"
             L"Solution:\n"
-            L"Re-extract MiaCode-*.zip preserving the full app\\ subfolder";
-        ::MessageBoxW(nullptr, msg.c_str(), L"Better Miacode",
+            L"Re-extract Miacode_EX_*.7z preserving the full app\\ subfolder";
+        ::MessageBoxW(nullptr, msg.c_str(), L"Miacode EX",
                       MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
         return 1;
     }

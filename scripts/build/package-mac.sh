@@ -74,7 +74,7 @@ VERSION="$(parse_version "$ROOT_DIR/CMakeLists.txt")"
 # Release artifact name: <name>_<version>[_<channel>]_<os>_<arch>. Separators
 # stay underscores except inside the version, which keeps its own dots and
 # hyphens (e.g. 2.0.0-alpha).
-PACKAGE_NAME="Better_Miacode_${VERSION}"
+PACKAGE_NAME="Miacode_EX_${VERSION}"
 if [[ -n "$PACKAGE_CHANNEL" ]]; then
   PACKAGE_NAME+="_${PACKAGE_CHANNEL}"
 fi
@@ -448,7 +448,7 @@ mkdir -p "$DIST_DIR/MiaCode.app/Contents/Resources"
 printf 'BetterMiacode.package.v1\n' > "$DIST_DIR/MiaCode.app/Contents/Resources/.better-miacode-package"
 
 mkdir -p "$DIST_DIR/docs/releases"
-cp "$ROOT_DIR"/docs/releases/better_*.md "$DIST_DIR/docs/releases/"
+cp "$ROOT_DIR"/docs/releases/{better,ex}_*.md "$DIST_DIR/docs/releases/"
 
 for release_doc in LICENSE THIRD_PARTY_NOTICES.md; do
   if [[ ! -f "$ROOT_DIR/$release_doc" ]]; then

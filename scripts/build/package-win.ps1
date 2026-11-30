@@ -658,13 +658,13 @@ if (Test-Path $ffmpegSrc) {
 # Required package contents come from the toolchain data file.
 $betterDocs = Join-Path $DistDir 'docs'
 New-Item -ItemType Directory -Path $betterDocs -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $repoRoot 'docs/BETTER_MIACODE_ZH.md') -Destination $betterDocs
+Copy-Item -LiteralPath (Join-Path $repoRoot 'docs/MIACODE_EX_ZH.md') -Destination $betterDocs
 $slideTimingDocs = Join-Path $betterDocs 'specs/preview'
 New-Item -ItemType Directory -Path $slideTimingDocs -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $repoRoot 'docs/specs/preview/SLIDE_JUDGEMENT_TIMING_ZH.md') -Destination $slideTimingDocs
 $betterReleaseDocs = Join-Path $betterDocs 'releases'
 New-Item -ItemType Directory -Path $betterReleaseDocs -Force | Out-Null
-Get-ChildItem -LiteralPath (Join-Path $repoRoot 'docs/releases') -Filter 'better_*.md' -File | Copy-Item -Destination $betterReleaseDocs
+Get-ChildItem -LiteralPath (Join-Path $repoRoot 'docs/releases') -File | Where-Object Name -Match '^(better|ex)_\d+\.md$' | Copy-Item -Destination $betterReleaseDocs
 Copy-Item -LiteralPath (Join-Path $repoRoot 'README.md') -Destination $DistDir
 $betterDemoParent = Join-Path $DistDir 'resources/demos'
 New-Item -ItemType Directory -Path $betterDemoParent -Force | Out-Null

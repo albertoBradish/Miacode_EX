@@ -76,7 +76,7 @@ jobs:
       - name: Package channel
         run: |
           # "release" means no channel segment at all: a Release asset is
-          # MiaCode_<version>_<os>_<arch>.7z, with nothing in between.
+          # Miacode_EX_<version>_<os>_<arch>.7z, with nothing in between.
           value="$CI_CHANNEL"
           if [[ "$value" == "release" ]]; then
             value=""
@@ -157,10 +157,10 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ matrix.build }}
-          key: platform-v1-build-${{ matrix.platform }}-${{ steps.keys.outputs.toolchain }}-${{ steps.keys.outputs.source }}
+          key: platform-v2-build-${{ github.repository }}-${{ matrix.platform }}-${{ steps.keys.outputs.toolchain }}-${{ steps.keys.outputs.source }}
           restore-keys: |
-            platform-v1-build-${{ matrix.platform }}-${{ steps.keys.outputs.toolchain }}-
-            platform-v1-build-${{ matrix.platform }}-
+            platform-v2-build-${{ github.repository }}-${{ matrix.platform }}-${{ steps.keys.outputs.toolchain }}-
+            platform-v2-build-${{ github.repository }}-${{ matrix.platform }}-
 
       - name: Compiler cache
         if: steps.package-cache.outputs.cache-hit != 'true'
@@ -219,7 +219,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ${{ matrix.build }}
-          key: platform-v1-build-${{ matrix.platform }}-${{ steps.keys.outputs.toolchain }}-${{ steps.keys.outputs.source }}
+          key: platform-v2-build-${{ github.repository }}-${{ matrix.platform }}-${{ steps.keys.outputs.toolchain }}-${{ steps.keys.outputs.source }}
 
       - name: Artifact name
         id: artifact

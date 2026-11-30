@@ -8,4 +8,4 @@
 - 修复「谱面预览」片头的曲绘和 PV 只覆盖右侧的问题。难度卡阴影默认开启，片头背景和 PV 的默认亮度为 80%。
 - 手序拆解保留自动手序。旧配置首次启用、以及每次关闭后重新开启，都需要输入离线密码。
 
-[本版完整对应源码与构建脚本](https://github.com/albertoBradish/Better_Miacode/tree/v2.0.1-better.14)
+[本版完整对应源码与构建脚本](https://github.com/albertoBradish/Miacode_EX/tree/v2.0.1-better.14)

@@ -17,4 +17,4 @@
 - 移出谱库、删除曲包和删除谱库失败时，提示会写明对应操作。删除谱库遇到原文编辑时，会区分仍打开的编辑页和等待恢复的编辑内容。
 - 批量整理谱面和整理元数据分别显示各自的 100 份上限和进度提示。以上界面提示已同步至中文、英文和日文。
 
-[本版对应源码与构建脚本](https://github.com/albertoBradish/Better_Miacode/tree/v2.1.0-better.16)
+[本版对应源码与构建脚本](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-better.16)

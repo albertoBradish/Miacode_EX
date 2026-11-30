@@ -19,7 +19,7 @@
 
 预览、视频导出及 worker 共用此规则，默认继承预览设置，支持独立调整。CLI 参数为 `--slide-timing-early-perfect-from-head`，需搭配 `--slide-timing-from-launch-beat`；视频还需开启 `--slide-judgement-timing`。时值统计提供 `fullBrightFromHead`，跳过补间时起点和全亮时刻均等于原头拍。
 
-详见 [功能规格](https://github.com/albertoBradish/Better_Miacode/blob/v2.0.0-better.8/docs/specs/preview/SLIDE_JUDGEMENT_TIMING_ZH.md)。
+详见 [功能规格](https://github.com/albertoBradish/Miacode_EX/blob/v2.0.0-better.8/docs/specs/preview/SLIDE_JUDGEMENT_TIMING_ZH.md)。
 
 ## CLI
 

@@ -51,4 +51,4 @@ macOS 包保留现有签名流程，尚未完成 Apple notarization。Linux 未�
 
 以上列出当前功能实现，不宣称所有平台、第三方皮肤、GUI 场景或导出组合均已验收。最终可用附件、SHA-256、平台 CI 和本次实际验收结果，以 Release 最终报告为准；通过部分核心规格不等于完整跨平台验收通过。
 
-下载与反馈：[Better Miacode Releases](https://github.com/albertoBradish/Better_Miacode/releases) · [Issues](https://github.com/albertoBradish/Better_Miacode/issues)。
+下载与反馈：[Miacode EX Releases](https://github.com/albertoBradish/Miacode_EX/releases) · [Issues](https://github.com/albertoBradish/Miacode_EX/issues)。

@@ -1,5 +1,7 @@
 # Miacode EX 功能说明与验收边界
 
+Better Miacode 从 2.1.0-ex.17 起更名为 Miacode EX。[更名说明](releases/ex_17.md) · [下载已发布版本](https://github.com/albertoBradish/Miacode_EX/releases)
+
 ## 2.0.1-better.10
 
 当前基线为官方 2.0.1，保留 Better 的编辑、预览辅助与独立运行目录。此次新增视频模板导入/导出和管理、单曲与批量多封面、Touch CPS 同刻合并、简化失分与 Tap Great 等价预算、可撤销的 BPM 导入、30/100/200 MB 实际体积预算以及 360p/480p/540p/2160p。
@@ -20,9 +22,7 @@ better.5 新增“显示 Slide 判定时值”：头拍起按路径弧长匀速�
 
 better.4 新增时间轴 Alt + 鼠标滚轮缩放，保留已有快捷键配置；时间轴上的 Alt 手势不会触发预览判定区临时显示。
 
-Miacode EX 是操作体验改进版本，基线为 Team-MiaCode/MiaCode 的
-`release/2.0.1@8a0b44f8e0944c97a35c0978e0ffcb842c55ed0b`。独立仓库不包含手序版提交。
-本文记录功能契约及分版本验证边界。当前开发版本为 `2.0.1-better.10`；下方 better.1～better.4 的历史验证结论不自动覆盖本次改动。better.8 的验证边界见 `docs/releases/better_8.md`；跨平台结果以对应平台 CI 和实际验收为准。
+better.10 基于 Team-MiaCode/MiaCode 的 `release/2.0.1@8a0b44f8e0944c97a35c0978e0ffcb842c55ed0b`。下文按版本记录编辑、预览和导出功能。[better.8 发布说明](releases/better_8.md)
 
 ## 分批功能
 
@@ -90,7 +90,7 @@ Miacode EX 是操作体验改进版本，基线为 Team-MiaCode/MiaCode 的
 
 ## 2.0.0-better.4 对象编辑、工具与导出
 
-本节描述当前实现的操作和数据契约，不把局部核心测试通过等同于完整发布验收。发布说明见 [better.4](releases/better_4.md)，下载入口为 [Better_Miacode Releases](https://github.com/albertoBradish/Better_Miacode/releases)。
+本节记录 better.4 的对象编辑、工具与导出功能。[better.4 发布说明](releases/better_4.md)
 
 ### 对象选择和编辑
 

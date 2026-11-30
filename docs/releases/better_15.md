@@ -19,4 +19,4 @@
 - 「谱面预览」片头的判定圈内跟随画面设置中的「亮度（内侧）」，圈外使用片头的「背景/PV 亮度」。实时预览与导出视频采用同一设置。
 - 手序拆解结果显示位置、状态和用手建议。打开视频导出页时会收起「配置候选」等编辑控件，返回编辑页后恢复。
 
-[本版对应源码与构建脚本](https://github.com/albertoBradish/Better_Miacode/tree/v2.0.1-better.15)
+[本版对应源码与构建脚本](https://github.com/albertoBradish/Miacode_EX/tree/v2.0.1-better.15)

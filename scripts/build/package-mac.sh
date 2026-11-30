@@ -541,7 +541,7 @@ else
 fi
 
 cat >"$DIST_DIR/README.txt" <<'EOF'
-MiaCode macOS 包
+Miacode EX macOS 包
 
 启动
 打开 MiaCode.app。
@@ -563,7 +563,7 @@ LICENSE、THIRD_PARTY_NOTICES.md 和 licenses/：许可证与第三方声明
 EOF
 
 cat >"$DIST_DIR/README_EN.txt" <<'EOF'
-MiaCode macOS Package
+Miacode EX macOS Package
 
 Launch
 Open MiaCode.app.
@@ -576,7 +576,7 @@ Apps downloaded from the internet may show a Gatekeeper prompt. Use either metho
    xattr -dr com.apple.quarantine "MiaCode.app"
 
 Debug Launch
-Open Start_MiaCode_Debug.command to start MiaCode in diagnostic mode. Logs are written to logs/ in this package directory.
+Open Start_MiaCode_Debug.command to start Miacode EX in diagnostic mode. Logs are written to logs/ in this package directory.
 
 Package Contents
 MiaCode.app: application

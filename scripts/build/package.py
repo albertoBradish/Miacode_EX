@@ -107,7 +107,9 @@ def keys():
     ))
     recipe = digest(git_tree("scripts/build/package.py", "scripts/ffmpeg", "scripts/build/windows-toolchain.psd1"))
     toolchain = digest((recipe + os.environ.get("ImageOS", "") + os.environ.get("ImageVersion", "")).encode())
-    github_output(source=source, recipe=recipe, toolchain=toolchain)
+    # CMake embeds absolute paths, including the hosted runner's drive letter.
+    workspace = digest(os.fsencode(os.path.normcase(ROOT)))[:16]
+    github_output(source=source, recipe=recipe, toolchain=toolchain, workspace=workspace)
 
 
 def qt_component(root: Path, name: str) -> bool:

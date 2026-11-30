@@ -157,10 +157,10 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ matrix.build }}
-          key: platform-v2-build-${{ github.repository }}-${{ matrix.platform }}-${{ steps.keys.outputs.toolchain }}-${{ steps.keys.outputs.source }}
+          key: platform-v3-build-${{ steps.keys.outputs.workspace }}-${{ matrix.platform }}-${{ steps.keys.outputs.toolchain }}-${{ steps.keys.outputs.source }}
           restore-keys: |
-            platform-v2-build-${{ github.repository }}-${{ matrix.platform }}-${{ steps.keys.outputs.toolchain }}-
-            platform-v2-build-${{ github.repository }}-${{ matrix.platform }}-
+            platform-v3-build-${{ steps.keys.outputs.workspace }}-${{ matrix.platform }}-${{ steps.keys.outputs.toolchain }}-
+            platform-v3-build-${{ steps.keys.outputs.workspace }}-${{ matrix.platform }}-
 
       - name: Compiler cache
         if: steps.package-cache.outputs.cache-hit != 'true'
@@ -219,7 +219,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ${{ matrix.build }}
-          key: platform-v2-build-${{ github.repository }}-${{ matrix.platform }}-${{ steps.keys.outputs.toolchain }}-${{ steps.keys.outputs.source }}
+          key: platform-v3-build-${{ steps.keys.outputs.workspace }}-${{ matrix.platform }}-${{ steps.keys.outputs.toolchain }}-${{ steps.keys.outputs.source }}
 
       - name: Artifact name
         id: artifact

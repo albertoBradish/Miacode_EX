@@ -74,20 +74,20 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>設定を完了</translation>
     </message>
     <message id="setup.welcome">
-        <source>Welcome to MiaCode</source>
-        <translation>MiaCode へようこそ</translation>
+        <source>Welcome to Miacode EX</source>
+        <translation>Miacode EX へようこそ</translation>
     </message>
     <message id="setup.configure">
-        <source>Set up appearance, layout, navigation and the editor. You can change these later in Preferences.</source>
-        <translation>外観、レイアウト、ナビゲーション、エディターを設定します。設定は環境設定で変更できます。</translation>
+        <source>Set up appearance and the editor. You can change these later in Preferences.</source>
+        <translation>外観とエディターを設定します。あとで環境設定から変更できます。</translation>
     </message>
     <message id="setup.imported">
-        <source>Settings from the previous version are in place. Confirm appearance, layout, navigation and the editor; you can change them later in Preferences.</source>
-        <translation>旧バージョンの設定を引き継ぎました。外観、レイアウト、ナビゲーション、エディターを確認します。設定は環境設定で変更できます。</translation>
+        <source>Settings from the previous version are in place. You can review appearance and editor settings in Preferences.</source>
+        <translation>旧バージョンの設定を引き継ぎました。外観とエディターの設定は環境設定から確認できます。</translation>
     </message>
     <message id="setup.import_pending">
-        <source>Settings from the previous version were loaded, but saving failed. Check the configuration directory permissions and confirm appearance, layout, navigation and the editor.</source>
-        <translation>旧バージョンの設定を読み込みました。保存に失敗しました。設定フォルダーの権限を確認し、外観、レイアウト、ナビゲーション、エディターを確認してください。</translation>
+        <source>Settings from the previous version were loaded, but saving failed. Check the configuration directory permissions and confirm appearance and editor settings.</source>
+        <translation>旧バージョンの設定を読み込みましたが、保存に失敗しました。設定フォルダーの権限と、外観およびエディターの設定を確認してください。</translation>
     </message>
     <message id="setup.wizard">
         <source>Setup wizard</source>
@@ -175,7 +175,7 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
     </message>
     <message id="action.about">
         <source>About</source>
-        <translation>MiaCode について</translation>
+        <translation>Miacode EX について</translation>
     </message>
     <message id="action.audio_settings">
         <source>Audio Settings</source>
@@ -269,13 +269,25 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>Save As...</source>
         <translation>名前を付けて保存</translation>
     </message>
+    <message id="action.export_plain_simai">
+        <source>Export plain Simai...</source>
+        <translation>注釈なしの Simai を書き出す...</translation>
+    </message>
     <message id="action.transform.mirror_lr">
         <source>Mirror Left/Right</source>
         <translation>左右反転</translation>
     </message>
+    <message id="action.transform.mirror_lr_swap_hands">
+        <source>Mirror Left/Right and swap hands</source>
+        <translation>左右反転してStickingの左右を入れ替える</translation>
+    </message>
     <message id="action.transform.mirror_ud">
         <source>Mirror Up/Down</source>
         <translation>上下反転</translation>
+    </message>
+    <message id="action.transform.mirror_ud_swap_hands">
+        <source>Mirror Up/Down and swap hands</source>
+        <translation>上下反転してStickingの左右を入れ替える</translation>
     </message>
     <message id="action.transform.more">
         <source>More...</source>
@@ -369,6 +381,10 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>failed to read chart file</source>
         <translation>譜面ファイルを読み込めませんでした</translation>
     </message>
+    <message id="cli.export.hand_order_annotation_invalid">
+        <source>Sticking annotation is invalid</source>
+        <translation>Stickingの注釈が無効です</translation>
+    </message>
     <message id="cli.export.difficulty_invalid">
         <source>invalid difficulty token</source>
         <translation>難易度の指定が無効です</translation>
@@ -446,8 +462,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>--export-video モードには --chart が必要です</translation>
     </message>
     <message id="cli.video_export.description">
-        <source>MiaCode CLI video export</source>
-        <translation>MiaCode コマンドライン動画エクスポート</translation>
+        <source>Miacode EX CLI video export</source>
+        <translation>Miacode EX コマンドライン動画エクスポート</translation>
     </message>
     <message id="cli.video_export.difficulty">
         <source>Difficulty short name or id (ESY/BAS/ADV/EXP/MAS/REM/UTG or 1..7).</source>
@@ -488,6 +504,14 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
     <message id="cli.video_export.hide_timestamp">
         <source>Hide timestamp overlay in output video.</source>
         <translation>出力動画のタイムスタンプを非表示にします。</translation>
+    </message>
+    <message id="cli.video_export.hand_order">
+        <source>Sticking display: annotated or original.</source>
+        <translation>Sticking表示：annotated または original。</translation>
+    </message>
+    <message id="cli.video_export.hand_order_invalid">
+        <source>--hand-order must be annotated or original</source>
+        <translation>--hand-order は annotated または original を指定してください</translation>
     </message>
     <message id="cli.video_export.inner_brightness">
         <source>Inner background brightness (0.0-1.0).</source>
@@ -582,8 +606,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>エクスポートプロセスが対応していないコマンドです</translation>
     </message>
     <message id="cli.worker.description">
-        <source>MiaCode export worker</source>
-        <translation>MiaCode エクスポートプロセス</translation>
+        <source>Miacode EX export worker</source>
+        <translation>Miacode EX エクスポートプロセス</translation>
     </message>
     <message id="cli.worker.dispatch_error">
         <source>internal CLI dispatch error: --export-video-worker not set</source>
@@ -951,10 +975,6 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>Reset to default…</source>
         <translation>既定のレイアウトにリセット…</translation>
     </message>
-    <message id="cover.rotation">
-        <source>Rotation</source>
-        <translation>回転</translation>
-    </message>
     <message id="cover.save_cover_layout">
         <source>Save cover layout</source>
         <translation>カバーレイアウトを保存</translation>
@@ -1024,8 +1044,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>この難易度にはレンダリングできる譜面ノーツがありません。</translation>
     </message>
     <message id="cover.this_file_is_not_a">
-        <source>This file is not a MiaCode cover layout.</source>
-        <translation>このファイルは MiaCode のカバーレイアウトファイルではありません。</translation>
+        <source>This file is not a Miacode EX cover layout.</source>
+        <translation>このファイルは Miacode EX のカバーレイアウトファイルではありません。</translation>
     </message>
     <message id="cover.this_preset_needs_a_renderable">
         <source>This preset needs a renderable chart frame</source>
@@ -1092,8 +1112,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>選んだフォルダーに現在の難易度がありません。</translation>
     </message>
     <message id="dialog.batch_export.error.missing_track_file">
-        <source>Missing track.mp3.</source>
-        <translation>track.mp3 がありません。</translation>
+        <source>Could not find the audio track. Check for track.mp3, track.wav, track.flac, or track.ogg.</source>
+        <translation>楽曲の音声ファイルが見つかりません。track.mp3、track.wav、track.flac、track.ogg のいずれかがあるか確認してください。</translation>
     </message>
     <message id="dialog.batch_export.error.no_chart_dirs">
         <source>Please add at least one chart folder.</source>
@@ -1649,6 +1669,10 @@ Failed: %2</source>
         <source>Show preview debug info</source>
         <translation>プレビューの検査情報を表示</translation>
     </message>
+    <message id="dialog.render_settings.gameplay.hand_order">
+        <source>Show Sticking annotations</source>
+        <translation>Stickingの注釈を表示</translation>
+    </message>
     <message id="dialog.render_settings.preview_group">
         <source>Preview</source>
         <translation>プレビュー</translation>
@@ -1733,6 +1757,10 @@ Failed: %2</source>
         <source>Tap Flow Speed</source>
         <translation>Tap 流速</translation>
     </message>
+    <message id="preview.game.star_fade_timing">
+        <source>Star fade-in timing</source>
+        <translation>スライド表示タイミング</translation>
+    </message>
     <message id="dialog.render_settings.video.touch_flow_speed">
         <source>Touch Flow Speed</source>
         <translation>Touch 流速</translation>
@@ -1746,10 +1774,10 @@ Failed: %2</source>
         <translation>表示設定</translation>
     </message>
     <message id="dialog.restore_backup.abnormal_exit_confirm">
-        <source>MiaCode did not exit normally last time.
+        <source>Miacode EX did not exit normally last time.
 
 Restore the backup from %1?</source>
-        <translation>前回 MiaCode は正常に終了しませんでした。
+        <translation>前回 Miacode EX は正常に終了しませんでした。
 
 %1 の予備を復元しますか？</translation>
     </message>
@@ -1814,8 +1842,8 @@ Restore the backup from %1?</source>
         <translation>ダウンロードページを開く</translation>
     </message>
     <message id="dialog.update.message">
-        <source>MiaCode %1 has been released.</source>
-        <translation>MiaCode %1 がリリースされました。</translation>
+        <source>Miacode EX %1 has been released.</source>
+        <translation>Miacode EX %1 がリリースされました。</translation>
     </message>
     <message id="dialog.update.released">
         <source>Released: %1</source>
@@ -1842,8 +1870,8 @@ Restore the backup from %1?</source>
         <translation>イントロ背景を選択</translation>
     </message>
     <message id="dialog.video_export.error.executable_missing">
-        <source>Failed to locate MiaCode executable.</source>
-        <translation>MiaCode の実行ファイルが見つかりません。</translation>
+        <source>Failed to locate Miacode EX executable.</source>
+        <translation>Miacode EX の実行ファイルが見つかりません。</translation>
     </message>
     <message id="dialog.video_export.error.failed">
         <source>Export failed.</source>
@@ -1901,10 +1929,6 @@ Restore the backup from %1?</source>
         <source>Failed to send export snapshot to worker.</source>
         <translation>出力スナップショットをワーカーへ送信できませんでした。</translation>
     </message>
-    <message id="dialog.video_export.estimated_size">
-        <source>Estimated size: %1</source>
-        <translation>推定サイズ：%1</translation>
-    </message>
     <message id="dialog.video_export.error.disk_full_temp">
         <source>%1 is out of space. Export writes the video to the system temp folder (%2) first.</source>
         <translation>%1の空き容量が不足しています。出力時はまずシステムの一時フォルダー（%2）に動画を作成します。</translation>
@@ -1922,16 +1946,12 @@ Restore the backup from %1?</source>
         <translation>%1 を書き込めませんでした。ほかのアプリがファイルを使用している可能性があります。</translation>
     </message>
     <message id="dialog.video_export.error.ffmpeg_missing">
-        <source>The ffmpeg component is missing. Reinstall MiaCode and try again.</source>
-        <translation>ffmpeg コンポーネントが見つかりません。MiaCode を再インストールしてから再試行してください。</translation>
+        <source>The ffmpeg component is missing. Reinstall Miacode EX and try again.</source>
+        <translation>ffmpeg コンポーネントが見つかりません。Miacode EX を再インストールしてから再試行してください。</translation>
     </message>
     <message id="dialog.video_export.error.render_failed">
         <source>Rendering the export frames failed.</source>
         <translation>出力映像のレンダリングに失敗しました。</translation>
-    </message>
-    <message id="dialog.video_export.error.size_limit_too_small">
-        <source>The size limit cannot hold this export&apos;s audio. Raise the limit or lower the audio bitrate.</source>
-        <translation>サイズ上限ではこのエクスポートの音声が収まりません。上限を上げるか、音声ビットレートを下げてください。</translation>
     </message>
     <message id="dialog.video_export.error.audio_failed">
         <source>Could not generate the export audio track.</source>
@@ -1985,6 +2005,14 @@ Restore the backup from %1?</source>
         <source>Top-left export info</source>
         <translation>左上の出力情報</translation>
     </message>
+    <message id="preview.hud_extra_info">
+        <source>Top-right extra information</source>
+        <translation>右上の追加情報</translation>
+    </message>
+    <message id="preview.advanced_render_info">
+        <source>Advanced rendering information</source>
+        <translation>高度なレンダリング情報</translation>
+    </message>
     <message id="dialog.video_export.option.hud_font_area.debug">
         <source>Debug info</source>
         <translation>デバッグ情報</translation>
@@ -2005,9 +2033,37 @@ Restore the backup from %1?</source>
         <source>Show object stats</source>
         <translation>物量を表示</translation>
     </message>
+    <message id="dialog.video_export.option.hand_order_mode">
+        <source>Sticking display</source>
+        <translation>Sticking表示</translation>
+    </message>
+    <message id="dialog.video_export.hand_order.follow_preview">
+        <source>Follow preview</source>
+        <translation>プレビューに合わせる</translation>
+    </message>
+    <message id="dialog.video_export.hand_order.original">
+        <source>Original chart</source>
+        <translation>原譜面を表示</translation>
+    </message>
+    <message id="dialog.video_export.hand_order.annotated">
+        <source>Sticking colors</source>
+        <translation>Stickingの色を表示</translation>
+    </message>
     <message id="dialog.video_export.option.show_timestamp">
         <source>Show bottom-left timestamp</source>
         <translation>左下に時刻を表示</translation>
+    </message>
+    <message id="dialog.video_export.preset">
+        <source>Export Quality</source>
+        <translation>出力品質</translation>
+    </message>
+    <message id="dialog.video_export.preset.fast">
+        <source>Fast</source>
+        <translation>高速</translation>
+    </message>
+    <message id="dialog.video_export.preset.high_quality">
+        <source>High Quality</source>
+        <translation>高品質</translation>
     </message>
     <message id="preview.stop">
         <source>Stop</source>
@@ -2085,22 +2141,6 @@ Restore the backup from %1?</source>
         <source>Worker ready...</source>
         <translation>裏側の処理を準備済み...</translation>
     </message>
-    <message id="dialog.video_export.quality_level">
-        <source>Quality</source>
-        <translation>画質</translation>
-    </message>
-    <message id="dialog.video_export.quality_level.high">
-        <source>High</source>
-        <translation>高</translation>
-    </message>
-    <message id="dialog.video_export.quality_level.small">
-        <source>Compact</source>
-        <translation>軽量</translation>
-    </message>
-    <message id="dialog.video_export.quality_level.standard">
-        <source>Standard</source>
-        <translation>標準</translation>
-    </message>
     <message id="dialog.video_export.range.end">
         <source>End</source>
         <translation>終了</translation>
@@ -2109,37 +2149,33 @@ Restore the backup from %1?</source>
         <source>Start</source>
         <translation>開始</translation>
     </message>
-    <message id="dialog.video_export.rate_mode">
-        <source>Export strategy</source>
-        <translation>エクスポート方針</translation>
-    </message>
-    <message id="dialog.video_export.rate_mode.bitrate">
-        <source>Bitrate</source>
-        <translation>ビットレート指定</translation>
-    </message>
-    <message id="dialog.video_export.rate_mode.file_size">
-        <source>Size limit</source>
-        <translation>サイズ上限</translation>
-    </message>
-    <message id="dialog.video_export.rate_mode.quality">
-        <source>Quality first</source>
-        <translation>画質優先</translation>
-    </message>
     <message id="dialog.video_export.resolution">
         <source>Resolution</source>
         <translation>解像度</translation>
     </message>
-    <message id="dialog.video_export.size_limit">
-        <source>Size limit</source>
-        <translation>サイズ上限</translation>
+    <message id="dialog.video_export.size_preset">
+        <source>File size</source>
+        <translation>ファイルサイズ</translation>
+    </message>
+    <message id="dialog.video_export.size_preset.compact">
+        <source>Smaller</source>
+        <translation>小さめ</translation>
+    </message>
+    <message id="dialog.video_export.size_preset.standard">
+        <source>Standard</source>
+        <translation>標準</translation>
+    </message>
+    <message id="dialog.video_export.size_preset.ultra_compact">
+        <source>Smallest (No PV)</source>
+        <translation>最小（PVなし）</translation>
+    </message>
+    <message id="dialog.video_export.size_preset.ultra_compact_with_pv">
+        <source>Smallest (With PV)</source>
+        <translation>最小（PVあり）</translation>
     </message>
     <message id="dialog.video_export.title">
         <source>Export Video</source>
         <translation>動画出力</translation>
-    </message>
-    <message id="dialog.video_export.video_bitrate">
-        <source>Video bitrate</source>
-        <translation>映像ビットレート</translation>
     </message>
     <message id="document.all_difficulties_share_this_designer">
         <source>All difficulties share this designer</source>
@@ -2284,6 +2320,10 @@ File: </source>
     <message id="document.save_failed">
         <source>Save failed</source>
         <translation>保存に失敗しました</translation>
+    </message>
+    <message id="document.plain_export_same_path">
+        <source>Choose a different file to keep the annotated chart.</source>
+        <translation>Stickingの注釈付き譜面を残すため、別のファイルを選んでください。</translation>
     </message>
     <message id="document.selection_beats">
         <source>Selection beats: %1</source>
@@ -2745,10 +2785,6 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
 
 このファイルはプレビュー、メディアプレーヤー、エクスプローラーのプレビューウィンドウ、または別のプログラムで開かれている可能性があります。</translation>
     </message>
-    <message id="media_tools.recovery_files_1">
-        <source>Files preserved for recovery: %1</source>
-        <translation>復元用のファイルを次の場所に保存しました：%1</translation>
-    </message>
     <message id="media_tools.failed_to_stage_original_file">
         <source>Failed to stage original file for replacement: %1
 
@@ -3097,22 +3133,6 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Packaging ZIP...</source>
         <translation>Packaging ZIP...</translation>
     </message>
-    <message id="net.cancelling_download">
-        <source>Cancelling download…</source>
-        <translation>ダウンロードをキャンセル中…</translation>
-    </message>
-    <message id="net.waiting_for_download_1">
-        <source>Waiting for server response: %1</source>
-        <translation>サーバーの応答待ち：%1</translation>
-    </message>
-    <message id="net.preparing_download">
-        <source>Preparing download…</source>
-        <translation>ダウンロードを準備中…</translation>
-    </message>
-    <message id="net.saving_download">
-        <source>Saving downloaded files…</source>
-        <translation>ダウンロードしたファイルを保存中…</translation>
-    </message>
     <message id="net.paused">
         <source>Paused</source>
         <translation>Paused</translation>
@@ -3322,8 +3342,8 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>Touch</translation>
     </message>
     <message id="pet.accessible_name">
-        <source>MiaCode desktop pet</source>
-        <translation>MiaCode デスクトップペット</translation>
+        <source>Miacode EX desktop pet</source>
+        <translation>Miacode EX デスクトップペット</translation>
     </message>
     <message id="pet.camera_mirror">
         <source>Mirror Camera</source>
@@ -3350,8 +3370,8 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>デスクトップペットを縮小</translation>
     </message>
     <message id="pet.window_title">
-        <source>MiaCode Desktop Pet</source>
-        <translation>MiaCode デスクトップペット</translation>
+        <source>Miacode EX Desktop Pet</source>
+        <translation>Miacode EX デスクトップペット</translation>
     </message>
     <message id="preferences.auto_completion">
         <source>Auto-completion</source>
@@ -3400,6 +3420,10 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
     <message id="preview.canvas.free_aspect">
         <source>Free Aspect</source>
         <translation>フリーアスペクト</translation>
+    </message>
+    <message id="preview.show_note_statistics">
+        <source>Show note counts</source>
+        <translation>ノーツ数を表示</translation>
     </message>
     <message id="preview.canvas.hide_pv">
         <source>Hide PV</source>
@@ -3470,8 +3494,8 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>%1倍</translation>
     </message>
     <message id="qml.about_miacode">
-        <source>About MiaCode</source>
-        <translation>MiaCode について</translation>
+        <source>About Miacode EX</source>
+        <translation>Miacode EX について</translation>
     </message>
     <message id="qml.add">
         <source>Add</source>
@@ -3620,6 +3644,10 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
     <message id="qml.enable_application_background">
         <source>Enable application background</source>
         <translation>アプリ背景を有効にする</translation>
+    </message>
+    <message id="dialog.video_export.more_display">
+        <source>More Display Options</source>
+        <translation>その他の表示</translation>
     </message>
     <message id="qml.enable_clock_count">
         <source>Enable clock_count</source>
@@ -3949,18 +3977,6 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Set as local default</source>
         <translation>ローカル既定値に設定</translation>
     </message>
-    <message id="qml.shortcut_moved">
-        <source>Moved shortcut %1 from %2 to %3.</source>
-        <translation>ショートカット「%1」を「%2」から「%3」に移しました。</translation>
-    </message>
-    <message id="qml.shortcut_reserved">
-        <source>Shortcut %1 is used by %2 and can't be assigned to %3.</source>
-        <translation>ショートカット「%1」は「%2」で使用されているため、「%3」に割り当てできません。</translation>
-    </message>
-    <message id="qml.shortcut_unassigned">
-        <source>Not set</source>
-        <translation>未設定</translation>
-    </message>
     <message id="qml.show_all_open_editors">
         <source>Show all open editors</source>
         <translation>開いているすべてのエディターを表示</translation>
@@ -4125,10 +4141,6 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Play/Pause Preview</source>
         <translation>プレビューを再生/一時停止</translation>
     </message>
-    <message id="shortcut.preview.play_pause_non_text">
-        <source>Play/Pause Preview (Outside Editor)</source>
-        <translation>プレビューを再生/一時停止（エディタ外）</translation>
-    </message>
     <message id="shortcut.preview.speed_down">
         <source>Playback Speed -</source>
         <translation>再生速度 -</translation>
@@ -4142,12 +4154,12 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>プレビューを停止または再生</translation>
     </message>
     <message id="shortcut.timeline.zoom_in">
-        <source>Timeline Zoom In</source>
-        <translation>Timeline を拡大</translation>
+        <source>Timeline zoom in</source>
+        <translation>タイムラインを拡大</translation>
     </message>
     <message id="shortcut.timeline.zoom_out">
-        <source>Timeline Zoom Out</source>
-        <translation>Timeline を縮小</translation>
+        <source>Timeline zoom out</source>
+        <translation>タイムラインを縮小</translation>
     </message>
     <message id="shortcut.transform.clear_complete_elements">
         <source>Clear Complete Elements</source>
@@ -5079,12 +5091,6 @@ Error: %1</source>
         <source>Custom candidates</source>
         <translation>候補のカスタマイズ</translation>
     </message>
-    <message id="preferences.completion.help">
-        <source>"Duration" sets the completion list shown when typing [.
-"Beat subdivision" sets the completion list shown when typing {.</source>
-        <translation>「長さ」は、[ を入力したときの補完候補を設定します。
-「拍の分割」は、{ を入力したときの補完候補を設定します。</translation>
-    </message>
     <message id="preferences.completion.expand">
         <source>Expand custom candidates</source>
         <translation>カスタム候補を展開</translation>
@@ -5108,18 +5114,6 @@ Error: %1</source>
     <message id="preferences.completion.division_hint">
         <source>Enter subdivision</source>
         <translation>拍の分割を入力</translation>
-    </message>
-    <message id="preferences.completion.duration_suffix">
-        <source>Custom continuation</source>
-        <translation>カスタム後続候補</translation>
-    </message>
-    <message id="preferences.completion.duration_suffix_hint">
-        <source>Enter a suffix</source>
-        <translation>後続候補を入力</translation>
-    </message>
-    <message id="preferences.completion.invalid_duration_suffix">
-        <source>Enter a valid duration suffix</source>
-        <translation>有効な長さの後続候補を入力してください</translation>
     </message>
     <message id="preferences.completion.reorder">
         <source>Drag to reorder; use Up or Down when focused</source>
@@ -5189,6 +5183,64 @@ Error: %1</source>
         <source>Could not open the system folder picker.</source>
         <translation>システムのフォルダー選択画面を開けませんでした。</translation>
     </message>
+
+    <!-- ID translations use the unnamed context for qtTrId in Qt 6.11. -->
+
+<message id="dialog.video_export.range.play_clip">
+        <source>Play Range</source>
+        <translation>範囲を再生</translation>
+    </message>
+<message id="dialog.batch_export.cover_preset">
+        <source>Cover preset</source>
+        <translation>カバープリセット</translation>
+    </message>
+<message id="dialog.batch_export.cover_none">
+        <source>Cover export off</source>
+        <translation>カバー出力をオフ</translation>
+    </message>
+<message id="dialog.batch_export.cover_summary">
+        <source>Covers: %1 succeeded, %2 failed</source>
+        <translation>カバー出力：成功 %1 件、失敗 %2 件</translation>
+    </message>
+<message id="dialog.batch_export.cover_preset_unavailable">
+        <source>The cover preset cannot be applied to this chart</source>
+        <translation>この譜面にカバープリセットを適用できません</translation>
+    </message>
+<message id="dialog.batch_export.cover_frame_adjusted">
+        <source>%1: frame time adjusted from %2 s to %3 s</source>
+        <translation>%1：フレーム時間を %2 秒から %3 秒に調整</translation>
+    </message>
+    <message id="video_template.title"><source>Video templates</source><translation>動画テンプレート</translation></message>
+    <message id="video_template.export"><source>Export current template…</source><translation>現在のテンプレートを書き出す…</translation></message>
+    <message id="video_template.import"><source>Import and apply template…</source><translation>テンプレートを読み込んで適用…</translation></message>
+    <message id="video_template.invalid"><source>This video template is invalid or uses an unsupported version.</source><translation>動画テンプレートが無効か、未対応のバージョンです。</translation></message>
+    <message id="video_cover.multiple"><source>Companion covers</source><translation>同時に出力するカバー</translation></message>
+    <message id="video_size.target30">
+        <source>30 MB (video %1 kbps, audio %2 kbps)</source>
+        <translation>30 MB（映像 %1 kbps、音声 %2 kbps）</translation>
+    </message>
+    <message id="video_size.target100"><source>100 MB (video %1 kbps, audio %2 kbps)</source><translation>100 MB（動画 %1 kbps、音声 %2 kbps）</translation></message>
+    <message id="video_size.target200"><source>200 MB (video %1 kbps, audio %2 kbps)</source><translation>200 MB（動画 %1 kbps、音声 %2 kbps）</translation></message>
+    <message id="video_size.parameters"><source> (video %1 kbps, audio %2 kbps)</source><translation>（動画 %1 kbps、音声 %2 kbps）</translation></message>
+    <message id="video_size.adaptive_parameters"><source> (adaptive; hardware reference %1 kbps, audio %2 kbps)</source><translation>（自動；HW 目安 %1 kbps、音声 %2 kbps）</translation></message>
+    <message id="tools.dx_loss.simple_summary"><source>Tap Great budget: SSS %1 · SSS+ %2</source><translation>Tap Great 許容数：SSS %1 · SSS+ %2</translation></message>
+    <message id="tools.dx_loss.unreachable"><source>unreachable</source><translation>到達不可</translation></message>
+    <message id="tools.bpm.import"><source>Import BPM…</source><translation>BPM を読み込む…</translation></message>
+    <message id="tools.bpm.paste"><source>Paste BPM</source><translation>BPM を貼り付け</translation></message>
+    <message id="tools.bpm.apply"><source>Apply to current chart</source><translation>現在の譜面に適用</translation></message>
+    <message id="tools.bpm.import_hint"><source>Import audio timestamps or an empty maidata. Existing note times and durations are preserved.</source><translation>音声時刻形式とノーツのない maidata に対応。既存ノーツの時刻と長さを維持します。</translation></message>
+    <message id="tools.bpm.import_placeholder"><source>Paste audio timestamps or empty maidata here</source><translation>音声時刻形式か空の maidata を貼り付け</translation></message>
+    <message id="tools.bpm.import_summary"><source>Preview: %1 timing states, %2 note objects. Apply as one undoable edit.</source><translation>プレビュー：時刻点 %1 個、ノーツ %2 個。1 回の操作で元に戻せます。</translation></message>
+    <message id="tools.bpm.import_invalid"><source>Invalid BPM input. Use audio timestamps or an empty maidata.</source><translation>BPM データが無効です。音声時刻形式か空の maidata を使用してください。</translation></message>
+    <message id="tools.bpm.import_one_difficulty"><source>The timing maidata must contain exactly one difficulty.</source><translation>時刻データの maidata は難易度を 1 つだけ含む必要があります。</translation></message>
+    <message id="tools.bpm.import_empty_required"><source>The imported maidata must be valid and contain no notes.</source><translation>読み込む maidata は有効で、ノーツを含まない必要があります。</translation></message>
+    <message id="tools.bpm.import_chart_invalid"><source>Fix the current chart syntax before importing BPM.</source><translation>BPM を読み込む前に現在の譜面の構文エラーを修正してください。</translation></message>
+    <message id="tools.bpm.import_precision"><source>The timing cannot be embedded without changing note times. The chart was not modified.</source><translation>ノーツの時刻を維持して適用できないため、譜面を変更しませんでした。</translation></message>
+    <message id="tools.bpm.import_stale"><source>The chart changed. Import or paste the timing again.</source><translation>譜面が変更されました。時刻データを再度読み込むか貼り付けてください。</translation></message>
+    <message id="tools.bpm.import_applied"><source>BPM applied. Undo in the source editor to restore the chart.</source><translation>BPM を適用しました。ソースエディターで元に戻せます。</translation></message>
+<message id="tools.bpm.import_preview"><source>Chart preview after applying BPM</source><translation>BPM 適用後の譜面プレビュー</translation></message>
+<message id="tools.bpm.back_export"><source>Back to export</source><translation>書き出しに戻る</translation></message>
+<message id="tools.bpm.import_subdivisions"><source>Keeping note times requires subdivisions %1; check chart-converter compatibility.</source><translation>元の時刻を維持するため分拍 %1 を使用します。譜面変換時の互換性をご確認ください。</translation></message>
     <message id="dialog.preferences.font.family">
         <source>Chart text font</source>
         <translation>譜面テキストのフォント</translation>
@@ -5239,49 +5291,1002 @@ Error: %1</source>
     <message id="dialog.preferences.theme.dracula"><source>Dracula</source><translation>ドラキュラ</translation></message>
     <message id="dialog.preferences.theme.tokyo_night"><source>Tokyo Night</source><translation>東京の夜</translation></message>
     <message id="dialog.preferences.theme.noah"><source>Noa</source><translation>ノア</translation></message>
-    <message id="cover.text_stroke">
+
+<message id="hand_order.title">
+        <source>Sticking</source>
+        <translation>Sticking</translation>
+    </message>
+    <message id="hand_order.set_left">
+        <source>Set Selection to Left Hand</source>
+        <translation>選択範囲を左手に設定</translation>
+    </message>
+    <message id="hand_order.set_right">
+        <source>Set Selection to Right Hand</source>
+        <translation>選択範囲を右手に設定</translation>
+    </message>
+    <message id="hand_order.set_either">
+        <source>Set Selection to Either Hand</source>
+        <translation>選択範囲を指定なしに設定</translation>
+    </message>
+    <message id="hand_order.split_annotation">
+        <source>Split Sticking Intervals</source>
+        <translation>Sticking区間を分割</translation>
+    </message>
+    <message id="hand_order.bisect_annotation">
+        <source>Bisect Sticking Intervals</source>
+        <translation>Sticking 区間を二等分</translation>
+    </message>
+    <message id="hand_order.swap_hands">
+        <source>Swap Left and Right Hands in Selection</source>
+        <translation>選択範囲の左右の手を入れ替え</translation>
+    </message>
+    <message id="hand_order.selection_scope">
+        <source>Edit complete notes in the source selection, including slide heads and all branches</source>
+        <translation>ソースの選択範囲内の完全なノーツを編集（スライド始点と全分岐を含む）</translation>
+    </message>
+    <message id="hand_order.feedback">
+        <source>Sticking: %1 changed, %2 partial tokens skipped, %3 unsupported, %4 diagnostics (click for details)</source>
+        <translation>Sticking：%1 件変更、部分トークン %2 件・未対応 %3 件をスキップ、診断 %4 件（詳細を表示）</translation>
+    </message>
+    <message id="hand_order.diagnostic">
+        <source>Line %1, column %2: %3</source>
+        <translation>%1 行 %2 列：%3</translation>
+    </message>
+    <message id="hand_order.intervals">
+        <source>Sticking Intervals</source>
+        <translation>Sticking区間</translation>
+    </message>
+    <message id="hand_order.draft_notice">
+        <source>Changes affect the corresponding interval. Assign every track interval, then write them to the chart in one edit. An unspecified head keeps its original skin. Unwritten choices remain in this session for the matching document version and are not saved with the chart.</source>
+        <translation>変更は対応する区間だけに適用されます。全軌道区間に手を指定してから一括で譜面に書き込みます。未指定の始点は元のスキンを使用します。未反映の選択は現在のセッションと文書バージョンに一時保存され、譜面には保存されません。</translation>
+    </message>
+    <message id="hand_order.head_row">
+        <source>%1:%2 · Head</source>
+        <translation>%1:%2 · 始点</translation>
+    </message>
+    <message id="hand_order.track_row">
+        <source>%1:%2 · Branch %3 · %4–%5%</source>
+        <translation>%1:%2 · 分岐 %3 · %4–%5%</translation>
+    </message>
+    <message id="hand_order.unspecified">
+        <source>Unspecified</source>
+        <translation>未指定</translation>
+    </message>
+    <message id="hand_order.left">
+        <source>Left</source>
+        <translation>左手</translation>
+    </message>
+    <message id="hand_order.right">
+        <source>Right</source>
+        <translation>右手</translation>
+    </message>
+    <message id="hand_order.either">
+        <source>Either</source>
+        <translation>任意</translation>
+    </message>
+    <message id="hand_order.either_white"><source>Either hand (white)</source><translation>左右どちらでも可（白）</translation></message>
+    <message id="hand_order.apply_intervals">
+        <source>Write to Chart</source>
+        <translation>譜面に反映</translation>
+    </message>
+    <message id="hand_order.applied">
+        <source>Sticking intervals written; undo restores them in one step.</source>
+        <translation>Sticking区間を反映しました。1 回の取り消しで元に戻せます。</translation>
+    </message>
+
+
+
+
+
+    <message id="hand_order.wifi_mode_notice">
+        <source>Wifi sectors 1/2 follow the native sides and exchange on reflection. Single mode selects one hand for the whole track; the circled 1 marks explicit single-hand execution. Either still means one selected hand.</source>
+        <translation>Wifi の区画 1/2 はネイティブの両側に対応し、反転で入れ替わります。片手モードは全軌道で同じ片手を選び、丸付き 1 で表示します。左右任意も片手を選ぶ意味です。</translation>
+    </message>
+    <message id="hand_order.wifi_single_row">
+        <source>%1:%2 branch %3 · whole-track single hand</source>
+        <translation>%1:%2 分岐 %3 · 全軌道片手</translation>
+    </message>
+    <message id="hand_order.wifi_sector_row">
+        <source>%1:%2 branch %3 · sector %4 · %5–%6%</source>
+        <translation>%1:%2 分岐 %3 · 区画 %4 · %5–%6%</translation>
+    </message>
+    <message id="hand_order.wifi_legacy">
+        <source>Legacy whole track</source>
+        <translation>従来の全軌道</translation>
+    </message>
+    <message id="hand_order.wifi_split">
+        <source>Two sectors</source>
+        <translation>2 区画</translation>
+    </message>
+    <message id="hand_order.wifi_single">
+        <source>Explicit single hand</source>
+        <translation>明示的な片手</translation>
+    </message>
+    <message id="hand_order.split_native_slide">
+        <source>Split into Independent Slides</source>
+        <translation>独立 slide に分割</translation>
+    </message>
+    <message id="hand_order.native.notice">
+        <source>An applicable plan preserves native geometry and actual motion times, but gives each segment an independent judgement. Counting, scoring (especially Break), Each, track appearance/disappearance, sounds and Muri may change. Review every item. Any unreliable complete slide target blocks the batch; Cancel makes no edit.</source>
+        <translation>適用可能な案はネイティブ形状と実際の移動時刻を保ちますが、各区間が独立判定になります。物量・得点（特に Break）、Each、軌道の出現・消去、音声、Muri は変わる可能性があります。全項目を確認してください。完全選択の slide に変換不能な対象があれば一括適用を禁止し、キャンセルでは編集しません。</translation>
+    </message>
+    <message id="hand_order.native.summary">
+        <source>Prepared %1 · ignored non-slides %2 · partial tokens skipped %3 · unsupported %4</source>
+        <translation>変換案 %1 件・slide 以外を除外 %2 件・部分選択を除外 %3 件・非対応 %4 件</translation>
+    </message>
+    <message id="hand_order.native.blocked">
+        <source>The whole batch is blocked. Close this preview and select convertible chains again.</source>
+        <translation>この一括処理は適用できません。プレビューを閉じ、変換できる連結 slide を選び直してください。</translation>
+    </message>
+    <message id="hand_order.native.stale">
+        <source>The document, timing or parser policy changed. Prepare a new preview.</source>
+        <translation>文書・時刻情報・解析設定が変わりました。プレビューを作り直してください。</translation>
+    </message>
+    <message id="hand_order.native.counts">
+        <source>Tracks %1 → %2 · heads %3 → %4 · %5 additional independent judgement boundaries</source>
+        <translation>軌道 %1 → %2・打てる始点 %3 → %4・独立判定境界を %5 個追加</translation>
+    </message>
+    <message id="hand_order.native.before">
+        <source>Before</source>
+        <translation>変更前</translation>
+    </message>
+    <message id="hand_order.native.after">
+        <source>Proposed result</source>
+        <translation>変更案</translation>
+    </message>
+    <message id="hand_order.native.apply">
+        <source>Apply Entire Prepared Batch</source>
+        <translation>変換案を一括適用</translation>
+    </message>
+    <message id="hand_order.native.status.ready">
+        <source>Prepared draft</source>
+        <translation>変換案</translation>
+    </message>
+    <message id="hand_order.native.status.partial">
+        <source>Skipped partial token</source>
+        <translation>部分選択を除外</translation>
+    </message>
+    <message id="hand_order.native.status.ignored">
+        <source>Ignored non-slide</source>
+        <translation>slide 以外を除外</translation>
+    </message>
+    <message id="hand_order.native.status.unsupported">
+        <source>Blocks this batch</source>
+        <translation>一括適用を禁止</translation>
+    </message>
+    <message id="hand_order.native.reason.empty_selection">
+        <source>Select complete native chains first.</source>
+        <translation>ネイティブの連結 slide を完全に選択してください。</translation>
+    </message>
+    <message id="hand_order.native.reason.partial_token">
+        <source>This token is only partly selected and will stay unchanged.</source>
+        <translation>このトークンは部分選択のため変更しません。</translation>
+    </message>
+    <message id="hand_order.native.reason.non_slide">
+        <source>This ordinary note is not a slide target and will stay unchanged.</source>
+        <translation>通常ノーツは slide 分割の対象ではないため変更しません。</translation>
+    </message>
+    <message id="hand_order.native.reason.native_segments">
+        <source>Draft generated from the existing native segments.</source>
+        <translation>既存のネイティブ区間から独立軌道案を生成しました。</translation>
+    </message>
+    <message id="hand_order.native.reason.invalid_chart">
+        <source>Native syntax errors prevent a reliable conversion.</source>
+        <translation>ネイティブ構文エラーのため安全に変換できません。</translation>
+    </message>
+    <message id="hand_order.native.reason.invalid_annotation">
+        <source>A selected target has an invalid hand annotation.</source>
+        <translation>選択対象のSticking注釈が不正です。</translation>
+    </message>
+    <message id="hand_order.native.reason.wifi_not_supported">
+        <source>Wifi paths cannot be split into independent native segments here. Use Sticking interval splitting for colouring.</source>
+        <translation>Wifi の展開経路はネイティブ分割に非対応です。着色にはSticking区間分割を使ってください。</translation>
+    </message>
+    <message id="hand_order.native.reason.missing_markers">
+        <source>Parsed native objects are missing.</source>
+        <translation>照合する解析済みネイティブ対象がありません。</translation>
+    </message>
+    <message id="hand_order.native.reason.single_segment">
+        <source>This slide has one native segment. Use Sticking interval splitting for colouring.</source>
+        <translation>この slide はネイティブ区間が1つです。着色にはSticking区間分割を使ってください。</translation>
+    </message>
+    <message id="hand_order.native.reason.invalid_geometry">
+        <source>Native geometry or motion times are missing or invalid.</source>
+        <translation>ネイティブ形状または移動時刻が不足・不正です。</translation>
+    </message>
+    <message id="hand_order.native.reason.unrepresentable_native">
+        <source>The native segment cannot be represented reliably in Simai.</source>
+        <translation>このネイティブ区間を正しい Simai として表現できません。</translation>
+    </message>
+    <message id="hand_order.native.reason.hand_order_unrepresentable">
+        <source>The original hand intervals cannot be mapped reliably to every new segment.</source>
+        <translation>元のSticking区間を全ての新しい区間へ確実に写せません。</translation>
+    </message>
+    <message id="hand_order.native.reason.no_chain_selected">
+        <source>No convertible native chain is fully selected.</source>
+        <translation>変換できるネイティブ連結 slide が完全選択されていません。</translation>
+    </message>
+    <message id="hand_order.native.reason.round_trip_invalid">
+        <source>The proposed result failed strict Simai validation.</source>
+        <translation>変換案が Simai の厳密検証に失敗しました。</translation>
+    </message>
+    <message id="hand_order.native.reason.round_trip_mismatch">
+        <source>Reparsing did not preserve geometry, actual motion times or annotations.</source>
+        <translation>再解析で形状・実移動時刻・Stickingを保持できませんでした。</translation>
+    </message>
+    <message id="hand_order.native.reason.head_count_mismatch">
+        <source>The proposed result would change the real shared-head count.</source>
+        <translation>変換案で共有始点の実数が変わってしまいます。</translation>
+    </message>
+    <message id="hand_order.native.change.independent_judgement_boundaries">
+        <source>Each resulting segment has an independent judgement boundary.</source>
+        <translation>新しい各区間が独立した判定境界を持ちます。</translation>
+    </message>
+    <message id="hand_order.native.change.slide_count_changes">
+        <source>The number of slide track objects increases as shown above.</source>
+        <translation>slide 軌道数は上記の実数どおり増えます。</translation>
+    </message>
+    <message id="hand_order.native.change.availability_may_change">
+        <source>Independent segments may accept input at different times or react differently to early contact.</source>
+        <translation>独立区間の判定開始や早い接触への反応が変わる可能性があります。</translation>
+    </message>
+    <message id="hand_order.native.change.scoring_may_change">
+        <source>Scoring may change; this is not a per-chart score simulation.</source>
+        <translation>得点は変わる可能性があります。ここでは譜面ごとの得点を計算していません。</translation>
+    </message>
+    <message id="hand_order.native.change.each_may_change">
+        <source>Each relationships may change.</source>
+        <translation>Each の関係は変わる可能性があります。</translation>
+    </message>
+    <message id="hand_order.native.change.disappearance_may_change">
+        <source>Track appearance and disappearance may change, including headless-track presentation.</source>
+        <translation>軌道の出現・消去や始点なし軌道の表示は変わる可能性があります。</translation>
+    </message>
+    <message id="hand_order.native.change.sfx_may_change">
+        <source>Sound events may change.</source>
+        <translation>音声イベントは変わる可能性があります。</translation>
+    </message>
+    <message id="hand_order.native.change.muri_may_change">
+        <source>Muri results may change; before/after Muri is not calculated in this preview.</source>
+        <translation>Muri の結果は変わる可能性があります。このプレビューでは前後の Muri を計算していません。</translation>
+    </message>
+    <message id="hand_order.native.change.break_count_scoring_changes">
+        <source>Split native Break segments retain Break, which may change Break counts and scoring.</source>
+        <translation>分割されたネイティブ Break 区間も Break を保つため、Break の物量と得点が変わる可能性があります。</translation>
+    </message>
+    <message id="action.play_selection">
+        <source>Play Selection</source>
+        <translation>選択範囲を再生</translation>
+    </message>
+    <message id="preview.canvas.show_measure_lines">
+        <source>Show Measure Lines</source>
+        <translation>小節線を表示</translation>
+    </message>
+    <message id="preview.canvas.show_judgement_skeleton">
+        <source>Show Judgement Skeleton</source>
+        <translation>判定骨格を表示</translation>
+    </message>
+    <message id="preview.canvas.slide_timing_from_launch_beat">
+        <source>Start on a matching launch beat</source>
+        <translation>始動拍から補間を開始</translation>
+    </message>
+    <message id="preview.canvas.slide_timing_early_perfect_from_head">
+        <source>Fully bright from star head when Perfect starts before launch beat</source>
+        <translation>開始拍より前に Perfect に入る場合、星の頭拍から全点灯</translation>
+    </message>
+    <message id="preview.canvas.show_slide_judgement_timing">
+        <source>Show Slide Judgement Timing</source>
+        <translation>スライド判定タイミングを表示</translation>
+    </message>
+    <message id="preview.canvas.measure_mode">
+        <source>Measure Line Mode</source>
+        <translation>小節線モード</translation>
+    </message>
+    <message id="preview.canvas.measure_chart_clock">
+        <source>Default (automatic)</source>
+        <translation>標準（自動検出）</translation>
+    </message>
+    <message id="preview.canvas.measure_custom_beats">
+        <source>Custom beats per measure</source>
+        <translation>1 小節の拍数を指定</translation>
+    </message>
+    <message id="preview.canvas.measure_text_lines">
+        <source>Text line starts</source>
+        <translation>テキスト行頭</translation>
+    </message>
+<message id="dialog.render_settings.gameplay.judge_line.none">
+        <source>None</source>
+        <translation>なし</translation>
+    </message>
+
+<message id="dialog.video_export.option.show_bpm_hud">
+        <source>Show BPM</source>
+        <translation>BPM を表示</translation>
+    </message>
+
+<message id="dialog.video_export.option.show_cps_hud">
+        <source>Show CPS</source>
+        <translation>CPS を表示</translation>
+    </message>
+
+<message id="dialog.video_export.option.show_meter_hud">
+        <source>Show explicit meter</source>
+        <translation>拍子を表示</translation>
+    </message>
+
+<message id="dialog.video_export.option.show_mods_hud">
+        <source>Show Mods</source>
+        <translation>Mods を表示</translation>
+    </message>
+
+<message id="tools.bpm.title">
+        <source>Export BPM</source>
+        <translation>BPM を出力</translation>
+    </message>
+
+<message id="tools.bpm.sequence">
+        <source>BPM sequence (xx.xx-xx.xx)</source>
+        <translation>BPM 順（xx.xx-xx.xx）</translation>
+    </message>
+
+<message id="tools.bpm.audio_time">
+        <source>Audio timestamps (mm:ss:fff)</source>
+        <translation>音声時刻（mm:ss:fff）</translation>
+    </message>
+
+<message id="tools.bpm.empty_maidata">
+        <source>Empty maidata with timing</source>
+        <translation>タイミングを保つ空の maidata</translation>
+    </message>
+
+<message id="tools.bpm.preview">
+        <source>BPM export preview</source>
+        <translation>BPM 出力プレビュー</translation>
+    </message>
+
+<message id="tools.bpm.copy">
+        <source>Copy</source>
+        <translation>コピー</translation>
+    </message>
+
+<message id="tools.bpm.save">
+        <source>Save as…</source>
+        <translation>名前を付けて保存…</translation>
+    </message>
+
+<message id="tools.bpm.save_error">
+        <source>Could not save BPM export: %1</source>
+        <translation>BPM の保存に失敗しました：%1</translation>
+    </message>
+
+<message id="tools.chart.invalid_first">
+        <source>Invalid &amp;first value</source>
+        <translation>&amp;first の値が無効です</translation>
+    </message>
+
+<message id="tools.chart.parse_error">
+        <source>The chart contains parse errors</source>
+        <translation>譜面に解析エラーがあります</translation>
+    </message>
+
+<message id="tools.dx_loss.title">
+        <source>DX achievement loss</source>
+        <translation>DX 達成率の減点</translation>
+    </message>
+
+<message id="tools.dx_loss.attributes">
+        <source>Break, Ex and Firework are attributes, not extra objects. Total counts scoring objects; Mine is listed separately. Capacities assume all other objects are Critical Perfect and respect reachable EX judgments (long EX holds can lose grades on release).</source>
+        <translation>Break・Ex・Firework は属性で重複加算しません。Total は得点対象数、Mine は別集計です。最大数はほかがすべて Critical Perfect で、EX が到達できる判定に限定します（長い EX Hold は離すと降格します）。</translation>
+    </message>
+
+<message id="tools.dx_loss.object">
+        <source>Object</source>
+        <translation>オブジェクト</translation>
+    </message>
+
+<message id="tools.dx_loss.judgment">
+        <source>Judgment</source>
+        <translation>判定</translation>
+    </message>
+
+<message id="tools.dx_loss.single">
+        <source>Loss per judgment</source>
+        <translation>1判定の減点</translation>
+    </message>
+
+<message id="tools.dx_loss.empty">
+        <source>The chart has no scoring objects</source>
+        <translation>得点対象のオブジェクトがありません</translation>
+    </message>
+
+<message id="tools.dx_loss.extensions">
+        <source>Unofficial extensions: counts are available; DX calculation is disabled</source>
+        <translation>非公式拡張を含むため、集計のみ表示し DX 減点計算を無効にします</translation>
+    </message>
+
+<message id="tools.dx_loss.maximum_break">
+        <source>Maximum achievement: 101%. Other objects are assumed Critical Perfect.</source>
+        <translation>満点は101%。ほかのオブジェクトは Critical Perfect として計算します。</translation>
+    </message>
+
+<message id="tools.dx_loss.maximum_no_break">
+        <source>Maximum achievement: 100% (no Break). Other objects are assumed Critical Perfect.</source>
+        <translation>満点は100%（Break なし）。ほかのオブジェクトは Critical Perfect として計算します。</translation>
+    </message>
+
+<message id="tools.bpm.empty_timing_note">
+        <source>The empty maidata preserves BPM changes, explicit meters, &amp;first and the source terminal beat. Removing long notes also removes their tail duration; no extra BPM changes are added.</source>
+        <translation>空の maidata は BPM 変更・明示拍子・&amp;first・元譜面の終端拍を保持します。ロングノーツを削除すると尾部の長さもなくなり、架空の BPM 変更は追加しません。</translation>
+    </message>
+
+<message id="cover.text_stroke">
         <source>Text outline</source>
         <translation>文字の縁取り</translation>
     </message>
-    <message id="cover.text_stroke_color">
+
+<message id="cover.text_stroke_color">
         <source>Outline color</source>
         <translation>縁取りの色</translation>
     </message>
-    <message id="color_picker.open">
-        <source>Pick color</source>
-        <translation>色を選択</translation>
-    </message>
-    <message id="cover.text_stroke_width">
+
+<message id="cover.text_stroke_width">
         <source>Outline width</source>
         <translation>縁取りの幅</translation>
     </message>
-    <message id="cover.text_shadow">
+
+<message id="cover.text_shadow">
         <source>Text shadow</source>
         <translation>文字の影</translation>
     </message>
-    <message id="cover.text_shadow_color">
+
+<message id="cover.text_shadow_color">
         <source>Shadow color</source>
         <translation>影の色</translation>
     </message>
-    <message id="cover.text_shadow_opacity">
+
+<message id="cover.text_shadow_opacity">
         <source>Shadow opacity</source>
         <translation>影の不透明度</translation>
     </message>
-    <message id="cover.text_shadow_blur">
+
+<message id="cover.text_shadow_blur">
         <source>Shadow blur</source>
         <translation>影のぼかし</translation>
     </message>
-    <message id="cover.text_shadow_x">
+
+<message id="cover.text_shadow_x">
         <source>Shadow X offset</source>
         <translation>影の横方向オフセット</translation>
     </message>
-    <message id="cover.text_shadow_y">
+
+<message id="cover.text_shadow_y">
         <source>Shadow Y offset</source>
         <translation>影の縦方向オフセット</translation>
     </message>
-    <message id="library.title">
-        <source>Chart library</source>
-        <translation>譜面ライブラリ</translation>
+
+<message id="dialog.video_export.cover_preset">
+        <source>Companion cover</source>
+        <translation>カバーを同時に出力</translation>
+    </message>
+
+<message id="dialog.video_export.cover_failed_video_kept">
+        <source>Cover export failed. The video was kept.</source>
+        <translation>カバー出力に失敗しました。動画は保存されています。</translation>
+    </message>
+
+<message id="cli.settings.title">
+        <source>Command line</source>
+        <translation>コマンドライン</translation>
+    </message>
+
+<message id="cli.settings.enable">
+        <source>Enable command-line support</source>
+        <translation>コマンドラインを有効にする</translation>
+    </message>
+
+<message id="dialog.video_export.cover_source_changed">
+        <source>The chart changed while preparing the cover. Export again.</source>
+        <translation>カバーの準備中に譜面が変更されました。再度出力してください。</translation>
+    </message>
+
+<message id="hand_order.object_selection_requires_contiguous"><source>This command requires a contiguous selection. Select one continuous source range first.</source><translation>このコマンドには連続した選択範囲が必要です。先にソースで1つの連続範囲を選択してください。</translation></message>
+    <message id="preferences.advanced_metadata">
+        <source>Enable advanced chart information</source>
+        <translation>高度な譜面情報編集を有効にする</translation>
+    </message>
+    <message id="preferences.low_performance">
+        <source>Low performance mode (prioritize 60 Hz preview)</source>
+        <translation>低負荷モード（60 Hz プレビューを優先）</translation>
+    </message>
+    <message id="preferences.space_guard">
+        <source>Prevent accidental spaces (press 3 times to unlock)</source>
+        <translation>スペース誤入力防止（3 回押して解除）</translation>
+    </message>
+    <message id="preferences.auto_normalize">
+        <source>Automatically normalize charts</source>
+        <translation>譜面を自動整形する</translation>
+    </message>
+    <message id="preferences.warn_empty_difficulty">
+        <source>Warn before exporting empty difficulties</source>
+        <translation>空の難易度を ZIP 出力する前に確認する</translation>
+    </message>
+    <message id="editor.space_unlocked">
+        <source>Space input unlocked · relocks on focus loss</source>
+        <translation>スペース入力解除中・フォーカスを外すと再ロック</translation>
+    </message>
+    <message id="metadata.advanced.title">
+        <source>Advanced chart information</source>
+        <translation>高度な譜面情報</translation>
+    </message>
+    <message id="metadata.advanced.song">
+        <source>Song identifiers</source>
+        <translation>楽曲識別子</translation>
+    </message>
+    <message id="metadata.advanced.artist_id">
+        <source>Artist ID</source>
+        <translation>アーティスト ID</translation>
+    </message>
+    <message id="metadata.advanced.song_id">
+        <source>Song ID</source>
+        <translation>楽曲 ID</translation>
+    </message>
+    <message id="metadata.advanced.timing">
+        <source>Timing and demo</source>
+        <translation>タイミングとデモ</translation>
+    </message>
+    <message id="metadata.advanced.whole_bpm">
+        <source>BPM metadata</source>
+        <translation>BPM メタデータ</translation>
+    </message>
+    <message id="metadata.advanced.demo_start">
+        <source>Demo start (seconds)</source>
+        <translation>デモ開始（秒）</translation>
+    </message>
+    <message id="metadata.advanced.demo_length">
+        <source>Demo length (seconds)</source>
+        <translation>デモの長さ（秒）</translation>
+    </message>
+    <message id="metadata.advanced.compatibility">
+        <source>Legacy compatibility</source>
+        <translation>旧形式との互換性</translation>
+    </message>
+    <message id="metadata.advanced.legacy_seek">
+        <source>Legacy seek (seconds)</source>
+        <translation>旧 seek（秒）</translation>
+    </message>
+    <message id="metadata.advanced.legacy_wait">
+        <source>Legacy wait (seconds)</source>
+        <translation>旧 wait（秒）</translation>
+    </message>
+    <message id="metadata.advanced.legacy_warning">
+        <source>The current Fanmade Portal form does not support seek/wait. Keep existing values when needed; use first for timing adjustment.</source>
+        <translation>現在の Fanmade Portal フォームは seek/wait 非対応です。既存値は必要に応じて保持し、時間調整には first を使用してください。</translation>
+    </message>
+    <message id="metadata.advanced.catalog">
+        <source>Category and version</source>
+        <translation>カテゴリとバージョン</translation>
+    </message>
+    <message id="metadata.advanced.genre">
+        <source>Genre</source>
+        <translation>ジャンル</translation>
+    </message>
+    <message id="metadata.advanced.genre_id">
+        <source>Genre ID</source>
+        <translation>ジャンル ID</translation>
+    </message>
+    <message id="metadata.advanced.cabinet">
+        <source>Cabinet (SD / DX)</source>
+        <translation>譜面形式（SD / DX）</translation>
+    </message>
+    <message id="metadata.advanced.version">
+        <source>Version</source>
+        <translation>バージョン</translation>
+    </message>
+    <message id="metadata.advanced.author">
+        <source>Creator information</source>
+        <translation>制作者情報</translation>
+    </message>
+    <message id="metadata.advanced.video_url">
+        <source>Chart video URL</source>
+        <translation>譜面動画 URL</translation>
+    </message>
+    <message id="metadata.advanced.created">
+        <source>Creation date (YYYYMMDD)</source>
+        <translation>作成日（YYYYMMDD）</translation>
+    </message>
+    <message id="metadata.advanced.comment">
+        <source>Creator comment</source>
+        <translation>制作者コメント</translation>
+    </message>
+    <message id="metadata.advanced.difficulty">
+        <source>Difficulty metadata</source>
+        <translation>難易度の情報</translation>
+    </message>
+    <message id="metadata.advanced.creator_id">
+        <source>Creator IDs (comma separated)</source>
+        <translation>制作者 ID（複数はカンマ区切り）</translation>
+    </message>
+    <message id="metadata.advanced.constant">
+        <source>Chart constant</source>
+        <translation>譜面定数</translation>
+    </message>
+    <message id="metadata.advanced.regulation">
+        <source>Regulation</source>
+        <translation>レギュレーション</translation>
+    </message>
+    <message id="metadata.advanced.single_line">
+        <source>This field accepts one line only.</source>
+        <translation>この項目は 1 行で入力してください。</translation>
+    </message>
+    <message id="metadata.advanced.embedded_field">
+        <source>A field value cannot contain another &amp;key= assignment.</source>
+        <translation>値の中に別の &amp;key= 定義は記述できません。</translation>
+    </message>
+    <message id="metadata.advanced.invalid_date">
+        <source>Enter a valid date as YYYYMMDD.</source>
+        <translation>有効な日付を YYYYMMDD 形式で入力してください。</translation>
+    </message>
+    <message id="metadata.advanced.invalid_url">
+        <source>Enter a valid HTTP or HTTPS URL.</source>
+        <translation>有効な HTTP または HTTPS URL を入力してください。</translation>
+    </message>
+    <message id="metadata.advanced.invalid_id">
+        <source>Use digits for IDs; separate collaborating creator IDs with commas.</source>
+        <translation>ID は数字を使用し、合作制作者 ID はカンマで区切ってください。</translation>
+    </message>
+    <message id="metadata.advanced.positive_number">
+        <source>Enter a finite number greater than zero.</source>
+        <translation>0 より大きい有限の数値を入力してください。</translation>
+    </message>
+    <message id="metadata.advanced.nonnegative_number">
+        <source>Enter a finite number of zero or greater.</source>
+        <translation>0 以上の有限の数値を入力してください。</translation>
+    </message>
+    <message id="metadata.advanced.no_document">
+        <source>No chart is open.</source>
+        <translation>譜面が開かれていません。</translation>
+    </message>
+    <message id="metadata.advanced.unknown_field">
+        <source>Unsupported advanced field.</source>
+        <translation>未対応の高度な項目です。</translation>
+    </message>
+    <message id="metadata.advanced.update_failed">
+        <source>The metadata change could not be applied.</source>
+        <translation>メタデータを変更できませんでした。</translation>
+    </message>
+    <message id="timeline.layout.horizontal">
+        <source>Horizontal</source>
+        <translation>横向き</translation>
+    </message>
+    <message id="timeline.layout.before_editor">
+        <source>Before editor</source>
+        <translation>エディターの左</translation>
+    </message>
+    <message id="timeline.layout.after_editor">
+        <source>After editor</source>
+        <translation>エディターの右</translation>
+    </message>
+    <message id="timeline.layout.direction">
+        <source>Vertical note direction</source>
+        <translation>縦タイムラインの方向</translation>
+    </message>
+    <message id="timeline.layout.falling">
+        <source>Falling</source>
+        <translation>下落</translation>
+    </message>
+    <message id="timeline.layout.rising">
+        <source>Rising</source>
+        <translation>上昇</translation>
+    </message>
+    <message id="timeline.layout.lane_order">
+        <source>Lane order</source>
+        <translation>レーンの順序</translation>
+    </message>
+    <message id="timeline.drop_region">
+        <source>Drop</source>
+        <translation>Drop</translation>
+    </message>
+    <message id="export.document_changed_retry">
+        <source>The chart changed while the export dialog was open. Please export again.</source>
+        <translation>出力ダイアログの表示中に譜面が変更されました。再度出力してください。</translation>
+    </message>
+    <message id="export.empty_difficulty_warning">
+        <source>Empty difficulties were detected. Continue exporting?</source>
+        <translation>空の難易度が見つかりました。出力を続けますか？</translation>
+    </message>
+    <message id="export.empty_difficulty_continue">
+        <source>I know what I am doing!</source>
+        <translation>承知の上で続行！</translation>
+    </message>
+    <message id="qml.debug_rendering">
+        <source>Debug rendering</source>
+        <translation>デバッグ描画</translation>
+    </message>
+    <message id="qml.debug_labeled_judge_area">
+        <source>Labeled judgement areas</source>
+        <translation>番号付き判定エリア</translation>
+    </message>
+    <message id="qml.debug_muri_markers">
+        <source>Muri judgement markers</source>
+        <translation>無理押し判定マーカー</translation>
+    </message>
+    <message id="qml.debug_touch_trail">
+        <source>Touch trails</source>
+        <translation>タッチ軌跡</translation>
+    </message>
+    <message id="dialog.video_export.less_display">
+        <source>Show less</source>
+        <translation>表示を折りたたむ</translation>
+    </message>
+    <message id="video_size.custom">
+        <source>Custom</source>
+        <translation>カスタム</translation>
+    </message>
+    <message id="video_size.target_mbps">
+        <source>Target video bitrate (Mbps)</source>
+        <translation>目標映像ビットレート（Mbps）</translation>
+    </message>
+    <message id="video_size.estimated_mb">
+        <source>Estimated size: %1 MB</source>
+        <translation>推定サイズ：%1 MB</translation>
+    </message>
+    <message id="video_export.include_pv">
+        <source>Export PV</source>
+        <translation>PV を出力</translation>
+    </message>
+    <message id="video_export.intro_style_chart_preview">
+        <source>Chart preview</source>
+        <translation>譜面プレビュー</translation>
+    </message>
+    <message id="video_export.drop_range">
+        <source>Drop: %1 – %2</source>
+        <translation>ドロップ：%1 – %2</translation>
+    </message>
+    <message id="video_export.use_drop_range">
+        <source>Use drop range</source>
+        <translation>ドロップ区間を使用</translation>
+    </message>
+    <message id="video_export.intro_automatic_segment">
+        <source>Use recommended segment</source>
+        <translation>おすすめ区間を使用</translation>
+    </message>
+    <message id="video_template.file_filter">
+        <source>MiaCode video template (*.miatemplate)</source>
+        <translation>MiaCode 動画テンプレート (*.miatemplate)</translation>
+    </message>
+    <message id="video_template.compatible_file_filter">
+        <source>MiaCode video template (*.miatemplate *.json)</source>
+        <translation>MiaCode 動画テンプレート (*.miatemplate *.json)</translation>
+    </message>
+    <message id="video_export.intro_source_manual">
+        <source>Custom segment</source>
+        <translation>カスタム区間</translation>
+    </message>
+    <message id="video_export.intro_source_demo">
+        <source>Chart demo</source>
+        <translation>譜面デモ</translation>
+    </message>
+    <message id="video_export.intro_source_drop">
+        <source>Drop</source>
+        <translation>ドロップ</translation>
+    </message>
+    <message id="video_export.intro_source_default">
+        <source>Default segment</source>
+        <translation>既定の区間</translation>
+    </message>
+    <message id="video_export.intro_follow_drop">
+        <source>Follow drop</source>
+        <translation>ドロップに追従</translation>
+    </message>
+    <message id="video_export.intro_automatic">
+        <source>Automatic</source>
+        <translation>自動</translation>
+    </message>
+    <message id="structure.session_only">
+        <source>Drop changes are in this session only</source>
+        <translation>ドロップの変更はこのセッションのみ</translation>
+    </message>
+    <message id="structure.manual_outside">
+        <source>Manual drop is outside the media duration</source>
+        <translation>手動ドロップがメディア範囲外です</translation>
+    </message>
+    <message id="structure.manual_audio_changed">
+        <source>Audio changed. Review the manual drop</source>
+        <translation>音声が変更されました。手動ドロップを確認してください</translation>
+    </message>
+    <message id="structure.manual">
+        <source>Manual drop</source>
+        <translation>手動ドロップ</translation>
+    </message>
+    <message id="structure.detected">
+        <source>Detected drop</source>
+        <translation>ドロップを検出しました</translation>
+    </message>
+    <message id="structure.analyzing">
+        <source>Analyzing chart and audio…</source>
+        <translation>譜面と音声を解析中…</translation>
+    </message>
+    <message id="structure.canceled">
+        <source>Structure analysis canceled</source>
+        <translation>構成解析を中止しました</translation>
+    </message>
+    <message id="structure.wait_for_pause">
+        <source>Analysis waits for playback to pause</source>
+        <translation>再生の一時停止後に解析します</translation>
+    </message>
+    <message id="structure.syntax_estimate">
+        <source>Pressure estimate from a chart with syntax errors</source>
+        <translation>構文エラーのある譜面からの負荷推定</translation>
+    </message>
+    <message id="structure.no_audio">
+        <source>Pressure estimate · Audio unavailable</source>
+        <translation>負荷推定・音声を読み込めません</translation>
+    </message>
+    <message id="structure.candidates">
+        <source>Drop candidates · Select a range to confirm</source>
+        <translation>ドロップ候補・区間を選択して確定</translation>
+    </message>
+    <message id="structure.no_clear_drop">
+        <source>Pressure estimate · No clear drop</source>
+        <translation>負荷推定・明確なドロップなし</translation>
+    </message>
+    <message id="structure.cancel_analysis">
+        <source>Cancel analysis</source>
+        <translation>解析を中止</translation>
+    </message>
+    <message id="structure.edit_button">
+        <source>Drop…</source>
+        <translation>ドロップ…</translation>
+    </message>
+    <message id="structure.pressure_tooltip">
+        <source>%1 s · Chart pressure %2/100
+Judgement TPS %3 · Simultaneous %4
+Movement %5 · Rhythm %6 · Sustained load %7
+Held %8 · Slides %9 · Overlap %10</source>
+        <translation>%1 秒 · 譜面負荷 %2/100
+判定 TPS %3 · 同時入力 %4
+移動 %5 · リズム %6 · 持続負荷 %7
+ホールド %8 · スライド %9 · 重複 %10</translation>
+    </message>
+    <message id="structure.edit_title">
+        <source>Edit drop range</source>
+        <translation>ドロップ区間を編集</translation>
+    </message>
+    <message id="structure.start_seconds">
+        <source>Start (seconds)</source>
+        <translation>開始（秒）</translation>
+    </message>
+    <message id="structure.end_seconds">
+        <source>End (seconds)</source>
+        <translation>終了（秒）</translation>
+    </message>
+    <message id="structure.recommendation">
+        <source>Recommendation · %1–%2 s</source>
+        <translation>おすすめ・%1–%2 秒</translation>
+    </message>
+    <message id="structure.candidate">
+        <source>Candidate · %1–%2 s</source>
+        <translation>候補・%1–%2 秒</translation>
+    </message>
+    <message id="structure.undo">
+        <source>Undo drop edit</source>
+        <translation>区間編集を元に戻す</translation>
+    </message>
+    <message id="structure.redo">
+        <source>Redo drop edit</source>
+        <translation>区間編集をやり直す</translation>
+    </message>
+    <message id="structure.clear">
+        <source>Clear drop</source>
+        <translation>ドロップを消去</translation>
+    </message>
+    <message id="structure.analyze_again">
+        <source>Analyze again</source>
+        <translation>再解析</translation>
+    </message>
+    <message id="structure.save_drop">
+        <source>Save drop</source>
+        <translation>ドロップを保存</translation>
+    </message>
+    <message id="structure.apply_manual">
+        <source>Apply manual drop</source>
+        <translation>手動ドロップを適用</translation>
+    </message>
+    <message id="editor.slide_component_edit_rejected">
+        <source>This edit would change an unselected Slide component. Select the whole Slide and try again.</source>
+        <translation>この編集は選択していないスライドの部分にも影響します。スライド全体を選択して再試行してください。</translation>
+    </message>
+    <message id="metadata.advanced.conflict_warning">
+        <source>The original file contains conflicting fields: %1. Review the complete source before saving; automatic metadata saves are blocked.</source>
+        <translation>元ファイルに値の異なる重複項目があります：%1。全文を確認してから保存してください。自動メタデータ保存は停止しています。</translation>
+    </message>
+    <message id="export.syntax_before_zip">
+        <source>The chart contains syntax errors. Fix them before exporting ZIP.</source>
+        <translation>譜面に構文エラーがあります。修正してから ZIP 出力してください。</translation>
+    </message>
+    <message id="video_template.path_exists">
+        <source>A template with that name already exists.</source>
+        <translation>同じ名前のテンプレートが既に存在します。</translation>
+    </message>
+    <message id="timeline.note_scale">
+        <source>Note size</source>
+        <translation>ノーツの大きさ</translation>
+    </message>
+    <message id="workspace.menu">
+        <source>Workspace(&amp;W)</source>
+        <translation>ワークスペース(&amp;W)</translation>
+    </message>
+    <message id="workspace.panels">
+        <source>Panels</source>
+        <translation>パネル</translation>
+    </message>
+    <message id="workspace.default">
+        <source>Default layout</source>
+        <translation>標準レイアウト</translation>
+    </message>
+    <message id="workspace.editing">
+        <source>Editing</source>
+        <translation>編集</translation>
+    </message>
+    <message id="workspace.preview">
+        <source>Preview</source>
+        <translation>プレビュー</translation>
+    </message>
+    <message id="workspace.maximize_panel">
+        <source>Maximize active panel</source>
+        <translation>アクティブなパネルを最大化</translation>
+    </message>
+    <message id="workspace.restore_panel">
+        <source>Restore active panel</source>
+        <translation>アクティブなパネルを元に戻す</translation>
+    </message>
+    <message id="workspace.save">
+        <source>Save current layout…</source>
+        <translation>現在のレイアウトを保存…</translation>
+    </message>
+    <message id="workspace.reset">
+        <source>Reset layout</source>
+        <translation>レイアウトをリセット</translation>
+    </message>
+    <message id="workspace.name">
+        <source>Layout name</source>
+        <translation>レイアウト名</translation>
+    </message>
+    <message id="workspace.remove">
+        <source>Delete saved layout</source>
+        <translation>保存済みレイアウトを削除</translation>
+    </message>
+    <message id="workspace.drag_panel">
+        <source>Drag a panel tab to dock, group, or float it</source>
+        <translation>パネルタブをドラッグしてドッキング、グループ化、フローティング</translation>
+    </message>
+    <message id="workspace.editor">
+        <source>Editor</source>
+        <translation>エディター</translation>
+    </message>
+    <message id="workspace.sidebar">
+        <source>Chart outline</source>
+        <translation>譜面アウトライン</translation>
+    </message>
+    <message id="workspace.preview_panel">
+        <source>Preview</source>
+        <translation>プレビュー</translation>
+    </message>
+    <message id="workspace.timeline">
+        <source>Show timeline</source>
+        <translation>タイムラインを表示</translation>
+    </message>
+    <message id="workspace.diagnostics">
+        <source>Diagnostics</source>
+        <translation>診断</translation>
+    </message>
+    <message id="editor.set_selection_as_drop">
+        <source>Set selection as Drop</source>
+        <translation>選択範囲を Drop に設定</translation>
+    </message>
+    <message id="editor.clear_drop">
+        <source>Clear Drop</source>
+        <translation>Drop を解除</translation>
     </message>
     <message id="library.choose_folder">
         <source>Choose folder</source>
@@ -5291,37 +6296,17 @@ Error: %1</source>
         <source>No library folder selected</source>
         <translation>譜面ライブラリのフォルダーが未選択です</translation>
     </message>
-    <message id="library.refresh">
-        <source>Refresh</source>
-        <translation>更新</translation>
-    </message>
     <message id="library.current_editing">
         <source>Currently editing</source>
         <translation>編集中</translation>
-    </message>
-    <message id="library.search">
-        <source>Search</source>
-        <translation>検索</translation>
     </message>
     <message id="library.all_difficulties">
         <source>All difficulties</source>
         <translation>すべての難易度</translation>
     </message>
-    <message id="library.source_id">
-        <source>Source song ID</source>
-        <translation>楽曲ID</translation>
-    </message>
     <message id="library.version">
         <source>Version</source>
         <translation>バージョン</translation>
-    </message>
-    <message id="library.genre">
-        <source>Genre</source>
-        <translation>ジャンル</translation>
-    </message>
-    <message id="library.scanning">
-        <source>Scanning chart library…</source>
-        <translation>ライブラリを読み込み中…</translation>
     </message>
     <message id="library.missing_folder">
         <source>Library folder unavailable</source>
@@ -5335,17 +6320,9 @@ Error: %1</source>
         <source>No charts found</source>
         <translation>譜面が見つかりません</translation>
     </message>
-    <message id="library.audition">
-        <source>Listen</source>
-        <translation>試聴</translation>
-    </message>
     <message id="library.pause">
         <source>Pause</source>
         <translation>一時停止</translation>
-    </message>
-    <message id="library.untitled">
-        <source>Untitled chart</source>
-        <translation>無題の譜面</translation>
     </message>
     <message id="library.difficulty.1">
         <source>Easy</source>
@@ -5382,7 +6359,7 @@ Error: %1</source>
     <message id="library.select_song">
         <source>Select a song to see its details</source>
         <translation>曲を選択すると詳細が表示されます</translation>
-    </message>
+        </message>
 </context>
 <context>
     <!-- Qt loads qtbase texts for the system locale; this context keeps the
@@ -5491,4 +6468,407 @@ Error: %1</source>
 
 
 
+
+
+
+
+
+
+
+<context>
+    <name></name>
+    <message id="structure.hand_order_tooltip">
+        <source>Annotated hands · Load L %1 / R %2
+Movement L %3 / R %4 · Alternation %5</source>
+        <translation>手動運指 · 占有 左 %1 / 右 %2
+移動 左 %3 / 右 %4 · 交替 %5</translation>
+    </message>
+</context>
+<context>
+    <name></name>
+    <message id="preview.show_stage_media_when_paused"><source>Show PV / background while paused</source><translation>一時停止中に PV / 背景を表示</translation></message>
+    <message id="preferences.disable_alt_menu"><source>Disable menu activation by Alt alone</source><translation>Alt 単独でのメニュー表示を無効化</translation></message>
+    <message id="preferences.pv_frame_rate_auto"><source>Auto detect</source><translation>自動検出</translation></message>
+    <message id="preferences.pv_frame_rate_help"><source>Auto detect follows the source PV timestamps, including fractional and variable frame rates. Other options cap preview updates; export FPS is separate.</source><translation>自動検出は元の PV のタイムスタンプに従い、小数・可変フレームレートに対応します。他の項目はプレビュー更新頻度の上限です。書き出しは別設定です。</translation></message>
+    <message id="editor.transform_review_title"><source>Change extends beyond the visible chart</source><translation>表示範囲外の譜面も変更します</translation></message>
+    <message id="editor.transform_review_apply"><source>Apply reviewed change</source><translation>変更を適用</translation></message>
+    <message id="editor.transform_review_stale"><source>The document changed. Review and run the operation again.</source><translation>文書が変更されたため適用しませんでした。確認後に再実行してください。</translation></message>
+</context>
+<context><name></name>
+</context>
+<context><name></name>
+<message id="workspace.manage"><source>Manage workspaces</source><translation>ワークスペースを管理</translation></message>
+<message id="workspace.manage_hint"><source>Layouts store panel positions and visibility. Switching them keeps the chart and undo history. Press ` outside text inputs to open this manager.</source><translation>配置はパネル位置と表示状態を保存します。切り替えても譜面と元に戻す履歴を保持します。テキスト入力欄の外で ` を押すと管理画面を開きます。</translation></message>
+<message id="workspace.shortcuts"><source>Workspace shortcuts</source><translation>ワークスペースのショートカット</translation></message>
+<message id="workspace.current_layout"><source>Current layout</source><translation>現在のレイアウト</translation></message>
+<message id="workspace.selected_layout"><source>Selected layout</source><translation>選択したレイアウト</translation></message>
+<message id="workspace.unbound"><source>No shortcut</source><translation>割り当てなし</translation></message>
+<message id="workspace.floating_panels"><source>Floating: %1</source><translation>フローティング：%1</translation></message>
+<message id="workspace.classic"><source>Classic</source><translation>クラシック</translation></message>
+<message id="workspace.analysis"><source>Analysis</source><translation>解析</translation></message>
+<message id="workspace.saved_presets"><source>Saved layouts</source><translation>保存済みレイアウト</translation></message>
+<message id="workspace.no_saved_presets"><source>Save the current layout with a name to get started.</source><translation>名前を入力して現在の配置を保存できます。</translation></message>
+<message id="workspace.apply"><source>Apply</source><translation>適用</translation></message>
+<message id="workspace.move_up"><source>Move up</source><translation>上へ</translation></message>
+<message id="workspace.move_down"><source>Move down</source><translation>下へ</translation></message>
+<message id="workspace.update_selected"><source>Update selected</source><translation>選択した配置を更新</translation></message>
+<message id="workspace.name_exists"><source>This name already exists. Use a different name, or update the selected layout.</source><translation>同じ名前が存在します。別の名前を指定するか、選択した配置を更新してください。</translation></message>
+<message id="workspace.save_new"><source>Save as new layout</source><translation>新しい配置として保存</translation></message>
+<message id="workspace.rename"><source>Rename</source><translation>名前を変更</translation></message>
+<message id="workspace.duplicate"><source>Duplicate</source><translation>複製</translation></message>
+<message id="workspace.confirm_remove"><source>Remove saved layout “%1”? The current layout and chart will stay unchanged.</source><translation>保存した配置「%1」を削除しますか？現在の配置と譜面は変更されません。</translation></message>
+<message id="workspace.confirm_update"><source>Replace saved layout “%1” with the current panel arrangement?</source><translation>保存済みの「%1」を現在のパネル配置で上書きしますか？</translation></message>
+<message id="workspace.metadata_tool"><source>Chart information</source><translation>譜面情報</translation></message>
+<message id="timeline.reset_zoom"><source>Reset timeline zoom to 100%</source><translation>タイムラインの倍率を 100% に戻す</translation></message>
+<message id="preview.debug_compact"><source>Diagnostics: compact</source><translation>診断表示：簡潔</translation></message>
+<message id="preview.debug_detailed"><source>Diagnostics: detailed</source><translation>診断表示：詳細</translation></message>
+<message id="preview.heatmap_off"><source>Off</source><translation>オフ</translation></message>
+<message id="preview.heatmap_overlay"><source>Picture overlay</source><translation>画面に重ねる</translation></message>
+<message id="preview.hand_order_overlay"><source>Manual hand annotation overlay</source><translation>手動運指注釈の重ね合わせ</translation></message>
+<message id="preview.hand_order_overlay_help"><source>Render existing hand annotations with any rendering mode. Does not generate or change annotations. Video export follows this option unless explicitly overridden.</source><translation>各描画モードで既存の手動運指注釈を表示します。注釈の生成や変更は行いません。動画書き出しは既定でこの設定に従います。</translation></message>
+<message id="metadata.reference.optional"><source>Optional field. Leave blank to omit it; unknown fields elsewhere are retained.</source><translation>任意項目です。空欄は省略され、他の未知のフィールドは保持されます。</translation></message>
+<message id="metadata.reference.meter"><source>Global time signature</source><translation>全体の拍子</translation></message>
+<message id="metadata.reference.clock_count"><source>Count-in beats</source><translation>カウントイン拍数</translation></message>
+<message id="metadata.reference.extensions"><source>MiaCode fields and compatibility</source><translation>MiaCode フィールドと互換性</translation></message>
+<message id="metadata.reference.drop"><source>Difficulty drop metadata</source><translation>現在の難易度の drop 情報</translation></message>
+<message id="metadata.reference.drop_help"><source>MiaCode extension maintained by the preview-region editor. Start/end use media seconds; source is manual, auto or disabled. Version and fingerprint validate automatic results. No equivalent demo-field mapping is applied.</source><translation>プレビュー区間エディターが管理する拡張です。start/end はメディア秒、source は manual/auto/disabled。version と fingerprint は自動結果を検証します。試聴フィールドには変換しません。</translation></message>
+<message id="metadata.reference.demo_source"><source>Demo-window ownership</source><translation>試聴区間の管理元</translation></message>
+<message id="metadata.reference.bookmarks"><source>Editor bookmarks</source><translation>エディターのブックマーク</translation></message>
+<message id="metadata.reference.ids"><source>Decimal ID text. Leading zeros are preserved; creator IDs may use a comma-separated list. IDs do not replace author names.</source><translation>十進数の ID 文字列です。先頭のゼロを保持し、作者 ID はカンマ区切りで複数指定できます。名前の代用ではありません。</translation></message>
+<message id="metadata.reference.bpm"><source>Positive reference BPM used by count-in and metadata tools; it does not rewrite inline tempo changes.</source><translation>カウントインや情報ツール用の正の基準 BPM。譜面内の BPM 変化は書き換えません。</translation></message>
+<message id="metadata.reference.meter_help"><source>Positive numerator/denominator, for example 4/4 or 7/8. Suggestions are editable and other valid meters are accepted.</source><translation>正整数の分子/分母（例: 4/4、7/8）。候補以外の有効な拍子も入力できます。</translation></message>
+<message id="metadata.reference.clock_help"><source>Nonnegative integer. Zero disables count-in. Blank restores the document default (4).</source><translation>0 以上の整数。0 はカウントインなし、空欄は文書の既定値 4 に戻します。</translation></message>
+<message id="metadata.reference.demo_start_help"><source>Preview audio start in media seconds, not chart beats. This is a demo window, independent of per-difficulty drop regions.</source><translation>試聴開始位置をメディア秒で指定します。譜面の拍数ではなく、難易度別 drop 区間とも独立しています。</translation></message>
+<message id="metadata.reference.demo_length_help"><source>Positive preview duration in seconds. It is a duration, not an end timestamp.</source><translation>試聴の長さを正の秒数で指定します。終了時刻ではありません。</translation></message>
+<message id="metadata.reference.legacy_help"><source>Legacy timing field. Kept for existing files; target tools may reject it. Do not substitute it for first without checking the target timing rules.</source><translation>旧形式の時間フィールドです。対象ツールで拒否される場合があります。時刻の仕様を確認せず first と置き換えないでください。</translation></message>
+<message id="metadata.reference.constant_help"><source>Positive chart constant, separate from the displayed level (for example 13+). Confirm the source before filling it.</source><translation>正の譜面定数です。13+ などの表示レベルとは別です。出典を確認して入力してください。</translation></message>
+<message id="metadata.reference.date_help"><source>Calendar date in YYYYMMDD format.</source><translation>日付を YYYYMMDD 形式で入力します。</translation></message>
+<message id="metadata.reference.url_help"><source>Full HTTP or HTTPS address. Saving this value does not upload or download media.</source><translation>HTTP/HTTPS の完全な URL。保存してもメディアをアップロード・ダウンロードしません。</translation></message>
+<message id="metadata.reference.catalog_help"><source>Free-form catalog information. Suggestions are examples only; verify the vocabulary required by the target library or platform.</source><translation>自由記述の分類情報です。候補は例であり、対象ライブラリやプラットフォームの語彙を確認してください。</translation></message>
+<message id="metadata.reference.comment_help"><source>Multiline author comment. Lines that introduce another &amp;field= assignment are rejected.</source><translation>複数行の作者コメントです。別の &amp;field= を開始する行は使用できません。</translation></message>
+<message id="metadata.reference.demo_source_help"><source>Read-only ownership marker: manual or auto. Editing demo_seek/demo_len marks the window manual. Do not rename this to a timestamp field.</source><translation>読み取り専用の管理元（manual/auto）。demo_seek/demo_len を編集すると manual になります。時刻フィールドには変換しません。</translation></message>
+<message id="metadata.reference.bookmarks_help"><source>Read-only serialized editor bookmarks. Edit them using the bookmark tools; there is no equivalent playback timing field.</source><translation>読み取り専用のブックマークデータです。ブックマークツールで編集してください。等価な再生時刻フィールドはありません。</translation></message>
+<message id="metadata.reference.invalid_meter"><source>Enter a positive numerator/denominator, such as 4/4.</source><translation>正整数の分子/分母（例: 4/4）を入力してください。</translation></message>
+<message id="metadata.reference.invalid_clock"><source>Count-in must be a nonnegative integer.</source><translation>カウントインは 0 以上の整数で指定してください。</translation></message>
+<message id="metadata.reference.managed_field"><source>This field is managed by its dedicated editor and is read-only here.</source><translation>この項目は専用エディターが管理するため、ここでは読み取り専用です。</translation></message>
+<message id="metadata.reference.use_suggestion"><source>Use suggestion %1</source><translation>候補 %1 を使用</translation></message>
+<message id="tools.dx_loss.basis"><source>Base score %1 · Break %2 · Scoring objects %3 · Maximum %4%</source><translation>基礎点 %1 · Break %2 · 採点対象 %3 · 最大達成率 %4%</translation></message>
+<message id="tools.dx_loss.invalid_quantity"><source>Enter whole quantities from zero up to the eligible count in each row.</source><translation>各行の使用可能数までの 0 以上の整数を入力してください。</translation></message>
+<message id="tools.dx_loss.inventory_exceeded"><source>Combined %1 judgments exceed their eligible note inventory. One note can receive only one judgment.</source><translation>%1 の判定合計が使用可能なノーツ数を超えています。同じノーツは 1 種類の判定にのみ数えられます。</translation></message>
+<message id="tools.dx_loss.scenario_result"><source>%1 entered judgments · Loss %2% · Achievement %3% (maximum %4%)</source><translation>入力判定 %1 · 損失 %2% · 達成率 %3%（最大 %4%）</translation></message>
+<message id="tools.dx_loss.rules"><source>Official DX achievement rules · Official EX behavior retained · Mine is not supported</source><translation>公式 DX 達成率ルール · 公式 EX 判定を保持 · Mine 採点は未対応</translation></message>
+<message id="tools.dx_loss.input_help"><source>Each note may be counted once. Unentered notes receive the best judgment; inputs reset when the chart revision changes. Break/EX counts are overlapping attributes, not extra notes.</source><translation>各ノーツは 1 行にのみ計上します。未入力分は最高判定とし、譜面変更で入力をリセットします。Break/EX は重複する属性数です。</translation></message>
+<message id="tools.dx_loss.show_tolerance"><source>Show independent SSS tolerance reference</source><translation>独立した SSS 許容数を表示</translation></message>
+<message id="tools.dx_loss.reset_quantities"><source>Reset quantities</source><translation>数量をリセット</translation></message>
+<message id="tools.dx_loss.eligible"><source>Eligible count</source><translation>使用可能数</translation></message>
+<message id="tools.dx_loss.quantity"><source>Quantity</source><translation>判定数</translation></message>
+<message id="preferences.advanced"><source>Advanced</source><translation>詳細</translation></message>
+<message id="preview.comparison.add"><source>Add current chart to preview</source><translation>現在の譜面をプレビューに追加</translation></message>
+<message id="preview.comparison.remove"><source>Remove this preview</source><translation>このプレビューを閉じる</translation></message>
+<message id="preview.comparison.seek"><source>Preview position</source><translation>プレビューの再生位置</translation></message>
+<message id="preview.comparison.linked"><source>Linked</source><translation>同期中</translation></message>
+<message id="preview.comparison.sync"><source>Synchronize playback for previews of the same song</source><translation>同じ曲のプレビューを同期再生</translation></message>
+<message id="preview.comparison.workspace_title"><source>Child Preview %1</source><translation>子プレビュー%1</translation></message>
+<message id="preview.heatmap"><source>Pressure map</source><translation>ヒートマップ</translation></message>
+<message id="preview.heatmap_youtube"><source>YouTube-style curve</source><translation>YouTube 風の曲線</translation></message>
+<message id="library.create"><source>New library</source><translation>ライブラリを作成</translation></message>
+<message id="library.folder_name"><source>Chart Library</source><translation>譜面ライブラリ</translation></message>
+<message id="library.create_failed"><source>Could not create a library in %1</source><translation>%1 にライブラリを作成できません</translation></message>
+<message id="library.choose_parent"><source>Create a library folder here</source><translation>ライブラリの作成先を選択</translation></message>
+<message id="library.import"><source>Import packs</source><translation>一括インポート</translation></message>
+<message id="library.choose_import"><source>Select folders to import as packs</source><translation>パックとして取り込むフォルダーを選択</translation></message>
+<message id="library.importing"><source>Importing charts…</source><translation>譜面をインポート中…</translation></message>
+<message id="library.imported"><source>Imported %1 · Already in library %2 · Failed %3</source><translation>追加 %1 件・登録済み %2 件・失敗 %3 件</translation></message>
+<message id="library.import_stopped"><source>Import stopped.</source><translation>インポートを停止しました。</translation></message>
+<message id="library.all_packs"><source>All packs</source><translation>すべてのパック</translation></message>
+<message id="library.all_genres"><source>All genres</source><translation>すべてのジャンル</translation></message>
+<message id="library.uncategorized"><source>Uncategorized</source><translation>未分類</translation></message>
+<message id="library.sort"><source>Sort songs</source><translation>楽曲の並べ替え</translation></message>
+<message id="library.sort_title"><source>Title</source><translation>曲名</translation></message>
+<message id="library.sort_artist"><source>Artist</source><translation>アーティスト</translation></message>
+<message id="library.sort_genre"><source>Genre</source><translation>ジャンル</translation></message>
+<message id="library.sort_ascending"><source>Ascending order</source><translation>昇順</translation></message>
+<message id="library.sort_descending"><source>Descending order</source><translation>降順</translation></message>
+<message id="library.sort_constant"><source>Highest chart constant</source><translation>最高譜面定数</translation></message>
+<message id="library.sort_designer"><source>Designer of the highest difficulty</source><translation>最高難度の譜面制作者</translation></message>
+<message id="library.selected_actions"><source>Batch actions (%1 selected)</source><translation>一括操作（%1 曲選択中）</translation></message>
+<message id="library.exit_selection"><source>Exit selection</source><translation>複数選択を終了</translation></message>
+<message id="library.batch_normalize"><source>Normalize selected charts</source><translation>選択した譜面を一括で整形</translation></message>
+<message id="library.batch_cleanup_metadata"><source>Clean up metadata automatically</source><translation>メタデータを一括で自動整理</translation></message>
+<message id="library.batch_zip"><source>Export a ZIP for each song</source><translation>楽曲ごとに ZIP を出力</translation></message>
+<message id="library.batch_zip_failed"><source>Could not write the ZIP.</source><translation>ZIP を保存できませんでした。</translation></message>
+<message id="library.batch_zip_done"><source>ZIP export finished. Completed %1, failed %2.</source><translation>ZIP 出力完了。成功 %1 曲、失敗 %2 曲。</translation></message>
+<message id="library.batch_zip_canceled"><source>ZIP export canceled. Completed %1 songs.</source><translation>ZIP 出力を中止しました。%1 曲の出力が完了しています。</translation></message>
+<message id="library.batch_queue"><source>Add to batch render</source><translation>一括レンダリングに追加</translation></message>
+<message id="library.batch_queue_help"><source>Choose the difficulties to queue for the selected songs. Missing charts or audio are skipped.</source><translation>選択した楽曲で追加する難易度を指定します。譜面や音源がない場合はスキップします。</translation></message>
+<message id="library.batch_queue_done"><source>Queued %1 songs and skipped %2 song–difficulty pairs.</source><translation>%1 曲を追加し、%2 件の譜面をスキップしました。</translation></message>
+<message id="library.batch_unlink"><source>Unlink selected songs</source><translation>選択した楽曲の登録を解除</translation></message>
+<message id="library.batch_unlink_prompt"><source>Unlink %1 songs from this library? Their files will be preserved.</source><translation>選択した %1 曲の登録を解除しますか？ 楽曲ファイルは保持されます。</translation></message>
+<message id="library.batch_size_limit"><source>The selected charts exceed the 16 MiB batch limit.</source><translation>選択した譜面が一括操作の上限 16 MiB を超えています。</translation></message>
+<message id="library.empty_start"><source>Create or open a chart library.</source><translation>ライブラリを作成するか開いてください。</translation></message>
+<message id="library.empty_import"><source>Import a folder to add charts.</source><translation>フォルダーをインポートして譜面を追加してください。</translation></message>
+<message id="library.utage"><source>UTAGE</source><translation>宴</translation></message>
+<message id="library.untitled"><source>Untitled</source><translation>無題</translation></message>
+<message id="library.kind"><source>Type</source><translation>譜面種別</translation></message>
+<message id="library.pack"><source>Pack</source><translation>パック</translation></message>
+<message id="library.browse"><source>Browse charts</source><translation>楽曲一覧</translation></message>
+<message id="library.source_tabs"><source>Source (%1)</source><translation>原文（%1）</translation></message>
+<message id="library.select_chart"><source>Select %1 for batch editing</source><translation>%1 を一括処理の対象にする</translation></message>
+<message id="editor.transform_review_at"><source>This edit affects notes at %1. Apply the change?</source><translation>%1 付近の譜面を変更します。適用しますか？</translation></message>
+<message id="editor.transform_review_range"><source>This edit affects the chart from %1 to %2. Apply the change?</source><translation>%1 から %2 までの譜面を変更します。適用しますか？</translation></message>
+<message id="editor.transform_review_unmapped"><source>Time unavailable for lines %1–%2. Apply the change?</source><translation>%1～%2 行の時刻を特定できません。変更を適用しますか？</translation></message>
+<message id="library.choose_existing"><source>Choose existing</source><translation>既存の項目</translation></message>
+<message id="library.source_id"><source>Source song ID</source><translation>元の楽曲 ID</translation></message>
+<message id="library.difficulty"><source>Difficulty</source><translation>難易度</translation></message>
+<message id="library.note_count"><source>Notes: %1</source><translation>ノーツ数　%1</translation></message>
+<message id="library.audition"><source>Audition track</source><translation>試聴</translation></message>
+<message id="library.open_difficulty"><source>Open this chart in editor</source><translation>この難易度をエディターで開く</translation></message>
+<message id="library.invalid_field"><source>This field cannot be edited here.</source><translation>この項目はここで編集できません。</translation></message>
+<message id="library.duplicate_field"><source>Multiple entries for %1. Resolve them in the source editor.</source><translation>%1 が重複しています。原文で確認してください。</translation></message>
+<message id="library.batch"><source>Batch actions</source><translation>一括操作</translation></message>
+<message id="library.new_song"><source>Create song</source><translation>楽曲を作成</translation></message>
+<message id="library.custom_pack"><source>My pack</source><translation>自作パック</translation></message>
+<message id="library.invalid_song"><source>Enter a song name and a valid pack folder name.</source><translation>曲名と有効なパック名を入力してください。</translation></message>
+<message id="library.remove_song"><source>Remove from library</source><translation>ライブラリから外す</translation></message>
+<message id="library.remove_prompt"><source>Move the chart for %1 to the library's removed folder? Shared media stays in place.</source><translation>%1 の譜面を removed フォルダーへ移動しますか？共有素材は元の場所に残ります。</translation></message>
+<message id="library.removed"><source>Chart archived in %1</source><translation>譜面を %1 に移動しました</translation></message>
+<message id="library.remove_failed"><source>Could not remove the selection from the library.</source><translation>ライブラリから楽曲を外せませんでした。</translation></message>
+<message id="library.delete_pack_failed"><source>Could not delete the pack.</source><translation>パックを削除できませんでした。</translation></message>
+<message id="library.delete_library_failed"><source>Could not delete the library.</source><translation>ライブラリを削除できませんでした。</translation></message>
+<message id="library.manage_genres"><source>Manage genres</source><translation>ジャンル管理</translation></message>
+<message id="library.manage_versions"><source>Manage versions</source><translation>バージョン管理</translation></message>
+<message id="library.category_name"><source>New name</source><translation>新しい名前</translation></message>
+<message id="library.category_usage"><source>Used by %1 songs</source><translation>使用中の楽曲 %1 件</translation></message>
+<message id="library.category_add"><source>Add</source><translation>追加</translation></message>
+<message id="library.category_rename"><source>Rename (%1 songs)</source><translation>名前を変更（%1 曲）</translation></message>
+<message id="library.category_remove"><source>Remove unused name</source><translation>未使用項目を削除</translation></message>
+<message id="library.category_exists"><source>This name already exists or has changed.</source><translation>名前が重複しているか、分類が変更されています。</translation></message>
+<message id="library.category_used"><source>This category is still in use.</source><translation>楽曲で使用中です。</translation></message>
+<message id="library.category_working"><source>Updating categories…</source><translation>分類を更新中…</translation></message>
+<message id="library.replace_track"><source>Replace audio</source><translation>音源を差し替え</translation></message>
+<message id="library.add_track"><source>Add audio</source><translation>音源を追加</translation></message>
+<message id="library.audio_copy"><source>Copying audio…</source><translation>音源をコピー中…</translation></message>
+<message id="library.audio_failed"><source>Could not copy the audio file.</source><translation>音源をコピーできません。</translation></message>
+<message id="library.audio_scope"><source>Choose another supported audio file of the same format as the current track.</source><translation>既存の音源と同じ形式の別ファイルを選択してください。</translation></message>
+<message id="library.audio_shared"><source>The song folder is open in the editor or shared by several charts.</source><translation>エディターで開いているか、複数の譜面がフォルダーを共有しています。</translation></message>
+<message id="library.audio_added"><source>Audio added.</source><translation>音源を追加しました。</translation></message>
+<message id="library.audio_replaced"><source>Audio replaced. Original saved to %1</source><translation>音源を差し替えました。元の音源は %1 にあります。</translation></message>
+<message id="library.import_packs"><source>Import packs</source><translation>パックを取り込む</translation></message>
+<message id="library.import_songs"><source>Import songs</source><translation>楽曲を取り込む</translation></message>
+<message id="library.target_pack"><source>Destination pack</source><translation>取り込み先パック</translation></message>
+<message id="library.choose_folders"><source>Choose folders</source><translation>フォルダーを選択</translation></message>
+<message id="library.import_to"><source>Import songs into %1</source><translation>%1 に取り込む楽曲フォルダーを選択</translation></message>
+<message id="library.empty_song_manager"><source>Use Import songs to add charts.</source><translation>「楽曲を取り込む」で譜面を追加してください。</translation></message>
+<message id="library.genre"><source>Genre</source><translation>ジャンル</translation></message>
+<message id="library.version_category"><source>Version category</source><translation>バージョン分類</translation></message>
+<message id="library.all_versions"><source>All version categories</source><translation>すべてのバージョン分類</translation></message>
+<message id="library.multiline_field"><source>Edit this multiline field in the source editor.</source><translation>複数行の項目は原文で編集してください。</translation></message>
+<message id="library.discard_edits"><source>Discard edits</source><translation>変更を破棄</translation></message>
+<message id="library.discard_song_prompt"><source>Discard all unsaved changes to %1?</source><translation>「%1」の未保存の変更を破棄しますか？</translation></message>
+<message id="library.import_summary"><source>Imported %1 · Merged %2 · Duplicates %3 · Missing audio/art %4 · Conflicts %5 · Failed %6</source><translation>追加 %1・統合 %2・重複 %3・素材不足 %4・競合 %5・失敗 %6</translation></message>
+<message id="library.choose_zip"><source>Choose ZIP files</source><translation>ZIP を選択</translation></message>
+<message id="library.clear_import_sources"><source>Clear selection</source><translation>選択を解除</translation></message>
+<message id="library.import_source_count"><source>Selected sources (%1)</source><translation>選択した取り込み元（%1）</translation></message>
+<message id="library.batch_import_summary"><source>Imported %1 · Merged %2 · Duplicates %3 · Conflicts %4 · Failed %5</source><translation>追加 %1・統合 %2・重複 %3・競合 %4・失敗 %5</translation></message>
+<message id="library.delete_pack"><source>Delete pack</source><translation>パックを削除</translation></message>
+<message id="library.delete_library"><source>Delete library</source><translation>ライブラリを削除</translation></message>
+<message id="library.delete_collection_prompt"><source>Type “%1” to delete its registration and the private copies managed by this library.</source><translation>「%1」と入力すると、登録とこのライブラリが管理するコピーが削除されます。</translation></message>
+<message id="library.confirm_collection_name"><source>Collection name to confirm deletion</source><translation>削除を確認するために名前を入力</translation></message>
+<message id="library.collection_deleted"><source>Deleted %1</source><translation>「%1」を削除しました</translation></message>
+<message id="library.saved_registration_failed"><source>Could not update the library after saving charts.</source><translation>譜面の保存後にライブラリを更新できませんでした。</translation></message>
+<message id="library.batch_media_hint"><source>Packs skip charts missing music or jacket art. Import songs to include them.</source><translation>音源またはジャケットのない譜面はスキップします。個別の楽曲取り込みで追加できます。</translation></message>
+<message id="library.consolidate"><source>Consolidate duplicates</source><translation>重複曲を整理</translation></message>
+<message id="library.consolidate_hint"><source>Merge compatible difficulties. Conflicting editions keep one library entry. Source files stay in place.</source><translation>互換のある難易度をまとめ、同じ作者の競合版は参照をひとつ残します。元ファイルは元の場所に残ります。</translation></message>
+<message id="preview.comparison.mix_audio"><source>Mix preview audio</source><translation>プレビュー音声をミックス</translation></message>
+<message id="library.normalize_warning"><source>Chart formatting skipped</source><translation>譜面整形をスキップ</translation></message>
+<message id="library.title"><source>Chart library</source><translation>Chart library</translation></message>
+<message id="library.choose_root"><source>Open library</source><translation>ライブラリを開く</translation></message>
+<message id="library.refresh"><source>Refresh</source><translation>更新</translation></message>
+<message id="library.cancel"><source>Cancel</source><translation>Cancel</translation></message>
+<message id="library.search"><source>Search title, artist or ID…</source><translation>曲名・アーティスト・ID を検索…</translation></message>
+<message id="library.duplicates"><source>Identical files only</source><translation>Identical files only</translation></message>
+<message id="library.count"><source>%1 charts · %2 selected</source><translation>全 %1 件・選択 %2 件</translation></message>
+<message id="library.select_visible"><source>Select visible charts</source><translation>表示中の楽曲を選択</translation></message>
+<message id="library.clear_visible"><source>Clear visible selection</source><translation>表示中の選択を解除</translation></message>
+<message id="library.edit_buffer"><source>Edit source</source><translation>原文を編集</translation></message>
+<message id="library.open_editor"><source>Open in main editor</source><translation>Open in main editor</translation></message>
+<message id="library.save"><source>Save with backup</source><translation>Save with backup</translation></message>
+<message id="library.undo"><source>Undo</source><translation>Undo</translation></message>
+<message id="library.redo"><source>Redo</source><translation>Redo</translation></message>
+<message id="library.close_buffer"><source>Close session</source><translation>Close session</translation></message>
+<message id="library.discard_prompt"><source>Discard this session’s unsaved changes? Closing the library window alone preserves all sessions.</source><translation>Discard this session’s unsaved changes? Closing the library window alone preserves all sessions.</translation></message>
+<message id="library.discard"><source>Discard</source><translation>Discard</translation></message>
+<message id="library.prepare"><source>Preview selected formatting</source><translation>Preview selected formatting</translation></message>
+<message id="library.review"><source>Review %1 changes</source><translation>Review %1 changes</translation></message>
+<message id="library.undo_batch"><source>Undo last batch</source><translation>Undo last batch</translation></message>
+<message id="library.review_title"><source>Review formatting changes</source><translation>Review formatting changes</translation></message>
+<message id="library.review_help"><source>Compare the original (left) with the proposed change (right).</source><translation>左が元の内容、右が変更後の内容です。</translation></message>
+<message id="library.apply"><source>Apply reviewed batch</source><translation>Apply reviewed batch</translation></message>
+<message id="library.apply_prompt"><source>Apply formatting to %1 files? Original bytes will be backed up and every file checked again.</source><translation>Apply formatting to %1 files? Original bytes will be backed up and every file checked again.</translation></message>
+<message id="library.invalid_root"><source>Choose the library’s .miabundle file.</source><translation>ライブラリの .miabundle ファイルを選択してください。</translation></message>
+<message id="library.close_sessions_first"><source>Close source sessions before switching library folders.</source><translation>Close source sessions before switching library folders.</translation></message>
+<message id="library.delete_library_close_sessions"><source>Close the open source editor tabs in this library before deleting it.</source><translation>ライブラリを削除する前に、このライブラリで開いている譜面のソース編集タブを閉じてください。</translation></message>
+<message id="library.delete_library_recovery_pending"><source>The library contains source edits awaiting recovery and cannot be deleted yet.</source><translation>復元待ちの譜面の編集内容があるため、このライブラリはまだ削除できません。</translation></message>
+<message id="library.scanning"><source>Refreshing charts…</source><translation>ライブラリを更新中…</translation></message>
+<message id="library.canceled"><source>Canceled; existing index and source files are unchanged.</source><translation>Canceled; existing index and source files are unchanged.</translation></message>
+<message id="library.indexed"><source>%1 charts · %2 skipped</source><translation>全 %1 件・スキップ %2 件</translation></message>
+<message id="library.session_limit"><source>At most five source sessions can be open.</source><translation>At most five source sessions can be open.</translation></message>
+<message id="library.close_editor_first"><source>Close the affected chart in the main editor and source sessions first.</source><translation>Close the affected chart in the main editor and source sessions first.</translation></message>
+<message id="library.conflict"><source>Content or selection changed; review the files and prepare again.</source><translation>Content or selection changed; review the files and prepare again.</translation></message>
+<message id="library.saved"><source>Saved with a verified original backup.</source><translation>Saved with a verified original backup.</translation></message>
+<message id="library.save_buffer_first"><source>Save or close this source session before opening its disk file.</source><translation>Save or close this source session before opening its disk file.</translation></message>
+<message id="library.batch_limit"><source>You can format up to 100 charts at a time.</source><translation>一度に整形できる譜面は100件までです。</translation></message>
+<message id="library.metadata_batch_limit"><source>You can clean up metadata for up to 100 charts at a time.</source><translation>一度にメタデータを整理できる譜面は100件までです。</translation></message>
+<message id="library.preparing"><source>Comparing charts before and after formatting…</source><translation>整形前後の譜面を比較しています…</translation></message>
+<message id="library.preparing_metadata"><source>Checking which metadata needs to change…</source><translation>修正が必要なメタデータを確認しています…</translation></message>
+<message id="library.prepared"><source>%1 files would change. Review the differences before applying.</source><translation>%1 files would change. Review the differences before applying.</translation></message>
+<message id="library.recovered"><source>Recovered independent source sessions; disk conflicts are checked on save.</source><translation>Recovered independent source sessions; disk conflicts are checked on save.</translation></message>
+<message id="library.file_limit"><source>This draft exceeds 4 MiB. Reduce its size before saving or switching sessions.</source><translation>This draft exceeds 4 MiB. Reduce its size before saving or switching sessions.</translation></message>
+</context>
+<context><name></name>
+<message id="workspace.library"><source>Chart library</source><translation>譜面ライブラリ</translation></message>
+<message id="library.open_manager"><source>Manage library</source><translation>ライブラリ管理</translation></message>
+<message id="library.dock_empty"><source>No matching charts.</source><translation>条件に合う譜面がありません。</translation></message>
+</context>
+<context><name></name><message id="library.recovery_failed"><source>Cannot save draft recovery: %1. Unsaved sessions remain in memory; resolve the error or save their files before closing.</source><translation>Cannot save draft recovery: %1. Unsaved sessions remain in memory; resolve the error or save their files before closing.</translation></message></context>
+<context><name></name>
+<message id="library.recovery_unavailable"><source>Some saved sessions are unavailable. Their drafts remain in recovery storage; restore the folder or choose another library to archive them safely.</source><translation>Some saved sessions are unavailable. Their drafts remain in recovery storage; restore the folder or choose another library to archive them safely.</translation></message>
+<message id="library.recovery_archived"><source>Unavailable session drafts were preserved at: %1</source><translation>Unavailable session drafts were preserved at: %1</translation></message>
+</context>
+<context><name></name>
+    <message id="preview.hand_order_breakdown"><source>Hand-order breakdown</source><translation>運指分解</translation></message>
+</context>
+<context><name></name><message id="cover.rotation">
+        <source>Rotation</source>
+        <translation>回転</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.estimated_size">
+        <source>Estimated size: %1</source>
+        <translation>推定サイズ：%1</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.error.size_limit_too_small">
+        <source>The size limit cannot hold this export&apos;s audio. Raise the limit or lower the audio bitrate.</source>
+        <translation>サイズ上限ではこのエクスポートの音声が収まりません。上限を上げるか、音声ビットレートを下げてください。</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.quality_level">
+        <source>Quality</source>
+        <translation>画質</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.quality_level.high">
+        <source>High</source>
+        <translation>高</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.quality_level.small">
+        <source>Compact</source>
+        <translation>軽量</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.quality_level.standard">
+        <source>Standard</source>
+        <translation>標準</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.rate_mode">
+        <source>Export strategy</source>
+        <translation>エクスポート方針</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.rate_mode.bitrate">
+        <source>Bitrate</source>
+        <translation>ビットレート指定</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.rate_mode.file_size">
+        <source>Size limit</source>
+        <translation>サイズ上限</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.rate_mode.quality">
+        <source>Quality first</source>
+        <translation>画質優先</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.size_limit">
+        <source>Size limit</source>
+        <translation>サイズ上限</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.video_bitrate">
+        <source>Video bitrate</source>
+        <translation>映像ビットレート</translation>
+    </message></context>
+<context><name></name><message id="media_tools.recovery_files_1">
+        <source>Files preserved for recovery: %1</source>
+        <translation>復元用のファイルを次の場所に保存しました：%1</translation>
+    </message></context>
+<context><name></name><message id="net.cancelling_download">
+        <source>Cancelling download…</source>
+        <translation>ダウンロードをキャンセル中…</translation>
+    </message></context>
+<context><name></name><message id="net.waiting_for_download_1">
+        <source>Waiting for server response: %1</source>
+        <translation>サーバーの応答待ち：%1</translation>
+    </message></context>
+<context><name></name><message id="net.preparing_download">
+        <source>Preparing download…</source>
+        <translation>ダウンロードを準備中…</translation>
+    </message></context>
+<context><name></name><message id="net.saving_download">
+        <source>Saving downloaded files…</source>
+        <translation>ダウンロードしたファイルを保存中…</translation>
+    </message></context>
+<context><name></name><message id="qml.shortcut_moved">
+        <source>Moved shortcut %1 from %2 to %3.</source>
+        <translation>ショートカット「%1」を「%2」から「%3」に移しました。</translation>
+    </message></context>
+<context><name></name><message id="qml.shortcut_reserved">
+        <source>Shortcut %1 is used by %2 and can't be assigned to %3.</source>
+        <translation>ショートカット「%1」は「%2」で使用されているため、「%3」に割り当てできません。</translation>
+    </message></context>
+<context><name></name><message id="qml.shortcut_unassigned">
+        <source>Not set</source>
+        <translation>未設定</translation>
+    </message></context>
+<context><name></name><message id="shortcut.preview.play_pause_non_text">
+        <source>Play/Pause Preview (Outside Editor)</source>
+        <translation>プレビューを再生/一時停止（エディタ外）</translation>
+    </message></context>
+<context><name></name><message id="preferences.completion.help">
+        <source>"Duration" sets the completion list shown when typing [.
+"Beat subdivision" sets the completion list shown when typing {.</source>
+        <translation>「長さ」は、[ を入力したときの補完候補を設定します。
+「拍の分割」は、{ を入力したときの補完候補を設定します。</translation>
+    </message></context>
+<context><name></name><message id="preferences.completion.duration_suffix">
+        <source>Custom continuation</source>
+        <translation>カスタム後続候補</translation>
+    </message></context>
+<context><name></name><message id="preferences.completion.duration_suffix_hint">
+        <source>Enter a suffix</source>
+        <translation>後続候補を入力</translation>
+    </message></context>
+<context><name></name><message id="preferences.completion.invalid_duration_suffix">
+        <source>Enter a valid duration suffix</source>
+        <translation>有効な長さの後続候補を入力してください</translation>
+    </message></context>
+<context><name></name><message id="color_picker.open">
+        <source>Pick color</source>
+        <translation>色を選択</translation>
+    </message></context>
+
+<context><name></name>
+<message id="hand_order.features.title"><source>Manual hand order</source><translation>手動運指</translation></message>
+<message id="hand_order.features.enable"><source>Enable manual hand order</source><translation>手動運指を有効にする</translation></message>
+<message id="hand_order.features.watermark"><source>Show hand-order watermark</source><translation>運指分解の透かしを表示する</translation></message>
+<message id="video_watermark.settings.title"><source>Video export watermark</source><translation>動画出力の透かし</translation></message>
+<message id="video_watermark.settings.enable"><source>Add diagonal watermark</source><translation>斜めの透かしを入れる</translation></message>
+<message id="video_watermark.settings.text"><source>Watermark text</source><translation>透かしの文字</translation></message>
+<message id="video_watermark.settings.font_size"><source>Font size (1080 px)</source><translation>文字サイズ（1080 基準）</translation></message>
+<message id="hand_order.features.help"><source>Off by default. Enable manual annotations and their rendering in previews and exports. The watermark has its own setting.</source><translation>デフォルトはオフです。手動運指の編集と、プレビューやエクスポートでの表示を有効にします。透かしは別に設定できます。</translation></message>
+<message id="library.export"><source>Export library</source><translation>ライブラリを書き出す</translation></message>
+<message id="library.export_done"><source>Exported to %1</source><translation>書き出し先：%1</translation></message>
+<message id="library.export_failed"><source>Cannot export %1. Check the source and destination folder.</source><translation>%1 に書き出せません。参照元と出力先を確認してください。</translation></message>
+<message id="library.unlink_prompt"><source>Remove the library reference to %1?</source><translation>%1 のライブラリ参照を削除しますか？</translation></message>
+<message id="library.open_failed"><source>Cannot open %1</source><translation>%1 を開けません</translation></message>
+<message id="document.song_tab_owns_path"><source>Another open song uses this file: %1</source><translation>別の楽曲タブで使用中のファイルです：%1</translation></message>
+<message id="preview.auto_detect"><source>Auto detect</source><translation>自動検出</translation></message>
+<message id="preview.completion_display"><source>Achievement display</source><translation>達成率表示</translation></message>
+<message id="preview.completion_default"><source>Default</source><translation>デフォルト</translation></message>
+<message id="export.zip.without_pv"><source>Also export a copy without PV</source><translation>PV なしの ZIP も出力</translation></message>
+<message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>基本メタデータのみ出力</translation></message>
+<message id="export.zip.normalize"><source>Normalize exported charts</source><translation>出力する譜面を整形</translation></message>
+</context>
 </TS>

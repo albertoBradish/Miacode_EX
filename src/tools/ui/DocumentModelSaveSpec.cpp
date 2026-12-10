@@ -1,5 +1,7 @@
+#include "app/services/HandOrderFeaturePreferences.h"
 #include "app/ui/document/DocumentModel.h"
 #include "app/services/PreferenceDocument.h"
+#include "common/RuntimePaths.h"
 #include <QDir>
 
 #include <QCoreApplication>
@@ -65,6 +67,7 @@ bool verifyDifficultyCardProjection()
     miacode::DocumentBridge* bridge = &fake;
     miacode::PreviewSurface* preview = nullptr;
     miacode::ui::DocumentModel model(notifications, workspace, files, analysis, requests, bridge, preview);
+    model.setHandOrderFeaturesEnabled(true);
     const auto revision = workspace.snapshot().revision;
     const auto expert = model.difficultyCardTrack(4);
     const auto master = model.difficultyCardTrack(5);
@@ -115,6 +118,7 @@ bool verifyUnsupportedOpenShowsError()
     miacode::DocumentBridge* bridge = &fake;
     miacode::PreviewSurface* preview = nullptr;
     miacode::ui::DocumentModel model(notifications, workspace, files, analysis, requests, bridge, preview);
+    model.setHandOrderFeaturesEnabled(true);
     int notices = 0;
     int replacements = 0;
     QVariantMap notice;
@@ -146,6 +150,46 @@ bool verifyUnsupportedOpenShowsError()
     return ok;
 }
 
+bool verifyStickingCopyOnOpen()
+{
+    QTemporaryDir directory;
+    if (!directory.isValid()) return false;
+    const QString original = directory.filePath(QStringLiteral("maidata.txt"));
+    const QString sticking = directory.filePath(QStringLiteral("maidata_sticking.txt"));
+    const QByteArray initial = "&title=Original\n&lv_5=12\n&inote_5=(150){16}2,1,2,1,E\n";
+    QFile source(original);
+    if (!source.open(QIODevice::WriteOnly) || source.write(initial) != initial.size()) return false;
+    source.close();
+    miacode::ChartWorkspace workspace;
+    miacode::ChartWorkspaceFileService files(workspace);
+    miacode::AnalysisService analysis(workspace);
+    analysis.setDiagnosticsDeferred(true);
+    miacode::ShellNotifications notifications;
+    miacode::UiRequestService requests;
+    FakeBridge fake;
+    miacode::DocumentBridge* bridge = &fake;
+    miacode::PreviewSurface* preview = nullptr;
+    miacode::ui::DocumentModel model(notifications, workspace, files, analysis, requests, bridge, preview);
+    model.setHandOrderFeaturesEnabled(true);
+    bool ok = expect(model.openFile(QUrl::fromLocalFile(original))
+        && workspace.snapshot().filePath == sticking && read(sticking) == initial,
+        "opening maidata creates and selects the Sticking copy");
+    model.setChartText(QStringLiteral("(150){16}2~r,1~l,2~r,1~l,E"));
+    ok &= expect(model.saveWholeDocument() && read(original) == initial
+        && read(sticking).contains("2~r,1~l,2~r,1~l"),
+        "saving edits the Sticking copy and preserves original bytes");
+    const QByteArray saved = read(sticking);
+    ok &= expect(model.openFile(QUrl::fromLocalFile(original))
+        && workspace.snapshot().filePath == sticking && read(sticking) == saved
+        && model.chartText().contains("2~r,1~l,2~r,1~l"),
+        "reopening maidata resumes the existing Sticking copy without replacing it");
+    ok &= expect(model.openFile(QUrl::fromLocalFile(directory.path()))
+        && workspace.snapshot().filePath == sticking && read(original) == initial,
+        "opening the project folder also selects its existing Sticking copy");
+    analysis.shutdown();
+    return ok;
+}
+
 bool verifyRejectedDraftBlocksPersistenceAndLeave()
 {
     QTemporaryDir directory;
@@ -167,6 +211,7 @@ bool verifyRejectedDraftBlocksPersistenceAndLeave()
     miacode::DocumentBridge* bridge = &fake;
     miacode::PreviewSurface* preview = nullptr;
     miacode::ui::DocumentModel model(notifications, workspace, files, analysis, requests, bridge, preview);
+    model.setHandOrderFeaturesEnabled(true);
     model.setWholeSourceEditorActive(true);
     const auto revision = workspace.snapshot().revision;
     const QByteArray originalBytes = read(path);
@@ -250,6 +295,7 @@ bool verifyPickerDirectories()
     miacode::DocumentBridge* bridge = &fake;
     miacode::PreviewSurface* preview = nullptr;
     miacode::ui::DocumentModel model(notifications, workspace, files, analysis, requests, bridge, preview);
+    model.setHandOrderFeaturesEnabled(true);
     QString id;
     QVariantMap request;
     QObject::connect(&requests, &miacode::UiRequestService::fileRequested,
@@ -312,6 +358,86 @@ bool verifyPickerDirectories()
     analysis.shutdown();
     return ok;
 }
+
+bool verifyPlainSimaiExport()
+{
+    QTemporaryDir directory;
+    if (!directory.isValid()) return false;
+    const QString path = directory.filePath(QStringLiteral("maidata.txt"));
+    const QString plainPath = directory.filePath(QStringLiteral("plain.txt"));
+    const QByteArray annotated =
+        "&title=A~B\n&lv_5=12\n&inote_5=(120){4}1~l,E\n";
+    QFile source(path);
+    if (!source.open(QIODevice::WriteOnly) || source.write(annotated) != annotated.size()) {
+        return false;
+    }
+    source.close();
+
+    miacode::ChartWorkspace workspace;
+    miacode::ChartWorkspaceFileService files(workspace);
+    if (!files.open(path).accepted) return false;
+    miacode::AnalysisService analysis(workspace);
+    analysis.setDiagnosticsDeferred(true);
+    miacode::ShellNotifications notifications;
+    miacode::UiRequestService requests;
+    FakeBridge fake;
+    miacode::DocumentBridge* bridge = &fake;
+    miacode::PreviewSurface* preview = nullptr;
+    miacode::ui::DocumentModel model(notifications, workspace, files, analysis, requests, bridge, preview);
+    model.setHandOrderFeaturesEnabled(true);
+    const auto before = workspace.snapshot();
+    bool ok = expect(model.exportPlainSimai(QUrl::fromLocalFile(plainPath)),
+                     "plain Simai export writes a separate file");
+    const QByteArray exported = read(plainPath);
+    ok &= expect(exported.contains("&title=A~B") && exported.contains("&inote_5=(120){4}1,E")
+                     && !exported.contains("1~l") && read(path) == annotated,
+                 "plain export strips chart annotations and preserves source metadata and file");
+    ok &= expect(!model.exportPlainSimai(QUrl::fromLocalFile(path)) && read(path) == annotated,
+                 "plain export refuses to overwrite the annotated source");
+    ok &= expect(workspace.snapshot().revision == before.revision
+                     && workspace.snapshot().dirty == before.dirty
+                     && workspace.snapshot().filePath == before.filePath,
+                 "plain export leaves workspace revision, dirty state and path unchanged");
+    analysis.shutdown();
+    return ok;
+}
+bool verifyFirstOpenAutomaticPreparation()
+{
+    QTemporaryDir directory;
+    const QString path = directory.filePath("maidata.txt");
+    const QByteArray source = "&title=First open\n&lv_5=12\n&inote_5=(120){4}1,2,3,4,E\n";
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(source) != source.size()) return false;
+    file.close();
+    auto preferences = PreferenceDocument::loadPreferencesObject();
+    auto ui = preferences.value("ui").toObject(); ui.insert("auto_normalize_enabled", true);
+    preferences.insert("ui", ui); PreferenceDocument::savePreferencesObject(preferences);
+    miacode::ChartWorkspace workspace;
+    miacode::ChartWorkspaceFileService files(workspace);
+    miacode::AnalysisService analysis(workspace); analysis.setDiagnosticsDeferred(true);
+    miacode::ShellNotifications notifications;
+    miacode::UiRequestService requests;
+    FakeBridge fake;
+    miacode::DocumentBridge* bridge = &fake;
+    miacode::PreviewSurface* preview = nullptr;
+    miacode::ui::DocumentModel model(notifications, workspace, files, analysis, requests, bridge, preview);
+    model.setHandOrderFeaturesEnabled(true);
+    bool ok = expect(model.openChartFile(QUrl::fromLocalFile(path)), "real document-model open path accepts fixture");
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    const QString copy = directory.filePath("maidata_sticking.txt");
+    ok &= expect(read(path) == source && read(copy) == source && workspace.snapshot().filePath == copy
+        && !workspace.snapshot().dirty, "first open preserves source bytes and selects an unchanged Sticking copy");
+    ok &= expect(!QDir(directory.filePath(".autosave")).exists(),
+        "copy-on-open does not normalize the original or create a misleading backup");
+    ok &= expect(model.openChartFile(QUrl::fromLocalFile(path)), "already-opened chart reopens");
+    QCoreApplication::processEvents();
+    ok &= expect(read(path) == source && read(copy) == source && workspace.snapshot().filePath == copy,
+        "reopen retains both the original and existing Sticking copy");
+    analysis.shutdown();
+    return ok;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -319,6 +445,26 @@ int main(int argc, char** argv)
     QCoreApplication app(argc, argv);
     QStandardPaths::setTestModeEnabled(true);
     app.setApplicationName(QStringLiteral("MiaCodeDocumentModelSaveSpec"));
-    return verifyDifficultyCardProjection() && verifyUnsupportedOpenShowsError()
-        && verifyRejectedDraftBlocksPersistenceAndLeave() && verifyPickerDirectories() ? 0 : 1;
+    QTemporaryDir profile;
+    if (!profile.isValid()) return 1;
+    QDir().mkpath(profile.filePath("source")); QDir().mkpath(profile.filePath("runtime/spec"));
+    const auto fixtureFile = [&](const QString& name, const QByteArray& data) {
+        QFile file(profile.filePath(name)); return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+    };
+    if (!fixtureFile("baseline.json", "{}") || !fixtureFile("source/AGENTS.md", "synthetic fixture")
+        || !fixtureFile("runtime/spec/.better-miacode-runtime", "BetterMiacode.runtime.v1\n")) return 1;
+    qputenv("BETTER_MIACODE_RUNTIME_ROOT", profile.filePath("runtime/spec").toUtf8());
+    QString runtimeError;
+    if (!miacode::runtime_paths::initializeFromEnvironment(&runtimeError)) {
+        QTextStream(stderr) << runtimeError << Qt::endl;
+        return 1;
+    }
+    auto preferences = PreferenceDocument::loadPreferencesObject();
+    auto appSettings = preferences.value("app").toObject();
+    appSettings.insert("public_manual_hand_order_enabled", true);
+    preferences.insert("app", appSettings);
+    if (!PreferenceDocument::savePreferencesObject(preferences)) return 1;
+    return verifyFirstOpenAutomaticPreparation() && verifyDifficultyCardProjection() && verifyUnsupportedOpenShowsError()
+        && verifyStickingCopyOnOpen()
+        && verifyRejectedDraftBlocksPersistenceAndLeave() && verifyPickerDirectories() && verifyPlainSimaiExport() ? 0 : 1;
 }

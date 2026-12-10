@@ -77,6 +77,12 @@ miacode_add_dev_tool(qml_scintilla_editor_spec TEST
         third_party/ScintillaQuick/src/render
 )
 set_tests_properties(qml_scintilla_editor_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(TARGET Qt6::qmltestrunner)
+    add_test(NAME qml_workbench_dock_spec COMMAND Qt6::qmltestrunner
+        -import "${MIACODE_QML_SPEC_IMPORT_ROOT}"
+        -input "${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ui/tst_WorkbenchDock.qml")
+    set_tests_properties(qml_workbench_dock_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
 target_compile_definitions(qml_scintilla_editor_spec PRIVATE
     "MIACODE_QML_SPEC_IMPORT_ROOT=\"${MIACODE_QML_SPEC_IMPORT_ROOT}\""
     "MIACODE_SOURCE_ROOT=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
@@ -115,6 +121,8 @@ miacode_add_dev_tool(qml_chart_drop_bridge_spec TEST
 miacode_add_dev_tool(document_model_save_spec TEST
     SOURCES
         src/tools/ui/DocumentModelSaveSpec.cpp
+        src/app/services/AutomaticChartPreparation.cpp
+        src/app/ui/document/DocumentModel.AdvancedMetadata.cpp
         src/app/ui/document/DocumentModel.cpp
         src/app/ui/document/DocumentModel.h
         src/app/ui/preferences/LocaleService.cpp
@@ -123,6 +131,7 @@ miacode_add_dev_tool(document_model_save_spec TEST
         src/app/services/PreferenceDocument.cpp
         src/app/services/ChartWorkspace.cpp
         src/app/services/ChartWorkspace.h
+        src/app/services/ChartFileSafety.cpp
         src/app/services/ChartWorkspaceFileService.cpp
         src/app/services/DocumentProjection.cpp
         src/app/services/AnalysisService.cpp
@@ -135,7 +144,7 @@ miacode_add_dev_tool(document_model_save_spec TEST
         src/app/services/ChartMediaImport.cpp
         src/app/services/Id3TagReader.cpp
         src/app/services/ProjectPreferences.cpp
-    LIBS miacode_analysis miacode_audio miacode_editor_core Qt6::Core Qt6::Gui Qt6::Qml
+    LIBS miacode_analysis miacode_audio miacode_editor_core Qt6::Core Qt6::Gui Qt6::Qml Qt6::Concurrent miniz
     INCLUDES src
 )
 if(APPLE)
@@ -231,10 +240,13 @@ miacode_add_dev_tool(cover_export_session_spec TEST
     INCLUDES src
 )
 target_compile_definitions(cover_export_session_spec PRIVATE
+    "MIACODE_TEST_OUTPUT_ROOT=\"${CMAKE_CURRENT_BINARY_DIR}\""
     "MIACODE_SOURCE_ROOT=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
 if(APPLE)
     target_sources(cover_export_session_spec PRIVATE src/app/ui/preferences/ApplicationMenuTranslationMac.mm)
     target_link_libraries(cover_export_session_spec PRIVATE "-framework AppKit")
+else()
+    target_sources(cover_export_session_spec PRIVATE src/app/ui/preferences/ApplicationMenuTranslation.cpp)
 endif()
 
 miacode_add_dev_tool(qml_export_video_page_spec TEST
@@ -321,12 +333,35 @@ miacode_add_dev_tool(qml_preview_rate_feedback_spec TEST
         src/app/services/ShellNotifications.h
         src/app/services/PlaybackControl.h
         src/app/services/PreviewSurface.h
-    LIBS miacode_base Qt6::Core Qt6::Gui Qt6::Qml Qt6::Test
+    LIBS miacode_base miacode_preview_quick Qt6::Core Qt6::Gui Qt6::Qml Qt6::Test
     INCLUDES src
 )
 if(APPLE)
     target_sources(qml_preview_rate_feedback_spec PRIVATE src/app/ui/preferences/ApplicationMenuTranslationMac.mm)
     target_link_libraries(qml_preview_rate_feedback_spec PRIVATE "-framework AppKit")
+endif()
+
+if(TARGET miacode_stage_media)
+    miacode_add_dev_tool(comparison_previews_spec TEST
+        SOURCES
+            src/tools/ui/ComparisonPreviewsSpec.cpp
+            src/app/ui/preferences/ApplicationMenuTranslation.cpp
+            src/app/ui/preview/ComparisonPreviews.cpp src/app/ui/preview/ComparisonPreviews.h
+            src/app/ui/preview/PreviewModel.cpp src/app/ui/preview/PreviewModel.h
+            src/app/services/ChartWorkspace.cpp src/app/services/ChartWorkspace.h
+            src/app/ui/preferences/LocaleService.cpp src/app/ui/preferences/LocaleService.h
+            src/app/services/PreferenceDocument.cpp
+            src/app/services/ShellNotifications.cpp src/app/services/ShellNotifications.h
+        LIBS miacode_stage_media miacode_audio miacode_analysis miacode_preview_quickplugin Qt6::Concurrent Qt6::Test
+        INCLUDES src)
+    target_compile_definitions(comparison_previews_spec PRIVATE
+        "MIACODE_QML_SPEC_IMPORT_ROOT=\"${MIACODE_QML_SPEC_IMPORT_ROOT}\""
+        "MIACODE_TEST_OUTPUT_ROOT=\"${CMAKE_CURRENT_BINARY_DIR}\"")
+    if(APPLE)
+        target_sources(comparison_previews_spec PRIVATE src/app/ui/preferences/ApplicationMenuTranslationMac.mm)
+        target_link_libraries(comparison_previews_spec PRIVATE "-framework AppKit")
+    endif()
+    set_tests_properties(comparison_previews_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
 miacode_add_dev_tool(qml_net_page_compile_spec TEST
@@ -366,3 +401,53 @@ miacode_add_dev_tool(latency_model_spec TEST
 set_tests_properties(latency_model_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 target_compile_definitions(latency_model_spec PRIVATE
     "MIACODE_QML_SPEC_IMPORT_ROOT=\"${MIACODE_QML_SPEC_IMPORT_ROOT}\"")
+
+miacode_add_dev_tool(hand_order_tools_spec TEST
+    SOURCES src/tools/ui/HandOrderToolsSpec.cpp
+        src/app/ui/editor/EditorController.cpp
+        src/app/ui/editor/EditorController.h
+    LIBS miacode_editor_core ScintillaQuick::ScintillaQuick Qt6::Quick
+    INCLUDES src
+)
+set_tests_properties(hand_order_tools_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# LocaleService also updates the native application menu after language changes.
+foreach(locale_spec IN ITEMS qml_app_background_model_spec document_model_save_spec timeline_surface_ready_spec cover_export_session_spec export_file_picker_spec qml_preview_rate_feedback_spec)
+    target_sources(${locale_spec} PRIVATE src/app/ui/preferences/ApplicationMenuTranslation.cpp)
+    if(APPLE)
+        target_sources(${locale_spec} PRIVATE src/app/ui/preferences/ApplicationMenuTranslationMac.mm)
+        target_link_libraries(${locale_spec} PRIVATE "-framework AppKit")
+    endif()
+endforeach()
+
+# Reuse the product-specific document adapter sources for isolated library tests.
+get_target_property(_library_spec_sources document_model_save_spec SOURCES)
+list(FILTER _library_spec_sources INCLUDE REGEX "(^|/)src/")
+list(FILTER _library_spec_sources EXCLUDE REGEX "DocumentModelSaveSpec.cpp$")
+miacode_add_dev_tool(chart_library_spec TEST
+    SOURCES ${_library_spec_sources}
+        src/app/services/JobProgressService.cpp
+        src/app/services/JobProgressService.h
+        src/tools/services/ChartLibrarySpec.cpp
+        src/app/services/ChartLibraryFiles.cpp
+        src/app/services/ChartZipExport.cpp
+        src/app/services/ManagedChartLibrary.cpp
+        src/app/services/LibraryImportIndex.cpp
+        src/app/services/LibraryImportZip.cpp
+        src/app/services/ChartLibraryFiles.h
+        src/app/ui/library/ChartLibraryModel.cpp
+        src/app/ui/library/ChartLibrarySongs.cpp
+        src/app/ui/library/ChartLibraryBatch.cpp
+        src/app/ui/library/ChartLibraryModel.h
+    LIBS miacode_analysis miacode_audio miacode_editor_core miacode_media_tools Qt6::Core Qt6::Gui Qt6::Qml Qt6::Concurrent Qt6::Test miniz
+    INCLUDES src)
+target_compile_definitions(chart_library_spec PRIVATE
+    "MIACODE_TEST_OUTPUT_ROOT=\"${CMAKE_CURRENT_BINARY_DIR}\"")
+set_tests_properties(chart_library_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    target_link_libraries(chart_library_spec PRIVATE shlwapi)
+endif()
+if(APPLE)
+    target_sources(chart_library_spec PRIVATE src/app/ui/preferences/ApplicationMenuTranslationMac.mm)
+    target_link_libraries(chart_library_spec PRIVATE "-framework AppKit")
+endif()

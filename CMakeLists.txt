@@ -5,7 +5,7 @@ set(MIACODE_VERSION_MINOR "1")
 set(MIACODE_VERSION_PATCH "0")
 # Single source of truth for the prerelease tag and package version. The
 # About dialog appends its compile date to this version at runtime.
-set(MIACODE_VERSION_PRERELEASE "")
+set(MIACODE_VERSION_PRERELEASE "ex.17")
 set(MIACODE_BUILD_LAYOUT_REVISION "2026-04-21-first-unification")
 set(MIACODE_VERSION "${MIACODE_VERSION_MAJOR}.${MIACODE_VERSION_MINOR}.${MIACODE_VERSION_PATCH}")
 set(MIACODE_VERSION_STRING "${MIACODE_VERSION}")
@@ -401,8 +401,13 @@ add_executable(MiaCode WIN32 MACOSX_BUNDLE
     src/app/services/ChartMediaService.h
     src/app/services/ChartMediaImport.cpp
     src/app/services/ChartMediaImport.h
+    src/app/services/AutomaticChartPreparation.cpp
+    src/app/services/AutomaticChartPreparation.h
+    src/app/services/ChartFileSafety.cpp
+    src/app/services/ChartFileSafety.h
     src/app/services/ChartWorkspaceFileService.cpp
     src/app/services/ChartWorkspaceFileService.h
+    src/app/services/StickingChartCopy.h
     src/app/services/AnalysisService.cpp
     src/app/services/AnalysisService.h
     src/app/services/EditorSyncController.cpp
@@ -517,6 +522,23 @@ add_executable(MiaCode WIN32 MACOSX_BUNDLE
     src/app/services/UserFontLibrary.h
     src/app/services/PreferenceDocument.h
     src/app/services/PreferenceDocument.cpp
+    src/app/services/CliIntegration.h
+    src/app/services/CliIntegration.cpp
+    src/app/CliRequest.h
+    src/app/CliRequest.cpp
+    src/app/cli_tasks.cpp
+    src/app/services/ChartLibraryFiles.h
+    src/app/services/ChartLibraryFiles.cpp
+    src/app/services/ChartZipExport.cpp
+    src/app/services/ManagedChartLibrary.cpp
+    src/app/services/LibraryImportIndex.cpp
+    src/app/services/LibraryImportZip.cpp
+    src/app/ui/library/ChartLibraryModel.h
+    src/app/ui/library/ChartLibraryModel.cpp
+    src/app/ui/library/ChartLibrarySongs.cpp
+    src/app/ui/library/ChartLibraryBatch.cpp
+    src/app/ui/tools/ChartToolsModel.h
+    src/app/ui/tools/ChartToolsModel.cpp
     src/app/ui/preferences/LocaleService.h
     src/app/ui/preferences/LocaleService.cpp
     src/app/ui/preferences/ApplicationMenuTranslation.h
@@ -576,8 +598,8 @@ qt_add_shaders(MiaCode "ui_shaders"
         src/app/ui/pet/shaders/pet.frag
 )
 set_target_properties(MiaCode PROPERTIES
-    MACOSX_BUNDLE_BUNDLE_NAME "MiaCode"
-    MACOSX_BUNDLE_GUI_IDENTIFIER "com.fanfaredash.MiaCode"
+    MACOSX_BUNDLE_BUNDLE_NAME "Miacode EX"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "com.fanfaredash.BetterMiacode"
 )
 
 if(UNIX AND NOT APPLE)
@@ -586,10 +608,14 @@ if(UNIX AND NOT APPLE)
     )
 endif()
 
-if (WIN32 AND EXISTS "${MIACODE_APP_ICON}")
-    file(TO_CMAKE_PATH "${MIACODE_APP_ICON}" MIACODE_APP_ICON_RC_PATH)
-    set(MIACODE_APP_RC "${CMAKE_CURRENT_BINARY_DIR}/generated/miacode_app_icon.rc")
-    file(WRITE "${MIACODE_APP_RC}" "IDI_APP_ICON ICON \"${MIACODE_APP_ICON_RC_PATH}\"\n")
+if (WIN32)
+    set(MIACODE_ICON_RESOURCE "")
+    if (EXISTS "${MIACODE_APP_ICON}")
+        file(TO_CMAKE_PATH "${MIACODE_APP_ICON}" MIACODE_APP_ICON_RC_PATH)
+        set(MIACODE_ICON_RESOURCE "IDI_APP_ICON ICON \"${MIACODE_APP_ICON_RC_PATH}\"")
+    endif()
+    set(MIACODE_APP_RC "${CMAKE_CURRENT_BINARY_DIR}/generated/miacode_app.rc")
+    configure_file(resources/miacode_windows.rc.in "${MIACODE_APP_RC}" @ONLY)
     target_sources(MiaCode PRIVATE "${MIACODE_APP_RC}")
 endif()
 
@@ -613,6 +639,13 @@ set(MIACODE_THEME_PALETTE_SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/generated/ThemePal
 file(WRITE "${MIACODE_THEME_PALETTE_SCRIPT}" ".pragma library\nvar catalog = ${MIACODE_THEME_PALETTE_JSON};\n")
 set_source_files_properties("${MIACODE_THEME_PALETTE_SCRIPT}" PROPERTIES QT_RESOURCE_ALIAS "ThemePalettes.js")
 set(MIACODE_UI_QML_FILES
+    src/app/ui/library/ChartLibrarySongManager.qml
+    src/app/ui/library/LibrarySongForm.qml
+    src/app/ui/library/ChartLibraryPage.qml
+    src/app/ui/layout/WorkspaceManagerDialog.qml
+    src/app/ui/tools/DxScoreLossWindow.qml
+    src/app/ui/tools/BpmExportWindow.qml
+    src/app/ui/tools/ScoringObjectIcon.qml
     src/app/ui/net/NetDownloadPage.qml
     src/app/ui/net/NetFormField.qml
     src/app/ui/net/NetPageButton.qml
@@ -620,8 +653,6 @@ set(MIACODE_UI_QML_FILES
     src/app/ui/net/NetResultTable.qml
     src/app/ui/net/NetSearchField.qml
     src/app/ui/components/AppDateField.qml
-    src/app/ui/components/PreviewPositionCard.qml
-    src/app/ui/components/SidebarModeCard.qml
     src/app/ui/Main.qml
     src/app/ui/ViewState.qml
     src/app/ui/theme/Theme.qml
@@ -694,7 +725,15 @@ set(MIACODE_UI_QML_FILES
     src/app/ui/chrome/StatusBar.qml
     src/app/ui/layout/MainView.qml
     src/app/ui/layout/MainSplitView.qml
-    src/app/ui/layout/ChartLibraryPage.qml
+    src/app/ui/layout/NativeWorkspaceFrame.qml
+    src/app/ui/layout/WorkbenchDock.qml
+    src/app/ui/layout/WorkbenchLayouts.js
+    src/app/ui/layout/DockNode.qml
+    src/app/ui/layout/DockPanelTab.qml
+    src/app/ui/layout/DockPanelDragHandler.qml
+    src/app/ui/layout/DockPanelGrip.qml
+    src/app/ui/layout/DockFloatWindow.qml
+    src/app/ui/layout/DockEditorShortcuts.qml
     src/app/ui/layout/WelcomePage.qml
     src/app/ui/layout/BeginnerGuideOverlay.qml
     src/app/ui/layout/SetupWizard.qml
@@ -711,12 +750,16 @@ set(MIACODE_UI_QML_FILES
     src/app/ui/export/CoverExportPage.qml
     src/app/ui/export/CoverLayerList.qml
     src/app/ui/export/CoverExportWindow.qml
+    src/app/ui/editor/AdvancedMetadataForm.qml
     src/app/ui/editor/EditorPane.qml
     src/app/ui/editor/MetadataDifficultyCard.qml
     src/app/ui/editor/EditorTabBar.qml
+    src/app/ui/editor/HandOrderIntervalsDialog.qml
+    src/app/ui/editor/NativeSlideSplitDialog.qml
     src/app/ui/editor/SourceEditor.qml
     src/app/ui/editor/CompletionPopup.qml
     src/app/ui/editor/NormalizeOptionsDialog.qml
+    src/app/ui/export/ChartZipOptionsDialog.qml
     src/app/ui/editor/DesignerSlotsDialog.qml
     src/app/ui/media/AudioProcessingMenu.qml
     src/app/ui/media/VideoProcessingMenu.qml
@@ -732,15 +775,18 @@ set(MIACODE_UI_QML_FILES
     src/app/ui/editor/FindReplaceBar.qml
     src/app/ui/editor/BookmarkList.qml
     src/app/ui/timeline/BottomPanel.qml
+    src/app/ui/timeline/TimelinePanel.qml
     src/app/ui/timeline/BottomTabBar.qml
-    src/app/ui/timeline/TimelineZoomControl.qml
-    src/app/ui/timeline/TimelineZoomMenu.qml
     src/app/ui/timeline/TimelineSettingsMenu.qml
+    src/app/ui/preview/PressureShape.qml
+    src/app/ui/preview/ComparisonPreviewPanels.qml
+    src/app/ui/preview/ComparisonPreviewTile.qml
     src/app/ui/preview/PreviewPane.qml
     src/app/ui/preview/PreviewRenderModeMenu.qml
     src/app/ui/preview/PreviewRateMenu.qml
     src/app/ui/preview/PreviewRateToast.qml
     src/app/ui/preview/PreviewCanvasMenu.qml
+    src/app/ui/preview/ChartStructureStrip.qml
     src/app/ui/preview/PreviewTransport.qml
     src/app/ui/preview/NoteStatistics.qml
     src/app/ui/preview/AudioSettingsDialog.qml
@@ -815,6 +861,9 @@ set(MIACODE_UI_ICON_FILES
     src/app/ui/resources/icons/pin-filled.svg
     src/app/ui/resources/icons/panel-left.svg
     src/app/ui/resources/icons/panel-bottom.svg
+    src/app/ui/resources/icons/workspace-1.svg
+    src/app/ui/resources/icons/workspace-2.svg
+    src/app/ui/resources/icons/workspace-3.svg
     src/app/ui/resources/icons/panel-right.svg
     src/app/ui/resources/icons/chevron-left.svg
     src/app/ui/resources/icons/chevron-right.svg
@@ -837,6 +886,7 @@ set(MIACODE_UI_ICON_FILES
     src/app/ui/resources/icons/app-titlebar.png
     src/app/ui/resources/icons/app-titlebar@2x.png
     src/app/ui/resources/icons/chevron-down.svg
+    src/app/ui/resources/icons/sync.svg
     src/app/ui/resources/icons/add.svg
     src/app/ui/resources/icons/remove.svg
     src/app/ui/resources/icons/arrow-up.svg
@@ -879,10 +929,15 @@ qt_add_qml_module(MiaCode
         src/app/ui/document/CommandService.h
         src/app/ui/chrome/ShortcutCommands.h
         src/app/ui/document/DocumentModel.cpp
+        src/app/ui/document/DocumentModel.AdvancedMetadata.cpp
         src/app/ui/document/DocumentModel.h
         src/app/ui/document/AnalysisModel.cpp
         src/app/ui/document/AnalysisDecoration.h
         src/app/ui/document/AnalysisModel.h
+        src/app/ui/preview/ChartStructureModel.cpp
+        src/app/ui/preview/ChartStructureModel.h
+        src/app/ui/preview/ComparisonPreviews.h
+        src/app/ui/preview/ComparisonPreviews.cpp
         src/app/ui/preview/PreviewModel.cpp
         src/app/ui/preview/PreviewModel.h
         src/app/ui/timeline/TimelineModel.cpp
@@ -896,8 +951,6 @@ qt_add_qml_module(MiaCode
         src/app/ui/chrome/PlatformChrome.h
         src/app/ui/layout/PageHost.cpp
         src/app/ui/layout/PageHost.h
-        src/app/ui/layout/ChartLibraryModel.cpp
-        src/app/ui/layout/ChartLibraryModel.h
         src/app/ui/editor/EditorController.cpp
         src/app/ui/editor/EditorController.h
         src/app/ui/editor/ScintillaEditorBridge.cpp
@@ -942,6 +995,8 @@ set(MIACODE_TRANSLATION_TS_FILES
     translations/zh_CN.ts
     translations/ja_JP.ts
 )
+# Keep ID messages in the empty TS context. Qt 6.11 no longer converts
+# named-context source-text entries with the deprecated -idbased switch.
 qt_add_lrelease(
     LRELEASE_TARGET miacode_lrelease
     TS_FILES ${MIACODE_TRANSLATION_TS_FILES}
@@ -971,6 +1026,7 @@ target_link_libraries(MiaCode PRIVATE
     miacode_stage_media
     miacode_export
     miacode_media_tools
+    miniz
     Qt6::Core
     Qt6::Concurrent
     Qt6::Gui
@@ -997,7 +1053,12 @@ target_compile_definitions(MiaCode PRIVATE HAVE_QT_MULTIMEDIA=1)
 
 if (WIN32)
     target_link_libraries(MiaCode PRIVATE
+        Advapi32     # Windows Credential Manager
+        Shell32      # Unicode command-line arguments
+        shlwapi      # Explorer-compatible song title ordering
         Crypt32      # Current-user DPAPI encryption
+        Advapi32     # Windows Credential Manager
+        Shell32      # Unicode command-line arguments
         winmm        # timeBeginPeriod for preview frame pacing
         d3d11        # Startup D3D11 probe (startup_diagnostics_win32.cpp)
         User32       # RegisterPowerSettingNotification
@@ -1197,7 +1258,7 @@ if (WIN32)
     # user-clickable face of MiaCode in File Explorer, so it must show
     # the same icon as the real binary inside app/. Reuses the generated
     # .rc emitted alongside the MiaCode target above.
-    if (EXISTS "${MIACODE_APP_ICON}" AND DEFINED MIACODE_APP_RC)
+    if (DEFINED MIACODE_APP_RC)
         target_sources(MiaCodeLauncher PRIVATE "${MIACODE_APP_RC}")
     endif()
 endif()

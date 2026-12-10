@@ -1,5 +1,8 @@
 #pragma once
 
+#include <optional>
+#include "core/video/PreviewFrameRatePolicy.h"
+
 #include "common/LogEmissionPolicy.h"
 #include "core/video/PreviewVideoGeometryConfig.h"
 #include "core/video/PreviewRenderSettings.h"
@@ -26,6 +29,7 @@ struct PreviewVideoFrameDeliveryState;
 class PreviewStageMediaHost : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(double sourceFrameRate READ sourceFrameRate NOTIFY sourceFrameRateChanged)
     Q_PROPERTY(bool hasResolvedMedia READ hasResolvedMedia NOTIFY mediaStateChanged)
     Q_PROPERTY(bool hasVideoMedia READ hasVideoMedia NOTIFY mediaStateChanged)
     Q_PROPERTY(bool chartHasVideoBackground READ chartHasVideoBackground NOTIFY mediaStateChanged)
@@ -51,6 +55,9 @@ public:
     explicit PreviewStageMediaHost(QObject* parent = nullptr);
     ~PreviewStageMediaHost() override;
 
+    double sourceFrameRate() const { return sourceFrameRate_; }
+    double previewFrameRateLimit() const { return previewFrameRateLimit_; }
+    void setPreviewFrameRateLimit(double fps);
     void initializeBackendObjects();
     Q_INVOKABLE void attachVideoOutputObject(QObject* videoOutputObject);
     Q_INVOKABLE void attachVideoOutputObjects(QObject* videoOutputObject, QObject* innerVideoOutputObject);
@@ -60,12 +67,19 @@ public:
     bool hasResolvedMedia() const;
     bool hasVideoMedia() const;
     bool chartHasVideoBackground() const;
+    void setBackgroundPolicy(BackgroundPolicy policy);
+    void setChartIntroBackgroundActive(bool active);
+    void setExportIncludePv(std::optional<bool> include);
     bool hidePv() const;
     void setHidePv(bool hide);
     void setMissingMediaFallbackEnabled(bool enabled);
     bool mediaVisible() const;
     void setMediaVisible(bool visible);
     QUrl imageSource() const;
+    QString chartPath() const { return chartPath_; }
+    QString resolvedMediaPath() const { return mediaPath_; }
+    static QString resolveChartMediaPath(const QString& chartPath, const QString& videoOverridePath,
+        bool includePv, bool allowPlaceholder = false);
     // Resolved video file path. Empty when not in Video mode. Returned
     // as a local file path (not a QUrl) since the only consumer is the
     // out-of-process worker projector which converts to a SerialString
@@ -113,6 +127,7 @@ public:
     bool releaseDecoderForFileReplace();
 
     double currentPlaybackSecond() const;
+    double videoDurationSeconds() const;
     bool videoPlaybackActive() const;
     bool hasVideoFrame() const;
     double clockDeltaSeconds() const;
@@ -149,7 +164,11 @@ public:
     QString videoDecodeDescription() const;
 
 signals:
+    void chartMediaSourceChanged();
+    void decoderReleaseRequested();
+    void decodeSettingsChanged();
     void mediaStateChanged();
+    void sourceFrameRateChanged();
     void hidePvChanged();
     void mediaVisibilityChanged();
     void imageSourceChanged();
@@ -171,7 +190,9 @@ private:
     QString resolveStageMediaPath(const QString& chartPath, const QString& chartVideoOverridePath) const;
     void loadImageMedia(const QString& path);
     void loadVideoMedia(const QString& path);
-    void bindVideoOutput();
+    bool hasVideoOutput() const;
+    void clearVideoOutputFrames();
+    void pushVideoOutputFrame(const QVideoFrame& frame);
     void schedulePreparedPlaybackTimeout(quint64 transactionId, qint64 targetMs);
     void schedulePausedSeekTimeout(quint64 generation, qint64 targetMs);
     void updateClockDelta();
@@ -238,6 +259,9 @@ private:
     void schedulePvMemoryPeriodicSample();
     void destroyPvMemorySource();
 
+    miacode::preview_video::FrameRateGate frameRateGate_;
+    double previewFrameRateLimit_ = 0.0;
+    double sourceFrameRate_ = 0.0;
     MediaKind mediaKind_ = MediaKind::None;
     // 硬件/软件渲染 preference: false = platform hardware decode (default), true =
     // FFmpeg CPU decode. Set by MainWindow from the persisted user preference; read in
@@ -254,7 +278,10 @@ private:
     QString mediaStamp_;
     QUrl imageSource_;
     bool mediaVisible_ = true;
+    BackgroundPolicy backgroundPolicy_ = BackgroundPolicy::Normal;
+    bool chartIntroBackgroundActive_ = false;
     bool hidePv_ = false;
+    std::optional<bool> exportIncludePv_;
     bool missingMediaFallbackEnabled_ = false;
     PreviewBackgroundScaleMode backgroundScaleMode_ = PreviewBackgroundScaleMode::FillCrop;
     double layoutSquareScale_ = miacode::preview_video::kLayoutSquareScaleDefault;
@@ -274,10 +301,13 @@ private:
     // Latest decoded frame, replayed into the QML sink when a VideoOutput
     // attaches after decoding has already produced frames (e.g. paused bg).
     QVideoFrame lastVideoFrame_;
-    QPointer<QObject> videoOutputObject_;
-    QPointer<QObject> innerVideoOutputObject_;
-    QPointer<QVideoSink> videoSink_;
-    QPointer<QVideoSink> innerVideoSink_;
+    struct VideoOutputBinding {
+        QPointer<QObject> output;
+        QPointer<QObject> innerOutput;
+        QPointer<QVideoSink> sink;
+        QPointer<QVideoSink> innerSink;
+    };
+    QList<VideoOutputBinding> videoOutputs_;
     quint64 videoSourceGeneration_ = 0;
     double timelineOffsetSeconds_ = 0.0;
     double playbackRate_ = 1.0;

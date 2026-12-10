@@ -4,6 +4,9 @@
 #include <QJsonObject>
 #include <QTemporaryDir>
 #include <QTextStream>
+#include <QFile>
+#include <QFileInfo>
+#include <QDir>
 
 namespace {
 

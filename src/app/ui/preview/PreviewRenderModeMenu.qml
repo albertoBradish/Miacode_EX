@@ -9,6 +9,7 @@ AppStickyPopup {
     id: root
 
     required property var previewSession
+    property bool exportPageActive: false
 
     contentItem: Column {
         spacing: 0
@@ -152,7 +153,7 @@ AppStickyPopup {
         ModeRow {
             width: parent.width
             label: qsTrId("qml.normal_rendering")
-            active: !root.previewSession.muriCheckEnabled
+            active: !root.previewSession.muriCheckEnabled && !root.previewSession.debugRendering && !root.previewSession.handOrderBreakdown
             onClicked: root.previewSession.setMuriCheckEnabled(false)
         }
 
@@ -161,6 +162,22 @@ AppStickyPopup {
             label: qsTrId("qml.muri_analysis")
             active: root.previewSession.muriCheckEnabled
             onClicked: root.previewSession.setMuriCheckEnabled(true)
+        }
+
+        ModeRow {
+            objectName: "handOrderBreakdownModeRow"
+            visible: root.previewSession.handOrderFeaturesEnabled === true
+            width: parent.width
+            label: qsTrId("preview.hand_order_breakdown")
+            active: root.previewSession.handOrderBreakdown
+            onClicked: root.previewSession.setHandOrderBreakdown()
+        }
+
+        ModeRow {
+            width: parent.width
+            label: qsTrId("qml.debug_rendering")
+            active: root.previewSession.debugRendering
+            onClicked: root.previewSession.setDebugRendering()
         }
 
         Item {
@@ -180,7 +197,7 @@ AppStickyPopup {
 
         AppSwitch {
             id: smoothSwitch
-            visible: !root.previewSession.muriCheckEnabled
+            visible: !root.previewSession.muriCheckEnabled && !root.previewSession.debugRendering && !root.previewSession.handOrderBreakdown
             width: parent.width
             leftPadding: 12
             rightPadding: 16
@@ -197,6 +214,63 @@ AppStickyPopup {
                 function onRenderModeChanged() {
                     if (smoothSwitch.checked !== root.previewSession.smoothStarErase)
                         smoothSwitch.checked = root.previewSession.smoothStarErase
+                }
+            }
+        }
+
+        ModeRow {
+            visible: root.previewSession.debugRendering
+            width: parent.width
+            label: qsTrId("preview.debug_compact")
+            active: root.previewSession.debugDisplayPreset === 0
+            onClicked: root.previewSession.applyDebugDisplayPreset(0)
+        }
+        ModeRow {
+            visible: root.previewSession.debugRendering
+            width: parent.width
+            label: qsTrId("preview.debug_detailed")
+            active: root.previewSession.debugDisplayPreset === 1
+            onClicked: root.previewSession.applyDebugDisplayPreset(1)
+        }
+        ScrollView {
+            id: debugPanel
+            visible: root.previewSession.debugRendering
+            width: parent.width
+            implicitWidth: root.widestChild(debugItems)
+            implicitHeight: Math.min(debugItems.implicitHeight, 280,
+                Math.max(80, (Overlay.overlay ? Overlay.overlay.height : 480) - 150))
+            height: implicitHeight
+            contentWidth: availableWidth
+            clip: true
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+            Column {
+                id: debugItems
+                width: debugPanel.availableWidth
+
+                Repeater {
+                    model: [
+                        ["showDebugInfo", qsTrId("preview.advanced_render_info")],
+                        ["labeledJudgeArea", qsTrId("qml.debug_labeled_judge_area")],
+                        ["showTimestamp", qsTrId("dialog.video_export.option.show_timestamp")],
+                        ["showBpmHud", qsTrId("dialog.video_export.option.show_bpm_hud")],
+                        ["showCpsHud", qsTrId("dialog.video_export.option.show_cps_hud")],
+                        ["showJudgeMarkers", qsTrId("qml.debug_muri_markers")],
+                        ["showTouchTrail", qsTrId("qml.debug_touch_trail")]
+                    ]
+
+                    delegate: AppCheckBox {
+                        required property var modelData
+                        width: parent.width
+                        leftPadding: 12
+                        rightPadding: 16
+                        text: modelData[1]
+                        checked: root.previewSession.canvasSettings[modelData[0]] === true
+                        onToggled: {
+                            root.previewSession.setCanvasSetting(modelData[0], checked)
+                            checked = Qt.binding(() => root.previewSession.canvasSettings[modelData[0]] === true)
+                        }
+                    }
                 }
             }
         }
@@ -229,6 +303,7 @@ AppStickyPopup {
 
             ParameterRow {
                 id: tapRow
+                visible: root.previewSession.muriCheckEnabled
                 width: muriParameters.rowContentWidth
                 title: qsTrId("validation.tap_on_slide_threshold")
                 valueText: qsTrId("qml.milliseconds_value").arg(root.previewSession.muriTapOnSlideThresholdMs)
@@ -238,6 +313,7 @@ AppStickyPopup {
                 value: root.previewSession.muriTapOnSlideThresholdMs
                 onEdited: value => root.previewSession.setMuriTapOnSlideThresholdMs(value)
             }
+
         }
     }
 }

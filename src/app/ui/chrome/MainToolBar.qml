@@ -8,8 +8,8 @@ Rectangle {
     required property var hostWindow
     required property var windowChrome
 
-    signal toggleSidebarRequested()
-    signal toggleBottomRequested()
+    signal workspaceSlotRequested(int index)
+    property var workspaceSlotTitles: []
     signal openRequested()
     signal openCurrentFolderRequested()
     signal saveRequested()
@@ -21,12 +21,9 @@ Rectangle {
     signal showDetachedPreviewRequested()
     signal unavailableFeatureRequested(string featureName)
 
-    property bool sidebarActive: false
-    property bool bottomActive: false
     property bool saveEnabled: false
     property bool wholeDocumentSaveEnabled: false
     property bool currentFolderAvailable: false
-    property bool bottomPanelEnabled: true
     property bool canUndo: false
     property bool canRedo: false
     property bool integratedInTitleBar: false
@@ -149,21 +146,15 @@ Rectangle {
             tooltip: label
             onClicked: root.showDetachedPreviewRequested()
         }
-        ToolBarButton {
-            objectName: "toggleSidebarButton"
-            iconSource: Qt.resolvedUrl("icons/panel-left.svg")
-            filledIconSource: Qt.resolvedUrl("icons/panel-left-fill.svg")
-            tooltip: root.sidebarActive ? qsTrId("qml.close_sidebar") : qsTrId("qml.open_sidebar")
-            active: root.sidebarActive
-            onClicked: root.toggleSidebarRequested()
-        }
-        ToolBarButton {
-            iconSource: Qt.resolvedUrl("icons/panel-bottom.svg")
-            filledIconSource: Qt.resolvedUrl("icons/panel-bottom-fill.svg")
-            tooltip: root.bottomActive ? qsTrId("qml.close_bottom_panel") : qsTrId("qml.open_bottom_panel")
-            enabled: root.bottomPanelEnabled
-            active: root.bottomActive
-            onClicked: root.toggleBottomRequested()
+        Repeater {
+            model: 3
+            delegate: ToolBarButton {
+                required property int index
+                objectName: "workspaceSlot" + (index + 1)
+                iconSource: Qt.resolvedUrl("icons/workspace-" + (index + 1) + ".svg")
+                tooltip: root.workspaceSlotTitles[index] ?? ""
+                onClicked: root.workspaceSlotRequested(index)
+            }
         }
     }
 

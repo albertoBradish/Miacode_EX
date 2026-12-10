@@ -1,12 +1,31 @@
 #include "app/services/EditorSyncController.h"
 
 #include <QMetaObject>
+#include <algorithm>
 
 namespace miacode {
 
 EditorSyncController::EditorSyncController(QObject* parent)
     : QObject(parent)
 {
+}
+
+void EditorSyncController::setSelectionPlayable(bool playable)
+{
+    if (selectionPlayable_ == playable) return;
+    selectionPlayable_ = playable;
+    emit selectionPlayableChanged();
+}
+
+bool EditorSyncController::playSelection()
+{
+    const auto selection = editorSelection();
+    if (!selectionPlayable_ || !selection.valid || selection.ranges.isEmpty()) return false;
+    // Deliver synchronously with the current identity. The runtime validates
+    // against its own document revision before resolving the source selection.
+    emit selectionPlaybackRequested(selection.difficultyId, selection.revision,
+        qMin(selection.anchor, selection.position), qMax(selection.anchor, selection.position));
+    return true;
 }
 
 bool EditorSyncController::followActive() const { return follow_.active; }
@@ -99,7 +118,99 @@ EditorSelectionState EditorSyncController::editorSelection() const
     selection.focused = editorFocused_;
     selection.valid = editorVisible_ && contextDifficultyId_ > 0
         && contextDifficultyId_ == readyDifficultyId_ && contextRevision_ == readyRevision_;
+    selection.ranges = contextRanges_;
+    if (selection.ranges.isEmpty() && !contextNoteSelection_ && contextAnchor_ != contextPosition_)
+        selection.ranges.append({qMin(contextAnchor_, contextPosition_), qMax(contextAnchor_, contextPosition_)});
+    selection.noteSelection = contextNoteSelection_;
+    selection.objects = contextNoteObjects_;
     return selection;
+}
+
+void EditorSyncController::setNoteCatalogue(int difficultyId, quint64 revision,
+    const chart_selection::NoteRanges& ranges, const chart_selection::NoteObjects& objects)
+{
+    catalogueDifficulty_ = difficultyId;
+    catalogueRevision_ = revision;
+    noteCatalogue_ = ranges;
+    noteObjectCatalogue_ = objects;
+    if (noteObjectCatalogue_.isEmpty()) {
+        for (const auto& range : ranges) noteObjectCatalogue_.append({range, range});
+    }
+}
+
+namespace {
+bool intersectsNoteRanges(const chart_selection::NoteRange& note, const chart_selection::NoteRanges& ranges)
+{
+    return std::any_of(ranges.cbegin(), ranges.cend(), [&](const auto& range) {
+        return range.start < note.end && note.start < range.end;
+    });
+}
+}
+
+bool EditorSyncController::requestNoteSelection(int difficultyId, quint64 revision,
+    const chart_selection::NoteRanges& ranges, bool additive)
+{
+    chart_selection::NoteObjects selected;
+    for (const auto& object : noteObjectCatalogue_) {
+        if (intersectsNoteRanges(object.token, ranges)) selected.append(object);
+    }
+    return requestNoteObjects(difficultyId, revision, selected, additive);
+}
+
+bool EditorSyncController::requestNoteObjects(int difficultyId, quint64 revision,
+    const chart_selection::NoteObjects& objects, bool additive)
+{
+    if (!readinessAccepts(difficultyId, revision) || catalogueDifficulty_ != difficultyId
+        || catalogueRevision_ != revision) return false;
+    caretPending_ = false;
+    deliveredCaretValid_ = false;
+    if (navigationPending_) {
+        scheduleNavigationFinished(pendingNavigation_.sequence, false);
+        navigationPending_ = false;
+    }
+    if (deliveredNavigationSequence_ != 0) {
+        scheduleNavigationFinished(deliveredNavigationSequence_, false);
+        deliveredNavigationSequence_ = 0;
+    }
+    const auto current = editorSelection();
+    chart_selection::NoteObjects next;
+    chart_selection::NoteRanges highlights;
+    for (const auto& object : noteObjectCatalogue_) {
+        const bool hit = objects.contains(object);
+        const bool wasSelected = additive && current.valid && (current.noteSelection
+            ? current.objects.contains(object)
+            : intersectsNoteRanges(object.token, current.ranges));
+        if (hit != wasSelected) {
+            next.append(object);
+            highlights.append(object.highlight);
+        }
+    }
+    contextRanges_ = highlights;
+    contextNoteObjects_ = next;
+    contextNoteSelection_ = true;
+    emit noteSelectionRequested(difficultyId, revision, next);
+    scheduleEditorContextDelivery();
+    return true;
+}
+
+bool EditorSyncController::requestNoteSelectionAtPosition(int difficultyId, quint64 revision, int position, bool additive)
+{
+    for (const auto& note : noteCatalogue_)
+        if (position >= note.start && position < note.end)
+            return requestNoteSelection(difficultyId, revision, {note}, additive);
+    return false;
+}
+
+void EditorSyncController::setEditorRanges(int difficultyId, quint64 revision,
+    const chart_selection::NoteRanges& ranges, bool noteSelection, const chart_selection::NoteObjects& objects)
+{
+    if (!readinessAccepts(difficultyId, revision)) return;
+    if (contextRanges_ == ranges && contextNoteSelection_ == noteSelection
+        && contextNoteObjects_ == objects) return;
+    contextRanges_ = ranges;
+    contextNoteSelection_ = noteSelection;
+    contextNoteObjects_ = objects;
+    scheduleEditorContextDelivery();
 }
 
 void EditorSyncController::setEditorReadiness(
@@ -126,6 +237,9 @@ void EditorSyncController::setEditorReadiness(
         scheduleTouchPadControlHoldDelivery();
     }
     if (changed) {
+        contextRanges_.clear();
+        contextNoteObjects_.clear();
+        contextNoteSelection_ = false;
         deliveredCaretValid_ = false;
     }
     if (changed && navigationPending_) {
@@ -162,7 +276,10 @@ void EditorSyncController::setEditorContext(
     contextPosition_ = qMax(0, position);
     editorFocused_ = focused;
     imeComposing_ = imeComposing;
-    if (activityChanged) {
+    if (activityChanged || selectionChanged) {
+        contextRanges_.clear();
+        contextNoteObjects_.clear();
+        contextNoteSelection_ = false;
         scheduleEditorContextDelivery();
     }
     if ((activityChanged || selectionChanged) && !publishCaret) {

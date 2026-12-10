@@ -1,5 +1,7 @@
 #pragma once
 
+#include "export/video_export/VideoWatermarkSettings.h"
+
 #include <QByteArray>
 #include <QObject>
 #include <QImage>
@@ -89,7 +91,8 @@ public:
     bool initialize(
         const QSurfaceFormat& requestedFormat = QSurfaceFormat(),
         QOpenGLContext* shareContext = nullptr,
-        QString* errorMessage = nullptr
+        QString* errorMessage = nullptr,
+        const miacode::video_export::VideoWatermarkSettings& watermark = {}
     );
     void invalidate();
     bool isInitialized() const;
@@ -143,6 +146,7 @@ private:
     void clearOffscreenPboCapabilityCache();
     void applyFrameSize();
     void applyIntroGeometry();
+    void applyChartGeometry();
     void destroyIntroOverlay();
     void applyFrameState();
     void bindFrameStateIfNeeded();
@@ -168,6 +172,7 @@ private:
     QQmlEngine* qmlEngine_ = nullptr;
     QQuickItem* introItem_ = nullptr;
     bool introActive_ = false;
+    bool introChartPreviewSplit_ = false;
     QOffscreenSurface* offscreenSurface_ = nullptr;
     QOpenGLContext* context_ = nullptr;
     QOpenGLFramebufferObject* framebuffer_ = nullptr;

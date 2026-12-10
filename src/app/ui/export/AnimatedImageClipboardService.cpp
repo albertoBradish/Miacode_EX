@@ -1,5 +1,7 @@
 #include "app/ui/export/AnimatedImageClipboardService.h"
 
+#include "common/RuntimePaths.h"
+
 #include <QClipboard>
 #include <QDateTime>
 #include <QDir>
@@ -9,7 +11,6 @@
 #include <QLockFile>
 #include <QMimeData>
 #include <QSet>
-#include <QStandardPaths>
 #include <QUrl>
 #include <QUuid>
 
@@ -38,10 +39,12 @@ QSet<QString> clipboardFilePaths(QClipboard* clipboard)
 AnimatedImageClipboardService::AnimatedImageClipboardService(QObject* parent)
     : QObject(parent)
     , clipboard_(QGuiApplication::clipboard())
-    , cacheDirectory_(QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation))
-          .filePath(QStringLiteral("clipboard-gif")))
 {
-    pruneCache();
+    const QString cacheRoot = miacode::runtime_paths::cacheDirectory();
+    if (!cacheRoot.isEmpty()) {
+        cacheDirectory_ = QDir(cacheRoot).filePath(QStringLiteral("clipboard-gif"));
+        pruneCache();
+    }
 }
 
 AnimatedImageClipboardService::~AnimatedImageClipboardService()
@@ -55,7 +58,7 @@ QString AnimatedImageClipboardService::reserveGifPath(QString* errorMessage)
         if (errorMessage) *errorMessage = qtTrId("job_progress.busy");
         return {};
     }
-    if (clipboard_ == nullptr || !QDir().mkpath(cacheDirectory_)) {
+    if (clipboard_ == nullptr || cacheDirectory_.isEmpty() || !QDir().mkpath(cacheDirectory_)) {
         if (errorMessage) *errorMessage = qtTrId("export.gif.clipboard_unavailable");
         return {};
     }

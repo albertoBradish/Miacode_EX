@@ -10,6 +10,7 @@ Rectangle {
     required property var commands
     property var pages
     property var rowStateColors: Theme.colors.listState
+    readonly property bool popupActive: difficulties.popupActive
     readonly property alias cornerSourceItem: heading
     readonly property Item navigationContentItem: list
 
@@ -44,6 +45,7 @@ Rectangle {
             spacing: 2
 
             NavRow {
+                objectName: "chartMetadataNavigation"
                 width: parent.width
                 stateColors: root.rowStateColors
                 text: qsTrId("dialog.unsaved_field_changes.field.metadata")
@@ -51,8 +53,6 @@ Rectangle {
                 filledIconSource: Qt.resolvedUrl("icons/metadata-fill.svg")
                 selected: root.viewState.metadataEditorActive
                 onClicked: {
-                    if (root.pages && root.pages.overlayActive)
-                        root.pages.leaveOverlayPage()
                     root.viewState.activeSidebarView = "chart"
                     root.viewState.openMetadataEditor()
                 }
@@ -69,6 +69,7 @@ Rectangle {
             }
 
             DifficultyList {
+                id: difficulties
                 width: parent.width
                 rowStateColors: root.rowStateColors
                 viewState: root.viewState

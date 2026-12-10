@@ -1,4 +1,6 @@
 #include "preview/runtime/PreviewSceneAssetLoader.h"
+
+#include "core/scene/PreviewSkinSelectors.h"
 #include "core/scene/PreviewStandardFirework.h"
 
 #include "core/video/AssetPaths.h"
@@ -452,6 +454,86 @@ void populateSkinAssets(const QString& skinDirectory, miacode::preview::scene::P
             skin->wifiMineImages.append(wifiMineImage);
         }
     }
+
+    const QDir handOrderDir(dir.filePath(QStringLiteral("hand_order")));
+    if (!handOrderDir.exists()) {
+        return;
+    }
+    const auto registerArtwork = [&](const QImage& original, const QString& fileName) {
+        if (original.isNull()) {
+            return;
+        }
+        const auto loadVariant = [&](const QString& hand) -> QImage {
+            QImage variant = loadImageIfExists(handOrderDir.filePath(hand + QLatin1Char('/') + fileName));
+            return variant.size() == original.size() ? variant : QImage();
+        };
+        std::array<QImage, 4> variants;
+        variants[0] = loadVariant(QStringLiteral("l"));
+        variants[1] = loadVariant(QStringLiteral("r"));
+        variants[2] = miacode::preview::scene::splitHandOrderArtwork(variants[0], variants[1]);
+        variants[3] = loadVariant(QStringLiteral("m"));
+        skin->handOrderVariants.insert(static_cast<quint64>(original.cacheKey()), std::move(variants));
+    };
+    const auto registerNamed = [&](const QImage& original, const char* fileName) {
+        registerArtwork(original, QString::fromLatin1(fileName));
+    };
+
+    registerNamed(skin->tapImage, "tap.png");
+    registerNamed(skin->tapEachImage, "tap_each.png");
+    registerNamed(skin->tapBreakImage, "tap_break.png");
+    registerNamed(skin->tapMineImage, "tap_mine.png");
+    registerNamed(skin->holdImage, "hold.png");
+    registerNamed(skin->holdOnImage, "hold_on.png");
+    registerNamed(skin->holdOffImage, "hold_off.png");
+    registerNamed(skin->holdEachImage, "hold_each.png");
+    registerNamed(skin->holdEachOnImage, "hold_each_on.png");
+    registerNamed(skin->holdBreakImage, "hold_break.png");
+    registerNamed(skin->holdBreakOnImage, "hold_break_on.png");
+    registerNamed(skin->holdMineImage, "hold_mine.png");
+    registerNamed(skin->starImage, "star.png");
+    registerNamed(skin->starDoubleImage, "star_double.png");
+    registerNamed(skin->starEachImage, "star_each.png");
+    registerNamed(skin->starEachDoubleImage, "star_each_double.png");
+    registerNamed(skin->starBreakImage, "star_break.png");
+    registerNamed(skin->starBreakDoubleImage, "star_break_double.png");
+    registerNamed(skin->starMineImage, "star_mine.png");
+    registerNamed(skin->starMineDoubleImage, "star_mine_double.png");
+    registerNamed(skin->slideTrackImage, "slide.png");
+    registerNamed(skin->slideTrackEachImage, "slide_each.png");
+    registerNamed(skin->slideTrackBreakImage, "slide_break.png");
+    registerNamed(skin->slideTrackMineImage, "slide_mine.png");
+    registerNamed(skin->touchCornerImage, "touch.png");
+    registerNamed(skin->touchCornerEachImage, "touch_each.png");
+    registerNamed(skin->touchCornerBreakImage, "touch_break.png");
+    registerNamed(skin->touchCornerMineImage, "touch_mine.png");
+    registerNamed(skin->touchPointImage, "touch_point.png");
+    registerNamed(skin->touchPointEachImage, "touch_point_each.png");
+    registerNamed(skin->touchPointBreakImage, "touch_break_point.png");
+    registerNamed(skin->touchPointMineImage, "touch_point_mine.png");
+    for (int index = 0; index <= 10; ++index) {
+        if (index < skin->wifiImages.size()) {
+            registerArtwork(skin->wifiImages.at(index), QStringLiteral("wifi_%1.png").arg(index));
+        }
+        if (index < skin->wifiEachImages.size()) {
+            registerArtwork(skin->wifiEachImages.at(index), QStringLiteral("wifi_each_%1.png").arg(index));
+        }
+        if (index < skin->wifiBreakImages.size()) {
+            registerArtwork(skin->wifiBreakImages.at(index), QStringLiteral("wifi_break_%1.png").arg(index));
+        }
+        if (index < skin->wifiMineImages.size()) {
+            registerArtwork(skin->wifiMineImages.at(index), QStringLiteral("wifi_mine_%1.png").arg(index));
+        }
+    }
+    const QImage* touchHoldSets[][4] = {
+        {&skin->touchHold0Image, &skin->touchHold1Image, &skin->touchHold2Image, &skin->touchHold3Image},
+        {&skin->touchHoldBreak0Image, &skin->touchHoldBreak1Image, &skin->touchHoldBreak2Image, &skin->touchHoldBreak3Image},
+        {&skin->touchHoldMine0Image, &skin->touchHoldMine1Image, &skin->touchHoldMine2Image, &skin->touchHoldMine3Image},
+    };
+    for (int index = 0; index < 4; ++index) {
+        registerArtwork(*touchHoldSets[0][index], QStringLiteral("touchhold_%1.png").arg(index));
+        registerArtwork(*touchHoldSets[1][index], QStringLiteral("touchhold_break_%1.png").arg(index));
+        registerArtwork(*touchHoldSets[2][index], QStringLiteral("touchhold_%1_mine.png").arg(index));
+    }
 }
 
 void populateJudgeOverlayAssets(const QString& skinDirectory, miacode::preview::scene::PreviewJudgeOverlayAssets* overlay)
@@ -616,6 +698,10 @@ miacode::preview::scene::PreviewAssetState PreviewSceneAssetLoader::loadAssetSta
     PreviewOutlineImageMode outlineImageMode)
 {
     miacode::preview::scene::PreviewAssetState assets;
+    if (outlineVariant == PreviewOutlineVariant::None) {
+        assets.layoutRingDiameterRatio = miacode::layout_ring::kOutlinePlayfieldDiameterRatio;
+        return assets;
+    }
     if (outlineImageMode == PreviewOutlineImageMode::PausedJudgeAreaComposite) {
         assets.outlineImage = buildPausedJudgeAreaComposite(outlineImagePath);
         if (assets.outlineImage.isNull()) {

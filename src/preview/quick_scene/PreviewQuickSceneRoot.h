@@ -21,6 +21,8 @@
 #include "preview/quick_scene/PreviewQuickBackdropLayer.h"
 #include "preview/quick_scene/PreviewQuickChartReviewLayer.h"
 #include "preview/quick_scene/PreviewQuickGuideLayer.h"
+#include "preview/quick_scene/PreviewQuickVisualAidLayer.h"
+#include "preview/quick_scene/PreviewQuickSelectionLayer.h"
 #include "preview/quick_scene/PreviewQuickHeadLayer.h"
 #include "preview/quick_scene/PreviewQuickJudgeEffectLayer.h"
 #include "preview/quick_scene/PreviewQuickJudgeFireworkLayer.h"
@@ -38,6 +40,7 @@
 #include "core/scene/PreviewPreparedSceneCache.h"
 #include "core/scene/PreviewNoteLayerAnomaly.h"
 #include "core/scene/PreviewLayerOrder.h"
+#include "preview/quick_scene/PreviewNoteHitTest.h"
 
 class PreviewRuntime;
 namespace miacode::preview::scene {
@@ -49,6 +52,10 @@ class PreviewQuickSceneRoot : public QQuickItem
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(QObject* runtime READ runtimeObject WRITE setRuntimeObject NOTIFY runtimeChanged)
+    Q_PROPERTY(bool innerBrightnessOnly READ innerBrightnessOnly WRITE setInnerBrightnessOnly NOTIFY innerBrightnessOnlyChanged)
+    Q_PROPERTY(bool backgroundOnly READ backgroundOnly WRITE setBackgroundOnly FINAL)
+    Q_PROPERTY(bool stageBrightnessEnabled READ stageBrightnessEnabled WRITE setStageBrightnessEnabled FINAL)
+    Q_PROPERTY(bool stageBackgroundEnabled READ stageBackgroundEnabled WRITE setStageBackgroundEnabled NOTIFY stageBackgroundEnabledChanged)
     Q_PROPERTY(QColor backgroundColor READ backgroundColor WRITE setBackgroundColor NOTIFY backgroundColorChanged)
 
 public:
@@ -60,6 +67,17 @@ public:
     void setRuntimeObject(QObject* runtimeObject);
     void setFrameState(const miacode::preview::scene::PreviewFrameState* frameState);
     void setLayerFlags(miacode::preview::scene::PreviewRenderLayerFlags layerFlags);
+    bool backgroundOnly() const { return layerFlags_ == miacode::preview::scene::StageBackgroundLayer; }
+    void setBackgroundOnly(bool only) {
+        setLayerFlags(only ? miacode::preview::scene::StageBackgroundLayer
+                           : miacode::preview::scene::kPreviewAllRenderLayers);
+    }
+    bool innerBrightnessOnly() const { return innerBrightnessOnly_; }
+    void setInnerBrightnessOnly(bool enabled);
+    bool stageBackgroundEnabled() const { return stageBackgroundEnabled_; }
+    bool stageBrightnessEnabled() const { return stageBrightnessEnabled_; }
+    void setStageBrightnessEnabled(bool enabled);
+    void setStageBackgroundEnabled(bool enabled);
     QColor backgroundColor() const { return backgroundColor_; }
     void setBackgroundColor(const QColor& color);
 
@@ -69,6 +87,8 @@ public:
 signals:
     void runtimeChanged();
     void backgroundColorChanged();
+    void stageBackgroundEnabledChanged();
+    void innerBrightnessOnlyChanged();
 
 protected:
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* updatePaintNodeData) override;
@@ -79,6 +99,7 @@ protected:
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseUngrabEvent() override;
+    void keyPressEvent(QKeyEvent* event) override;
 
 private:
     QString instanceTag() const;
@@ -93,9 +114,18 @@ private:
     void logNoteLayersEmptyAnomaly(const miacode::preview::scene::PreviewFrameState& state);
 
     QPointer<PreviewRuntime> runtime_;
+    bool stageBackgroundEnabled_ = true;
+    bool stageBrightnessEnabled_ = true;
+    bool innerBrightnessOnly_ = false;
     QColor backgroundColor_{QStringLiteral("#191A1B")};
     Qt::MouseButton touchPadAuthoringPressedButton_ = Qt::NoButton;
+    bool selectionDragActive_ = false;
+    bool selectionAdditive_ = false;
+    QPointF selectionDragStart_, selectionDragEnd_;
+    quint64 selectionContentRevision_ = 0, selectionStorageGeneration_ = 0;
+    QVector<miacode::preview::selection::NoteHitShape> selectionHitShapes_;
     QMetaObject::Connection runtimeUpdateConnection_;
+    QMetaObject::Connection selectionInvalidatedConnection_;
     QMetaObject::Connection frameSwapConnection_;
     QMetaObject::Connection framePresentedCaptureConnection_;
 #ifdef Q_OS_MACOS
@@ -137,6 +167,9 @@ private:
     PreviewQuickMuriActionLayer muriActionLayer_;
     PreviewQuickJudgeFireworkLayer judgeFireworkLayer_;
     PreviewQuickGuideLayer guideLayer_;
+    PreviewQuickVisualAidLayer measureLineLayer_;
+    PreviewQuickVisualAidLayer judgementSkeletonLayer_;
+    PreviewQuickSelectionLayer selectionLayer_;
     PreviewQuickTouchHoverLayer touchHoverLayer_;
     PreviewQuickTrackLayer trackLayer_;
     PreviewQuickSlideMotionLayer slideMotionLayer_;

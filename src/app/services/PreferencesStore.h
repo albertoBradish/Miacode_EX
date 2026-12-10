@@ -26,6 +26,8 @@ public:
     virtual void applyEditorCompletionCandidates(const editor::SimaiCompletionConfig& config,
                                                  bool persist) = 0;
 
+    virtual void setLowPerformanceMode(bool) {}
+
     // ---- frame pacing ----
     virtual PreviewCanvasFrameRateMode previewCanvasFrameRateMode() const = 0;
     virtual PreviewCanvasFrameRateMode previewStageMediaFrameRateMode() const = 0;

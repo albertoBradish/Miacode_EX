@@ -35,11 +35,13 @@ QVariantMap option(const QVariant& value, const char* labelKey)
     };
 }
 
-constexpr int kBuiltinOutlineCount = 4;
+constexpr int kBuiltinOutlineCount = 6;
 
 int indexForOutlineVariant(PreviewOutlineVariant variant)
 {
     switch (variant) {
+    case PreviewOutlineVariant::None:
+        return 4;
     case PreviewOutlineVariant::Point:
         return 0;
     case PreviewOutlineVariant::JudgeArea:
@@ -55,6 +57,8 @@ int indexForOutlineVariant(PreviewOutlineVariant variant)
 PreviewOutlineVariant outlineVariantForIndex(int index)
 {
     switch (index) {
+    case 4:
+        return PreviewOutlineVariant::None;
     case 0:
         return PreviewOutlineVariant::Point;
     case 2:
@@ -91,6 +95,8 @@ PreviewSettingsModel::PreviewSettingsModel(miacode::ShellNotifications& notifica
     // writes the same render state, so its writes have to arrive here too.
     connect(&notifications, &miacode::ShellNotifications::previewRenderSettingsChanged,
             this, &PreviewSettingsModel::changed);
+    connect(&notifications, &miacode::ShellNotifications::previewRenderSettingsChanged,
+            this, &PreviewSettingsModel::skinChanged);
 }
 
 QVariantMap PreviewSettingsModel::values() const
@@ -118,6 +124,11 @@ QVariantMap PreviewSettingsModel::labels() const
         {QStringLiteral("scaleMode"), text("dialog.render_settings.video.scale_mode")},
         {QStringLiteral("smoothBrightness"), text("dialog.render_settings.video.smooth_brightness")},
         {QStringLiteral("showTimestamp"), text("dialog.video_export.option.show_timestamp")},
+        {QStringLiteral("showBpmHud"), text("dialog.video_export.option.show_bpm_hud")},
+        {QStringLiteral("showCpsHud"), text("dialog.video_export.option.show_cps_hud")},
+        {QStringLiteral("showMeterHud"), text("dialog.video_export.option.show_meter_hud")},
+        {QStringLiteral("showModsHud"), text("dialog.video_export.option.show_mods_hud")},
+
         {QStringLiteral("touchPadAuthoringShortcut"),
          text("dialog.render_settings.video.touch_pad_authoring_shortcut")},
         {QStringLiteral("showDebugInfo"), text("dialog.render_settings.preview.debug")},
@@ -125,6 +136,7 @@ QVariantMap PreviewSettingsModel::labels() const
          text("dialog.render_settings.gameplay.force_labeled_judge_line_when_paused")},
         {QStringLiteral("tapFlowSpeed"), text("dialog.render_settings.video.tap_flow_speed")},
         {QStringLiteral("touchFlowSpeed"), text("dialog.render_settings.video.touch_flow_speed")},
+        {QStringLiteral("starFadeTiming"), text("preview.game.star_fade_timing")},
         {QStringLiteral("judgeEffect"), text("dialog.render_settings.gameplay.judge_effect")},
         {QStringLiteral("slideEarlierOnTop"), text("dialog.render_settings.gameplay.slide_stack_order")},
         {QStringLiteral("centerDisplay"), text("dialog.render_settings.gameplay.center_display")},
@@ -290,6 +302,12 @@ QVariantList PreviewSettingsModel::outlineOptions() const
             {QStringLiteral("id"), QStringLiteral("area_labeled")},
             {QStringLiteral("label"), text("dialog.render_settings.gameplay.judge_line.area_labeled")},
         },
+        QVariantMap{
+            {QStringLiteral("id"), QStringLiteral("none")},
+            {QStringLiteral("label"), text("dialog.render_settings.gameplay.judge_line.none")},
+        },
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("auto")},
+                    {QStringLiteral("label"), text("preview.auto_detect")}},
     };
     if (surface() == nullptr) {
         return list;
@@ -308,6 +326,8 @@ int PreviewSettingsModel::outlineIndex() const
     if (surface() == nullptr) {
         return 1;
     }
+    if (surface()->renderSettings().value(QStringLiteral("outlineAutomatic")).toBool()) return 5;
+    if (appearance_->outlineVariant() == PreviewOutlineVariant::None) return 4;
     const QString custom = surface()->currentCustomOutlineFileName();
     if (!custom.isEmpty()) {
         const QStringList names = surface()->availableCustomOutlineFileNames();
@@ -323,18 +343,28 @@ int PreviewSettingsModel::outlineIndex() const
 QVariantList PreviewSettingsModel::fontLibraryOptions() const
 {
     QVariantList list;
+    const auto area = miacode::preview::scene::previewHudFontAreaFromId(hudFontAreaId_);
+    const QString defaultFamily = miacode::preview::scene::previewHudDefaultFontForArea(area, 14).family();
     const QString selectedPath = hudFontPath();
     bool selectedListed = selectedPath.isEmpty();
     const QVector<miacode::video_export::FontLibraryEntry> entries =
         miacode::video_export::fontLibraryEntries(
-            miacode::app_preferences::fontLibraryDirectory(), true, text("card_font.default"));
+            miacode::app_preferences::fontLibraryDirectory(), true, defaultFamily);
     for (const miacode::video_export::FontLibraryEntry& entry : entries) {
         list.append(QVariantMap{
             {QStringLiteral("label"), entry.label},
             {QStringLiteral("path"), entry.path},
-            {QStringLiteral("family"), entry.family},
+            {QStringLiteral("family"), entry.path.isEmpty() ? defaultFamily : entry.family},
         });
         selectedListed |= entry.path == selectedPath;
+    }
+    for (const auto& bundled : {QStringLiteral(":/fonts/xiaolai_mono.ttf"),
+                                QStringLiteral(":/fonts/maple_mono_cn.ttf")}) {
+        const QString family = miacode::preview::scene::previewHudFontFamilyForFile(bundled);
+        list.append(QVariantMap{{QStringLiteral("label"), family},
+                                {QStringLiteral("path"), bundled},
+                                {QStringLiteral("family"), family}});
+        selectedListed |= selectedPath == bundled;
     }
     // Stored area paths can be outside the imported font library.
     // Keep their real selection visible rather than mislabelling them Default.
@@ -442,7 +472,7 @@ void PreviewSettingsModel::setOutlineIndex(int index)
         return;
     }
     surface()->applyOutlineVariant(
-        outlineVariantForIndex(index), /*useAutoSelection=*/false, /*persistState=*/true);
+        outlineVariantForIndex(index), /*useAutoSelection=*/index == 5, /*persistState=*/true);
     emit skinChanged();
 }
 

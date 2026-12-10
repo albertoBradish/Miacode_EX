@@ -69,6 +69,7 @@ bool SceneFrameRenderer::bootstrap(const VideoExportTask& task, QString* errorMe
     frameState_.render.backgroundScaleMode = task.backgroundScaleMode;
     frameState_.render.tapFlowSpeed =
         miacode::preview_gameplay::normalizePreviewTimingFlowSpeed(task.tapFlowSpeed);
+    frameState_.render.starFadeTiming = miacode::preview_gameplay::normalizedStarFadeTiming(task.starFadeTiming);
     frameState_.render.touchFlowSpeed =
         miacode::preview_gameplay::normalizePreviewTimingFlowSpeed(task.touchFlowSpeed);
     frameState_.render.slideEarlierSecondAndTextOnTop = task.slideEarlierSecondAndTextOnTop;
@@ -76,6 +77,8 @@ bool SceneFrameRenderer::bootstrap(const VideoExportTask& task, QString* errorMe
     frameState_.render.judgeEffectStyle = task.judgeEffectStyle;
     frameState_.render.showDebugInfo = false;
     frameState_.render.showTimestamp = false;
+    frameState_.render.showHandOrderAnnotations = task.showHandOrderAnnotations;
+    frameState_.render.showHandOrderWatermark = task.showHandOrderWatermark;
     frameState_.render.showObjectStatsHud = false;
     frameState_.render.showChartInfoHud = false;
     frameState_.render.centerDisplayMode = miacode::preview_gameplay::CenterDisplayMode::Off;

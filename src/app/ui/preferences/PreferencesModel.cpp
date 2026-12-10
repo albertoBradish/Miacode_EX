@@ -1,4 +1,6 @@
 #include "app/ui/preferences/PreferencesModel.h"
+#include "app/services/HandOrderFeaturePreferences.h"
+#include "app/services/VideoWatermarkPreferences.h"
 #include "app/ui/preferences/AppearanceLabels.h"
 
 #include "app/ui/layout/WorkbenchSettings.h"
@@ -6,11 +8,13 @@
 #include "app/runtime/Shared.h"
 #include "app/ui/preferences/LocaleService.h"
 #include "app/services/PreferenceDocument.h"
+#include "app/services/EditorTypography.h"
 
 #include <QVariantMap>
 #include <QCoreApplication>
 #include <QFontDatabase>
 #include <algorithm>
+#include <cmath>
 
 namespace miacode::ui {
 
@@ -32,6 +36,12 @@ PreferencesModel::PreferencesModel(miacode::PreferencesStore*& storeSlot,
     , storeSlot_(&storeSlot)
     , settings_(&settings)
 {
+    connect(&settings, &WorkbenchSettings::workflowSettingsChanged, this, [this] {
+        if (store()) store()->setLowPerformanceMode(settings_->lowPerformanceMode());
+        emit performanceChanged();
+    });
+    completionDurations_.setHalfWidthInputEnabled(editorHalfWidthInput());
+    completionDivisions_.setHalfWidthInputEnabled(editorHalfWidthInput());
     reloadCompletionCandidates();
     connect(&settings, &WorkbenchSettings::editorSettingsChanged,
             this, &PreferencesModel::reloadCompletionCandidates);
@@ -455,6 +465,82 @@ void PreferencesModel::setEditorOverviewRulerEnabled(bool enabled)
     emit editorChanged();
 }
 
+bool PreferencesModel::handOrderFeaturesEnabled() const { return miacode::hand_order_features::enabled(); }
+bool PreferencesModel::handOrderWatermarkEnabled() const { return miacode::hand_order_features::watermark(); }
+
+void PreferencesModel::setHandOrderFeaturesEnabled(bool enabled)
+{
+    if (enabled == handOrderFeaturesEnabled()) return;
+    auto root = PreferenceDocument::loadPreferencesObject();
+    auto app = root.value("app").toObject();
+    app.insert("public_manual_hand_order_enabled", enabled);
+    root.insert("app", app);
+    if (PreferenceDocument::savePreferencesObject(root)) emit handOrderFeaturesChanged();
+}
+
+void PreferencesModel::setHandOrderWatermarkEnabled(bool enabled)
+{
+    if (handOrderWatermarkEnabled() == enabled) return;
+    auto root = PreferenceDocument::loadPreferencesObject();
+    auto app = root.value("app").toObject();
+    app.insert("public_manual_hand_order_watermark_enabled", enabled);
+    root.insert("app", app);
+    if (PreferenceDocument::savePreferencesObject(root)) emit handOrderFeaturesChanged();
+}
+
+bool PreferencesModel::videoWatermarkEnabled() const
+{
+    return video_watermark_preferences::load().enabled;
+}
+
+void PreferencesModel::setVideoWatermarkEnabled(bool enabled)
+{
+    auto settings = video_watermark_preferences::load();
+    if (settings.enabled == enabled) return;
+    settings.enabled = enabled;
+    video_watermark_preferences::save(settings);
+    emit videoWatermarkEnabledChanged();
+}
+
+QString PreferencesModel::videoWatermarkText() const
+{
+    return video_watermark_preferences::load().text;
+}
+
+void PreferencesModel::setVideoWatermarkText(const QString& text)
+{
+    auto settings = video_watermark_preferences::load();
+    if (settings.text == text) return;
+    settings.text = text;
+    video_watermark_preferences::save(settings);
+    emit videoWatermarkTextChanged();
+}
+
+int PreferencesModel::videoWatermarkFontSize() const
+{
+    return video_watermark_preferences::load().fontSize;
+}
+
+void PreferencesModel::setVideoWatermarkFontSize(int size)
+{
+    auto settings = video_watermark_preferences::load();
+    const int bounded = qBound(videoWatermarkMinFontSize(), size, videoWatermarkMaxFontSize());
+    if (settings.fontSize == bounded) return;
+    settings.fontSize = bounded;
+    video_watermark_preferences::save(settings);
+    emit videoWatermarkFontSizeChanged();
+}
+
+int PreferencesModel::videoWatermarkMinFontSize() const
+{
+    return video_export::VideoWatermarkSettings::kMinimumFontSize;
+}
+
+int PreferencesModel::videoWatermarkMaxFontSize() const
+{
+    return video_export::VideoWatermarkSettings::kMaximumFontSize;
+}
+
 bool PreferencesModel::videoDecodePrefersSoftware() const
 {
     return store() != nullptr && store()->videoDecodePrefersSoftware();
@@ -512,6 +598,14 @@ QVariantList PreferencesModel::frameRateOptions(bool includeDisplayRefresh) cons
 QVariantList PreferencesModel::canvasFrameRateOptions() const
 {
     return frameRateOptions(/*includeDisplayRefresh=*/true);
+}
+
+QVariantList PreferencesModel::stageMediaFrameRateOptions() const
+{
+    auto rows = frameRateOptions(true);
+    rows.prepend(option(static_cast<int>(PreviewCanvasFrameRateMode::SourceRate),
+                        qtTrId("preferences.pv_frame_rate_auto")));
+    return rows;
 }
 
 QVariantList PreferencesModel::appFrameRateOptions() const

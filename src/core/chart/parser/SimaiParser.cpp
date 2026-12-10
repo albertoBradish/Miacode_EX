@@ -4,6 +4,8 @@
 
 #include "common/OperationLog.h"
 #include "core/chart/SlideReferenceData.h"
+#include "core/chart/parser/HandOrderAnnotationSyntax.h"
+#include "core/chart/SlideJudgeData.h"
 
 #include <QHash>
 #include <QJsonArray>
@@ -43,7 +45,9 @@ struct ParseState {
     double bpm = kDefaultBpm;
     int beats = kDefaultBeats;
     double second = 0.0;
+    double quarterBeat = 0.0;
     int nextEachGroupId = 0;
+    bool meterExplicit = false;
     int meterNumerator = kDefaultMeterNumerator;
     int meterDenominator = kDefaultMeterDenominator;
     double currentMeasureStartSecond = 0.0;
@@ -918,6 +922,12 @@ void populateSlideTrackLengths(TimelineNoteMarker* marker)
         return;
     }
 
+    marker->slideSegmentJudgeAreas.clear();
+    marker->wifiLaneJudgeAreas.clear();
+    for (const QString& key : marker->slideSegmentKeys)
+        marker->slideSegmentJudgeAreas.append(miacode::slide_judge::slideAreas(key));
+    if (marker->type == QLatin1String("wifi"))
+        marker->wifiLaneJudgeAreas = miacode::slide_judge::wifiLanes(marker->slideTrackKey);
     marker->slideNativeTrackLength = 0.0;
     marker->slideRuntimeTrackLength = 0.0;
     if (marker->type == QLatin1String("wifi")) {
@@ -1777,4 +1787,5 @@ int inferSlideEndLane(const QString& token, int fallbackLane)
 #include "core/chart/parser/SimaiParser.StrictChecks.cpp"
 #include "core/chart/parser/SimaiParser.Slide.cpp"
 #include "core/chart/parser/SimaiParser.TouchTap.cpp"
+#include "core/chart/parser/SimaiParser.HandOrder.cpp"
 #include "core/chart/parser/SimaiParser.Driver.cpp"

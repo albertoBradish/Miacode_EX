@@ -742,8 +742,7 @@
                     "type": "string",
                     "enum": [
                       "fail",
-                      "replace",
-                      "rename"
+                      "replace"
                     ],
                     "default": "fail"
                   },
@@ -4596,8 +4595,7 @@
             "type": "string",
             "enum": [
               "fail",
-              "replace",
-              "rename"
+              "replace"
             ],
             "default": "fail"
           },

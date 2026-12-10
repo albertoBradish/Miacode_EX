@@ -3,6 +3,7 @@
 #include "export/video_export/VideoExportController.h"
 
 #include <QList>
+#include <QHash>
 #include <QString>
 #include <QStringList>
 
@@ -20,6 +21,9 @@ public:
         int successCount = 0;
         QStringList failedCharts;
         QStringList exportedFiles;
+        int coverSuccessCount = 0;
+        QStringList failedCovers;
+        QStringList coverAdjustments;
     };
 
     // Batch runs synchronously on the UI thread, so it reports and asks about
@@ -28,6 +32,10 @@ public:
         std::function<void(int percent, const QString& label)> progressChanged;
         std::function<bool()> cancellationRequested;
         std::function<void()> retrying;
+        std::function<QStringList(const VideoExportTask&, const QString&, QString*, QStringList*)> exportCover;
+        // Library entries select exact difficulties per chart path. Ordinary
+        // directories continue to use the page's common difficulty selection.
+        QHash<QString, QList<int>> chartDifficulties;
     };
 
     virtual ~ExportEngine() = default;
@@ -83,6 +91,7 @@ public:
 
     // The 无理 overlay options the export task is seeded from.
     virtual MuriRenderOptions muriRenderOptions() const = 0;
+    virtual std::optional<ChartIntroOutline> chartIntroOutline() const { return std::nullopt; }
 
     // Where the live playhead is, for seeding the export range from the
     // current position.

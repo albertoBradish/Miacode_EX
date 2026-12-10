@@ -1,4 +1,5 @@
 #include "preview/quick_scene/PreviewQuickHudLayer.h"
+#include "core/chart/model/HandOrderVersion.h"
 
 #include "common/DebugLog.h"
 #include "common/DebugOptions.h"
@@ -6,6 +7,7 @@
 #include "preview/runtime/PreviewRuntime.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewHudState.h"
+#include "core/chart/ChartTiming.h"
 #include "core/scene/PreviewProgressStatsCache.h"
 #include "core/scene/PreviewSceneGeometry.h"
 
@@ -30,6 +32,8 @@ struct HudInformationLayoutKey {
     QRectF playfield;
     QRectF timestamp;
     qreal chartTop = 0;
+    qreal rightTop = 0;
+    bool cornerLayout = false;
     qreal padding = 0;
     qreal shadow = 0;
     int minimumPointSize = 1;
@@ -254,8 +258,15 @@ QRectF informationRowRect(const HudInformationLayoutKey& key, qreal top, qreal h
         -key.padding - key.shadow, -key.padding - key.shadow);
     const qreal bottom = top + height;
     if (height <= 0 || top < safe.top() || bottom > safe.bottom()
-        || (!bottomRight && bottom > key.stage.center().y())) {
+        || (!bottomRight && bottom > key.stage.center().y())
+        || (bottomRight && top < key.rightTop)) {
         return {};
+    }
+    // Without side gutters, reserve disjoint corner columns. The playfield
+    // remains unchanged, so preview and export use identical note geometry.
+    if (key.cornerLayout) {
+        const qreal width = (safe.width() - key.padding) / 2;
+        return QRectF(bottomRight ? safe.right() - width : safe.left(), top, width, height);
     }
     const QPointF center = key.playfield.center();
     const qreal radius = key.playfield.width() / 2 + key.padding;
@@ -367,36 +378,35 @@ HudInformationLayout layoutObjectStatistics(const HudInformationLayoutKey& key, 
         font.setPointSize(size);
         font = hudReferenceFont(font);
         const QFontMetrics metrics(font, painter.device());
-        for (const bool compact : {false, true}) {
+        for (const bool compact : {key.cornerLayout, !key.cornerLayout}) {
             QStringList lines = key.samples;
+            const int rateLines = lines.size() - 6;
             if (compact) {
-                lines[0] = QStringLiteral("FiNALE");
-                lines[2] = QStringLiteral("DELUXE");
+                for (int i = 0; i < rateLines; i += 2)
+                    lines[i].remove(QStringLiteral(" Rate:"));
             }
             const auto glyphs = hudGlyphVerticalBounds(font, metrics, lines);
             const qreal ascent = glyphs.valid ? -glyphs.top : metrics.ascent();
             const qreal descent = glyphs.valid ? glyphs.bottom : metrics.descent();
             const qreal advance = hudLineAdvance(font, metrics, glyphs, key.shadow);
             const qreal bearing = informationLeftBearing(metrics, lines);
-            const int rows = compact ? 5 : lines.size();
+            const int rows = compact ? rateLines + 3 : lines.size();
             QVector<qreal> rowOffsets(rows, 0);
             const qreal em = hudFontPixelSize(font, metrics);
             for (int row = 1; row < rows; ++row) {
                 // Separate rate headings from their values and the next group.
-                const qreal groupGap = compact
-                    ? (row == 1 ? 0.12 * em : row == 2 ? 0.35 * em : 0)
-                    : (row == 1 || row == 3 ? 0.12 * em : row == 2 || row == 4 ? 0.35 * em : 0);
+                const qreal groupGap = row <= rateLines ? (row % 2 ? 0.12 : 0.35) * em : 0;
                 rowOffsets[row] = rowOffsets[row - 1] + advance + groupGap;
             }
             const qreal height = ascent + descent + rowOffsets.last();
             const qreal top = key.stage.bottom() - key.padding - key.shadow - height;
             const qreal right = key.stage.right() - key.padding - key.shadow;
             std::array<qreal, 2> columnWidths = {0, 0};
-            const auto rowFor = [compact](int i) {
-                return compact ? (i < 4 ? i % 2 : 2 + (i - 4) / 2) : i;
+            const auto rowFor = [compact, rateLines](int i) {
+                return compact && i >= rateLines ? rateLines + (i - rateLines) / 2 : i;
             };
-            const auto columnFor = [compact](int i) {
-                return compact ? (i < 4 ? i / 2 : (i - 4) % 2) : 0;
+            const auto columnFor = [compact, rateLines](int i) {
+                return compact ? (i < rateLines ? 1 : (i - rateLines) % 2) : 0;
             };
             for (int i = 0; i < lines.size(); ++i) {
                 const qreal width = informationTextWidth(metrics, lines[i]) + bearing;
@@ -413,8 +423,9 @@ HudInformationLayout layoutObjectStatistics(const HudInformationLayoutKey& key, 
             bool fits = true;
             for (int row = 0; row < rows; ++row) {
                 const QRectF available = informationRowRect(key, top + rowOffsets[row], ascent + descent, true);
-                const QRectF bounds(left, top + rowOffsets[row], blockWidth, ascent + descent);
-                if (available.isEmpty() || blockWidth > available.width()
+                const qreal rowWidth = compact && row < rateLines ? columnWidths[1] : blockWidth;
+                const QRectF bounds(right - rowWidth, top + rowOffsets[row], rowWidth, ascent + descent);
+                if (available.isEmpty() || rowWidth > available.width()
                     || bounds.adjusted(0, 0, key.shadow, key.shadow).intersects(key.timestamp)) {
                     fits = false;
                     break;
@@ -809,6 +820,19 @@ void PreviewQuickHudLayer::paint(QPainter* painter)
     }
     miacode::preview::hud::paintPreviewHudOverlay(
         *painter, *state, canvasSize, layerFlags_, graphicsInfo_, textColor_, shadowColor_, informationLayoutCache_.get());
+    if (!canvasSize.isEmpty() && state->render.showHandOrderAnnotations && state->render.showHandOrderWatermark) {
+        QPainterStateGuard attributionState(painter);
+        QFont font = painter->font();
+        font.setPixelSize(qMax(8, qRound(canvasSize.height() * 0.016)));
+        painter->setFont(font);
+        painter->setOpacity(0.5);
+        painter->setPen(Qt::white);
+        const QRectF footer(0.0, canvasSize.height() * 0.95,
+            canvasSize.width(), canvasSize.height() * 0.05);
+        painter->drawText(footer, Qt::AlignHCenter | Qt::AlignVCenter,
+            QStringLiteral("由@albertoBradish 开发的Miacode手序拓展拆解并渲染，V%1")
+                .arg(miacode::chart::handOrderFeatureVersion));
+    }
     appendHudPaintDiag(
         QStringLiteral("paint_exit"),
         [&] {
@@ -884,7 +908,9 @@ void paintPreviewHudOverlay(
     if (!state->render.showTimestamp
         && !state->render.showDebugInfo
         && !state->render.showObjectStatsHud
-        && !state->render.showChartInfoHud) {
+        && !state->render.showChartInfoHud
+        && !state->render.showBpmHud && !state->render.showCpsHud
+        && !state->render.showMeterHud && !state->render.showModsHud) {
         appendHudPaintDiag(
             QStringLiteral("overlay_skip"),
             [&] {
@@ -1041,6 +1067,21 @@ void paintPreviewHudOverlay(
                     .arg(QString::number(state->media.externalPlaybackSecond, 'f', 3))
             );
         }
+        // Keep diagnostics in the left column, leaving the right column for
+        // timing and enough vertical room for chart metadata below it.
+        const qreal debugWidth = (stageRect.width() - 3 * hudPadding) / 2 - shadowOffset;
+        const qreal debugHeight = stageRect.height() * 0.25;
+        while (fpsFont.pixelSize() > 1) {
+            const QFontMetrics fitMetrics(fpsFont, painter.device());
+            const auto fitGlyphs = hudGlyphVerticalBounds(fpsFont, fitMetrics, debugLines);
+            const qreal fitAdvance = hudLineAdvance(fpsFont, fitMetrics, fitGlyphs, shadowOffset);
+            qreal width = 0;
+            for (const auto& line : debugLines)
+                width = qMax(width, informationTextWidth(fitMetrics, line));
+            if (width + informationLeftBearing(fitMetrics, debugLines) <= debugWidth
+                && fitAdvance * debugLines.size() <= debugHeight) break;
+            fpsFont.setPixelSize(fpsFont.pixelSize() - 1);
+        }
         const QFontMetrics metrics(fpsFont, painter.device());
         // Keep row geometry stable when decoder names and counters change.
         const auto glyphs = hudGlyphVerticalBounds(fpsFont, metrics,
@@ -1103,9 +1144,56 @@ void paintPreviewHudOverlay(
     key.padding = hudPadding;
     key.shadow = shadowOffset;
     key.minimumPointSize = qMax(1, qRound(6 * hudScale));
-    const bool informationHudSupported = stageRect.width() >= qRound(stageRect.height() * 4.0 / 3.0);
+    key.cornerLayout = stageRect.width() < stageRect.height() * 4.0 / 3.0;
 
-    if (state->render.showChartInfoHud && informationHudSupported) {
+    {
+        const auto timing = miacode::chart::timingAt(state->timingPoints, hudPlayheadSeconds);
+        QStringList lines;
+        if (state->render.showBpmHud)
+            lines.append(QStringLiteral("BPM: %1").arg(timing.bpm, 0, 'f', 2));
+        if (state->render.showCpsHud)
+            lines.append(QStringLiteral("CPS: %1").arg(state->progressStatsCache
+                ? state->progressStatsCache->cpsAt(hudPlayheadSeconds) : 0));
+        if (state->render.showMeterHud && timing.meterExplicit)
+            lines.append(QStringLiteral("Meter: %1/%2").arg(timing.meterNumerator).arg(timing.meterDenominator));
+        if (state->render.showModsHud)
+            lines.append(QStringLiteral("Mods: %1").arg(state->muriRenderOptions.renderMode == RenderMode::MaimuriDxStyle
+                ? QStringLiteral("DJAUTO") : QStringLiteral("NONE")));
+        // The top-right corner leaves chart metadata and bottom-right totals independent.
+        for (int pointSize = qMax(1, qRound(kHudReferenceStatsFontPointSize * hudScale));
+             pointSize >= key.minimumPointSize && !lines.isEmpty(); --pointSize) {
+            const QFont font = hudReferenceFont(miacode::preview::scene::previewHudTimestampFontForArea(
+                state->hudFontSettings, miacode::preview::scene::PreviewHudFontArea::ExtraInfo,
+                pointSize, QFont::DemiBold));
+            const QFontMetrics metrics(font, painter.device());
+            const auto glyphs = hudGlyphVerticalBounds(font, metrics, lines);
+            const qreal ascent = glyphs.valid ? -glyphs.top : metrics.ascent();
+            const qreal descent = glyphs.valid ? glyphs.bottom : metrics.descent();
+            const qreal advance = hudLineAdvance(font, metrics, glyphs, shadowOffset);
+            const qreal bearing = informationLeftBearing(metrics, lines);
+            bool fits = true;
+            for (int index = 0; index < lines.size(); ++index) {
+                const auto rect = informationRowRect(key, stageRect.top() + hudPadding + index * advance,
+                    ascent + descent, true);
+                if (rect.isEmpty() || rect.width() < informationTextWidth(metrics, lines[index]) + bearing) {
+                    fits = false;
+                    break;
+                }
+            }
+            if (!fits) continue;
+            for (int index = 0; index < lines.size(); ++index)
+                drawHudText(painter, QStringLiteral("timing.line%1").arg(index),
+                    QPointF(stageRect.right() - hudPadding - shadowOffset
+                        - informationTextWidth(metrics, lines[index]),
+                        stageRect.top() + hudPadding + ascent + index * advance),
+                    lines[index], font, shadowOffset);
+            key.rightTop = stageRect.top() + 2 * hudPadding + (lines.size() - 1) * advance
+                + ascent + descent + shadowOffset;
+            break;
+        }
+    }
+
+    if (state->render.showChartInfoHud) {
         key.font = chartInfoFont();
         key.fontPath = state->hudFontSettings.path(miacode::preview::scene::PreviewHudFontArea::ChartInfo);
         key.samples = {state->chartTitle, state->chartArtist, state->chartDifficultyLabel, state->chartDesigner};
@@ -1120,7 +1208,7 @@ void paintPreviewHudOverlay(
         }
     }
 
-    if (state->render.showObjectStatsHud && informationHudSupported) {
+    if (state->render.showObjectStatsHud) {
         const auto& stats = state->hudStatsSnapshot;
         const QString finaleLine = QStringLiteral("%1 %")
             .arg(QString::number(stats.finaleRate, 'f', 2).rightJustified(6, QChar('0')));
@@ -1132,8 +1220,11 @@ void paintPreviewHudOverlay(
             stats.touchTotal, stats.breakTotal, stats.totalNotes};
         const std::array<const char*, 6> labels = {"TAP", "HLD", "SLD", "TOH", "BRK", "ALL"};
         QStringList counts;
-        QStringList samples = {QStringLiteral("FiNALE Rate:"), QStringLiteral("888.88 %"),
-            QStringLiteral("DELUXE Rate:"), QStringLiteral("888.8888 %")};
+        QStringList samples;
+        const bool showFinale = state->render.completionDisplay != CompletionDisplay::Modern;
+        const bool showDeluxe = state->render.completionDisplay != CompletionDisplay::Standard;
+        if (showFinale) samples << QStringLiteral("FiNALE Rate:") << QStringLiteral("888.88 %");
+        if (showDeluxe) samples << QStringLiteral("DELUXE Rate:") << QStringLiteral("888.8888 %");
         for (int i = 0; i < 6; ++i) {
             const QString prefix = QString::fromLatin1(labels[i]) + QStringLiteral(": ");
             counts.append(prefix + QStringLiteral("%1/%2").arg(played[i]).arg(totals[i]));
@@ -1153,11 +1244,10 @@ void paintPreviewHudOverlay(
         }
         const auto& layout = cache.stats;
         QStringList lines;
-        if (layout.compact) {
-            lines = {QStringLiteral("FiNALE"), finaleLine, QStringLiteral("DELUXE"), rateLine};
-        } else {
-            lines = {QStringLiteral("FiNALE Rate:"), finaleLine, QStringLiteral("DELUXE Rate:"), rateLine};
-        }
+        if (showFinale)
+            lines << (layout.compact ? QStringLiteral("FiNALE") : QStringLiteral("FiNALE Rate:")) << finaleLine;
+        if (showDeluxe)
+            lines << (layout.compact ? QStringLiteral("DELUXE") : QStringLiteral("DELUXE Rate:")) << rateLine;
         lines.append(counts);
         for (int i = 0; i < layout.baselines.size(); ++i) {
             drawHudText(painter, QStringLiteral("object_stats.line%1").arg(i),

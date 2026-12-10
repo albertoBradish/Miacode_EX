@@ -2,6 +2,8 @@
 
 #include "app/runtime/RuntimeContext.h"
 
+#include <optional>
+
 #include "app/services/AudioClockSource.h"
 #include "app/services/PlaybackControl.h"
 #include "app/services/PlaybackDocumentPort.h"
@@ -13,6 +15,7 @@
 #include "audio/PreviewAudioDeviceChangePolicy.h"
 #include "audio/PreviewAudioDeviceCutoff.h"
 #include "app/runtime/playback/PlaybackIdentityGate.h"
+#include "app/runtime/playback/SelectionPlaybackRange.h"
 
 class QObject;
 
@@ -46,6 +49,11 @@ public:
                         quint64 sessionGeneration = 0);
 
     void setDocumentRevision(quint64 revision);
+    void refreshEditorNoteSelection();
+    void playEditorSelection(int difficultyId, quint64 revision, int start, int end);
+    void cancelSelectionPlayback();
+    void beginPreviewNoteSelection();
+    void finishPreviewNoteSelection(const QSet<quint64>& locations, bool additive);
     void invalidateSession();
 
     miacode::PlaybackSnapshot playbackSnapshot() const override;
@@ -159,11 +167,13 @@ public:
     qint64 timelineTargetFrameIntervalNs() const;
     void resetQtPreviewFixedFramePacing();
     void scheduleNextQtPreviewTick();
+    void onLowPerformancePreviewFrameDeadline();
     void requestNextDisplayRefreshPreviewFrame();
     void requestNextFixedIntervalPreviewFrame(bool refreshScene = true);
     void advanceFixedIntervalGateAfterPresent();
     void requestNextPreviewCanvasFrame();
     void refreshPreviewFrameRateTimers();
+    void setLowPerformanceMode(bool enabled);
     void setPreviewCanvasFrameRateMode(PreviewCanvasFrameRateMode mode, bool persistState);
     void setPreviewStageMediaFrameRateMode(PreviewCanvasFrameRateMode mode, bool persistState);
     void setVideoDecodePrefersSoftware(bool preferSoftware, bool persistState);
@@ -245,8 +255,8 @@ public:
     void handlePreviewAudioPrepared(const miacode::preview_audio::PreviewAudioCompletion& completion);
     void handlePreviewRetainedPlaybackCompleted(
         const miacode::preview_audio::PreviewAudioCompletion& completion);
-    void finishQtPreviewPlaybackAndReturnToEntry();
-    void stopQtPreviewPlayback(bool keepPosition = true);
+    void finishQtPreviewPlaybackAndReturnToEntry(double endSecond);
+    void stopQtPreviewPlayback(bool keepPosition = true, std::optional<double> finalSecond = {});
     void applyQtPreviewPosition(double second, bool centerView);
     void syncPausedPreviewMediaTimestamps(double second);
     void flushQtPreviewTimelinePosition(bool usePresentationLead = false);
@@ -322,6 +332,7 @@ public:
     void applySfxLevels();
     void prepareForShutdown();
     PreviewAudioSettings audioSettings() const;
+    PreviewTimingSettings audioTiming() const { return state_.previewTimingSettings_; }
     void applyAudioSettings(const PreviewAudioSettings& settings);
     void saveAudioSettingsAsSoftwareDefault();
     void restoreAudioSettingsFromSoftwareDefault();
@@ -353,6 +364,8 @@ public:
     double authoritativeAudioClockSecond() const;
 
 private:
+    void restartPreviewFramePacing();
+    void updateTimelinePlaybackCadence();
     bool bottomTabsTabVisibleFromState(RuntimeContext::BottomTabsTabId tabId) const;
     static QString bottomTabsTabIdToString(RuntimeContext::BottomTabsTabId tabId);
     static RuntimeContext::BottomTabsTabId bottomTabsTabIdFromString(const QString& tabId);
@@ -418,6 +431,10 @@ private:
     miacode::PlaybackDocumentPort& documents_;
     miacode::PlaybackPreviewPort& preview_;
     PlaybackIdentityGate identity_;
+    SelectionPlaybackRange selectionPlayback_;
+    int previewSelectionDifficulty_ = -1;
+    quint64 previewSelectionRevision_ = 0;
+    QString lastSelectionProjectionDiagnostic_;
     double rangePlaybackStartSeconds_ = 0.0;
     double rangePlaybackEndSeconds_ = 0.0;
 

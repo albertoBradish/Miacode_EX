@@ -1,3 +1,5 @@
+#include "app/services/HandOrderFeaturePreferences.h"
+#include "app/services/PausedPreviewPreferences.h"
 #include "app/runtime/editor/EditorHost.h"
 #include "app/services/EditorCompletionPreferences.h"
 #include "app/runtime/settings/SettingsHost.h"
@@ -9,6 +11,7 @@
 #include "audio/QtPreviewSfxRuntime.h"
 #include "core/chart/parser/SimaiParser.h"
 #include "app/services/PreferenceDocument.h"
+#include "app/services/PreviewModePreferences.h"
 #include "app/quick_shell/QuickShellPreviewCompositeSurface.h"
 #include "core/chart/ChartAssetPaths.h"
 #include "common/DebugLog.h"
@@ -60,6 +63,7 @@ void miacode::runtime::EditorHost::loadPortableState()
 
     const QJsonObject root = PreferenceDocument::loadPreferencesObject();
     const QJsonObject ui = root.value("ui").toObject();
+    state_.lowPerformanceMode_ = ui.value("low_performance_mode").toBool(false);
     const QJsonObject app = root.value("app").toObject();
     const QJsonObject preview = app.value("preview").toObject();
 
@@ -80,23 +84,12 @@ void miacode::runtime::EditorHost::loadPortableState()
     // PreferenceDocument owns legacy migration and canonical defaults.
     state_.editorAutoCompletionEnabled_ = ui.value("editor_auto_completion").toBool(true);
     state_.editorCompletionConfig_ = miacode::readEditorCompletionCandidates(ui);
-    QSettings legacySettings;
-    const bool hasLegacyBottomPanelHeight =
-        legacySettings.contains(QStringLiteral("ui/bottomPanelHeight"));
     if (ui.value("bottom_tabs_content_scale").isDouble()) {
         // Stored as a content-scale ratio (not pixels). The raw value is clamped
         // to its valid [min,max] range by applyBottomTabsContentScale() when the
         // height is re-applied below.
         state_.bottomTabsContentScale_ =
             ui.value("bottom_tabs_content_scale").toDouble(state_.bottomTabsContentScale_);
-    }
-    // The shell's scale is canonical even when it already existed before this
-    // launch, so always retire the obsolete v2 pixel-height key. (The legacy
-    // pixel value itself is discarded rather than migrated — the migration
-    // path used to route it through ShellHost::setBottomTabsHeight(), which
-    // was deleted because it was a no-op: bottomTabs_ is never constructed.)
-    if (hasLegacyBottomPanelHeight) {
-        legacySettings.remove(QStringLiteral("ui/bottomPanelHeight"));
     }
     if (ui.value("preview_pane_width_ratio").isDouble()) {
         state_.previewPaneWidthRatio_ =
@@ -208,6 +201,7 @@ void miacode::runtime::EditorHost::resetPortablePreviewSettingsToDefaults()
     state_.previewBackgroundBrightnessInner_ = miacode::preview_video::kBackgroundBrightnessInnerDefault;
     state_.previewLayoutSquareScale_ = miacode::preview_video::kLayoutSquareScaleDefault;
     state_.previewFireworkBrightness_ = miacode::preview_video::kFireworkBrightnessDefault;
+    state_.completionDisplay_ = CompletionDisplay::Automatic;
     state_.previewFireworkStyle_ = PreviewFireworkStyle::Standard;
     state_.previewSmoothBrightness_ = miacode::preview_video::kSmoothBrightnessDefault;
     previewAppearanceValues_.outlineVariant = PreviewOutlineVariant::Line;
@@ -215,20 +209,36 @@ void miacode::runtime::EditorHost::resetPortablePreviewSettingsToDefaults()
     state_.previewBackgroundScaleMode_ = PreviewBackgroundScaleMode::FillCrop;
     state_.previewTapFlowSpeed_ = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
     state_.previewTouchFlowSpeed_ = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
+    state_.previewStarFadeTiming_ = 0.0;
     previewAppearanceValues_.slideEarlierSecondAndTextOnTop = miacode::preview_gameplay::kPreviewSlideEarlierSecondAndTextOnTop;
     previewAppearanceValues_.tapJudgeTextDistance = PreviewTapJudgeTextDistance::Inner;
     previewAppearanceValues_.skinVariant = PreviewSkinVariant::Standard;
     state_.previewCanvasFrameRateMode_ = PreviewCanvasFrameRateMode::DisplayRefresh;
-    state_.previewStageMediaFrameRateMode_ = PreviewCanvasFrameRateMode::Fps30;
+    state_.previewStageMediaFrameRateMode_ = PreviewCanvasFrameRateMode::SourceRate;
     state_.videoDecodePrefersSoftware_ = false;
     state_.timeline_.timelineFrameRateMode_ = PreviewCanvasFrameRateMode::DisplayRefresh;
     state_.previewCanvasAspectRatio_ = 1.0;
     state_.previewAutoRestoreSquareAfterExport_ = false;
     state_.previewForceLabeledJudgeLineWhenPaused_ = true;
+    state_.previewShowStageMediaWhenPaused_ = true;
     state_.previewTouchPadAuthoringShortcutEnabled_ = true;
+    state_.previewModeProfiles_ = QJsonObject{};
     state_.previewShowDebugInfo_ = false;
     state_.previewShowTimestamp_ = true;
+    state_.previewShowHandOrderAnnotations_ = false;
+    state_.previewShowMeasureLines_ = false;
+    state_.previewShowJudgementSkeleton_ = false;
+    state_.previewShowSlideJudgementTiming_ = false;
+    state_.previewSlideTimingFromLaunchBeat_ = false;
+    state_.previewSlideTimingEarlyPerfectFromHead_ = false;
+    state_.previewMeasureLineMode_ = 0;
+    state_.previewMeasureLineCustomBeats_ = 4;
     state_.previewShowObjectStatsHud_ = false;
+    state_.previewShowBpmHud_ = state_.exportShowBpmHud_ = false;
+    state_.previewShowCpsHud_ = state_.exportShowCpsHud_ = false;
+    state_.previewShowMeterHud_ = state_.exportShowMeterHud_ = false;
+    state_.previewShowModsHud_ = state_.exportShowModsHud_ = false;
+
     state_.exportShowObjectStatsHud_ = false;
     state_.previewShowChartInfoHud_ = false;
     state_.exportShowChartInfoHud_ = false;
@@ -241,6 +251,7 @@ void miacode::runtime::EditorHost::resetPortablePreviewSettingsToDefaults()
 
 void miacode::runtime::EditorHost::applyPortablePreviewSettings(const QJsonObject& preview)
 {
+    state_.previewModeProfiles_ = preview.value(QStringLiteral("render_mode_profiles")).toObject();
     if (preview.value("preview_playback_rate").isDouble()) {
         // Non-command write: restoring the persisted rate, same as the reset
         // above — see PlaybackStateAuthority.h. The 0.25 floor now lives in
@@ -269,6 +280,8 @@ void miacode::runtime::EditorHost::applyPortablePreviewSettings(const QJsonObjec
     }
     const QString muriRenderMode = preview.value("muri_render_mode").toString().trimmed().toLower();
     state_.muriRenderOptions_.renderMode = muriRenderModeFromToken(muriRenderMode);
+    if (!miacode::hand_order_features::enabled() && renderModeShowsHandOrder(state_.muriRenderOptions_.renderMode))
+        state_.muriRenderOptions_.renderMode = RenderMode::Native;
     if (preview.value("show_chart_review_slide_judge_overlay").isBool()) {
         state_.muriRenderOptions_.showChartReviewSlideJudgeOverlay =
             preview.value("show_chart_review_slide_judge_overlay")
@@ -334,6 +347,7 @@ void miacode::runtime::EditorHost::applyPortablePreviewSettings(const QJsonObjec
     }
     state_.previewFireworkBrightness_ = miacode::preview_video::normalizedFireworkBrightness(
         preview.value("firework_brightness").toDouble(state_.previewFireworkBrightness_));
+    state_.completionDisplay_ = completionDisplayFromId(preview.value("completion_display").toInt());
     state_.previewFireworkStyle_ = fireworkStyleFromToken(preview.value("firework_style").toString());
     if (preview.value("smooth_brightness").isBool()) {
         state_.previewSmoothBrightness_ = preview.value("smooth_brightness").toBool(state_.previewSmoothBrightness_);
@@ -369,6 +383,7 @@ void miacode::runtime::EditorHost::applyPortablePreviewSettings(const QJsonObjec
     } else if (preview.value("note_flow_speed").isDouble()) {
         state_.previewTapFlowSpeed_ = miacode::preview_gameplay::normalizePreviewTimingFlowSpeed(legacyFlowSpeed);
     }
+    state_.previewStarFadeTiming_ = miacode::preview_gameplay::normalizedStarFadeTiming(preview.value("star_fade_timing").toDouble());
     if (preview.value("touch_flow_speed").isDouble()) {
         state_.previewTouchFlowSpeed_ = miacode::preview_gameplay::normalizePreviewTimingFlowSpeed(
             preview.value("touch_flow_speed").toDouble(state_.previewTouchFlowSpeed_)
@@ -439,6 +454,7 @@ void miacode::runtime::EditorHost::applyPortablePreviewSettings(const QJsonObjec
             preview.value("hide_stage_media_when_paused")
                 .toBool(state_.previewForceLabeledJudgeLineWhenPaused_);
     }
+    state_.previewShowStageMediaWhenPaused_ = miacode::paused_preview::showStageMedia(preview);
     if (preview.value("touch_pad_authoring_shortcut_enabled").isBool()) {
         state_.previewTouchPadAuthoringShortcutEnabled_ =
             preview.value("touch_pad_authoring_shortcut_enabled")
@@ -447,30 +463,36 @@ void miacode::runtime::EditorHost::applyPortablePreviewSettings(const QJsonObjec
     if (preview.value("show_debug_info").isBool()) {
         state_.previewShowDebugInfo_ = preview.value("show_debug_info").toBool(false);
     }
+    state_.previewShowMeasureLines_ = preview.value("show_measure_lines").toBool(false);
+    state_.previewShowJudgementSkeleton_ = preview.value("show_judgement_skeleton").toBool(false);
+    state_.previewShowSlideJudgementTiming_ = preview.value("show_slide_judgement_timing").toBool(false);
+    state_.previewSlideTimingFromLaunchBeat_ = preview.value("slide_timing_from_launch_beat").toBool(false);
+    state_.previewSlideTimingEarlyPerfectFromHead_ = preview.value("slide_timing_early_perfect_from_head").toBool(false);
+    state_.previewMeasureLineMode_ = static_cast<int>(miacode::preview::scene::normalizedMeasureLineMode(
+        preview.value("measure_line_mode").toInt(0)));
+    state_.previewMeasureLineCustomBeats_ = preview.value("measure_line_custom_beats").toInt(4);
+    if (state_.previewMeasureLineCustomBeats_ <= 0) state_.previewMeasureLineCustomBeats_ = 4;
     if (preview.value("show_timestamp").isBool()) {
         state_.previewShowTimestamp_ = preview.value("show_timestamp").toBool(true);
     }
-    if (preview.value("show_object_stats_preview").isBool()) {
-        state_.previewShowObjectStatsHud_ = preview.value("show_object_stats_preview").toBool(false);
-    }
+    // Rendering mode owns annotation visibility; legacy global flags cannot
+    // leak hand colors into normal, debug or Muri presentation.
+    state_.previewShowHandOrderAnnotations_ = renderModeShowsHandOrder(state_.muriRenderOptions_.renderMode);
+    state_.previewShowObjectStatsHud_ = false;
     if (preview.value("show_object_stats_export").isBool()) {
         state_.exportShowObjectStatsHud_ = preview.value("show_object_stats_export").toBool(false);
     }
     previewAppearanceValues_.centerDisplayMode = miacode::preview_gameplay::centerDisplayModeFromToken(
         preview.value(QStringLiteral("center_display_mode")).toString(
             QString::fromLatin1(miacode::preview_gameplay::centerDisplayModeToken(previewAppearanceValues_.centerDisplayMode))));
-    const bool unifiedObjectStatsHud = state_.previewShowObjectStatsHud_ || state_.exportShowObjectStatsHud_;
-    state_.previewShowObjectStatsHud_ = unifiedObjectStatsHud;
-    state_.exportShowObjectStatsHud_ = unifiedObjectStatsHud;
-    if (preview.value("show_chart_info_preview").isBool()) {
-        state_.previewShowChartInfoHud_ = preview.value("show_chart_info_preview").toBool(false);
-    }
+    state_.previewShowChartInfoHud_ = false;
     if (preview.value("show_chart_info_export").isBool()) {
         state_.exportShowChartInfoHud_ = preview.value("show_chart_info_export").toBool(false);
     }
-    const bool unifiedChartInfoHud = state_.previewShowChartInfoHud_ || state_.exportShowChartInfoHud_;
-    state_.previewShowChartInfoHud_ = unifiedChartInfoHud;
-    state_.exportShowChartInfoHud_ = unifiedChartInfoHud;
+    state_.previewShowBpmHud_ = state_.exportShowBpmHud_ = preview.value("show_bpm_hud").toBool(false);
+    state_.previewShowCpsHud_ = state_.exportShowCpsHud_ = preview.value("show_cps_hud").toBool(false);
+    state_.previewShowMeterHud_ = state_.exportShowMeterHud_ = preview.value("show_meter_hud").toBool(false);
+    state_.previewShowModsHud_ = state_.exportShowModsHud_ = preview.value("show_mods_hud").toBool(false);
     if (preview.value("show_validation_summary").isBool()) {
         state_.previewShowValidationSummary_ = preview.value("show_validation_summary").toBool(true);
     }
@@ -556,6 +578,8 @@ void miacode::runtime::EditorHost::savePortableState() const
     preview.insert("show_touch_trail", state_.showTouchTrail_);
     preview.insert("static_tap_on_slide_threshold_ms", state_.staticTapOnSlideThresholdMs_);
     preview.insert("muri_render_mode", muriRenderModeToken(state_.muriRenderOptions_.renderMode));
+    preview.insert(QStringLiteral("render_mode_profiles"), miacode::preview_mode_preferences::withCurrent(
+        state_.previewModeProfiles_, state_.muriRenderOptions_.renderMode, session_.capturePreviewModeSettings()));
     preview.insert("show_chart_review_slide_judge_overlay", state_.muriRenderOptions_.showChartReviewSlideJudgeOverlay);
     preview.insert("show_chart_review_tap_judge_overlay", state_.muriRenderOptions_.showChartReviewTapJudgeOverlay);
     preview.insert("show_chart_review_break_judge_overlay", state_.muriRenderOptions_.showChartReviewBreakJudgeOverlay);
@@ -567,6 +591,7 @@ void miacode::runtime::EditorHost::savePortableState() const
     preview.insert("background_brightness_inner", state_.previewBackgroundBrightnessInner_);
     preview.insert("layout_square_scale", state_.previewLayoutSquareScale_);
     preview.insert("firework_brightness", state_.previewFireworkBrightness_);
+    preview.insert("completion_display", static_cast<int>(state_.completionDisplay_));
     preview.insert("firework_style", QString::fromLatin1(fireworkStyleToken(state_.previewFireworkStyle_)));
     preview.insert("smooth_brightness", state_.previewSmoothBrightness_);
     if (state_.previewOutlineVariantUsesAutoSelection_) {
@@ -592,6 +617,7 @@ void miacode::runtime::EditorHost::savePortableState() const
     );
     preview.insert("tap_flow_speed", state_.previewTapFlowSpeed_);
     preview.insert("touch_flow_speed", state_.previewTouchFlowSpeed_);
+    preview.insert("star_fade_timing", state_.previewStarFadeTiming_);
     preview.insert("slide_earlier_second_and_text_on_top", previewAppearanceValues_.slideEarlierSecondAndTextOnTop);
     preview.insert(
         "tap_judge_text_distance",
@@ -608,6 +634,7 @@ void miacode::runtime::EditorHost::savePortableState() const
         preview.insert("intro_sound_file", previewAppearanceValues_.introSoundFileName);
     }
     preview.insert("canvas_frame_rate_mode", session_.previewCanvasFrameRateModeStorageValue());
+    preview.insert("show_stage_media_when_paused", state_.previewShowStageMediaWhenPaused_);
     preview.insert("pv_frame_rate_mode", session_.previewStageMediaFrameRateModeStorageValue());
     preview.insert("video_decode_prefers_software", session_.currentVideoDecodePrefersSoftware());
     preview.insert("timeline_frame_rate_mode", session_.timelineFrameRateModeStorageValue());
@@ -621,10 +648,23 @@ void miacode::runtime::EditorHost::savePortableState() const
     );
     preview.insert("show_debug_info", state_.previewShowDebugInfo_);
     preview.insert("show_timestamp", state_.previewShowTimestamp_);
+    preview.insert("show_hand_order_annotations", state_.previewShowHandOrderAnnotations_);
+    preview.insert("show_measure_lines", state_.previewShowMeasureLines_);
+    preview.insert("show_judgement_skeleton", state_.previewShowJudgementSkeleton_);
+    preview.insert("show_slide_judgement_timing", state_.previewShowSlideJudgementTiming_);
+    preview.insert("slide_timing_from_launch_beat", state_.previewSlideTimingFromLaunchBeat_);
+    preview.insert("slide_timing_early_perfect_from_head", state_.previewSlideTimingEarlyPerfectFromHead_);
+    preview.insert("measure_line_mode", state_.previewMeasureLineMode_);
+    preview.insert("measure_line_custom_beats", state_.previewMeasureLineCustomBeats_);
     preview.insert("show_object_stats_preview", state_.previewShowObjectStatsHud_);
     preview.insert("show_object_stats_export", state_.exportShowObjectStatsHud_);
     preview.insert("show_chart_info_preview", state_.previewShowChartInfoHud_);
     preview.insert("show_chart_info_export", state_.exportShowChartInfoHud_);
+    preview.insert("show_bpm_hud", state_.previewShowBpmHud_);
+    preview.insert("show_cps_hud", state_.previewShowCpsHud_);
+    preview.insert("show_meter_hud", state_.previewShowMeterHud_);
+    preview.insert("show_mods_hud", state_.previewShowModsHud_);
+
     preview.insert(
         "center_display_mode",
         QString::fromLatin1(miacode::preview_gameplay::centerDisplayModeToken(previewAppearanceValues_.centerDisplayMode))
@@ -723,6 +763,9 @@ void miacode::runtime::EditorHost::applyEditorOverwriteModeEnabled(bool enabled,
 void miacode::runtime::EditorHost::applyEditorAutoCompletionEnabled(bool enabled, bool persistPreference)
 {
     state_.editorAutoCompletionEnabled_ = enabled;
+    // Enabling completion is an explicit input-mode choice; never overwrite
+    // trailing chart text when returning to assisted insertion.
+    if (enabled && persistPreference) state_.editorOverwriteModeEnabled_ = false;
     if (persistPreference) {
         persistEditorTextFontPreference();
     }
@@ -934,4 +977,9 @@ void Session::applyEditorOverwriteModeEnabled(bool enabled, bool persistPreferen
 {
     editor_->applyEditorOverwriteModeEnabled(enabled, persistPreference);
     if (persistPreference) emit editorPreferencesChanged();
+}
+
+void miacode::runtime::SettingsHost::setLowPerformanceMode(bool enabled)
+{
+    session_.playback_->setLowPerformanceMode(enabled);
 }

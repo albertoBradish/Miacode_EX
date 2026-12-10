@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QString>
 #include <QVariantList>
+#include <QVariantMap>
 
 #include "app/services/PreferencesStore.h"
 #include "app/ui/preferences/CompletionCandidateModel.h"
@@ -27,6 +28,27 @@ public:
         LeaveInputUnchanged = 2,
     };
     Q_ENUM(EditorInputHandlingMode)
+
+    Q_PROPERTY(bool handOrderFeaturesEnabled READ handOrderFeaturesEnabled WRITE setHandOrderFeaturesEnabled NOTIFY handOrderFeaturesChanged)
+    Q_PROPERTY(bool handOrderWatermarkEnabled READ handOrderWatermarkEnabled WRITE setHandOrderWatermarkEnabled NOTIFY handOrderFeaturesChanged)
+    bool handOrderFeaturesEnabled() const;
+    void setHandOrderFeaturesEnabled(bool enabled);
+    bool handOrderWatermarkEnabled() const;
+    void setHandOrderWatermarkEnabled(bool enabled);
+
+    Q_PROPERTY(bool videoWatermarkEnabled READ videoWatermarkEnabled WRITE setVideoWatermarkEnabled NOTIFY videoWatermarkEnabledChanged)
+    Q_PROPERTY(QString videoWatermarkText READ videoWatermarkText WRITE setVideoWatermarkText NOTIFY videoWatermarkTextChanged)
+    Q_PROPERTY(int videoWatermarkFontSize READ videoWatermarkFontSize WRITE setVideoWatermarkFontSize NOTIFY videoWatermarkFontSizeChanged)
+    Q_PROPERTY(int videoWatermarkMinFontSize READ videoWatermarkMinFontSize CONSTANT)
+    Q_PROPERTY(int videoWatermarkMaxFontSize READ videoWatermarkMaxFontSize CONSTANT)
+    bool videoWatermarkEnabled() const;
+    void setVideoWatermarkEnabled(bool enabled);
+    QString videoWatermarkText() const;
+    void setVideoWatermarkText(const QString& text);
+    int videoWatermarkFontSize() const;
+    void setVideoWatermarkFontSize(int size);
+    int videoWatermarkMinFontSize() const;
+    int videoWatermarkMaxFontSize() const;
 
     // Interface
     Q_PROPERTY(QVariantList languageOptions READ languageOptions NOTIFY interfaceChanged)
@@ -64,6 +86,7 @@ public:
     Q_PROPERTY(bool videoDecodePrefersSoftware READ videoDecodePrefersSoftware WRITE setVideoDecodePrefersSoftware NOTIFY performanceChanged)
     Q_PROPERTY(double displayRefreshRate READ displayRefreshRate CONSTANT)
     Q_PROPERTY(QVariantList canvasFrameRateOptions READ canvasFrameRateOptions NOTIFY performanceChanged)
+    Q_PROPERTY(QVariantList stageMediaFrameRateOptions READ stageMediaFrameRateOptions NOTIFY performanceChanged)
     Q_PROPERTY(QVariantList appFrameRateOptions READ appFrameRateOptions NOTIFY performanceChanged)
     Q_PROPERTY(int canvasFrameRateMode READ canvasFrameRateMode WRITE setCanvasFrameRateMode NOTIFY performanceChanged)
     Q_PROPERTY(int stageMediaFrameRateMode READ stageMediaFrameRateMode WRITE setStageMediaFrameRateMode NOTIFY performanceChanged)
@@ -139,6 +162,7 @@ public:
     double displayRefreshRate() const;
     QVariantList canvasFrameRateOptions() const;
     QVariantList appFrameRateOptions() const;
+    QVariantList stageMediaFrameRateOptions() const;
     int canvasFrameRateMode() const;
     void setCanvasFrameRateMode(int mode);
     int stageMediaFrameRateMode() const;
@@ -149,6 +173,10 @@ public:
     bool restartRequired() const { return restartRequired_; }
 
 signals:
+    void handOrderFeaturesChanged();
+    void videoWatermarkEnabledChanged();
+    void videoWatermarkTextChanged();
+    void videoWatermarkFontSizeChanged();
     void interfaceChanged();
     void editorChanged();
     void performanceChanged();

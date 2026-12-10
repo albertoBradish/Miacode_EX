@@ -1,3 +1,4 @@
+#include "common/RuntimePaths.h"
 #include "common/LocalizedText.h"
 
 #include "app/runtime/export/VideoExportHost.h"
@@ -16,7 +17,7 @@
 #include "common/FileWriteFailure.h"
 #include "common/GpuDevicePolicy.h"
 #include "common/OperationLog.h"
-#include "audio/WaveformCache.h"
+#include "common/RuntimePaths.h"
 #include "preview/runtime/PreviewRuntime.h"
 #include "export/video_export/VideoExportController.h"
 #include "export/video_export/VideoExportRuntimePolicy.h"
@@ -92,86 +93,14 @@ QString buildWorkerRetryFailureDetails(
     return sections.join(QStringLiteral("\n\n"));
 }
 
-QString resolvedLogPathOverrideForUi(const QString& overridePath, const QString& defaultFileName)
+QString videoExportWorkerLogPathForUi()
 {
-    const QString trimmed = overridePath.trimmed();
-    if (trimmed.isEmpty()) {
-        return QString();
-    }
-
-    const bool looksLikeDirectory = trimmed.endsWith(QLatin1Char('/')) || trimmed.endsWith(QLatin1Char('\\'));
-    const QString cleanPath = QDir::cleanPath(trimmed);
-    const QFileInfo info(cleanPath);
-    const bool looksLikeDirectoryName = !info.exists()
-        && info.suffix().isEmpty()
-        && !info.fileName().contains(QLatin1Char('.'));
-    if (looksLikeDirectory || (info.exists() && info.isDir()) || looksLikeDirectoryName) {
-        return QDir(cleanPath).filePath(defaultFileName);
-    }
-    return cleanPath;
+    return miacode::debug_log::exportLogPath();
 }
 
-QString projectLogDirectoryForSnapshot(const VideoExportSnapshot& snapshot)
+QString videoExportWorkerFatalLogPathForUi()
 {
-    const QString chartPath = snapshot.originalChartPath.trimmed();
-    if (!chartPath.isEmpty()) {
-        const QString projectDataDirectoryPath = miacode::waveform::projectDataDirectoryPathForFile(chartPath);
-        if (!projectDataDirectoryPath.isEmpty()) {
-            return QDir(projectDataDirectoryPath).filePath(QStringLiteral("logs"));
-        }
-    }
-
-    const QString projectDir = snapshot.projectDir.trimmed();
-    if (!projectDir.isEmpty()) {
-        return QDir(QDir::cleanPath(projectDir)).filePath(QStringLiteral(".miacode/logs"));
-    }
-
-    return QString();
-}
-
-QString workerChannelLogPathForUi(
-    const VideoExportSnapshot& snapshot,
-    const QString& channelOverridePath,
-    const QString& defaultFileName,
-    const QString& fallbackPath
-)
-{
-    const QString overridePath = resolvedLogPathOverrideForUi(channelOverridePath, defaultFileName);
-    if (!overridePath.isEmpty()) {
-        return overridePath;
-    }
-
-    const QString sharedLogDirectory = qEnvironmentVariable("MIACODE_LOG_DIR").trimmed();
-    if (!sharedLogDirectory.isEmpty()) {
-        return QDir(QDir::cleanPath(sharedLogDirectory)).filePath(defaultFileName);
-    }
-
-    const QString projectLogDirectory = projectLogDirectoryForSnapshot(snapshot);
-    if (!projectLogDirectory.isEmpty()) {
-        return QDir(projectLogDirectory).filePath(defaultFileName);
-    }
-
-    return fallbackPath;
-}
-
-QString videoExportWorkerLogPathForUi(const VideoExportSnapshot& snapshot)
-{
-    return workerChannelLogPathForUi(
-        snapshot,
-        qEnvironmentVariable("MIACODE_EXPORT_LOG_PATH").trimmed(),
-        QStringLiteral("miacode_video_export.log"),
-        miacode::debug_log::exportLogPath()
-    );
-}
-
-QString videoExportWorkerFatalLogPathForUi(const VideoExportSnapshot& snapshot)
-{
-    return workerChannelLogPathForUi(
-        snapshot,
-        qEnvironmentVariable("MIACODE_FATAL_LOG_PATH").trimmed(),
-        QStringLiteral("miacode_fatal.log"),
-        miacode::debug_log::fatalLogPath()
-    );
+    return miacode::debug_log::fatalLogPath();
 }
 
 QString qProcessExitStatusForUi(QProcess::ExitStatus status)
@@ -665,11 +594,9 @@ bool miacode::runtime::VideoExportHost::startVideoExportWorkerProcess(
 
     process->setProcessChannelMode(QProcess::SeparateChannels);
     QProcessEnvironment workerEnvironment = QProcessEnvironment::systemEnvironment();
-    if (!workerEnvironment.contains(QStringLiteral("MIACODE_LOG_DIR"))) {
-        const QString projectLogDirectory = projectLogDirectoryForSnapshot(snapshot);
-        if (!projectLogDirectory.isEmpty()) {
-            workerEnvironment.insert(QStringLiteral("MIACODE_LOG_DIR"), projectLogDirectory);
-        }
+    const QString runtimeLogDirectory = miacode::runtime_paths::logDirectory();
+    if (!runtimeLogDirectory.isEmpty()) {
+        workerEnvironment.insert(QStringLiteral("MIACODE_LOG_DIR"), runtimeLogDirectory);
     }
     if (forceDisableOffscreenPbo) {
         workerEnvironment.insert(QStringLiteral("MIACODE_EXPORT_DISABLE_OFFSCREEN_PBO"), QStringLiteral("1"));
@@ -834,8 +761,8 @@ bool miacode::runtime::VideoExportHost::runVideoExportWorkerSync(
         const QString stderrText = QString::fromUtf8(stderrBuffer).trimmed();
         const QString stdoutTailText = QString::fromUtf8(stdoutBuffer).trimmed();
         const QString processErrorText = process.errorString().trimmed();
-        const QString workerExportLogPath = videoExportWorkerLogPathForUi(snapshot);
-        const QString workerFatalLogPath = videoExportWorkerFatalLogPathForUi(snapshot);
+        const QString workerExportLogPath = videoExportWorkerLogPathForUi();
+        const QString workerFatalLogPath = videoExportWorkerFatalLogPathForUi();
         const QString workerDiagnostics = buildWorkerProcessDiagnostics(
             process.exitCode(),
             process.exitStatus(),
@@ -991,8 +918,18 @@ bool miacode::runtime::VideoExportHost::launchVideoExportWorker(const VideoExpor
 
     session_.videoExportWorkerPredictedTotalMs_ = miacode::video_export::predictedExportTotalMs(
         miacode::video_export::exportEstimateProfileForSnapshot(snapshot));
-    session_.videoExportWorkerExportLogPath_ = videoExportWorkerLogPathForUi(snapshot);
-    session_.videoExportWorkerFatalLogPath_ = videoExportWorkerFatalLogPathForUi(snapshot);
+    session_.videoExportWorkerExportLogPath_ = videoExportWorkerLogPathForUi();
+    session_.videoExportWorkerFatalLogPath_ = videoExportWorkerFatalLogPathForUi();
+    session_.videoExportWorkerResultMessage_.clear();
+    session_.videoExportWorkerResultDetails_.clear();
+    session_.videoExportWorkerFirstCrashDiagnostics_.clear();
+    session_.videoExportWorkerStdoutBuffer_.clear();
+    session_.videoExportWorkerStderrBuffer_.clear();
+    session_.videoExportWorkerSuccess_ = false;
+    session_.videoExportWorkerCompletionReceived_ = false;
+    session_.videoExportWorkerCancelRequested_ = false;
+    session_.videoExportWorkerLastProgressPercent_ = 0;
+    session_.videoExportWorkerLastEtaSeconds_ = -1;
     session_.videoExportWorkerAttempt_ = 1;
     session_.videoExportWorkerElapsed_.start();
     auto* process = new QProcess(&session_);
@@ -1297,6 +1234,7 @@ void miacode::runtime::VideoExportHost::handleVideoExportWorkerProcessFinished(i
                     QDesktopServices::openUrl(QUrl::fromLocalFile(outputDir));
                 }
             });
+        emit session_.applicationServices_.shellNotifications().videoExportSucceeded(session_.videoExportWorkerOutputPath_);
         emit session_.applicationServices_.shellNotifications().videoExportCompleted();
     } else {
         miacode::LocalizedText details = session_.videoExportWorkerResultDetails_.trimmed();

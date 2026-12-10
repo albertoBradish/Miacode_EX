@@ -93,6 +93,9 @@ Item {
 
     AppDialog {
         objectName: "jobProgressCard"
+        // A result-preview dialog may open just after the job begins. The
+        // shared computation surface must remain above it until completion.
+        z: 1000
         visible: root.jobActive && !root.progress.toastPresentation
         preferredWidth: root.chartExportActive && root.hasImageResources ? 520 : 420
         preferredHeight: root.chartExportActive && root.hasImageResources
@@ -201,9 +204,9 @@ Item {
 
         footer: DialogFooter {
             visible: !!root.progress && root.progress.cancellable
-            choices: [{ id: "cancel", label: root.progress && root.progress.cancelRequested
-                         ? qsTrId("qml.cancelling") : qsTrId("action.cancel"),
-                        enabled: !!root.progress && !root.progress.cancelRequested }]
+            choices: [{ id: "cancel", label: root.progress?.cancelRequested
+                ? qsTrId("qml.cancelling") : qsTrId("action.cancel"),
+                enabled: !!root.progress && !root.progress.cancelRequested }]
             onChosen: root.progress.requestCancel()
         }
     }

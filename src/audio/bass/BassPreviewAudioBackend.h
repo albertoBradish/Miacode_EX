@@ -43,6 +43,7 @@ public:
     void setBackgroundTrackOffsetSeconds(double seconds) override;
     void setBackgroundTrackPlaybackRate(double rate) override;
     void applyPlaybackRateAtChartSecond(double rate, double chartSecond) override;
+    void bindOutputRoute(std::shared_ptr<PreviewOutputRoute> route) override { outputRoute_ = std::move(route); }
     void applyLevels(const PreviewAudioSettings& settings) override;
     void configureTimeline(
         const QVector<TimelineNoteMarker>& noteMarkers,
@@ -61,6 +62,7 @@ public:
         double playbackRate,
         const PreviewTimingSettings& timingSettings) override;
     double startPreviewPlaybackTransaction(double startSecond, bool resumeFromPause, double playbackRate) override;
+    double startFocusedPreviewPlaybackTransaction(double startSecond, double playbackRate, quint64 outputFade) override;
     PausePreviewResult capturePausedPreviewTransaction() override;
     PausePreviewResult pausePreviewPlaybackTransaction() override;
     double resumeRetainedPreviewPlaybackTransaction() override;
@@ -90,6 +92,8 @@ public:
     miacode::preview_audio::PreviewAudioHealthSample sampleHealth() override;
 
 private:
+    double startPlayback(double startSecond, bool resumeFromPause, double playbackRate, quint64 outputFade);
+
     struct Sample;
 
     enum class ScheduledMixerAction {
@@ -350,6 +354,7 @@ private:
     double preparedTimelinePlaybackRate_ = 1.0;
     bool engineInitialized_ = false;
     int lastNativeErrorCode_ = 0;
+    std::shared_ptr<PreviewOutputRoute> outputRoute_;
     quint32 masterMixer_ = 0;
     double masterMixerOutputBufferSeconds_ = 0.0;
     // Byte rate of masterMixer_'s format (BASS_ChannelSeconds2Bytes(mixer, 1.0)), so the

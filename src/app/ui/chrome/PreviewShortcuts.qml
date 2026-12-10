@@ -8,6 +8,10 @@ Item {
     required property var shortcuts
     required property var previewSession
     property var inputContext: null
+    // QWindow.active includes transient tool windows; only the actual focus owner binds keys.
+    readonly property bool ownsKeyboard: inputContext
+        ? inputContext.activeWindow === root.Window.window
+        : !!root.Window.window && root.Window.window.active
     property bool commandsEnabled: true
     property bool playbackCommandsEnabled: true
     property bool menuOwnsPreviewRateShortcuts: false
@@ -19,7 +23,7 @@ Item {
         sequence: root.shortcuts.revision >= 0
             ? root.shortcuts.sequence("preview.stop_or_play", "Ctrl+Shift+C")
             : ""
-        enabled: root.commandsEnabled && root.playbackCommandsEnabled
+        enabled: root.ownsKeyboard && root.commandsEnabled && root.playbackCommandsEnabled
                  && !root.shortcuts.captureActive && sequence !== ""
         context: Qt.WindowShortcut
         autoRepeat: false
@@ -30,7 +34,7 @@ Item {
         sequence: root.shortcuts.revision >= 0
             ? root.shortcuts.sequence("preview.play_pause_global", "Ctrl+Shift+X")
             : ""
-        enabled: root.commandsEnabled && root.playbackCommandsEnabled
+        enabled: root.ownsKeyboard && root.commandsEnabled && root.playbackCommandsEnabled
                  && !root.shortcuts.captureActive && sequence !== ""
         context: Qt.WindowShortcut
         autoRepeat: false
@@ -43,7 +47,7 @@ Item {
         sequence: root.shortcuts.revision >= 0
             ? root.shortcuts.sequence("preview.play_pause_non_text")
             : ""
-        enabled: root.commandsEnabled && root.playbackCommandsEnabled
+        enabled: root.ownsKeyboard && root.commandsEnabled && root.playbackCommandsEnabled
                  && !root.shortcuts.captureActive && sequence !== ""
                  && (!root.inputContext || root.inputContext.nonTextCommandsAllowed)
                  && root.shortcuts.revision >= 0
@@ -57,7 +61,7 @@ Item {
         sequence: root.shortcuts.revision >= 0
             ? root.shortcuts.sequence("preview.speed_down", "Ctrl+O")
             : ""
-        enabled: root.commandsEnabled && root.playbackCommandsEnabled
+        enabled: root.ownsKeyboard && root.commandsEnabled && root.playbackCommandsEnabled
                  && !root.shortcuts.captureActive
                  && !root.menuOwnsPreviewRateShortcuts
                  && sequence !== ""
@@ -69,7 +73,7 @@ Item {
         sequence: root.shortcuts.revision >= 0
             ? root.shortcuts.sequence("preview.speed_up", "Ctrl+P")
             : ""
-        enabled: root.commandsEnabled && root.playbackCommandsEnabled
+        enabled: root.ownsKeyboard && root.commandsEnabled && root.playbackCommandsEnabled
                  && !root.shortcuts.captureActive
                  && !root.menuOwnsPreviewRateShortcuts
                  && sequence !== ""

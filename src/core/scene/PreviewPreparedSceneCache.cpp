@@ -13,6 +13,7 @@
 #include <QTextStream>
 
 #include <algorithm>
+#include <optional>
 
 namespace {
 
@@ -164,7 +165,7 @@ void collectIntervalIndices(const Records& records,
 
 double actionTrailTailSeconds(RenderMode mode)
 {
-    return mode == RenderMode::MaimuriDxStyle ? 36.0 / miacode::muri::kJudgeTps : 0.0;
+    return renderModeUsesMaimuri(mode) ? 36.0 / miacode::muri::kJudgeTps : 0.0;
 }
 
 } // namespace
@@ -191,10 +192,17 @@ bool PreviewPreparedSceneCache::sync(const PreviewFrameState& state)
     if (key_.storageGeneration != nextKey.storageGeneration) reset();
     nextKey.tapFlowSpeed = state.render.tapFlowSpeed;
     nextKey.touchFlowSpeed = state.render.touchFlowSpeed;
+    nextKey.starFadeTiming = state.render.starFadeTiming;
     nextKey.renderMode = state.muriRenderOptions.renderMode;
     nextKey.showSlideTracks = state.muriRenderOptions.showSlideTracks;
-    nextKey.showJudgeMarkers = state.muriRenderOptions.showJudgeMarkers;
-    nextKey.showTouchTrail = state.muriRenderOptions.showTouchTrail;
+    nextKey.showSlideJudgementTiming = state.render.showSlideJudgementTiming;
+    nextKey.slideTimingFromLaunchBeat = state.render.slideTimingFromLaunchBeat;
+    nextKey.slideTimingLaunchBeatIdentity = state.render.showSlideJudgementTiming
+        ? reinterpret_cast<quintptr>(state.slideTimingLaunchBeats.get()) : 0;
+    nextKey.showJudgeMarkers = renderModeAllowsDiagnosticContacts(state.muriRenderOptions.renderMode)
+        && state.muriRenderOptions.showJudgeMarkers;
+    nextKey.showTouchTrail = renderModeAllowsDiagnosticContacts(state.muriRenderOptions.renderMode)
+        && state.muriRenderOptions.showTouchTrail;
     nextKey.slideEarlierSecondAndTextOnTop = state.render.slideEarlierSecondAndTextOnTop;
     nextKey.tapJudgeTextDistance = state.render.tapJudgeTextDistance;
     nextKey.showChartReviewSlideJudgeOverlay = state.muriRenderOptions.showChartReviewSlideJudgeOverlay;
@@ -231,10 +239,10 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
 
     muriPadLayer_ = {};
     muriActionLayer_ = {};
-    if (state.muriRenderOptions.showJudgeMarkers) {
+    if (key_.showJudgeMarkers) {
         prepareIntervalBlocks(state.muriAnalysisReport.padWindows, 0.0, &muriPadLayer_);
     }
-    if (state.muriRenderOptions.showTouchTrail) {
+    if (key_.showTouchTrail) {
         prepareIntervalBlocks(state.muriAnalysisReport.actionTrails,
             actionTrailTailSeconds(state.muriRenderOptions.renderMode), &muriActionLayer_);
     }
@@ -283,9 +291,8 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
         return previewTapTimingForEffectiveFlowSpeed(
             static_cast<qreal>(state.render.tapFlowSpeed * hsMultiplier));
     };
-    const auto markerTrackTiming = [&state](double hsMultiplier) {
-        return previewSlideTrackTimingForEffectiveFlowSpeed(
-            static_cast<qreal>(state.render.tapFlowSpeed * hsMultiplier));
+    const auto markerTrackTiming = [&state](const TimelineNoteMarker& marker) {
+        return previewSlideTrackTimingForMarker(marker, state.render.tapFlowSpeed, state.render.starFadeTiming);
     };
     // Per-type sign policy: touch takes the HS magnitude (never reverses).
     const auto markerTouchTiming = [&state](double hsMultiplier) {
@@ -296,6 +303,15 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
     markerIndexByKey.reserve(state.noteMarkers.size() * 2);
     const QHash<QString, SlideHeadRepresentative> slideHeadRepresentatives =
         buildSlideHeadRepresentatives(state.noteMarkers);
+    std::optional<miacode::slide_judge::LaunchBeatIndex> launchBeats;
+    const miacode::slide_judge::LaunchBeatIndex* launchIndex = nullptr;
+    if (state.render.showSlideJudgementTiming) {
+        launchIndex=state.slideTimingLaunchBeats.get();
+        if (launchIndex==nullptr) {
+            launchBeats.emplace(state.noteMarkers);
+            launchIndex=&*launchBeats;
+        }
+    }
 
     for (int markerIndex = 0; markerIndex < state.noteMarkers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = state.noteMarkers.at(markerIndex);
@@ -306,7 +322,7 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
 
         const QString type = marker.type.toLower();
         const PreviewTapTiming tapTiming = markerTapTiming(marker.hsMultiplier);
-        const PreviewSlideTrackTiming trackTiming = markerTrackTiming(marker.hsMultiplier);
+        const PreviewSlideTrackTiming trackTiming = markerTrackTiming(marker);
         const PreviewTouchTiming touchTiming = markerTouchTiming(marker.hsMultiplier);
         int headRepresentativeMarkerIndex = markerIndex;
         if ((type == QLatin1String("slide") || type == QLatin1String("wifi")) && marker.hasHeadStar) {
@@ -380,9 +396,13 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 appendPreparedMarkerEntry(
                     &slideLikeLayer_,
                     markerIndex,
-                    marker.second - trackTiming.appearLeadInSeconds,
+                    qMin(marker.second, marker.second - trackTiming.appearLeadInSeconds),
                     qMax(marker.second, qMax(marker.endSecond, marker.slideTraceSecond))
                 );
+                if (state.render.showSlideJudgementTiming) {
+                    slideLikeLayer_.entries.last().slideTimingGeometry =
+                        std::make_shared<const PreviewSlideTimingGeometry>(buildPreviewSlideTimingGeometry(marker,launchIndex,state.render.slideTimingFromLaunchBeat));
+                }
                 appendPreparedMarkerEntry(
                     &judgeEffectLayer_,
                     markerIndex,
@@ -461,8 +481,9 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
         });
     }
 
-    maimuriDxJudgeLayer_.entries.reserve(state.muriAnalysisReport.judgeSpriteEvents.size());
-    for (const MuriJudgeSpriteEvent& event : state.muriAnalysisReport.judgeSpriteEvents) {
+    const auto& judgeEvents = state.muriAnalysisReport.judgeSpriteEvents;
+    maimuriDxJudgeLayer_.entries.reserve(judgeEvents.size());
+    for (const MuriJudgeSpriteEvent& event : judgeEvents) {
         PreviewPreparedMaimuriDxJudgeEntry entry;
         entry.event = event;
         entry.activeStart = qMax(event.second, event.spawnSecond);

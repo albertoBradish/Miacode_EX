@@ -13,7 +13,8 @@ public:
 
     virtual QString backendId() const = 0;
     virtual bool isSupported(QString* reason = nullptr) const = 0;
-    virtual bool renderMixedTrackToWav(
+    // Interleaved f32le at the preview mix rate and channel count, with headroom for final limiting.
+    virtual bool renderMixedTrackToFloatPcm(
         const VideoExportAudioRenderPlan& plan,
         const QString& outputPath,
         QString* errorMessage = nullptr) = 0;

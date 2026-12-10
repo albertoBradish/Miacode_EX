@@ -1,5 +1,8 @@
+#include "app/services/HandOrderFeaturePreferences.h"
+#include "app/services/VideoWatermarkPreferences.h"
 #include "app/runtime/export/VideoExportHost.h"
 #include "app/runtime/Shared.h"
+#include "app/services/VideoExportFileName.h"
 #include "app/runtime/media/MediaJobsHost.h"
 #include "app/runtime/document/DocumentSessionHost.h"
 #include "app/runtime/playback/PlaybackCoordinator.h"
@@ -8,6 +11,8 @@
 #include "audio/QtPreviewSfxRuntime.h"
 #include "core/chart/parser/SimaiParser.h"
 #include "core/chart/ChartAssetPaths.h"
+#include "core/video/AssetPaths.h"
+#include "core/chart/ChartVersion.h"
 #include "core/chart/document/ChartClockCount.h"
 #include "app/runtime/ContentDurationConfig.h"
 #include "common/DebugLog.h"
@@ -18,6 +23,7 @@
 #include "preview/runtime/PreviewRuntime.h"
 #include "preview/stage_media/PreviewStageMediaHost.h"
 #include "app/services/ExportPagePort.h"
+#include "app/services/AutomaticChartPreparation.h"
 #include "app/services/AnimatedImageClipboard.h"
 #include "core/analysis/MuriAnalyzer.h"
 #include "export/video_export/VideoExportController.h"
@@ -29,29 +35,6 @@
 using namespace miacode::runtime::shared;
 
 namespace {
-QString sanitizeExportFileStem(QString text, const QString& fallback = QStringLiteral("out"))
-{
-    text = text.trimmed();
-    QString sanitized;
-    sanitized.reserve(text.size());
-    for (const QChar ch : text) {
-        if (ch.isNull() || ch.isLowSurrogate() || ch.isHighSurrogate()) {
-            continue;
-        }
-        if (ch.unicode() < 0x20 || QStringLiteral("<>:\"/\\|?*").contains(ch)) {
-            sanitized.append(QLatin1Char('_'));
-            continue;
-        }
-        sanitized.append(ch);
-    }
-    sanitized = sanitized.trimmed();
-    while (!sanitized.isEmpty() && (sanitized.endsWith(QLatin1Char('.')) || sanitized.endsWith(QLatin1Char(' ')))) {
-        sanitized.chop(1);
-    }
-    return sanitized.isEmpty() ? fallback : sanitized;
-}
-
-
 int difficultyIdFromCliToken(const QString& rawToken)
 {
     const QString token = rawToken.trimmed().toUpper();
@@ -91,6 +74,7 @@ QString resolveChartPathFromCliInput(const QString& inputPath)
 
     const QDir dir(info.absoluteFilePath());
     const QStringList preferredNames{
+        QStringLiteral("maidata_sticking.txt"),
         QStringLiteral("majdata.txt"),
         QStringLiteral("maidata.txt"),
         QStringLiteral("majdata.simai"),
@@ -219,19 +203,36 @@ QString localizeExportWorkerMessageForUiLanguage(const QString& rawMessage)
 void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const VideoExportTask& task)
 {
     session_.previewShowTimestamp_ = task.showTimestamp;
-    session_.previewShowObjectStatsHud_ = task.showObjectStatsHud;
+    session_.state_.previewSlideTimingFromLaunchBeat_ = task.slideTimingFromLaunchBeat;
+    session_.state_.previewSlideTimingEarlyPerfectFromHead_ = task.slideTimingEarlyPerfectFromHead;
+    session_.state_.previewShowMeasureLines_ = task.showMeasureLines;
+    session_.state_.previewShowJudgementSkeleton_ = task.showJudgementSkeleton;
+    session_.state_.previewShowSlideJudgementTiming_ = task.showSlideJudgementTiming;
+    session_.state_.previewMeasureLineMode_ = task.measureLineMode;
+    session_.state_.previewMeasureLineCustomBeats_ = task.measureLineCustomBeats;
+    session_.previewShowObjectStatsHud_ = false;
     session_.exportShowObjectStatsHud_ = task.showObjectStatsHud;
-    session_.previewShowChartInfoHud_ = task.showChartInfoHud;
+    session_.previewShowChartInfoHud_ = false;
+    session_.previewShowBpmHud_ = task.showBpmHud;
+    session_.previewShowCpsHud_ = task.showCpsHud;
+    session_.previewShowMeterHud_ = task.showMeterHud;
+    session_.previewShowModsHud_ = task.showModsHud;
     session_.exportShowChartInfoHud_ = task.showChartInfoHud;
+    session_.exportShowBpmHud_ = task.showBpmHud;
+    session_.exportShowCpsHud_ = task.showCpsHud;
+    session_.exportShowMeterHud_ = task.showMeterHud;
+    session_.exportShowModsHud_ = task.showModsHud;
     session_.previewBackgroundBrightnessOuter_ = qBound(0.0, task.backgroundBrightnessOuter, 1.0);
     session_.previewBackgroundBrightnessInner_ = qBound(0.0, task.backgroundBrightnessInner, 1.0);
     session_.previewLayoutSquareScale_ = miacode::preview_video::normalizedLayoutSquareScale(task.layoutSquareScale);
     session_.previewFireworkBrightness_ = task.fireworkBrightness;
+    session_.state_.completionDisplay_ = task.completionDisplay;
     session_.previewFireworkStyle_ = task.fireworkStyle;
     session_.previewSmoothBrightness_ = task.smoothBrightness;
     session_.previewBackgroundScaleMode_ = task.backgroundScaleMode;
     session_.previewTapFlowSpeed_ = miacode::preview_gameplay::normalizePreviewTimingFlowSpeed(task.tapFlowSpeed);
     session_.previewTouchFlowSpeed_ = miacode::preview_gameplay::normalizePreviewTimingFlowSpeed(task.touchFlowSpeed);
+    session_.previewStarFadeTiming_ = miacode::preview_gameplay::normalizedStarFadeTiming(task.starFadeTiming);
     session_.previewSlideEarlierSecondAndTextOnTop_ = task.slideEarlierSecondAndTextOnTop;
     session_.previewTapJudgeTextDistance_ = task.tapJudgeTextDistance;
     session_.previewJudgeEffectStyle_ = task.judgeEffectStyle;
@@ -240,14 +241,32 @@ void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const Vide
         session_.setPreviewCanvasAspectRatio(
             static_cast<double>(task.outputWidth) / static_cast<double>(task.outputHeight), false);
     }
+    if (session_.exportPreviewActive_ && session_.previewStageMediaHost_ != nullptr)
+        session_.previewStageMediaHost_->setExportIncludePv(task.includePv);
+    session_.applyEffectivePreviewOutlineVariantToCanvas();
     session_.applyPreviewStageMediaRouteVisualSettings();
     if (session_.scene_ != nullptr) {
         session_.scene_->setShowTimestamp(session_.previewShowTimestamp_);
-        session_.scene_->setShowObjectStatsHud(session_.previewShowObjectStatsHud_);
+        session_.scene_->setShowHandOrderAnnotations(
+            session_.exportPreviewActive_
+                ? task.showHandOrderAnnotations
+                : session_.previewShowHandOrderAnnotations_);
+        session_.scene_->setShowHandOrderWatermark(miacode::hand_order_features::enabled() && miacode::hand_order_features::watermark());
+        session_.scene_->setSlideJudgementTiming(task.showSlideJudgementTiming);
+        session_.scene_->setSlideTimingFromLaunchBeat(task.slideTimingFromLaunchBeat);
+        session_.scene_->setSlideTimingEarlyPerfectFromHead(task.slideTimingEarlyPerfectFromHead);
+        session_.scene_->setVisualAidSettings(task.showMeasureLines, task.showJudgementSkeleton,
+            task.measureLineMode, task.measureLineCustomBeats);
+        session_.scene_->setShowObjectStatsHud(task.showObjectStatsHud);
+        session_.scene_->setSuppressObjectStatsHud(!session_.exportPreviewActive_);
         // Chart info stays exclusive to the export audition; editor preview
         // state is left untouched.
         if (session_.exportPreviewActive_) {
             session_.scene_->setShowChartInfoHud(task.showChartInfoHud);
+            session_.scene_->setShowBpmHud(task.showBpmHud);
+            session_.scene_->setShowCpsHud(task.showCpsHud);
+            session_.scene_->setShowMeterHud(task.showMeterHud);
+            session_.scene_->setShowModsHud(task.showModsHud);
         }
         session_.scene_->setCenterDisplayMode(session_.previewCenterDisplayMode_);
         session_.scene_->setBackgroundBrightnessOuter(session_.previewBackgroundBrightnessOuter_);
@@ -259,6 +278,7 @@ void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const Vide
         session_.scene_->setBackgroundScaleMode(session_.previewBackgroundScaleMode_);
         session_.scene_->setTapFlowSpeed(session_.previewTapFlowSpeed_);
         session_.scene_->setTouchFlowSpeed(session_.previewTouchFlowSpeed_);
+        session_.scene_->setStarFadeTiming(session_.previewStarFadeTiming_);
         session_.scene_->setSlideEarlierSecondAndTextOnTop(session_.previewSlideEarlierSecondAndTextOnTop_);
         session_.scene_->setTapJudgeTextDistance(session_.previewTapJudgeTextDistance_);
         session_.scene_->setJudgeEffectStyle(session_.previewJudgeEffectStyle_);
@@ -269,6 +289,26 @@ void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const Vide
     emit session_.applicationServices_.shellNotifications().presentationChanged();
     // These are the values Preview Settings shows; it is open to them only if told.
     emit session_.applicationServices_.shellNotifications().previewRenderSettingsChanged();
+}
+
+std::optional<ChartIntroOutline> miacode::runtime::VideoExportHost::chartIntroOutline() const
+{
+    return chartIntroOutlineForChart(session_.applicationServices_.workspace().document(),
+        session_.state_.timeline_.latestTimelineNoteMarkers_);
+}
+
+ChartIntroOutline miacode::runtime::VideoExportHost::chartIntroOutlineForChart(
+    const SimaiDocument& document, const QVector<TimelineNoteMarker>& markers) const
+{
+    const QJsonObject regular = session_.regularPreviewModeSettings();
+    if (regular.value(QStringLiteral("outlineAutomatic")).toBool()) {
+        const auto version = miacode::chart_version::detect(document, markers);
+        return {PreviewOutlineVariant::Line, miacode::assets::customOutlinePathForFileName(version.outlineFileName())};
+    }
+    const auto variant = static_cast<PreviewOutlineVariant>(regular.value(QStringLiteral("outlineVariant"))
+        .toInt(static_cast<int>(PreviewOutlineVariant::Line)));
+    return {chartIntroOutlineVariant(variant),
+        miacode::assets::customOutlinePathForFileName(regular.value(QStringLiteral("outlineCustomFile")).toString())};
 }
 
 VideoExportTask miacode::runtime::VideoExportHost::buildVideoExportRenderTask() const
@@ -282,16 +322,35 @@ VideoExportTask miacode::runtime::VideoExportHost::buildVideoExportRenderTask() 
     task.fireworkBrightness = session_.previewFireworkBrightness_;
     task.fireworkStyle = session_.previewFireworkStyle_;
     task.smoothBrightness = session_.previewSmoothBrightness_;
+    task.completionDisplay = session_.state_.completionDisplay_;
+    task.outlineAutomatic = session_.previewOutlineVariantUsesAutoSelection_;
     task.outlineVariant = session_.previewOutlineVariant_;
+    // Pair the variant with its custom-outline path (same resolver the real export
+    // snapshot uses) so the cover's chart-frame ring matches the video export.
+    task.outlineImagePath = session_.resolvePreviewCustomOutlinePath();
     task.backgroundScaleMode = session_.previewBackgroundScaleMode_;
     task.tapFlowSpeed = session_.previewTapFlowSpeed_;
     task.touchFlowSpeed = session_.previewTouchFlowSpeed_;
+    task.starFadeTiming = session_.previewStarFadeTiming_;
     task.slideEarlierSecondAndTextOnTop = session_.previewSlideEarlierSecondAndTextOnTop_;
     task.tapJudgeTextDistance = session_.previewTapJudgeTextDistance_;
     task.judgeEffectStyle = session_.previewJudgeEffectStyle_;
     task.showTimestamp = session_.previewShowTimestamp_;
+    task.showHandOrderAnnotations = session_.previewShowHandOrderAnnotations_;
+    task.showHandOrderWatermark = miacode::hand_order_features::enabled() && miacode::hand_order_features::watermark();
+    task.showMeasureLines = session_.state_.previewShowMeasureLines_;
+    task.showJudgementSkeleton = session_.state_.previewShowJudgementSkeleton_;
+    task.showSlideJudgementTiming = session_.state_.previewShowSlideJudgementTiming_;
+    task.slideTimingFromLaunchBeat = session_.state_.previewSlideTimingFromLaunchBeat_;
+    task.slideTimingEarlyPerfectFromHead = session_.state_.previewSlideTimingEarlyPerfectFromHead_;
+    task.measureLineMode = session_.state_.previewMeasureLineMode_;
+    task.measureLineCustomBeats = session_.state_.previewMeasureLineCustomBeats_;
     task.showObjectStatsHud = session_.exportShowObjectStatsHud_;
     task.showChartInfoHud = session_.exportShowChartInfoHud_;
+    task.showBpmHud = session_.exportShowBpmHud_;
+    task.showCpsHud = session_.exportShowCpsHud_;
+    task.showMeterHud = session_.exportShowMeterHud_;
+    task.showModsHud = session_.exportShowModsHud_;
     task.centerDisplayMode = session_.previewCenterDisplayMode_;
     return task;
 }
@@ -361,10 +420,20 @@ VideoExportTask miacode::runtime::VideoExportHost::buildVideoExportSeedTask(int 
     task.audioSettings = session_.previewAudioSettings_;
     task.timingSettings = session_.previewTimingSettings_;
     task.introSoundFileName = session_.previewIntroSoundFileName_;
-    // Pair the variant with its custom-outline path (same resolver the real export
-    // snapshot uses) so the cover's chart-frame ring matches the video export.
-    task.outlineImagePath = session_.resolvePreviewCustomOutlinePath();
+    task.fireworkBrightness = 0.5;
+    task.exportStartSeconds = 0.0;
     task.contentDurationSeconds = unifiedExportEndSecond;
+    task.fullRangeExport = true;
+    task.outputWidth = 1080;
+    task.outputHeight = 1080;
+    task.fps = 60;
+    task.measureLineSeconds = miacode::preview::scene::buildPreviewMeasureLineSeconds(
+        session_.state_.timeline_.lastTimelineParseResult_,
+        miacode::chart_clock::clockCountFromDocument(session_.applicationServices_.workspace().document()),
+        miacode::preview::scene::normalizedMeasureLineMode(task.measureLineMode), task.measureLineCustomBeats,
+        session_.parsedFirstSeconds());
+    task.timingPoints = session_.state_.timeline_.lastTimelineParseResult_.timingPoints;
+    for (auto& point : task.timingPoints) point.second += session_.parsedFirstSeconds();
 
     const QFileInfo chartInfo(session_.currentFilePath_);
     QString chartTitle = session_.applicationServices_.workspace().document().title;
@@ -386,13 +455,7 @@ VideoExportTask miacode::runtime::VideoExportHost::buildVideoExportSeedTask(int 
     task.chartArtist = chartArtist;
     task.chartDifficultyLabel = chartDifficultyLabel;
     task.chartDesigner = chartDesigner;
-    const QString exportStem = sanitizeExportFileStem(chartTitle, QStringLiteral("out"));
-    const QString difficultyName = resolvedDifficulty != nullptr
-        ? SimaiDocument::difficultyShortName(resolvedDifficultyId).replace(':', '_')
-        : QStringLiteral("chart");
-    const QString outputName = QString("%1_%2.mp4")
-        .arg(exportStem)
-        .arg(difficultyName);
+    const QString outputName = miacode::defaultVideoExportFileName(session_.applicationServices_.workspace().document(), resolvedDifficultyId);
     task.outputPath = outputName;
     // Seed the banner-card payload so the dialog's "Export Cover" can render the
     // difficulty card without building a full export snapshot.
@@ -411,6 +474,7 @@ void miacode::runtime::VideoExportHost::beginExportPreviewSession(const VideoExp
     // user sees the real exported look, ignoring the "暂停时显示判定区" pause-hide option.
     session_.exportPreviewActive_ = true;
     if (session_.previewStageMediaHost_ != nullptr) {
+        session_.previewStageMediaHost_->setExportIncludePv(task.includePv);
         session_.previewStageMediaHost_->setMissingMediaFallbackEnabled(true);
     }
     session_.applyEffectivePreviewOutlineVariantToCanvas();
@@ -422,6 +486,8 @@ void miacode::runtime::VideoExportHost::beginExportPreviewSession(const VideoExp
     // showDebugInfo preference so it returns intact afterwards.
     if (session_.scene_ != nullptr) {
         session_.scene_->setSuppressDebugInfo(true);
+        session_.scene_->setSuppressObjectStatsHud(false);
+        session_.scene_->setShowObjectStatsHud(task.showObjectStatsHud);
         applyExportPreviewChartInfo(task);
     }
 }
@@ -435,7 +501,11 @@ void miacode::runtime::VideoExportHost::applyExportPreviewChartInfo(const VideoE
     // buildVideoExportSeedTask).
     session_.scene_->setChartInfo(
         task.chartTitle, task.chartArtist, task.chartDifficultyLabel, task.chartDesigner);
-    session_.scene_->setShowChartInfoHud(session_.previewShowChartInfoHud_);
+    session_.scene_->setShowChartInfoHud(task.showChartInfoHud);
+    session_.scene_->setShowBpmHud(session_.previewShowBpmHud_);
+    session_.scene_->setShowCpsHud(session_.previewShowCpsHud_);
+    session_.scene_->setShowMeterHud(session_.previewShowMeterHud_);
+    session_.scene_->setShowModsHud(session_.previewShowModsHud_);
 }
 
 void miacode::runtime::VideoExportHost::endExportPreviewSession()
@@ -444,12 +514,26 @@ void miacode::runtime::VideoExportHost::endExportPreviewSession()
     teardownExportPreviewAuditionScene();
     if (session_.scene_ != nullptr) {
         session_.scene_->setSuppressDebugInfo(false);
+        session_.scene_->setShowHandOrderAnnotations(session_.previewShowHandOrderAnnotations_);
+        session_.scene_->setSuppressObjectStatsHud(true);
+        session_.scene_->setShowObjectStatsHud(false);
+        session_.scene_->setSlideJudgementTiming(session_.state_.previewShowSlideJudgementTiming_);
+        session_.scene_->setSlideTimingFromLaunchBeat(session_.state_.previewSlideTimingFromLaunchBeat_);
+        session_.scene_->setSlideTimingEarlyPerfectFromHead(session_.state_.previewSlideTimingEarlyPerfectFromHead_);
+        session_.scene_->setVisualAidSettings(session_.state_.previewShowMeasureLines_,
+            session_.state_.previewShowJudgementSkeleton_, session_.state_.previewMeasureLineMode_,
+            session_.state_.previewMeasureLineCustomBeats_);
         session_.scene_->setShowChartInfoHud(false);
+        session_.scene_->setShowBpmHud(session_.previewShowBpmHud_);
+        session_.scene_->setShowCpsHud(session_.previewShowCpsHud_);
+        session_.scene_->setShowMeterHud(session_.previewShowMeterHud_);
+        session_.scene_->setShowModsHud(session_.previewShowModsHud_);
         session_.scene_->setChartInfo(QString(), QString(), QString(), QString());
     }
     // Restore normal paused-preview behaviour — the pause-hide option applies again.
     session_.exportPreviewActive_ = false;
     if (session_.previewStageMediaHost_ != nullptr) {
+        session_.previewStageMediaHost_->setExportIncludePv(std::nullopt);
         session_.previewStageMediaHost_->setMissingMediaFallbackEnabled(false);
     }
     session_.applyEffectivePreviewOutlineVariantToCanvas();
@@ -521,7 +605,7 @@ bool miacode::runtime::VideoExportHost::runBatchExport(
         }
         return false;
     }
-    if (selectedDifficultyIds.isEmpty()) {
+    if (selectedDifficultyIds.isEmpty() && callbacks.chartDifficulties.isEmpty()) {
         if (errorMessage != nullptr) {
             *errorMessage = qtTrId("dialog.batch_export.error.no_difficulties");
         }
@@ -548,19 +632,26 @@ bool miacode::runtime::VideoExportHost::runBatchExport(
         QString displayName;
     };
     QVector<BatchExportJob> jobs;
-    jobs.reserve(chartDirectories.size() * selectedDifficultyIds.size());
+    jobs.reserve(chartDirectories.size() * qMax<qsizetype>(1, selectedDifficultyIds.size()));
+    QSet<QPair<QString, int>> queued;
     for (const QString& chartDirectory : chartDirectories) {
-        const QFileInfo directoryInfo(QDir::cleanPath(chartDirectory));
-        const QString folderName = directoryInfo.fileName();
-        const QString trackPath = miacode::chart_assets::resolveTrackPathForDirectory(directoryInfo.absoluteFilePath());
-        const QString chartPath = resolveChartPathFromCliInput(directoryInfo.absoluteFilePath());
+        const bool fromLibrary = callbacks.chartDifficulties.contains(chartDirectory);
+        const auto difficulties = callbacks.chartDifficulties.value(chartDirectory, selectedDifficultyIds);
+        if (difficulties.isEmpty()) continue;
+        const QString chartPath = resolveChartPathFromCliInput(chartDirectory);
+        const QString folderName = QFileInfo(chartPath).dir().dirName();
+        const QString trackPath = miacode::chart_assets::resolveTrackPath(chartPath);
         if (trackPath.isEmpty() || chartPath.isEmpty()) {
             result->failedCharts.append(QDir::toNativeSeparators(chartDirectory) + QStringLiteral(" - ")
-                + qtTrId(trackPath.isEmpty() ? "dialog.batch_export.error.missing_track_file" : "dialog.batch_export.error.missing_chart_file"));
+                + qtTrId(chartPath.isEmpty() ? "dialog.batch_export.error.missing_chart_file" : "dialog.batch_export.error.missing_track_file"));
             continue;
         }
+        const QString canonical = QFileInfo(chartPath).canonicalFilePath();
+        const QString currentPath = QFileInfo(session_.currentFilePath_).canonicalFilePath();
+        const bool isCurrentChart = !currentPath.isEmpty() && currentPath == canonical;
         bool usedSystemEncoding = false;
-        const QString chartText = readTextFileWithFallbackEncoding(chartPath, &usedSystemEncoding);
+        const QString chartText = isCurrentChart ? session_.applicationServices_.workspace().document().toText()
+            : readTextFileWithFallbackEncoding(chartPath, &usedSystemEncoding);
         if (chartText.isNull()) {
             result->failedCharts.append(QDir::toNativeSeparators(chartDirectory) + QStringLiteral(" - ")
                 + qtTrId("dialog.batch_export.error.read_chart_failed")
@@ -569,19 +660,21 @@ bool miacode::runtime::VideoExportHost::runBatchExport(
         }
         const SimaiDocument document = SimaiDocument::fromText(chartText);
         int matchedDifficulties = 0;
-        for (int difficultyId : selectedDifficultyIds) {
-            if (document.difficulty(difficultyId) == nullptr) {
-                continue;
-            }
+        for (int difficultyId : difficulties) {
+            const auto* difficulty = document.difficulty(difficultyId);
+            if (!difficulty || (fromLibrary && difficulty->chart.trimmed().isEmpty())) continue;
             ++matchedDifficulties;
+            const auto key = qMakePair(canonical, difficultyId);
+            if (queued.contains(key)) continue;
+            queued.insert(key);
             const QString token = SimaiDocument::difficultyShortName(difficultyId);
             jobs.append({chartDirectory, difficultyId, token,
                          QStringLiteral("%1 [%2]").arg(
                              document.title.trimmed().isEmpty() ? folderName : document.title.trimmed(), token)});
         }
-        if (matchedDifficulties == 0) {
+        if (matchedDifficulties == 0 && !fromLibrary) {
             QStringList requested;
-            for (int difficultyId : selectedDifficultyIds) {
+            for (int difficultyId : difficulties) {
                 requested.append(SimaiDocument::difficultyShortName(difficultyId));
             }
             result->failedCharts.append(QDir::toNativeSeparators(chartDirectory) + QStringLiteral(" - ")
@@ -651,6 +744,32 @@ bool miacode::runtime::VideoExportHost::runBatchExport(
         for (const auto& outputPath : videoExportOutputPaths(snapshot.outputPath, snapshot.outputMode)) {
             result->exportedFiles.append(QFileInfo(outputPath).fileName());
         }
+        if (callbacks.cancellationRequested && callbacks.cancellationRequested()) {
+            result->canceled = true;
+            break;
+        }
+        if (callbacks.exportCover) {
+            if (callbacks.progressChanged) {
+                callbacks.progressChanged(qRound(static_cast<double>(index) * 100.0 / totalJobs),
+                    qtTrId("cover.export_cover") + QStringLiteral("\n") + job.displayName);
+            }
+            VideoExportTask coverTask;
+            QString coverError;
+            QStringList adjustments;
+            QStringList coverPaths;
+            if (buildVideoExportTaskFromSnapshot(snapshot, &coverTask, &coverError)) {
+                coverPaths = callbacks.exportCover(coverTask, snapshot.outputPath, &coverError, &adjustments);
+            }
+            if (!coverError.isEmpty()) {
+                for (const auto& error : coverError.split(QLatin1Char('\n'), Qt::SkipEmptyParts))
+                    result->failedCovers.append(job.displayName + QStringLiteral(" - ") + error);
+            }
+            result->coverSuccessCount += coverPaths.size();
+            for (const auto& coverPath : coverPaths) result->exportedFiles.append(QFileInfo(coverPath).fileName());
+            for (const auto& adjustment : adjustments) {
+                result->coverAdjustments.append(job.displayName + QStringLiteral(" - ") + adjustment);
+            }
+        }
     }
     if (callbacks.progressChanged) {
         callbacks.progressChanged(100, QString());
@@ -696,6 +815,13 @@ bool miacode::runtime::VideoExportHost::startQmlExportAudition(int difficultyId,
         return false;
     }
     session_.playback_->pausePlayback();
+    auto& services = session_.applicationServices_;
+    using miacode::automatic_chart::Trigger;
+    const auto prepared = miacode::automatic_chart::prepare(services.workspace(), services.files(),
+        visualTask.showHandOrderAnnotations ? Trigger::Render : Trigger::RenderOriginal);
+    if (!prepared.accepted)
+        services.uiRequests().postNotice(miacode::NoticeSeverity::Warning,
+            miacode::localizedText("library.normalize_warning"), prepared.error);
 
     beginExportPreviewSession(visualTask);
     const double aspectRatio =
@@ -716,9 +842,21 @@ bool miacode::runtime::VideoExportHost::startQmlExportAudition(int difficultyId,
         session_.scene_->setBackgroundScaleMode(visualTask.backgroundScaleMode);
         session_.scene_->setTapFlowSpeed(visualTask.tapFlowSpeed);
         session_.scene_->setTouchFlowSpeed(visualTask.touchFlowSpeed);
+        session_.scene_->setStarFadeTiming(visualTask.starFadeTiming);
         session_.scene_->setShowTimestamp(visualTask.showTimestamp);
+        session_.scene_->setShowHandOrderAnnotations(visualTask.showHandOrderAnnotations);
+        session_.scene_->setShowHandOrderWatermark(visualTask.showHandOrderWatermark);
+        session_.scene_->setSlideJudgementTiming(visualTask.showSlideJudgementTiming);
+        session_.scene_->setSlideTimingFromLaunchBeat(visualTask.slideTimingFromLaunchBeat);
+        session_.scene_->setSlideTimingEarlyPerfectFromHead(visualTask.slideTimingEarlyPerfectFromHead);
+        session_.scene_->setVisualAidSettings(visualTask.showMeasureLines, visualTask.showJudgementSkeleton,
+            visualTask.measureLineMode, visualTask.measureLineCustomBeats);
         session_.scene_->setShowObjectStatsHud(visualTask.showObjectStatsHud);
         session_.scene_->setShowChartInfoHud(visualTask.showChartInfoHud);
+        session_.scene_->setShowBpmHud(visualTask.showBpmHud);
+        session_.scene_->setShowCpsHud(visualTask.showCpsHud);
+        session_.scene_->setShowMeterHud(visualTask.showMeterHud);
+        session_.scene_->setShowModsHud(visualTask.showModsHud);
     }
     session_.refreshExportIntroState();
     return true;
@@ -779,6 +917,10 @@ void miacode::runtime::VideoExportHost::launchSelectionGifExport(
     VideoExportTask task = buildVideoExportRenderTask();
     task.showObjectStatsHud = session_.previewShowObjectStatsHud_;
     task.showChartInfoHud = session_.previewShowChartInfoHud_;
+    task.showBpmHud = session_.previewShowBpmHud_;
+    task.showCpsHud = session_.previewShowCpsHud_;
+    task.showMeterHud = session_.previewShowMeterHud_;
+    task.showModsHud = session_.previewShowModsHud_;
     miacode::video_export::applyGifExportSettings(task);
     task.outputPath = outputPath;
     task.exportStartSeconds = startSecond;
@@ -800,7 +942,15 @@ bool miacode::runtime::VideoExportHost::launchQmlVideoExport(
         return false;
     }
     session_.playback_->pausePlayback();
+    auto& services = session_.applicationServices_;
+    using miacode::automatic_chart::Trigger;
+    const auto prepared = miacode::automatic_chart::prepare(services.workspace(), services.files(),
+        requestedTask.showHandOrderAnnotations ? Trigger::Render : Trigger::RenderOriginal);
+    if (!prepared.accepted)
+        services.uiRequests().postNotice(miacode::NoticeSeverity::Warning,
+            miacode::localizedText("library.normalize_warning"), prepared.error);
     VideoExportTask task = requestedTask;
+    task.videoWatermark = miacode::video_watermark_preferences::load();
     applySharedExportTaskSettings(task);
     VideoExportSnapshot snapshot;
     if (!buildVideoExportSnapshot(task, &snapshot, errorMessage, difficultyId)
@@ -821,6 +971,7 @@ bool miacode::runtime::VideoExportHost::launchQmlBatchExport(
 {
     session_.playback_->pausePlayback();
     VideoExportTask requestedTask = templateTask;
+    requestedTask.videoWatermark = miacode::video_watermark_preferences::load();
     applySharedExportTaskSettings(requestedTask);
     requestedTask.exportStartSeconds = 0.0;
     requestedTask.fullRangeExport = true;

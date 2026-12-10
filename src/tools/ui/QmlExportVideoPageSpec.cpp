@@ -91,8 +91,21 @@ ApplicationWindow {
         property int selectedDifficultyId: 5
         property string activeTab: "export"
         property string settingsTab: "intro"
+        // ExportSession::setActiveTab owns this transition in production.
+        // Preserve that model contract when the harness writes the property.
+        onActiveTabChanged: {
+            if (activeTab === "batch")
+                settingsTab = "batch"
+            else if (settingsTab === "batch")
+                settingsTab = "output"
+        }
         property string unavailableReason: ""
         property bool exportRunning: false
+        property var singleCoverPresets: []
+        property var batchCoverPresets: []
+        property var videoTemplates: []
+        property string singleCoverPreset: ""
+        property var singleCoverPresetOptions: [{label: "None", value: ""}, {label: "Card", value: "builtin:card"}]
         property string outputPath: "out.mp4"
         property int resolutionIndex: 0
         property var resolutionOptions: [{ label: "1024x1024", width: 1024, height: 1024 }]
@@ -113,7 +126,16 @@ ApplicationWindow {
         property real estimatedSizeBytes: 96600000
         property bool showObjectStatsHud: false
         property bool showChartInfoHud: false
+        property int handOrderModeIndex: 0
+        property var handOrderModeOptions: [
+            { value: 0, label: "Follow preview" },
+            { value: 1, label: "Original chart" },
+            { value: 2, label: "Sticking colors" }
+        ]
         property bool clockCountEnabled: false
+        property bool showSlideJudgementTiming: false
+        property bool slideTimingFromLaunchBeat: false
+        property bool slideTimingEarlyPerfectFromHead: false
         property var fontLibraryOptions: [
             { label: "Default font", path: "", family: "" },
             { label: "Example Font (example.ttf)", path: "/fonts/example.ttf", family: "Example Font" }
@@ -147,6 +169,8 @@ ApplicationWindow {
         property bool fullRangeExport: true
         property var chartDirectories: []
         property var batchDifficultyChecks: []
+        property string batchCoverPreset: ""
+        property var batchCoverPresetOptions: [{label: "None", value: ""}, {label: "Card", value: "builtin:card"}]
         property string batchOutputDirectory: ""
         property int atomicRangeWrites: 0
         property bool applyingAtomicRange: false
@@ -256,6 +280,7 @@ ApplicationWindow {
             showDebugInfo: false,
             tapFlowSpeed: 7.5,
             touchFlowSpeed: 7.5,
+            starFadeTiming: 0,
             flowSpeedMin: 0,
             flowSpeedMax: 12,
             flowSpeedStep: 0.25,
@@ -275,6 +300,7 @@ ApplicationWindow {
             showDebugInfo: "Debug",
             tapFlowSpeed: "Tap flow",
             touchFlowSpeed: "Touch flow",
+            starFadeTiming: "Star fade-in timing",
             slideEarlierOnTop: "Slide stack",
             centerDisplay: "Center",
             tapJudgeTextDistance: "Judge text",
@@ -519,6 +545,13 @@ bool verifyRealExportPageControls(QTextStream& err)
             && session->property("introFontBodyPath").toString().isEmpty(),
         QStringLiteral("the card-font reset action restores both bundled defaults"), err);
 
+    session->setProperty("settingsTab", QStringLiteral("gameplay"));
+    QCoreApplication::processEvents();
+    auto* fade = root->findChild<QObject*>(QStringLiteral("previewStarFadeTimingSlider"));
+    ok &= require(fade && fade->property("from").toDouble() == -1.0 && fade->property("to").toDouble() == 1.0
+        && qFuzzyCompare(fade->property("stepSize").toDouble(), 0.1) && fade->property("value").toDouble() == 0.0,
+        QStringLiteral("star fade timing offers 21 steps around the default zero"), err);
+
     session->setProperty("settingsTab", QStringLiteral("skin"));
     QCoreApplication::processEvents();
     QObject* skinCombo = root->findChild<QObject*>(QStringLiteral("previewSkinCombo"));
@@ -644,12 +677,29 @@ bool verifyBatchInputsOwnASettingsTab(QTextStream& err)
     ok &= require(!batchPage->isVisible(),
                   QStringLiteral("another settings tab hides the batch inputs"), err);
 
+    session->setProperty("settingsTab",QStringLiteral("output"));
+    QCoreApplication::processEvents();
+    auto* moreDisplay = findVisualItem(contentItem,QStringLiteral("exportMoreDisplayButton"));
+    auto* moreOptions = findVisualItem(contentItem,QStringLiteral("exportMoreDisplayOptions"));
+    ok &= require(moreDisplay && moreOptions && !moreDisplay->property("checked").toBool()
+        && !moreOptions->isVisible(),QStringLiteral("additional export display settings default collapsed"),err);
+    if (moreDisplay) moreDisplay->setProperty("checked",true);
+    QCoreApplication::processEvents();
+    ok &= require(moreOptions && moreOptions->isVisible(),QStringLiteral("More Display reveals existing export options"),err);
+
+    if (moreDisplay) moreDisplay->setProperty("checked",false);
+    QCoreApplication::processEvents();
+    ok &= require(moreOptions && !moreOptions->isVisible(),
+        QStringLiteral("collapsing More Display hides its settings"),err);
+
     session->setProperty("settingsTab", QStringLiteral("batch"));
     session->setProperty("activeTab", QStringLiteral("export"));
     QCoreApplication::processEvents();
     ok &= require(session->property("settingsTab").toString() == QStringLiteral("output"),
                   QStringLiteral("leaving batch mode falls back to a settings tab that still exists"),
                   err);
+    ok &= require(findVisualItem(contentItem, QStringLiteral("exportHandOrderModeCombo")) != nullptr,
+                  QStringLiteral("output settings expose the hand-order export choice"), err);
     ok &= require(findVisualItem(contentItem, QStringLiteral("exportSettingsTab_batch")) == nullptr,
                   QStringLiteral("the batch settings tab disappears with batch mode"), err);
     ok &= require(!batchPage->isVisible(),

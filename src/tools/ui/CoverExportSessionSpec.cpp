@@ -2,6 +2,7 @@
 #include "app/services/PreferenceDocument.h"
 #include "app/services/ProjectPreferences.h"
 #include "common/DebugLog.h"
+#include "common/RuntimePaths.h"
 #include "export/cover_export/SceneFrameRenderer.h"
 #include "export/cover_export/CoverLayoutModel.h"
 #include "core/scene/PreviewPreparedSceneCache.h"
@@ -110,11 +111,29 @@ int main(int argc, char** argv)
     QStandardPaths::setTestModeEnabled(true);
     QGuiApplication app(argc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("MiaCodeCoverExportSessionSpec"));
-    QTemporaryDir temporary;
-    const QStringList arguments = QCoreApplication::arguments();
-    if (arguments.size() == 3 && arguments.at(1) == QLatin1String("--render-text-effects")) {
-        QTextStream err(stderr);
-        return verifyTextEffects(arguments.at(2), err) ? 0 : 1;
+    QTemporaryDir temporary(QDir(QStringLiteral(MIACODE_TEST_OUTPUT_ROOT))
+        .filePath(QStringLiteral("cover-session-spec-XXXXXX")));
+    if (!temporary.isValid()) return 1;
+    // Synthetic workspace markers satisfy the internal runtime contract without
+    // reading any real installation, preference, recovery file or chart.
+    QDir fixtureRoot(temporary.path());
+    if (!fixtureRoot.mkpath(QStringLiteral("source"))) return 1;
+    for (const QString& name : {QStringLiteral("baseline.json"), QStringLiteral("source/AGENTS.md")}) {
+        QFile markerFile(fixtureRoot.filePath(name));
+        if (!markerFile.open(QIODevice::WriteOnly)) return 1;
+        markerFile.write(name.endsWith(QStringLiteral(".json")) ? "{}\n" : "Synthetic spec workspace\n");
+    }
+    const QDir runtime(fixtureRoot.filePath(QStringLiteral("runtime/sticking_cover_spec")));
+    if (!QDir().mkpath(runtime.path())) return 1;
+    QFile runtimeMarker(runtime.filePath(QStringLiteral(".better-miacode-runtime")));
+    const QByteArray identity = QByteArrayLiteral("BetterMiacode.runtime.v1\n");
+    if (!runtimeMarker.open(QIODevice::WriteOnly) || runtimeMarker.write(identity) != identity.size()) return 1;
+    runtimeMarker.close();
+    qputenv("BETTER_MIACODE_RUNTIME_ROOT", runtime.path().toUtf8());
+    QString runtimeError;
+    if (!miacode::runtime_paths::initializeFromEnvironment(&runtimeError)) {
+        QTextStream(stderr) << runtimeError << Qt::endl;
+        return 1;
     }
     miacode::debug_log::setSessionProjectLogDirectory(temporary.path());
     QTextStream err(stderr);

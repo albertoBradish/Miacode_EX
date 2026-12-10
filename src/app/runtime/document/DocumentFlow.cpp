@@ -1,4 +1,5 @@
 #include "app/runtime/document/DocumentSessionHost.h"
+#include "app/services/StickingChartCopy.h"
 #include "app/services/UiRequestService.h"
 #include "app/runtime/Shared.h"
 #include "app/runtime/export/VideoExportHost.h"
@@ -148,9 +149,9 @@ bool Session::openStartupTarget(const QString& path)
 
     const QFileInfo info(normalizedPath);
     if (info.isDir()) {
-        const QString maidataPath = QDir(info.absoluteFilePath()).filePath(QStringLiteral("maidata.txt"));
-        if (QFileInfo::exists(maidataPath) && QFileInfo(maidataPath).isFile()) {
-            return openFileAtPath(maidataPath, true);
+        const QString stickingPath = miacode::sticking::editableChartPath(info.absoluteFilePath());
+        if (QFileInfo(stickingPath).isFile()) {
+            return openFileAtPath(stickingPath, true);
         }
 
         setCurrentFilePath(QString(), true);
@@ -298,9 +299,9 @@ bool miacode::runtime::DocumentSessionHost::enterExportPage()
     return switchToExportField();
 }
 
-void miacode::runtime::DocumentSessionHost::packChartAsZip()
+void miacode::runtime::DocumentSessionHost::packChartAsZip(const QVariantMap& options)
 {
-    session_.videoExport_->onPackAsZip();
+    session_.videoExport_->onPackAsZip(options);
 }
 
 void miacode::runtime::DocumentSessionHost::openPreferences()

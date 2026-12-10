@@ -14,7 +14,6 @@ Item {
     property bool compact: false
     property bool peekEnabled: false
     property bool canDock: false
-    property bool libraryPopupActive: false
     property bool pendingMediaToolsMenu: false
     property bool peekOpen: false
     property bool awaitingPointerEntry: false
@@ -35,7 +34,6 @@ Item {
         return false
     }
     readonly property bool hasBlockingPopup: compactSidebar.popupActive
-        || root.libraryPopupActive
         || root.hasActiveDrawerTextInput
     readonly property bool peekHoldOpen: drawerHover.hovered
         || drawerPress.active
@@ -43,8 +41,8 @@ Item {
         || (root.canDock && (peekExpandPill.hovered || peekExpandPill.pressed))
         || root.awaitingPointerEntry
         || root.hasBlockingPopup
-    readonly property alias libraryHost: compactSidebar.libraryHost
 
+    signal libraryRequested()
     signal settingsRequested()
     signal mediaToolRequested(string toolId)
     signal dockRequested()
@@ -184,7 +182,7 @@ Item {
         edge: Qt.LeftEdge
         width: {
             const preferred = root.preferences.sidebarWidth
-                + (root.compact && !root.preferences.efficientSidebarEnabled ? Theme.activityButtonSize : 0)
+                + (root.compact ? Theme.activityButtonSize : 0)
             const maxWidth = Math.max(root.preferences.sidebarMinimumContentWidth, root.width - 36)
             return Math.max(root.preferences.sidebarMinimumContentWidth, Math.min(preferred, maxWidth))
         }
@@ -260,16 +258,37 @@ Item {
                 acceptedButtons: Qt.AllButtons
             }
 
+            ActivityBar {
+                id: drawerRail
+                height: parent.height
+                visible: root.compact
+                width: visible ? implicitWidth : 0
+                color: "transparent"
+                activeView: root.viewState.activeSidebarView
+                documentAvailable: root.documentSession.hasDocument
+                onSettingsRequested: root.settingsRequested()
+                onViewRequested: viewId => {
+                    if (viewId === "library") {
+                        root.dismissPeek(false)
+                        root.libraryRequested()
+                    } else {
+                        compactSidebar.activateView(viewId, true)
+                    }
+                }
+            }
             Sidebar {
                 id: compactSidebar
-                anchors.fill: parent
+                anchors.left: drawerRail.right
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
                 viewState: root.viewState
                 documentSession: root.documentSession
                 preferences: root.preferences
                 commands: root.commands
                 pages: root.pages
                 compact: true
-                onSettingsRequested: root.settingsRequested()
+                opensDrawer: root.compact
                 onMediaToolRequested: toolId => root.mediaToolRequested(toolId)
             }
         }

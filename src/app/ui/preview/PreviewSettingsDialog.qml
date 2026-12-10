@@ -7,6 +7,9 @@ import MiaCode.UI
 AppDialog {
     id: root
 
+    property var comparisons: null
+    property var structure: null
+    required property var workbenchSettings
     required property var previewSettings
 
     property int currentPageIndex: 0
@@ -150,6 +153,13 @@ AppDialog {
                 }
             }
 
+            AppSwitch {
+                objectName: "synchronizeComparisonPreviews"
+                visible: root.currentPageIndex === 0 && !!root.comparisons
+                text: qsTrId("preview.comparison.sync")
+                checked: root.comparisons?.synchronize ?? true
+                onToggled: root.comparisons.synchronize = checked
+            }
             ScrollView {
                 id: pageViewport
                 Layout.fillWidth: true
@@ -162,6 +172,8 @@ AppDialog {
                 PreviewAppearancePages {
                     width: pageViewport.availableWidth
                     previewSettings: root.previewSettings
+                    structure: root.structure
+                    workbenchSettings: root.workbenchSettings
                     currentIndex: root.currentPageIndex
                 }
             }

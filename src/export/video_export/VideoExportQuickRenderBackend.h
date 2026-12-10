@@ -49,6 +49,7 @@ public:
     void setBackgroundScaleMode(PreviewBackgroundScaleMode mode);
     void setTapFlowSpeed(double flowSpeed);
     void setTouchFlowSpeed(double flowSpeed);
+    void setStarFadeTiming(double timing);
     void setNoteFlowSpeed(double flowSpeed);
     void setTapJudgeTextDistance(PreviewTapJudgeTextDistance distance);
     void setShowDebugInfo(bool show);
@@ -148,8 +149,12 @@ private:
     QString stageMediaPath_;
     VideoExportStageMediaSource stageMedia_;
     bool backgroundFade_ = false;
-    bool introPvPreview_ = false;
-    double introPvStartSecond_ = 0.0;
+    IntroBannerSpec intro_;
+    QImage chartIntroStill_;
+    miacode::video_export::VideoWatermarkSettings watermark_;
+    bool introSegmentVisible() const;
+    bool chartIntroPresentationActive() const;
+    std::optional<miacode::preview::scene::PreviewAssetState> introOutlineAssets_;
     int introAuthoringFrame_ = 0;
     double introOutputSecond_ = 0.0;
     bool introActive_ = false;

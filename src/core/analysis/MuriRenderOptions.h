@@ -3,14 +3,41 @@
 #include <QString>
 
 #include "core/analysis/MuriConfig.h"
+#include "core/video/PreviewRenderSettings.h"
+#include "core/video/PreviewGameplayConfig.h"
 
 enum class RenderMode {
     Native,
     MaimuriDxStyle,
     EraseByArea,
+    Debug,
+    HandOrderBreakdown = 5,
 };
 
+constexpr bool renderModeShowsHandOrder(RenderMode mode)
+{
+    return mode == RenderMode::HandOrderBreakdown;
+}
+
+constexpr bool renderModeUsesMaimuri(RenderMode mode)
+{
+    return mode == RenderMode::MaimuriDxStyle;
+}
+
+// Normal presentation never exposes diagnostic contacts, including when an
+// older preference file or export snapshot still has their flags enabled.
+constexpr bool renderModeAllowsDiagnosticContacts(RenderMode mode)
+{
+    return mode == RenderMode::Debug || mode == RenderMode::MaimuriDxStyle;
+}
+
+constexpr BackgroundPolicy backgroundPolicyForRenderMode(RenderMode mode)
+{
+    return mode == RenderMode::Debug ? BackgroundPolicy::OpaqueBlack : BackgroundPolicy::Normal;
+}
+
 struct MuriRenderOptions {
+    bool operator==(const MuriRenderOptions&) const = default;
     RenderMode renderMode = RenderMode::Native;
     bool showSlideTracks = true;
     bool showJudgeMarkers = false;
@@ -46,6 +73,10 @@ inline QString muriRenderModeToken(RenderMode mode)
             return QStringLiteral("maimuri_dx_style");
         case RenderMode::EraseByArea:
             return QStringLiteral("erase_by_area");
+        case RenderMode::Debug:
+            return QStringLiteral("debug");
+        case RenderMode::HandOrderBreakdown:
+            return QStringLiteral("hand_order_breakdown");
         case RenderMode::Native:
             break;
     }
@@ -55,11 +86,17 @@ inline QString muriRenderModeToken(RenderMode mode)
 inline RenderMode muriRenderModeFromToken(const QString& token)
 {
     const QString normalized = token.trimmed();
+    if (normalized.compare(QStringLiteral("hand_order_breakdown"), Qt::CaseInsensitive) == 0) {
+        return RenderMode::HandOrderBreakdown;
+    }
     if (normalized.compare(QStringLiteral("maimuri_dx_style"), Qt::CaseInsensitive) == 0) {
         return RenderMode::MaimuriDxStyle;
     }
     if (normalized.compare(QStringLiteral("erase_by_area"), Qt::CaseInsensitive) == 0) {
         return RenderMode::EraseByArea;
+    }
+    if (normalized.compare(QStringLiteral("debug"), Qt::CaseInsensitive) == 0) {
+        return RenderMode::Debug;
     }
     return RenderMode::Native;
 }

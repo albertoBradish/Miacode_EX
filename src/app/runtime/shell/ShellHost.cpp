@@ -5,7 +5,6 @@
 #include "app/runtime/export/VideoExportHost.h"
 #include "app/runtime/playback/PlaybackCoordinator.h"
 
-#include "app/services/ShortcutRegistry.h"
 #include "common/CrashRecovery.h"
 #include "common/DebugLog.h"
 #include "common/DebugOptions.h"
@@ -20,37 +19,6 @@
 
 namespace {
 
-struct PauseDisplayHoldKey {
-    int key = Qt::Key_Alt;
-    Qt::KeyboardModifiers pressModifiers = Qt::AltModifier;
-};
-
-PauseDisplayHoldKey pauseDisplayHoldKey()
-{
-    const QKeySequence sequence = miacode::ui::ShortcutRegistry::instance().sequence(
-        QStringLiteral("preview.pause_display_hold"), QKeySequence(Qt::Key_Alt));
-    const QKeyCombination combination = sequence[0];
-    PauseDisplayHoldKey hold;
-    hold.key = combination.key();
-    switch (hold.key) {
-    case Qt::Key_Alt:
-        hold.pressModifiers = Qt::AltModifier;
-        break;
-    case Qt::Key_Control:
-        hold.pressModifiers = Qt::ControlModifier;
-        break;
-    case Qt::Key_Shift:
-        hold.pressModifiers = Qt::ShiftModifier;
-        break;
-    case Qt::Key_Meta:
-        hold.pressModifiers = Qt::MetaModifier;
-        break;
-    default:
-        hold.pressModifiers = combination.keyboardModifiers();
-        break;
-    }
-    return hold;
-}
 
 }  // namespace
 
@@ -61,7 +29,7 @@ miacode::runtime::ShellHost::ShellHost(::Session& session)
 void Session::attachRootWindow(QWindow* window)
 {
     QCoreApplication::instance()->removeEventFilter(this);
-    setPauseDisplayAltHoldActive(false);
+
     rootWindow_ = window;
 
     if (window != nullptr) {
@@ -72,7 +40,6 @@ void Session::attachRootWindow(QWindow* window)
 bool Session::eventFilter(QObject*, QEvent* event)
 {
     if (event->type() == QEvent::ApplicationDeactivate) {
-        setPauseDisplayAltHoldActive(false);
         // Alt+Tab eats the Ctrl release, so leaving the app ends the hold too.
         if (editorSyncController_ != nullptr) {
             editorSyncController_->setTouchPadControlHold(false);
@@ -115,19 +82,10 @@ bool Session::eventFilter(QObject*, QEvent* event)
             }
         }
 
-        const PauseDisplayHoldKey hold = pauseDisplayHoldKey();
-        // A Ctrl pause-display hold key yields to touch authoring, which owns
-        // Ctrl whenever it can author.
-        // An unbound hold key resolves to key 0, which some IME events also carry.
-        if (hold.key != 0 && keyEvent->key() == hold.key && !controlArmsTouchAuthoring) {
-            if (event->type() == QEvent::KeyPress
-                && !keyEvent->isAutoRepeat()
-                && focusOnWorkbench && workbenchAllowed
-                && keyEvent->modifiers() == hold.pressModifiers) {
-                setPauseDisplayAltHoldActive(true);
-            } else if (event->type() == QEvent::KeyRelease && !keyEvent->isAutoRepeat()) {
-                setPauseDisplayAltHoldActive(false);
-            }
+        if (focusOnWorkbench && rootWindow->property("disableAltMenuActivation").toBool()
+            && keyEvent->key() == Qt::Key_Alt) {
+            event->accept();
+            return true;
         }
     }
 
@@ -164,7 +122,7 @@ void miacode::runtime::ShellHost::requestShellClose(std::function<void(bool)> on
 {
     QElapsedTimer totalTimer;
     totalTimer.start();
-    session_.documents_->requestLeaveDocument(
+    session_.documents_->requestLeaveAllSongs(
         [this, onDecided = std::move(onDecided), totalTimer](bool canClose) mutable {
             const bool confirmed = canClose && finishShellClose(totalTimer);
             if (onDecided) {

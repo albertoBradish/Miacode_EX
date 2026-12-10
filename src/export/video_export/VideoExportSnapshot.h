@@ -10,7 +10,7 @@
 // IntroBannerSpec is defined in VideoExportController.h (so VideoExportTask can
 // carry it too); VideoExportSnapshot just serializes one.
 
-// Snapshots only travel from the app to a worker of the same build.
+// New snapshots use v2; the reader also migrates existing v1 CLI requests.
 inline constexpr auto kVideoExportSnapshotSchema = "miacode_export_snapshot_v2";
 
 struct VideoExportSnapshot {
@@ -33,12 +33,14 @@ struct VideoExportSnapshot {
     double layoutSquareScale = miacode::preview_video::kLayoutSquareScaleDefault;
     double fireworkBrightness = miacode::preview_video::kFireworkBrightnessDefault;
     PreviewFireworkStyle fireworkStyle = PreviewFireworkStyle::Standard;
+    CompletionDisplay completionDisplay = CompletionDisplay::Both;
     bool smoothBrightness = miacode::preview_video::kSmoothBrightnessDefault;
     PreviewOutlineVariant outlineVariant = PreviewOutlineVariant::Line;
     QString outlineImagePath;
     PreviewBackgroundScaleMode backgroundScaleMode = PreviewBackgroundScaleMode::FillCrop;
     double tapFlowSpeed = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
     double touchFlowSpeed = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
+    double starFadeTiming = 0.0;
     bool slideEarlierSecondAndTextOnTop = miacode::preview_gameplay::kPreviewSlideEarlierSecondAndTextOnTop;
     PreviewTapJudgeTextDistance tapJudgeTextDistance = PreviewTapJudgeTextDistance::Inner;
     PreviewJudgeEffectStyle judgeEffectStyle = PreviewJudgeEffectStyle::Standard;
@@ -52,12 +54,27 @@ struct VideoExportSnapshot {
     int fps = 60;
     int audioBitrateKbps = 192;
     miacode::video_export::VideoEncodingSettings encoding;
+    bool includePv = true;
     bool fullRangeExport = true;
     QString outputPath;
     VideoExportOutputMode outputMode = VideoExportOutputMode::Mp4;
     bool showTimestamp = true;
+    bool showHandOrderAnnotations = false;
+    bool showHandOrderWatermark = false;
+    miacode::video_export::VideoWatermarkSettings videoWatermark;
+    bool showMeasureLines = false;
+    bool showJudgementSkeleton = false;
+    bool showSlideJudgementTiming = false;
+    bool slideTimingFromLaunchBeat = false;
+    bool slideTimingEarlyPerfectFromHead = false;
+    int measureLineMode = 0;
+    int measureLineCustomBeats = 4;
     bool showObjectStatsHud = false;
     bool showChartInfoHud = false;
+    bool showBpmHud = false;
+    bool showCpsHud = false;
+    bool showMeterHud = false;
+    bool showModsHud = false;
     // Count-in on/off. The clock_count VALUE is always re-derived from the chart;
     // only this gate is serialized. Default true so legacy / CLI / batch snapshots
     // keep emitting the count-in; the video dialog's checkbox toggles it.

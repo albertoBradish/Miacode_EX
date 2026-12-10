@@ -1,3 +1,4 @@
+#include "common/RuntimePaths.h"
 #include "media_tools/media/PvBatchCompressionWorker.h"
 
 
@@ -9,6 +10,7 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include "common/RuntimePaths.h"
 #include <QTemporaryDir>
 
 #include <algorithm>
@@ -146,7 +148,7 @@ bool compressJob(
 
     const QString backupPath = videoInfo.dir().filePath(
         QStringLiteral("%1_bak.%2").arg(videoInfo.completeBaseName(), videoInfo.suffix()));
-    const QString tempPath = videoInfo.dir().filePath(QStringLiteral(".miacode_video_batch_compress_tmp.mp4"));
+    const QString tempPath = miacode::runtime_paths::temporaryFile(QStringLiteral(".miacode_video_batch_compress_tmp.mp4"));
     QFile::remove(tempPath);
     if (QFileInfo::exists(backupPath) && !QFile::remove(backupPath)) {
         *resultStatus = miacode::localizedText("media_tools.batch_pv_backup_failed");
@@ -164,7 +166,13 @@ bool compressJob(
         return false;
     }
 
-    QTemporaryDir passLogDirectory;
+    const QString passLogRoot = miacode::runtime_paths::tempDirectory();
+    if (passLogRoot.isEmpty()) {
+        *resultStatus = miacode::localizedText("media_tools.pass_log_directory_failed");
+        return false;
+    }
+    QTemporaryDir passLogDirectory(
+        QDir(passLogRoot).filePath(QStringLiteral("pv-batch-pass-XXXXXX")));
     if (!passLogDirectory.isValid()) {
         *resultStatus = miacode::localizedText("media_tools.batch_pv_ffmpeg_failed_1")
             .arg(miacode::localizedText("media_tools.pass_log_directory_failed"));

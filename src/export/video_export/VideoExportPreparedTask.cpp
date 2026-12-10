@@ -31,6 +31,7 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
+#include <QScopeGuard>
 #include <QHash>
 #include <QImage>
 #include <QImageReader>
@@ -65,6 +66,7 @@
 #include <windows.h>
 #endif
 #include "export/video_export/VideoExportControllerInternal.h"
+#include "common/RuntimePaths.h"
 
 // VideoExportPreparedTask.cpp — temp-dir registry (single-TU mutable state) and the VideoExportController::exportPreparedTask orchestration method.
 //
@@ -98,7 +100,11 @@ public:
         if (initialized_) {
             return true;
         }
-        rootPath_ = QDir(QDir::tempPath()).filePath(
+        const QString tempRoot = miacode::runtime_paths::tempDirectory();
+        if (tempRoot.isEmpty()) {
+            return false;
+        }
+        rootPath_ = QDir(tempRoot).filePath(
             QStringLiteral("miacode-video-export-%1").arg(QCoreApplication::applicationPid()));
         auto processLock = std::make_unique<QLockFile>(rootPath_ + QStringLiteral(".lock"));
         processLock->setStaleLockTime(0);
@@ -164,7 +170,7 @@ public:
 private:
     void cleanupStaleDirsLocked()
     {
-        QDir tempRoot(QDir::tempPath());
+        QDir tempRoot(miacode::runtime_paths::tempDirectory());
         const QFileInfoList entries = tempRoot.entryInfoList(
             QStringList(QStringLiteral("miacode-video-export-*")),
             QDir::Dirs | QDir::NoDotAndDotDot | QDir::Readable | QDir::Writable
@@ -212,22 +218,18 @@ QStringList buildExportAudioFilterParts(
 {
     const QString totalSecondsText = QString::number(totalSeconds, 'f', 6);
     QStringList filterParts;
+    filterParts << QStringLiteral("[%1:a]atrim=0:%2,asetpts=PTS-STARTPTS[%3]")
+                       .arg(mainAudioInputIndex)
+                       .arg(totalSecondsText, introAudioInputIndex >= 0 ? QStringLiteral("mainaud") : QStringLiteral("mixed"));
     if (introAudioInputIndex >= 0) {
-        filterParts << QStringLiteral("[%1:a]atrim=0:%2,asetpts=PTS-STARTPTS,aresample=%3,aformat=channel_layouts=stereo[mainaud]")
-                           .arg(mainAudioInputIndex)
-                           .arg(totalSecondsText)
-                           .arg(kMixSampleRate);
-        filterParts << QStringLiteral("[%1:a]aresample=%2,aformat=channel_layouts=stereo,volume=%3[introaud]")
+        filterParts << QStringLiteral("[%1:a]aresample=%2,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=%3[introaud]")
                            .arg(introAudioInputIndex)
                            .arg(kMixSampleRate)
                            .arg(QString::number(qBound(0.0, introSoundVolume, 2.0), 'f', 6));
-        filterParts << QStringLiteral("[mainaud][introaud]amix=inputs=2:normalize=0:duration=first[aout]");
-    } else {
-        filterParts << QStringLiteral("[%1:a]atrim=0:%2,asetpts=PTS-STARTPTS,aresample=%3,aformat=channel_layouts=stereo[aout]")
-                           .arg(mainAudioInputIndex)
-                           .arg(totalSecondsText)
-                           .arg(kMixSampleRate);
+        filterParts << QStringLiteral("[mainaud][introaud]amix=inputs=2:normalize=0:duration=first[mixed]");
     }
+    // Reserve 2 dB for AAC peaks. Keep unity gain below the ceiling and compensate the lookahead delay.
+    filterParts << QStringLiteral("[mixed]alimiter=limit=0.794328:attack=5:release=50:level=0:latency=1[aout]");
     return filterParts;
 }
 
@@ -242,7 +244,7 @@ struct AudioRenderStage {
 // Mixes the opening SFX over the export audio and writes it with `outputArgs`.
 bool renderFinalAudioTrack(
     const QString& ffmpegPath,
-    const QString& mixedAudioWavPath,
+    const QString& mixedAudioPcmPath,
     const QString& introSfxPath,
     double totalSeconds,
     double introSoundVolume,
@@ -271,8 +273,10 @@ bool renderFinalAudioTrack(
         QStringLiteral("-hide_banner"),
         QStringLiteral("-loglevel"),
         QStringLiteral("error"),
-        QStringLiteral("-i"),
-        mixedAudioWavPath,
+        QStringLiteral("-f"), QStringLiteral("f32le"),
+        QStringLiteral("-ar"), QString::number(kMixSampleRate),
+        QStringLiteral("-ac"), QString::number(kMixChannels),
+        QStringLiteral("-i"), mixedAudioPcmPath,
     };
     if (!introSfxPath.isEmpty()) {
         args << QStringLiteral("-i") << introSfxPath;
@@ -329,7 +333,7 @@ bool renderFinalAudioTrack(
 
 bool prepareMixedAudioWavOutput(
     const QString& ffmpegPath,
-    const QString& mixedAudioWavPath,
+    const QString& mixedAudioPcmPath,
     const QString& introSfxPath,
     double totalSeconds,
     double introSoundVolume,
@@ -340,64 +344,35 @@ bool prepareMixedAudioWavOutput(
     VideoExportResult* result,
     qint64* elapsedMs)
 {
-    if (result == nullptr || stagedOutputPath.isEmpty()) {
-        return false;
-    }
-    if (!introSfxPath.isEmpty()) {
-        return renderFinalAudioTrack(
-            ffmpegPath,
-            mixedAudioWavPath,
-            introSfxPath,
-            totalSeconds,
-            introSoundVolume,
-            {QStringLiteral("-c:a"), QStringLiteral("pcm_s16le"),
-             QStringLiteral("-ar"), QString::number(kMixSampleRate),
-             QStringLiteral("-ac"), QString::number(kMixChannels),
-             QStringLiteral("-f"), QStringLiteral("wav")},
-            stagedOutputPath,
-            {QStringLiteral("Finalizing WAV audio..."), prepareProgressPercent, waitProgressPercent,
-             QStringLiteral("Failed to start WAV finalization."), QStringLiteral("WAV finalization failed.")},
-            setProgressPercent,
-            result,
-            elapsedMs);
-    }
-    // Without an opening SFX the mixed track already is the WAV output.
-    if (setProgressPercent(prepareProgressPercent, QStringLiteral("Finalizing WAV audio..."))) {
-        result->message = QStringLiteral("canceled");
-        result->details = withExportLogPath(result->details);
-        appendVideoExportLog(QStringLiteral("canceled"), QStringLiteral("stage=wav_prepare"));
-        return false;
-    }
-    QElapsedTimer timer;
-    timer.start();
-    QFile::remove(stagedOutputPath);
-    if (!QFile::copy(mixedAudioWavPath, stagedOutputPath)) {
-        result->message = QStringLiteral("Failed to stage WAV output file.");
-        result->details = withExportLogPath(
-            QStringLiteral("Source: %1\nStaged file: %2")
-                .arg(mixedAudioWavPath, stagedOutputPath));
-        appendVideoExportLog(
-            QStringLiteral("fail_wav_stage_copy"),
-            QStringLiteral("source=%1 staged=%2")
-                .arg(mixedAudioWavPath, stagedOutputPath));
-        return false;
-    }
-    if (elapsedMs != nullptr) {
-        *elapsedMs = timer.elapsed();
-    }
-    return true;
+    return renderFinalAudioTrack(
+        ffmpegPath,
+        mixedAudioPcmPath,
+        introSfxPath,
+        totalSeconds,
+        introSoundVolume,
+        {QStringLiteral("-c:a"), QStringLiteral("pcm_s16le"),
+         QStringLiteral("-ar"), QString::number(kMixSampleRate),
+         QStringLiteral("-ac"), QString::number(kMixChannels),
+         QStringLiteral("-f"), QStringLiteral("wav")},
+        stagedOutputPath,
+        {QStringLiteral("Finalizing WAV audio..."), prepareProgressPercent, waitProgressPercent,
+         QStringLiteral("Failed to start WAV finalization."), QStringLiteral("WAV finalization failed.")},
+        setProgressPercent,
+        result,
+        elapsedMs);
 }
 
 }  // namespace miacode::video_export::detail
 
 VideoExportResult VideoExportController::exportPreparedTask(
-    const VideoExportTask& task,
+    const VideoExportTask& requestedTask,
     const VideoExportProgressCallback& progressCallback
 )
 {
-    if (task.outputMode == VideoExportOutputMode::Gif) {
-        return miacode::video_export::exportGifTask(task, progressCallback);
+    if (requestedTask.outputMode == VideoExportOutputMode::Gif) {
+        return miacode::video_export::exportGifTask(requestedTask, progressCallback);
     }
+    VideoExportTask task = requestedTask;
     MC_OP("VideoExportController::exportPreparedTask");
     _mc_op_.note(QStringLiteral("output=%1 chart=%2 size=%3x%4 fps=%5")
                      .arg(task.outputPath, task.chartPath)
@@ -495,7 +470,9 @@ VideoExportResult VideoExportController::exportPreparedTask(
     const int frameWidth = qMax(1, task.outputWidth);
     const int frameHeight = qMax(1, task.outputHeight);
     const QSize frameSize(frameWidth, frameHeight);
-    const QString explicitMediaPath = normalizePath(task.backgroundMediaPath);
+    const bool chartPreviewIntro = hasChartPreviewIntro(task.intro, task.fullRangeExport);
+    const bool includeBackground = usesBackgroundMedia(backgroundPolicyForRenderMode(task.muriRenderOptions.renderMode))
+        || chartPreviewIntro;
     // Phase 4c — `task.backgroundMediaPath` is filled by the snapshot
     // builder using `resolveChartVideoPath` (`&video=` override first,
     // then sibling fallback). Trust that as the final choice when it
@@ -503,12 +480,15 @@ VideoExportResult VideoExportController::exportPreparedTask(
     // path inverts the priority (sibling first), which would silently
     // override the chart-author's explicit `&video=` choice.
     QString mediaPath;
-    if (miacode::chart_assets::isSupportedBackgroundMediaPath(explicitMediaPath)) {
-        mediaPath = explicitMediaPath;
-    } else {
-        mediaPath = miacode::chart_assets::resolvePreferredBackgroundMediaPath(
-            task.chartPath,
-            explicitMediaPath);
+    const bool includeVideoBackground = includeBackground && task.includePv;
+    if (includeBackground) {
+        const QString explicitMediaPath = normalizePath(task.backgroundMediaPath);
+        if (miacode::chart_assets::isSupportedBackgroundMediaPath(explicitMediaPath, includeVideoBackground)) {
+            mediaPath = explicitMediaPath;
+        } else {
+            mediaPath = miacode::chart_assets::resolvePreferredBackgroundMediaPath(
+                task.chartPath, explicitMediaPath, includeVideoBackground);
+        }
     }
     const bool hasMedia = !mediaPath.isEmpty();
     const bool mediaIsImage = hasMedia && isImageMediaPath(mediaPath);
@@ -517,10 +497,12 @@ VideoExportResult VideoExportController::exportPreparedTask(
         : QString();
     const bool hasTrack = !trackPath.isEmpty();
     const QVector<TimelineNoteMarker>& exportMarkers = audioRenderPlan.exportMarkers;
-    const MuriAnalysisReport exportMuriAnalysisReport = exportMarkers.isEmpty()
+    // Keep notes that began before the selected intro window, including active holds and slides.
+    const QVector<TimelineNoteMarker>& sceneMarkers = chartPreviewIntro ? task.noteMarkers : exportMarkers;
+    const MuriAnalysisReport exportMuriAnalysisReport = sceneMarkers.isEmpty()
         ? MuriAnalysisReport{}
         : MuriAnalyzer::analyze(
-              exportMarkers,
+              sceneMarkers,
               task.muriRenderOptions,
               task.staticTapOnSlideThresholdSeconds);
     appendVideoExportLog(
@@ -612,6 +594,10 @@ VideoExportResult VideoExportController::exportPreparedTask(
     const QString wavStagePath = producesWav
         ? makeRemuxStageOutputPath(wavOutputPath)
         : QString();
+    const auto stagedOutputCleanup = qScopeGuard([&] {
+        if (!remuxStagePath.isEmpty()) QFile::remove(remuxStagePath);
+        if (!wavStagePath.isEmpty()) QFile::remove(wavStagePath);
+    });
     appendVideoExportLog(
         QStringLiteral("output_staging"),
         QStringLiteral("mode=%1 encodeTemp=%2 remuxStage=%3 videoFinal=%4 wavStage=%5 wavFinal=%6")
@@ -619,7 +605,7 @@ VideoExportResult VideoExportController::exportPreparedTask(
                  videoOutputPath, wavStagePath, wavOutputPath)
     );
 
-    const QString mixedAudioWavPath = QDir(tempDir.path()).filePath(QStringLiteral("export_audio.wav"));
+    const QString mixedAudioPcmPath = QDir(tempDir.path()).filePath(QStringLiteral("export_audio.f32le"));
     QString audioBackendError;
     std::unique_ptr<miacode::video_export::VideoExportAudioBackend> audioBackend =
         createExportAudioBackend(&audioBackendError);
@@ -631,22 +617,22 @@ VideoExportResult VideoExportController::exportPreparedTask(
     }
     appendVideoExportLog(
         QStringLiteral("audio_backend_select"),
-        QStringLiteral("backend=%1 path=%2").arg(audioBackend->backendId(), mixedAudioWavPath));
+        QStringLiteral("backend=%1 path=%2").arg(audioBackend->backendId(), mixedAudioPcmPath));
     QElapsedTimer audioMixTimer;
     audioMixTimer.start();
-    if (!audioBackend->renderMixedTrackToWav(audioRenderPlan, mixedAudioWavPath, &audioBackendError)) {
+    if (!audioBackend->renderMixedTrackToFloatPcm(audioRenderPlan, mixedAudioPcmPath, &audioBackendError)) {
         result.message = QStringLiteral("Unable to generate mixed export audio track.");
         result.details = withExportLogPath(audioBackendError);
         appendVideoExportLog(
             QStringLiteral("fail_audio_mix"),
             QStringLiteral("backend=%1 output=%2 error=%3")
-                .arg(audioBackend->backendId(), mixedAudioWavPath, audioBackendError));
+                .arg(audioBackend->backendId(), mixedAudioPcmPath, audioBackendError));
         return result;
     }
     appendVideoExportLog(
         QStringLiteral("audio_mix_ok"),
         QStringLiteral("backend=%1 output=%2 elapsedMs=%3")
-            .arg(audioBackend->backendId(), mixedAudioWavPath)
+            .arg(audioBackend->backendId(), mixedAudioPcmPath)
             .arg(audioMixTimer.elapsed()));
     const qint64 audioMixElapsedMs = audioMixTimer.elapsed();
 
@@ -688,7 +674,7 @@ VideoExportResult VideoExportController::exportPreparedTask(
         qint64 wavFinalizeElapsedMs = 0;
         if (!prepareMixedAudioWavOutput(
                 ffmpegPath,
-                mixedAudioWavPath,
+                mixedAudioPcmPath,
                 introSfxTempPath,
                 alignedTotalSeconds,
                 previewSfxVolumeForKind(task.audioSettings, QStringLiteral("track_start")),
@@ -745,7 +731,7 @@ VideoExportResult VideoExportController::exportPreparedTask(
     qint64 audioEncodeElapsedMs = 0;
     if (!renderFinalAudioTrack(
             ffmpegPath,
-            mixedAudioWavPath,
+            mixedAudioPcmPath,
             introSfxTempPath,
             alignedTotalSeconds,
             previewSfxVolumeForKind(task.audioSettings, QStringLiteral("track_start")),
@@ -912,7 +898,7 @@ VideoExportResult VideoExportController::exportPreparedTask(
     if (!exportCanvas.bootstrap(
             task,
             mediaPath,
-            exportMarkers,
+            sceneMarkers,
             exportMuriAnalysisReport,
             frameSize,
             &quickBootstrapError)) {
@@ -970,7 +956,6 @@ VideoExportResult VideoExportController::exportPreparedTask(
         && task.fullRangeExport
         && audioRenderPlan.introFrameCount > 0;
     const int introHudRevealFrame = introDurationFrames(task.intro);
-    const int introPvHoldFrames = miacode::intro::kPvPreviewHoldFrames;
     if (introEnabled) {
         QString introError;
         if (!exportCanvas.setupIntro(task.intro, introPvUnderlay, &introError)) {
@@ -1266,6 +1251,7 @@ VideoExportResult VideoExportController::exportPreparedTask(
         diagReferenceCanvas.setBackgroundScaleMode(task.backgroundScaleMode);
         diagReferenceCanvas.setTapFlowSpeed(task.tapFlowSpeed);
         diagReferenceCanvas.setTouchFlowSpeed(task.touchFlowSpeed);
+        diagReferenceCanvas.setStarFadeTiming(task.starFadeTiming);
         diagReferenceCanvas.setTapJudgeTextDistance(task.tapJudgeTextDistance);
         diagReferenceCanvas.setShowDebugInfo(false);
         diagReferenceCanvas.setNoteMarkers({});
@@ -1894,10 +1880,6 @@ VideoExportResult VideoExportController::exportPreparedTask(
             introEnabled && introAuthoringFrame < introHudRevealFrame;
         if (introEnabled) {
             exportCanvas.setIntroFrame(introAuthoringFrame, inIntroWindow, outputSecond);
-            // The PV-preview hold leaves the overlay transparent around the card;
-            // the chart (still frozen at its lead-in) must not show over the PV.
-            exportCanvas.setChartLayersVisible(
-                !(task.intro.pvPreview && introAuthoringFrame < introPvHoldFrames));
         }
         const bool showTimestampThisFrame = task.showTimestamp && !inIntroCover;
         const bool showObjectStatsThisFrame = task.showObjectStatsHud && !inIntroCover;
@@ -2342,7 +2324,7 @@ VideoExportResult VideoExportController::exportPreparedTask(
     if (producesWav) {
         if (!prepareMixedAudioWavOutput(
                 ffmpegPath,
-                mixedAudioWavPath,
+                mixedAudioPcmPath,
                 introSfxTempPath,
                 alignedTotalSeconds,
                 previewSfxVolumeForKind(task.audioSettings, QStringLiteral("track_start")),

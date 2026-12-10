@@ -18,7 +18,8 @@ PACKAGE_CHANNEL="${MIACODE_PACKAGE_CHANNEL-$RELEASE_CHANNEL}"
 if [[ "$PACKAGE_CHANNEL" == "release" ]]; then
   PACKAGE_CHANNEL=""
 fi
-PACKAGE_JOBS="${MIACODE_PACKAGE_JOBS:-$(sysctl -n hw.ncpu)}"
+PACKAGE_JOBS="${MIACODE_PACKAGE_JOBS:-4}"
+[[ "$PACKAGE_JOBS" =~ ^[1-4]$ ]] || { echo "Build concurrency must be 1-4" >&2; exit 2; }
 FFMPEG_RUNTIME_LIBRARIES=(
   "libavcodec.62.dylib"
   "libavfilter.11.dylib"
@@ -73,7 +74,7 @@ VERSION="$(parse_version "$ROOT_DIR/CMakeLists.txt")"
 # Release artifact name: <name>_<version>[_<channel>]_<os>_<arch>. Separators
 # stay underscores except inside the version, which keeps its own dots and
 # hyphens (e.g. 2.0.0-alpha).
-PACKAGE_NAME="MiaCode_${VERSION}"
+PACKAGE_NAME="Miacode_EX_${VERSION}"
 if [[ -n "$PACKAGE_CHANNEL" ]]; then
   PACKAGE_NAME+="_${PACKAGE_CHANNEL}"
 fi
@@ -408,6 +409,7 @@ cmake_args=(
   -S "$ROOT_DIR"
   -B "$BUILD_DIR"
   -DCMAKE_BUILD_TYPE=Release
+  -UCMAKE_C_COMPILER_LAUNCHER -UCMAKE_CXX_COMPILER_LAUNCHER
   "-DMIACODE_RELEASE_CHANNEL=$RELEASE_CHANNEL"
   "-DMIACODE_BUILD_DEV_TOOLS=$BUILD_DEV_TOOLS"
   "-DMIACODE_FFMPEG_DEV_DIR=$MIACODE_FFMPEG_DEV_DIR"
@@ -442,6 +444,11 @@ package_step "Staging app bundle, documentation, assets, and runtime tools"
 rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR"
 cp -R "$APP_PATH" "$DIST_DIR/"
+mkdir -p "$DIST_DIR/MiaCode.app/Contents/Resources"
+printf 'BetterMiacode.package.v1\n' > "$DIST_DIR/MiaCode.app/Contents/Resources/.better-miacode-package"
+
+mkdir -p "$DIST_DIR/docs/releases"
+cp "$ROOT_DIR"/docs/releases/{better,ex}_*.md "$DIST_DIR/docs/releases/"
 
 for release_doc in LICENSE THIRD_PARTY_NOTICES.md; do
   if [[ ! -f "$ROOT_DIR/$release_doc" ]]; then
@@ -534,7 +541,7 @@ else
 fi
 
 cat >"$DIST_DIR/README.txt" <<'EOF'
-MiaCode macOS 包
+Miacode EX macOS 包
 
 启动
 打开 MiaCode.app。
@@ -556,7 +563,7 @@ LICENSE、THIRD_PARTY_NOTICES.md 和 licenses/：许可证与第三方声明
 EOF
 
 cat >"$DIST_DIR/README_EN.txt" <<'EOF'
-MiaCode macOS Package
+Miacode EX macOS Package
 
 Launch
 Open MiaCode.app.
@@ -569,7 +576,7 @@ Apps downloaded from the internet may show a Gatekeeper prompt. Use either metho
    xattr -dr com.apple.quarantine "MiaCode.app"
 
 Debug Launch
-Open Start_MiaCode_Debug.command to start MiaCode in diagnostic mode. Logs are written to logs/ in this package directory.
+Open Start_MiaCode_Debug.command to start Miacode EX in diagnostic mode. Logs are written to logs/ in this package directory.
 
 Package Contents
 MiaCode.app: application
@@ -654,7 +661,7 @@ SEVEN_ZIP="$(command -v 7z || command -v 7za || command -v 7zz || true)"
 if [[ -n "$SEVEN_ZIP" ]]; then
   (
     cd "$(dirname "$DIST_DIR")"
-    "$SEVEN_ZIP" a -t7z -mx=9 -mmt=on -bso0 -bsp0 "$ARCHIVE_PATH" "$(basename "$DIST_DIR")"
+    "$SEVEN_ZIP" a -t7z -mx=9 -mmt=4 -bso0 -bsp0 "$ARCHIVE_PATH" "$(basename "$DIST_DIR")"
   )
 else
   PYTHON_SEVEN_ZIP="${PYTHON_BIN:-python3}"

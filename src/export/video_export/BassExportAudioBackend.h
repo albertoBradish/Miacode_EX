@@ -13,7 +13,7 @@ public:
 
     QString backendId() const override;
     bool isSupported(QString* reason = nullptr) const override;
-    bool renderMixedTrackToWav(
+    bool renderMixedTrackToFloatPcm(
         const VideoExportAudioRenderPlan& plan,
         const QString& outputPath,
         QString* errorMessage = nullptr) override;

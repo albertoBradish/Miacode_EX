@@ -21,6 +21,10 @@ Item {
     required property var previewSession
     property var timelineStateBridge: null
     property var inputContext: null
+    // QWindow.active includes transient tool windows; only the actual focus owner binds keys.
+    readonly property bool ownsKeyboard: inputContext
+        ? inputContext.activeWindow === root.Window.window
+        : !!root.Window.window && root.Window.window.active
     readonly property string zoomInGesture: timelineStateBridge && shortcuts.revision >= 0
         ? shortcuts.gestureText("timeline.zoom_in", "Ctrl+WheelUp") : ""
     readonly property string zoomOutGesture: timelineStateBridge && shortcuts.revision >= 0
@@ -40,7 +44,10 @@ Item {
     property bool chartNormalizationEnabled: false
     property bool playbackCommandsEnabled: true
     property bool menuOwnsChartTransformShortcuts: false
+    property bool ownHandOrderShortcuts: !menuOwnsChartTransformShortcuts
     property bool menuOwnsPreviewRateShortcuts: false
+    property bool handOrderCommandsEnabled: false
+    property bool handOrderCaretCommandEnabled: false
 
     // A transform acts on the editor's selection, which only the editor knows.
     // Routing it through the backend meant reading a hidden widget's cursor
@@ -62,7 +69,7 @@ Item {
     Shortcut {
         sequence: root.timelineStateBridge && root.shortcuts.revision >= 0
             ? root.shortcuts.sequence("timeline.zoom_in") : ""
-        enabled: root.commandsEnabled && root.chartCommandsEnabled
+        enabled: root.ownsKeyboard && root.commandsEnabled && root.chartCommandsEnabled
             && !root.shortcuts.captureActive && sequence !== ""
         context: Qt.WindowShortcut
         onActivated: root.timelineStateBridge.stepZoomIn()
@@ -71,7 +78,7 @@ Item {
     Shortcut {
         sequence: root.timelineStateBridge && root.shortcuts.revision >= 0
             ? root.shortcuts.sequence("timeline.zoom_out") : ""
-        enabled: root.commandsEnabled && root.chartCommandsEnabled
+        enabled: root.ownsKeyboard && root.commandsEnabled && root.chartCommandsEnabled
             && !root.shortcuts.captureActive && sequence !== ""
         context: Qt.WindowShortcut
         onActivated: root.timelineStateBridge.stepZoomOut()
@@ -85,9 +92,13 @@ Item {
             sequence: root.shortcuts.revision >= 0
                 ? root.shortcuts.sequence(modelData)
                 : ""
-            enabled: root.commandsEnabled && root.chartCommandsEnabled
-                     && !root.shortcuts.captureActive
-                     && !root.menuOwnsChartTransformShortcuts
+            enabled: root.ownsKeyboard && root.commandsEnabled && !root.shortcuts.captureActive
+                     && (!modelData.startsWith("hand_order.")
+                         || (modelData === "hand_order.bisect_annotation"
+                             ? root.handOrderCaretCommandEnabled : root.handOrderCommandsEnabled))
+                     && root.chartCommandsEnabled
+                     && (modelData.startsWith("hand_order.")
+                         ? root.ownHandOrderShortcuts : !root.menuOwnsChartTransformShortcuts)
                      && sequence !== ""
             context: Qt.WindowShortcut
             onActivated: root.chartTransformRequested(modelData)

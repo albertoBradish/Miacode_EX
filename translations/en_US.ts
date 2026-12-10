@@ -74,20 +74,20 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>Finish setup</translation>
     </message>
     <message id="setup.welcome">
-        <source>Welcome to MiaCode</source>
-        <translation>Welcome to MiaCode</translation>
+        <source>Welcome to Miacode EX</source>
+        <translation>Welcome to Miacode EX</translation>
     </message>
     <message id="setup.configure">
-        <source>Set up appearance, layout, navigation and the editor. You can change these later in Preferences.</source>
-        <translation>Set up appearance, layout, navigation and the editor. You can change these later in Preferences.</translation>
+        <source>Set up appearance and the editor. You can change these later in Preferences.</source>
+        <translation>Set up appearance and the editor. You can change these later in Preferences.</translation>
     </message>
     <message id="setup.imported">
-        <source>Settings from the previous version are in place. Confirm appearance, layout, navigation and the editor; you can change them later in Preferences.</source>
-        <translation>Settings from the previous version are in place. Confirm appearance, layout, navigation and the editor; you can change them later in Preferences.</translation>
+        <source>Settings from the previous version are in place. You can review appearance and editor settings in Preferences.</source>
+        <translation>Settings from the previous version are in place. You can review appearance and editor settings in Preferences.</translation>
     </message>
     <message id="setup.import_pending">
-        <source>Settings from the previous version were loaded, but saving failed. Check the configuration directory permissions and confirm appearance, layout, navigation and the editor.</source>
-        <translation>Settings from the previous version were loaded, but saving failed. Check the configuration directory permissions and confirm appearance, layout, navigation and the editor.</translation>
+        <source>Settings from the previous version were loaded, but saving failed. Check the configuration directory permissions and confirm appearance and editor settings.</source>
+        <translation>Settings from the previous version were loaded, but saving failed. Check the configuration directory permissions and confirm appearance and editor settings.</translation>
     </message>
     <message id="setup.wizard">
         <source>Setup wizard</source>
@@ -269,13 +269,25 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>Save As...</source>
         <translation>Save As...</translation>
     </message>
+    <message id="action.export_plain_simai">
+        <source>Export plain Simai...</source>
+        <translation>Export plain Simai...</translation>
+    </message>
     <message id="action.transform.mirror_lr">
         <source>Mirror Left/Right</source>
         <translation>Mirror Left/Right</translation>
     </message>
+    <message id="action.transform.mirror_lr_swap_hands">
+        <source>Mirror Left/Right and swap hands</source>
+        <translation>Mirror Left/Right and swap hands</translation>
+    </message>
     <message id="action.transform.mirror_ud">
         <source>Mirror Up/Down</source>
         <translation>Mirror Up/Down</translation>
+    </message>
+    <message id="action.transform.mirror_ud_swap_hands">
+        <source>Mirror Up/Down and swap hands</source>
+        <translation>Mirror Up/Down and swap hands</translation>
     </message>
     <message id="action.transform.more">
         <source>More...</source>
@@ -369,6 +381,10 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>failed to read chart file</source>
         <translation>failed to read chart file</translation>
     </message>
+    <message id="cli.export.hand_order_annotation_invalid">
+        <source>Sticking annotation is invalid</source>
+        <translation>Sticking annotation is invalid</translation>
+    </message>
     <message id="cli.export.difficulty_invalid">
         <source>invalid difficulty token</source>
         <translation>invalid difficulty token</translation>
@@ -446,8 +462,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>--chart is required in --export-video mode</translation>
     </message>
     <message id="cli.video_export.description">
-        <source>MiaCode CLI video export</source>
-        <translation>MiaCode CLI video export</translation>
+        <source>Miacode EX CLI video export</source>
+        <translation>Miacode EX CLI video export</translation>
     </message>
     <message id="cli.video_export.difficulty">
         <source>Difficulty short name or id (ESY/BAS/ADV/EXP/MAS/REM/UTG or 1..7).</source>
@@ -488,6 +504,14 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
     <message id="cli.video_export.hide_timestamp">
         <source>Hide timestamp overlay in output video.</source>
         <translation>Hide timestamp overlay in output video.</translation>
+    </message>
+    <message id="cli.video_export.hand_order">
+        <source>Sticking display: annotated or original.</source>
+        <translation>Sticking display: annotated or original.</translation>
+    </message>
+    <message id="cli.video_export.hand_order_invalid">
+        <source>--hand-order must be annotated or original</source>
+        <translation>--hand-order must be annotated or original</translation>
     </message>
     <message id="cli.video_export.inner_brightness">
         <source>Inner background brightness (0.0-1.0).</source>
@@ -582,8 +606,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>unsupported export worker command</translation>
     </message>
     <message id="cli.worker.description">
-        <source>MiaCode export worker</source>
-        <translation>MiaCode export worker</translation>
+        <source>Miacode EX export worker</source>
+        <translation>Miacode EX export worker</translation>
     </message>
     <message id="cli.worker.dispatch_error">
         <source>internal CLI dispatch error: --export-video-worker not set</source>
@@ -951,10 +975,6 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>Reset to default…</source>
         <translation>Reset to default…</translation>
     </message>
-    <message id="cover.rotation">
-        <source>Rotation</source>
-        <translation>Rotation</translation>
-    </message>
     <message id="cover.save_cover_layout">
         <source>Save cover layout</source>
         <translation>Save cover layout</translation>
@@ -1024,8 +1044,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>This difficulty has no chart notes to render.</translation>
     </message>
     <message id="cover.this_file_is_not_a">
-        <source>This file is not a MiaCode cover layout.</source>
-        <translation>This file is not a MiaCode cover layout.</translation>
+        <source>This file is not a Miacode EX cover layout.</source>
+        <translation>This file is not a Miacode EX cover layout.</translation>
     </message>
     <message id="cover.this_preset_needs_a_renderable">
         <source>This preset needs a renderable chart frame</source>
@@ -1092,8 +1112,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>Requested difficulty is missing.</translation>
     </message>
     <message id="dialog.batch_export.error.missing_track_file">
-        <source>Missing track.mp3.</source>
-        <translation>Missing track.mp3.</translation>
+        <source>Could not find the audio track. Check for track.mp3, track.wav, track.flac, or track.ogg.</source>
+        <translation>Could not find the audio track. Check for track.mp3, track.wav, track.flac, or track.ogg.</translation>
     </message>
     <message id="dialog.batch_export.error.no_chart_dirs">
         <source>Please add at least one chart folder.</source>
@@ -1649,6 +1669,10 @@ Failed: %2</translation>
         <source>Show preview debug info</source>
         <translation>Show preview debug info</translation>
     </message>
+    <message id="dialog.render_settings.gameplay.hand_order">
+        <source>Show Sticking annotations</source>
+        <translation>Show Sticking annotations</translation>
+    </message>
     <message id="dialog.render_settings.preview_group">
         <source>Preview</source>
         <translation>Preview</translation>
@@ -1733,6 +1757,10 @@ Failed: %2</translation>
         <source>Tap Flow Speed</source>
         <translation>Tap Flow Speed</translation>
     </message>
+    <message id="preview.game.star_fade_timing">
+        <source>Star fade-in timing</source>
+        <translation>Star fade-in timing</translation>
+    </message>
     <message id="dialog.render_settings.video.touch_flow_speed">
         <source>Touch Flow Speed</source>
         <translation>Touch Flow Speed</translation>
@@ -1746,10 +1774,10 @@ Failed: %2</translation>
         <translation>Visual Settings</translation>
     </message>
     <message id="dialog.restore_backup.abnormal_exit_confirm">
-        <source>MiaCode did not exit normally last time.
+        <source>Miacode EX did not exit normally last time.
 
 Restore the backup from %1?</source>
-        <translation>MiaCode did not exit normally last time.
+        <translation>Miacode EX did not exit normally last time.
 
 Restore the backup from %1?</translation>
     </message>
@@ -1814,8 +1842,8 @@ Restore the backup from %1?</translation>
         <translation>Open download page</translation>
     </message>
     <message id="dialog.update.message">
-        <source>MiaCode %1 has been released.</source>
-        <translation>MiaCode %1 has been released.</translation>
+        <source>Miacode EX %1 has been released.</source>
+        <translation>Miacode EX %1 has been released.</translation>
     </message>
     <message id="dialog.update.released">
         <source>Released: %1</source>
@@ -1842,8 +1870,8 @@ Restore the backup from %1?</translation>
         <translation>Choose intro background</translation>
     </message>
     <message id="dialog.video_export.error.executable_missing">
-        <source>Failed to locate MiaCode executable.</source>
-        <translation>Failed to locate MiaCode executable.</translation>
+        <source>Failed to locate Miacode EX executable.</source>
+        <translation>Failed to locate Miacode EX executable.</translation>
     </message>
     <message id="dialog.video_export.error.failed">
         <source>Export failed.</source>
@@ -1901,10 +1929,6 @@ Restore the backup from %1?</translation>
         <source>Failed to send export snapshot to worker.</source>
         <translation>Failed to send export snapshot to worker.</translation>
     </message>
-    <message id="dialog.video_export.estimated_size">
-        <source>Estimated size: %1</source>
-        <translation>Estimated size: %1</translation>
-    </message>
     <message id="dialog.video_export.error.disk_full_temp">
         <source>%1 is out of space. Export writes the video to the system temp folder (%2) first.</source>
         <translation>%1 is out of space. Export writes the video to the system temp folder (%2) first.</translation>
@@ -1922,16 +1946,12 @@ Restore the backup from %1?</translation>
         <translation>Could not write %1. Another app may be using the file.</translation>
     </message>
     <message id="dialog.video_export.error.ffmpeg_missing">
-        <source>The ffmpeg component is missing. Reinstall MiaCode and try again.</source>
-        <translation>The ffmpeg component is missing. Reinstall MiaCode and try again.</translation>
+        <source>The ffmpeg component is missing. Reinstall Miacode EX and try again.</source>
+        <translation>The ffmpeg component is missing. Reinstall Miacode EX and try again.</translation>
     </message>
     <message id="dialog.video_export.error.render_failed">
         <source>Rendering the export frames failed.</source>
         <translation>Rendering the export frames failed.</translation>
-    </message>
-    <message id="dialog.video_export.error.size_limit_too_small">
-        <source>The size limit cannot hold this export&apos;s audio. Raise the limit or lower the audio bitrate.</source>
-        <translation>The size limit cannot hold this export&apos;s audio. Raise the limit or lower the audio bitrate.</translation>
     </message>
     <message id="dialog.video_export.error.audio_failed">
         <source>Could not generate the export audio track.</source>
@@ -1985,6 +2005,14 @@ Restore the backup from %1?</translation>
         <source>Top-left export info</source>
         <translation>Top-left export info</translation>
     </message>
+    <message id="preview.hud_extra_info">
+        <source>Top-right extra information</source>
+        <translation>Top-right extra information</translation>
+    </message>
+    <message id="preview.advanced_render_info">
+        <source>Advanced rendering information</source>
+        <translation>Advanced rendering information</translation>
+    </message>
     <message id="dialog.video_export.option.hud_font_area.debug">
         <source>Debug info</source>
         <translation>Debug info</translation>
@@ -2005,9 +2033,37 @@ Restore the backup from %1?</translation>
         <source>Show object stats</source>
         <translation>Show object stats</translation>
     </message>
+    <message id="dialog.video_export.option.hand_order_mode">
+        <source>Sticking display</source>
+        <translation>Sticking display</translation>
+    </message>
+    <message id="dialog.video_export.hand_order.follow_preview">
+        <source>Follow preview</source>
+        <translation>Follow preview</translation>
+    </message>
+    <message id="dialog.video_export.hand_order.original">
+        <source>Original chart</source>
+        <translation>Original chart</translation>
+    </message>
+    <message id="dialog.video_export.hand_order.annotated">
+        <source>Sticking colors</source>
+        <translation>Sticking colors</translation>
+    </message>
     <message id="dialog.video_export.option.show_timestamp">
         <source>Show bottom-left timestamp</source>
         <translation>Show bottom-left timestamp</translation>
+    </message>
+    <message id="dialog.video_export.preset">
+        <source>Export Quality</source>
+        <translation>Export Quality</translation>
+    </message>
+    <message id="dialog.video_export.preset.fast">
+        <source>Fast</source>
+        <translation>Fast</translation>
+    </message>
+    <message id="dialog.video_export.preset.high_quality">
+        <source>High Quality</source>
+        <translation>High Quality</translation>
     </message>
     <message id="preview.stop">
         <source>Stop</source>
@@ -2085,22 +2141,6 @@ Restore the backup from %1?</translation>
         <source>Worker ready...</source>
         <translation>Worker ready...</translation>
     </message>
-    <message id="dialog.video_export.quality_level">
-        <source>Quality</source>
-        <translation>Quality</translation>
-    </message>
-    <message id="dialog.video_export.quality_level.high">
-        <source>High</source>
-        <translation>High</translation>
-    </message>
-    <message id="dialog.video_export.quality_level.small">
-        <source>Compact</source>
-        <translation>Compact</translation>
-    </message>
-    <message id="dialog.video_export.quality_level.standard">
-        <source>Standard</source>
-        <translation>Standard</translation>
-    </message>
     <message id="dialog.video_export.range.end">
         <source>End</source>
         <translation>End</translation>
@@ -2109,37 +2149,33 @@ Restore the backup from %1?</translation>
         <source>Start</source>
         <translation>Start</translation>
     </message>
-    <message id="dialog.video_export.rate_mode">
-        <source>Export strategy</source>
-        <translation>Export strategy</translation>
-    </message>
-    <message id="dialog.video_export.rate_mode.bitrate">
-        <source>Bitrate</source>
-        <translation>Bitrate</translation>
-    </message>
-    <message id="dialog.video_export.rate_mode.file_size">
-        <source>Size limit</source>
-        <translation>Size limit</translation>
-    </message>
-    <message id="dialog.video_export.rate_mode.quality">
-        <source>Quality first</source>
-        <translation>Quality first</translation>
-    </message>
     <message id="dialog.video_export.resolution">
         <source>Resolution</source>
         <translation>Resolution</translation>
     </message>
-    <message id="dialog.video_export.size_limit">
-        <source>Size limit</source>
-        <translation>Size limit</translation>
+    <message id="dialog.video_export.size_preset">
+        <source>File size</source>
+        <translation>File size</translation>
+    </message>
+    <message id="dialog.video_export.size_preset.compact">
+        <source>Smaller</source>
+        <translation>Smaller</translation>
+    </message>
+    <message id="dialog.video_export.size_preset.standard">
+        <source>Standard</source>
+        <translation>Standard</translation>
+    </message>
+    <message id="dialog.video_export.size_preset.ultra_compact">
+        <source>Smallest (No PV)</source>
+        <translation>Smallest (No PV)</translation>
+    </message>
+    <message id="dialog.video_export.size_preset.ultra_compact_with_pv">
+        <source>Smallest (With PV)</source>
+        <translation>Smallest (With PV)</translation>
     </message>
     <message id="dialog.video_export.title">
         <source>Export Video</source>
         <translation>Export Video</translation>
-    </message>
-    <message id="dialog.video_export.video_bitrate">
-        <source>Video bitrate</source>
-        <translation>Video bitrate</translation>
     </message>
     <message id="document.all_difficulties_share_this_designer">
         <source>All difficulties share this designer</source>
@@ -2284,6 +2320,10 @@ File: </translation>
     <message id="document.save_failed">
         <source>Save failed</source>
         <translation>Save failed</translation>
+    </message>
+    <message id="document.plain_export_same_path">
+        <source>Choose a different file to keep the annotated chart.</source>
+        <translation>Choose a different file to keep the annotated chart.</translation>
     </message>
     <message id="document.selection_beats">
         <source>Selection beats: %1</source>
@@ -2745,10 +2785,6 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
 
 The file may be open in preview, a media player, File Explorer preview pane, or another program.</translation>
     </message>
-    <message id="media_tools.recovery_files_1">
-        <source>Files preserved for recovery: %1</source>
-        <translation>Files preserved for recovery: %1</translation>
-    </message>
     <message id="media_tools.failed_to_stage_original_file">
         <source>Failed to stage original file for replacement: %1
 
@@ -3097,22 +3133,6 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Packaging ZIP...</source>
         <translation>Packaging ZIP...</translation>
     </message>
-    <message id="net.cancelling_download">
-        <source>Cancelling download…</source>
-        <translation>Cancelling download…</translation>
-    </message>
-    <message id="net.waiting_for_download_1">
-        <source>Waiting for server response: %1</source>
-        <translation>Waiting for server response: %1</translation>
-    </message>
-    <message id="net.preparing_download">
-        <source>Preparing download…</source>
-        <translation>Preparing download…</translation>
-    </message>
-    <message id="net.saving_download">
-        <source>Saving downloaded files…</source>
-        <translation>Saving downloaded files…</translation>
-    </message>
     <message id="net.paused">
         <source>Paused</source>
         <translation>Paused</translation>
@@ -3322,8 +3342,8 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>Touch</translation>
     </message>
     <message id="pet.accessible_name">
-        <source>MiaCode desktop pet</source>
-        <translation>MiaCode desktop pet</translation>
+        <source>Miacode EX desktop pet</source>
+        <translation>Miacode EX desktop pet</translation>
     </message>
     <message id="pet.camera_mirror">
         <source>Mirror Camera</source>
@@ -3350,8 +3370,8 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>Shrink Desktop Pet</translation>
     </message>
     <message id="pet.window_title">
-        <source>MiaCode Desktop Pet</source>
-        <translation>MiaCode Desktop Pet</translation>
+        <source>Miacode EX Desktop Pet</source>
+        <translation>Miacode EX Desktop Pet</translation>
     </message>
     <message id="preferences.auto_completion">
         <source>Auto-completion</source>
@@ -3400,6 +3420,10 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
     <message id="preview.canvas.free_aspect">
         <source>Free Aspect</source>
         <translation>Free Aspect</translation>
+    </message>
+    <message id="preview.show_note_statistics">
+        <source>Show note counts</source>
+        <translation>Show note counts</translation>
     </message>
     <message id="preview.canvas.hide_pv">
         <source>Hide PV</source>
@@ -3470,8 +3494,8 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>%1x</translation>
     </message>
     <message id="qml.about_miacode">
-        <source>About MiaCode</source>
-        <translation>About MiaCode</translation>
+        <source>About Miacode EX</source>
+        <translation>About Miacode EX</translation>
     </message>
     <message id="qml.add">
         <source>Add</source>
@@ -3620,6 +3644,10 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
     <message id="qml.enable_application_background">
         <source>Enable application background</source>
         <translation>Enable application background</translation>
+    </message>
+    <message id="dialog.video_export.more_display">
+        <source>More Display Options</source>
+        <translation>More Display Options</translation>
     </message>
     <message id="qml.enable_clock_count">
         <source>Enable clock_count</source>
@@ -3949,18 +3977,6 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Set as local default</source>
         <translation>Set as local default</translation>
     </message>
-    <message id="qml.shortcut_moved">
-        <source>Moved shortcut %1 from %2 to %3.</source>
-        <translation>Moved shortcut %1 from %2 to %3.</translation>
-    </message>
-    <message id="qml.shortcut_reserved">
-        <source>Shortcut %1 is used by %2 and can't be assigned to %3.</source>
-        <translation>Shortcut %1 is used by %2 and can't be assigned to %3.</translation>
-    </message>
-    <message id="qml.shortcut_unassigned">
-        <source>Not set</source>
-        <translation>Not set</translation>
-    </message>
     <message id="qml.show_all_open_editors">
         <source>Show all open editors</source>
         <translation>Show all open editors</translation>
@@ -4125,10 +4141,6 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Play/Pause Preview</source>
         <translation>Play/Pause Preview</translation>
     </message>
-    <message id="shortcut.preview.play_pause_non_text">
-        <source>Play/Pause Preview (Outside Editor)</source>
-        <translation>Play/Pause Preview (Outside Editor)</translation>
-    </message>
     <message id="shortcut.preview.speed_down">
         <source>Playback Speed -</source>
         <translation>Playback Speed -</translation>
@@ -4142,12 +4154,12 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>Stop or Play Preview</translation>
     </message>
     <message id="shortcut.timeline.zoom_in">
-        <source>Timeline Zoom In</source>
-        <translation>Timeline Zoom In</translation>
+        <source>Timeline zoom in</source>
+        <translation>Timeline zoom in</translation>
     </message>
     <message id="shortcut.timeline.zoom_out">
-        <source>Timeline Zoom Out</source>
-        <translation>Timeline Zoom Out</translation>
+        <source>Timeline zoom out</source>
+        <translation>Timeline zoom out</translation>
     </message>
     <message id="shortcut.transform.clear_complete_elements">
         <source>Clear Complete Elements</source>
@@ -5079,12 +5091,6 @@ Error: %1</translation>
         <source>Custom candidates</source>
         <translation>Custom candidates</translation>
     </message>
-    <message id="preferences.completion.help">
-        <source>"Duration" sets the completion list shown when typing [.
-"Beat subdivision" sets the completion list shown when typing {.</source>
-        <translation>"Duration" sets the completion list shown when typing [.
-"Beat subdivision" sets the completion list shown when typing {.</translation>
-    </message>
     <message id="preferences.completion.expand">
         <source>Expand custom candidates</source>
         <translation>Expand custom candidates</translation>
@@ -5108,18 +5114,6 @@ Error: %1</translation>
     <message id="preferences.completion.division_hint">
         <source>Enter subdivision</source>
         <translation>Enter subdivision</translation>
-    </message>
-    <message id="preferences.completion.duration_suffix">
-        <source>Custom continuation</source>
-        <translation>Custom continuation</translation>
-    </message>
-    <message id="preferences.completion.duration_suffix_hint">
-        <source>Enter a suffix</source>
-        <translation>Enter a suffix</translation>
-    </message>
-    <message id="preferences.completion.invalid_duration_suffix">
-        <source>Enter a valid duration suffix</source>
-        <translation>Enter a valid duration suffix</translation>
     </message>
     <message id="preferences.completion.reorder">
         <source>Drag to reorder; use Up or Down when focused</source>
@@ -5189,6 +5183,64 @@ Error: %1</translation>
         <source>Could not open the system folder picker.</source>
         <translation>Could not open the system folder picker.</translation>
     </message>
+
+    <!-- ID translations use the unnamed context for qtTrId in Qt 6.11. -->
+
+<message id="dialog.video_export.range.play_clip">
+        <source>Play Range</source>
+        <translation>Play Range</translation>
+    </message>
+<message id="dialog.batch_export.cover_preset">
+        <source>Cover preset</source>
+        <translation>Cover preset</translation>
+    </message>
+<message id="dialog.batch_export.cover_none">
+        <source>Cover export off</source>
+        <translation>Cover export off</translation>
+    </message>
+<message id="dialog.batch_export.cover_summary">
+        <source>Covers: %1 succeeded, %2 failed</source>
+        <translation>Covers: %1 succeeded, %2 failed</translation>
+    </message>
+<message id="dialog.batch_export.cover_preset_unavailable">
+        <source>The cover preset cannot be applied to this chart</source>
+        <translation>The cover preset cannot be applied to this chart</translation>
+    </message>
+<message id="dialog.batch_export.cover_frame_adjusted">
+        <source>%1: frame time adjusted from %2 s to %3 s</source>
+        <translation>%1: frame time adjusted from %2 s to %3 s</translation>
+    </message>
+    <message id="video_template.title"><source>Video templates</source><translation>Video templates</translation></message>
+    <message id="video_template.export"><source>Export current template…</source><translation>Export current template…</translation></message>
+    <message id="video_template.import"><source>Import and apply template…</source><translation>Import and apply template…</translation></message>
+    <message id="video_template.invalid"><source>This video template is invalid or uses an unsupported version.</source><translation>This video template is invalid or uses an unsupported version.</translation></message>
+    <message id="video_cover.multiple"><source>Companion covers</source><translation>Companion covers</translation></message>
+    <message id="video_size.target30">
+        <source>30 MB (video %1 kbps, audio %2 kbps)</source>
+        <translation>30 MB (video %1 kbps, audio %2 kbps)</translation>
+    </message>
+    <message id="video_size.target100"><source>100 MB (video %1 kbps, audio %2 kbps)</source><translation>100 MB (video %1 kbps, audio %2 kbps)</translation></message>
+    <message id="video_size.target200"><source>200 MB (video %1 kbps, audio %2 kbps)</source><translation>200 MB (video %1 kbps, audio %2 kbps)</translation></message>
+    <message id="video_size.parameters"><source> (video %1 kbps, audio %2 kbps)</source><translation> (video %1 kbps, audio %2 kbps)</translation></message>
+    <message id="video_size.adaptive_parameters"><source> (adaptive; hardware reference %1 kbps, audio %2 kbps)</source><translation> (adaptive; hardware reference %1 kbps, audio %2 kbps)</translation></message>
+    <message id="tools.dx_loss.simple_summary"><source>Tap Great budget: SSS %1 · SSS+ %2</source><translation>Tap Great budget: SSS %1 · SSS+ %2</translation></message>
+    <message id="tools.dx_loss.unreachable"><source>unreachable</source><translation>unreachable</translation></message>
+    <message id="tools.bpm.import"><source>Import BPM…</source><translation>Import BPM…</translation></message>
+    <message id="tools.bpm.paste"><source>Paste BPM</source><translation>Paste BPM</translation></message>
+    <message id="tools.bpm.apply"><source>Apply to current chart</source><translation>Apply to current chart</translation></message>
+    <message id="tools.bpm.import_hint"><source>Import audio timestamps or an empty maidata. Existing note times and durations are preserved.</source><translation>Import audio timestamps or an empty maidata. Existing note times and durations are preserved.</translation></message>
+    <message id="tools.bpm.import_placeholder"><source>Paste audio timestamps or empty maidata here</source><translation>Paste audio timestamps or empty maidata here</translation></message>
+    <message id="tools.bpm.import_summary"><source>Preview: %1 timing states, %2 note objects. Apply as one undoable edit.</source><translation>Preview: %1 timing states, %2 note objects. Apply as one undoable edit.</translation></message>
+    <message id="tools.bpm.import_invalid"><source>Invalid BPM input. Use audio timestamps or an empty maidata.</source><translation>Invalid BPM input. Use audio timestamps or an empty maidata.</translation></message>
+    <message id="tools.bpm.import_one_difficulty"><source>The timing maidata must contain exactly one difficulty.</source><translation>The timing maidata must contain exactly one difficulty.</translation></message>
+    <message id="tools.bpm.import_empty_required"><source>The imported maidata must be valid and contain no notes.</source><translation>The imported maidata must be valid and contain no notes.</translation></message>
+    <message id="tools.bpm.import_chart_invalid"><source>Fix the current chart syntax before importing BPM.</source><translation>Fix the current chart syntax before importing BPM.</translation></message>
+    <message id="tools.bpm.import_precision"><source>The timing cannot be embedded without changing note times. The chart was not modified.</source><translation>The timing cannot be embedded without changing note times. The chart was not modified.</translation></message>
+    <message id="tools.bpm.import_stale"><source>The chart changed. Import or paste the timing again.</source><translation>The chart changed. Import or paste the timing again.</translation></message>
+    <message id="tools.bpm.import_applied"><source>BPM applied. Undo in the source editor to restore the chart.</source><translation>BPM applied. Undo in the source editor to restore the chart.</translation></message>
+<message id="tools.bpm.import_preview"><source>Chart preview after applying BPM</source><translation>Chart preview after applying BPM</translation></message>
+<message id="tools.bpm.back_export"><source>Back to export</source><translation>Back to export</translation></message>
+<message id="tools.bpm.import_subdivisions"><source>Keeping note times requires subdivisions %1; check chart-converter compatibility.</source><translation>Keeping note times requires subdivisions %1; check chart-converter compatibility.</translation></message>
     <message id="dialog.preferences.font.family">
         <source>Chart text font</source>
         <translation>Chart text font</translation>
@@ -5239,49 +5291,1002 @@ Error: %1</translation>
     <message id="dialog.preferences.theme.dracula"><source>Dracula</source><translation>Dracula</translation></message>
     <message id="dialog.preferences.theme.tokyo_night"><source>Tokyo Night</source><translation>Tokyo Night</translation></message>
     <message id="dialog.preferences.theme.noah"><source>Noa</source><translation>Noa</translation></message>
-    <message id="cover.text_stroke">
+
+<message id="hand_order.title">
+        <source>Sticking</source>
+        <translation>Sticking</translation>
+    </message>
+    <message id="hand_order.set_left">
+        <source>Set Selection to Left Hand</source>
+        <translation>Set Selection to Left Hand</translation>
+    </message>
+    <message id="hand_order.set_right">
+        <source>Set Selection to Right Hand</source>
+        <translation>Set Selection to Right Hand</translation>
+    </message>
+    <message id="hand_order.set_either">
+        <source>Set Selection to Either Hand</source>
+        <translation>Set Selection to Either Hand</translation>
+    </message>
+    <message id="hand_order.split_annotation">
+        <source>Split Sticking Intervals</source>
+        <translation>Split Sticking Intervals</translation>
+    </message>
+    <message id="hand_order.bisect_annotation">
+        <source>Bisect Sticking Intervals</source>
+        <translation>Bisect Sticking Intervals</translation>
+    </message>
+    <message id="hand_order.swap_hands">
+        <source>Swap Left and Right Hands in Selection</source>
+        <translation>Swap Left and Right Hands in Selection</translation>
+    </message>
+    <message id="hand_order.selection_scope">
+        <source>Edit complete notes in the source selection, including slide heads and all branches</source>
+        <translation>Edit complete notes in the source selection, including slide heads and all branches</translation>
+    </message>
+    <message id="hand_order.feedback">
+        <source>Sticking: %1 changed, %2 partial tokens skipped, %3 unsupported, %4 diagnostics (click for details)</source>
+        <translation>Sticking: %1 changed, %2 partial tokens skipped, %3 unsupported, %4 diagnostics (click for details)</translation>
+    </message>
+    <message id="hand_order.diagnostic">
+        <source>Line %1, column %2: %3</source>
+        <translation>Line %1, column %2: %3</translation>
+    </message>
+    <message id="hand_order.intervals">
+        <source>Sticking Intervals</source>
+        <translation>Sticking Intervals</translation>
+    </message>
+    <message id="hand_order.draft_notice">
+        <source>Changes affect the corresponding interval. Assign every track interval, then write them to the chart in one edit. An unspecified head keeps its original skin. Unwritten choices remain in this session for the matching document version and are not saved with the chart.</source>
+        <translation>Changes affect the corresponding interval. Assign every track interval, then write them to the chart in one edit. An unspecified head keeps its original skin. Unwritten choices remain in this session for the matching document version and are not saved with the chart.</translation>
+    </message>
+    <message id="hand_order.head_row">
+        <source>%1:%2 · Head</source>
+        <translation>%1:%2 · Head</translation>
+    </message>
+    <message id="hand_order.track_row">
+        <source>%1:%2 · Branch %3 · %4–%5%</source>
+        <translation>%1:%2 · Branch %3 · %4–%5%</translation>
+    </message>
+    <message id="hand_order.unspecified">
+        <source>Unspecified</source>
+        <translation>Unspecified</translation>
+    </message>
+    <message id="hand_order.left">
+        <source>Left</source>
+        <translation>Left</translation>
+    </message>
+    <message id="hand_order.right">
+        <source>Right</source>
+        <translation>Right</translation>
+    </message>
+    <message id="hand_order.either">
+        <source>Either</source>
+        <translation>Either</translation>
+    </message>
+    <message id="hand_order.either_white"><source>Either hand (white)</source><translation>Either hand (white)</translation></message>
+    <message id="hand_order.apply_intervals">
+        <source>Write to Chart</source>
+        <translation>Write to Chart</translation>
+    </message>
+    <message id="hand_order.applied">
+        <source>Sticking intervals written; undo restores them in one step.</source>
+        <translation>Sticking intervals written; undo restores them in one step.</translation>
+    </message>
+
+
+
+
+
+    <message id="hand_order.wifi_mode_notice">
+        <source>Wifi sectors 1/2 follow the native sides and exchange on reflection. Single mode selects one hand for the whole track; the circled 1 marks explicit single-hand execution. Either still means one selected hand.</source>
+        <translation>Wifi sectors 1/2 follow the native sides and exchange on reflection. Single mode selects one hand for the whole track; the circled 1 marks explicit single-hand execution. Either still means one selected hand.</translation>
+    </message>
+    <message id="hand_order.wifi_single_row">
+        <source>%1:%2 branch %3 · whole-track single hand</source>
+        <translation>%1:%2 branch %3 · whole-track single hand</translation>
+    </message>
+    <message id="hand_order.wifi_sector_row">
+        <source>%1:%2 branch %3 · sector %4 · %5–%6%</source>
+        <translation>%1:%2 branch %3 · sector %4 · %5–%6%</translation>
+    </message>
+    <message id="hand_order.wifi_legacy">
+        <source>Legacy whole track</source>
+        <translation>Legacy whole track</translation>
+    </message>
+    <message id="hand_order.wifi_split">
+        <source>Two sectors</source>
+        <translation>Two sectors</translation>
+    </message>
+    <message id="hand_order.wifi_single">
+        <source>Explicit single hand</source>
+        <translation>Explicit single hand</translation>
+    </message>
+    <message id="hand_order.split_native_slide">
+        <source>Split into Independent Slides</source>
+        <translation>Split into Independent Slides</translation>
+    </message>
+    <message id="hand_order.native.notice">
+        <source>An applicable plan preserves native geometry and actual motion times, but gives each segment an independent judgement. Counting, scoring (especially Break), Each, track appearance/disappearance, sounds and Muri may change. Review every item. Any unreliable complete slide target blocks the batch; Cancel makes no edit.</source>
+        <translation>An applicable plan preserves native geometry and actual motion times, but gives each segment an independent judgement. Counting, scoring (especially Break), Each, track appearance/disappearance, sounds and Muri may change. Review every item. Any unreliable complete slide target blocks the batch; Cancel makes no edit.</translation>
+    </message>
+    <message id="hand_order.native.summary">
+        <source>Prepared %1 · ignored non-slides %2 · partial tokens skipped %3 · unsupported %4</source>
+        <translation>Prepared %1 · ignored non-slides %2 · partial tokens skipped %3 · unsupported %4</translation>
+    </message>
+    <message id="hand_order.native.blocked">
+        <source>The whole batch is blocked. Close this preview and select convertible chains again.</source>
+        <translation>The whole batch is blocked. Close this preview and select convertible chains again.</translation>
+    </message>
+    <message id="hand_order.native.stale">
+        <source>The document, timing or parser policy changed. Prepare a new preview.</source>
+        <translation>The document, timing or parser policy changed. Prepare a new preview.</translation>
+    </message>
+    <message id="hand_order.native.counts">
+        <source>Tracks %1 → %2 · heads %3 → %4 · %5 additional independent judgement boundaries</source>
+        <translation>Tracks %1 → %2 · heads %3 → %4 · %5 additional independent judgement boundaries</translation>
+    </message>
+    <message id="hand_order.native.before">
+        <source>Before</source>
+        <translation>Before</translation>
+    </message>
+    <message id="hand_order.native.after">
+        <source>Proposed result</source>
+        <translation>Proposed result</translation>
+    </message>
+    <message id="hand_order.native.apply">
+        <source>Apply Entire Prepared Batch</source>
+        <translation>Apply Entire Prepared Batch</translation>
+    </message>
+    <message id="hand_order.native.status.ready">
+        <source>Prepared draft</source>
+        <translation>Prepared draft</translation>
+    </message>
+    <message id="hand_order.native.status.partial">
+        <source>Skipped partial token</source>
+        <translation>Skipped partial token</translation>
+    </message>
+    <message id="hand_order.native.status.ignored">
+        <source>Ignored non-slide</source>
+        <translation>Ignored non-slide</translation>
+    </message>
+    <message id="hand_order.native.status.unsupported">
+        <source>Blocks this batch</source>
+        <translation>Blocks this batch</translation>
+    </message>
+    <message id="hand_order.native.reason.empty_selection">
+        <source>Select complete native chains first.</source>
+        <translation>Select complete native chains first.</translation>
+    </message>
+    <message id="hand_order.native.reason.partial_token">
+        <source>This token is only partly selected and will stay unchanged.</source>
+        <translation>This token is only partly selected and will stay unchanged.</translation>
+    </message>
+    <message id="hand_order.native.reason.non_slide">
+        <source>This ordinary note is not a slide target and will stay unchanged.</source>
+        <translation>This ordinary note is not a slide target and will stay unchanged.</translation>
+    </message>
+    <message id="hand_order.native.reason.native_segments">
+        <source>Draft generated from the existing native segments.</source>
+        <translation>Draft generated from the existing native segments.</translation>
+    </message>
+    <message id="hand_order.native.reason.invalid_chart">
+        <source>Native syntax errors prevent a reliable conversion.</source>
+        <translation>Native syntax errors prevent a reliable conversion.</translation>
+    </message>
+    <message id="hand_order.native.reason.invalid_annotation">
+        <source>A selected target has an invalid hand annotation.</source>
+        <translation>A selected target has an invalid hand annotation.</translation>
+    </message>
+    <message id="hand_order.native.reason.wifi_not_supported">
+        <source>Wifi paths cannot be split into independent native segments here. Use Sticking interval splitting for colouring.</source>
+        <translation>Wifi paths cannot be split into independent native segments here. Use Sticking interval splitting for colouring.</translation>
+    </message>
+    <message id="hand_order.native.reason.missing_markers">
+        <source>Parsed native objects are missing.</source>
+        <translation>Parsed native objects are missing.</translation>
+    </message>
+    <message id="hand_order.native.reason.single_segment">
+        <source>This slide has one native segment. Use Sticking interval splitting for colouring.</source>
+        <translation>This slide has one native segment. Use Sticking interval splitting for colouring.</translation>
+    </message>
+    <message id="hand_order.native.reason.invalid_geometry">
+        <source>Native geometry or motion times are missing or invalid.</source>
+        <translation>Native geometry or motion times are missing or invalid.</translation>
+    </message>
+    <message id="hand_order.native.reason.unrepresentable_native">
+        <source>The native segment cannot be represented reliably in Simai.</source>
+        <translation>The native segment cannot be represented reliably in Simai.</translation>
+    </message>
+    <message id="hand_order.native.reason.hand_order_unrepresentable">
+        <source>The original hand intervals cannot be mapped reliably to every new segment.</source>
+        <translation>The original hand intervals cannot be mapped reliably to every new segment.</translation>
+    </message>
+    <message id="hand_order.native.reason.no_chain_selected">
+        <source>No convertible native chain is fully selected.</source>
+        <translation>No convertible native chain is fully selected.</translation>
+    </message>
+    <message id="hand_order.native.reason.round_trip_invalid">
+        <source>The proposed result failed strict Simai validation.</source>
+        <translation>The proposed result failed strict Simai validation.</translation>
+    </message>
+    <message id="hand_order.native.reason.round_trip_mismatch">
+        <source>Reparsing did not preserve geometry, actual motion times or annotations.</source>
+        <translation>Reparsing did not preserve geometry, actual motion times or annotations.</translation>
+    </message>
+    <message id="hand_order.native.reason.head_count_mismatch">
+        <source>The proposed result would change the real shared-head count.</source>
+        <translation>The proposed result would change the real shared-head count.</translation>
+    </message>
+    <message id="hand_order.native.change.independent_judgement_boundaries">
+        <source>Each resulting segment has an independent judgement boundary.</source>
+        <translation>Each resulting segment has an independent judgement boundary.</translation>
+    </message>
+    <message id="hand_order.native.change.slide_count_changes">
+        <source>The number of slide track objects increases as shown above.</source>
+        <translation>The number of slide track objects increases as shown above.</translation>
+    </message>
+    <message id="hand_order.native.change.availability_may_change">
+        <source>Independent segments may accept input at different times or react differently to early contact.</source>
+        <translation>Independent segments may accept input at different times or react differently to early contact.</translation>
+    </message>
+    <message id="hand_order.native.change.scoring_may_change">
+        <source>Scoring may change; this is not a per-chart score simulation.</source>
+        <translation>Scoring may change; this is not a per-chart score simulation.</translation>
+    </message>
+    <message id="hand_order.native.change.each_may_change">
+        <source>Each relationships may change.</source>
+        <translation>Each relationships may change.</translation>
+    </message>
+    <message id="hand_order.native.change.disappearance_may_change">
+        <source>Track appearance and disappearance may change, including headless-track presentation.</source>
+        <translation>Track appearance and disappearance may change, including headless-track presentation.</translation>
+    </message>
+    <message id="hand_order.native.change.sfx_may_change">
+        <source>Sound events may change.</source>
+        <translation>Sound events may change.</translation>
+    </message>
+    <message id="hand_order.native.change.muri_may_change">
+        <source>Muri results may change; before/after Muri is not calculated in this preview.</source>
+        <translation>Muri results may change; before/after Muri is not calculated in this preview.</translation>
+    </message>
+    <message id="hand_order.native.change.break_count_scoring_changes">
+        <source>Split native Break segments retain Break, which may change Break counts and scoring.</source>
+        <translation>Split native Break segments retain Break, which may change Break counts and scoring.</translation>
+    </message>
+    <message id="action.play_selection">
+        <source>Play Selection</source>
+        <translation>Play Selection</translation>
+    </message>
+    <message id="preview.canvas.show_measure_lines">
+        <source>Show Measure Lines</source>
+        <translation>Show Measure Lines</translation>
+    </message>
+    <message id="preview.canvas.show_judgement_skeleton">
+        <source>Show Judgement Skeleton</source>
+        <translation>Show Judgement Skeleton</translation>
+    </message>
+    <message id="preview.canvas.slide_timing_from_launch_beat">
+        <source>Start on a matching launch beat</source>
+        <translation>Start on a matching launch beat</translation>
+    </message>
+    <message id="preview.canvas.slide_timing_early_perfect_from_head">
+        <source>Fully bright from star head when Perfect starts before launch beat</source>
+        <translation>Fully bright from star head when Perfect starts before launch beat</translation>
+    </message>
+    <message id="preview.canvas.show_slide_judgement_timing">
+        <source>Show Slide Judgement Timing</source>
+        <translation>Show Slide Judgement Timing</translation>
+    </message>
+    <message id="preview.canvas.measure_mode">
+        <source>Measure Line Mode</source>
+        <translation>Measure Line Mode</translation>
+    </message>
+    <message id="preview.canvas.measure_chart_clock">
+        <source>Default (automatic)</source>
+        <translation>Default (automatic)</translation>
+    </message>
+    <message id="preview.canvas.measure_custom_beats">
+        <source>Custom beats per measure</source>
+        <translation>Custom beats per measure</translation>
+    </message>
+    <message id="preview.canvas.measure_text_lines">
+        <source>Text line starts</source>
+        <translation>Text line starts</translation>
+    </message>
+<message id="dialog.render_settings.gameplay.judge_line.none">
+        <source>None</source>
+        <translation>None</translation>
+    </message>
+
+<message id="dialog.video_export.option.show_bpm_hud">
+        <source>Show BPM</source>
+        <translation>Show BPM</translation>
+    </message>
+
+<message id="dialog.video_export.option.show_cps_hud">
+        <source>Show CPS</source>
+        <translation>Show CPS</translation>
+    </message>
+
+<message id="dialog.video_export.option.show_meter_hud">
+        <source>Show explicit meter</source>
+        <translation>Show explicit meter</translation>
+    </message>
+
+<message id="dialog.video_export.option.show_mods_hud">
+        <source>Show Mods</source>
+        <translation>Show Mods</translation>
+    </message>
+
+<message id="tools.bpm.title">
+        <source>Export BPM</source>
+        <translation>Export BPM</translation>
+    </message>
+
+<message id="tools.bpm.sequence">
+        <source>BPM sequence (xx.xx-xx.xx)</source>
+        <translation>BPM sequence (xx.xx-xx.xx)</translation>
+    </message>
+
+<message id="tools.bpm.audio_time">
+        <source>Audio timestamps (mm:ss:fff)</source>
+        <translation>Audio timestamps (mm:ss:fff)</translation>
+    </message>
+
+<message id="tools.bpm.empty_maidata">
+        <source>Empty maidata with timing</source>
+        <translation>Empty maidata with timing</translation>
+    </message>
+
+<message id="tools.bpm.preview">
+        <source>BPM export preview</source>
+        <translation>BPM export preview</translation>
+    </message>
+
+<message id="tools.bpm.copy">
+        <source>Copy</source>
+        <translation>Copy</translation>
+    </message>
+
+<message id="tools.bpm.save">
+        <source>Save as…</source>
+        <translation>Save as…</translation>
+    </message>
+
+<message id="tools.bpm.save_error">
+        <source>Could not save BPM export: %1</source>
+        <translation>Could not save BPM export: %1</translation>
+    </message>
+
+<message id="tools.chart.invalid_first">
+        <source>Invalid &amp;first value</source>
+        <translation>Invalid &amp;first value</translation>
+    </message>
+
+<message id="tools.chart.parse_error">
+        <source>The chart contains parse errors</source>
+        <translation>The chart contains parse errors</translation>
+    </message>
+
+<message id="tools.dx_loss.title">
+        <source>DX achievement loss</source>
+        <translation>DX achievement loss</translation>
+    </message>
+
+<message id="tools.dx_loss.attributes">
+        <source>Break, Ex and Firework are attributes, not extra objects. Total counts scoring objects; Mine is listed separately. Capacities assume all other objects are Critical Perfect and respect reachable EX judgments (long EX holds can lose grades on release).</source>
+        <translation>Break, Ex and Firework are attributes, not extra objects. Total counts scoring objects; Mine is listed separately. Capacities assume all other objects are Critical Perfect and respect reachable EX judgments (long EX holds can lose grades on release).</translation>
+    </message>
+
+<message id="tools.dx_loss.object">
+        <source>Object</source>
+        <translation>Object</translation>
+    </message>
+
+<message id="tools.dx_loss.judgment">
+        <source>Judgment</source>
+        <translation>Judgment</translation>
+    </message>
+
+<message id="tools.dx_loss.single">
+        <source>Loss per judgment</source>
+        <translation>Loss per judgment</translation>
+    </message>
+
+<message id="tools.dx_loss.empty">
+        <source>The chart has no scoring objects</source>
+        <translation>The chart has no scoring objects</translation>
+    </message>
+
+<message id="tools.dx_loss.extensions">
+        <source>Unofficial extensions: counts are available; DX calculation is disabled</source>
+        <translation>Unofficial extensions: counts are available; DX calculation is disabled</translation>
+    </message>
+
+<message id="tools.dx_loss.maximum_break">
+        <source>Maximum achievement: 101%. Other objects are assumed Critical Perfect.</source>
+        <translation>Maximum achievement: 101%. Other objects are assumed Critical Perfect.</translation>
+    </message>
+
+<message id="tools.dx_loss.maximum_no_break">
+        <source>Maximum achievement: 100% (no Break). Other objects are assumed Critical Perfect.</source>
+        <translation>Maximum achievement: 100% (no Break). Other objects are assumed Critical Perfect.</translation>
+    </message>
+
+<message id="tools.bpm.empty_timing_note">
+        <source>The empty maidata preserves BPM changes, explicit meters, &amp;first and the source terminal beat. Removing long notes also removes their tail duration; no extra BPM changes are added.</source>
+        <translation>The empty maidata preserves BPM changes, explicit meters, &amp;first and the source terminal beat. Removing long notes also removes their tail duration; no extra BPM changes are added.</translation>
+    </message>
+
+<message id="cover.text_stroke">
         <source>Text outline</source>
         <translation>Text outline</translation>
     </message>
-    <message id="cover.text_stroke_color">
+
+<message id="cover.text_stroke_color">
         <source>Outline color</source>
         <translation>Outline color</translation>
     </message>
-    <message id="color_picker.open">
-        <source>Pick color</source>
-        <translation>Pick color</translation>
-    </message>
-    <message id="cover.text_stroke_width">
+
+<message id="cover.text_stroke_width">
         <source>Outline width</source>
         <translation>Outline width</translation>
     </message>
-    <message id="cover.text_shadow">
+
+<message id="cover.text_shadow">
         <source>Text shadow</source>
         <translation>Text shadow</translation>
     </message>
-    <message id="cover.text_shadow_color">
+
+<message id="cover.text_shadow_color">
         <source>Shadow color</source>
         <translation>Shadow color</translation>
     </message>
-    <message id="cover.text_shadow_opacity">
+
+<message id="cover.text_shadow_opacity">
         <source>Shadow opacity</source>
         <translation>Shadow opacity</translation>
     </message>
-    <message id="cover.text_shadow_blur">
+
+<message id="cover.text_shadow_blur">
         <source>Shadow blur</source>
         <translation>Shadow blur</translation>
     </message>
-    <message id="cover.text_shadow_x">
+
+<message id="cover.text_shadow_x">
         <source>Shadow X offset</source>
         <translation>Shadow X offset</translation>
     </message>
-    <message id="cover.text_shadow_y">
+
+<message id="cover.text_shadow_y">
         <source>Shadow Y offset</source>
         <translation>Shadow Y offset</translation>
     </message>
-    <message id="library.title">
-        <source>Chart library</source>
-        <translation>Chart library</translation>
+
+<message id="dialog.video_export.cover_preset">
+        <source>Companion cover</source>
+        <translation>Companion cover</translation>
+    </message>
+
+<message id="dialog.video_export.cover_failed_video_kept">
+        <source>Cover export failed. The video was kept.</source>
+        <translation>Cover export failed. The video was kept.</translation>
+    </message>
+
+<message id="cli.settings.title">
+        <source>Command line</source>
+        <translation>Command line</translation>
+    </message>
+
+<message id="cli.settings.enable">
+        <source>Enable command-line support</source>
+        <translation>Enable command-line support</translation>
+    </message>
+
+<message id="dialog.video_export.cover_source_changed">
+        <source>The chart changed while preparing the cover. Export again.</source>
+        <translation>The chart changed while preparing the cover. Export again.</translation>
+    </message>
+
+<message id="hand_order.object_selection_requires_contiguous"><source>This command requires a contiguous selection. Select one continuous source range first.</source><translation>This command requires a contiguous selection. Select one continuous source range first.</translation></message>
+    <message id="preferences.advanced_metadata">
+        <source>Enable advanced chart information</source>
+        <translation>Enable advanced chart information</translation>
+    </message>
+    <message id="preferences.low_performance">
+        <source>Low performance mode (prioritize 60 Hz preview)</source>
+        <translation>Low performance mode (prioritize 60 Hz preview)</translation>
+    </message>
+    <message id="preferences.space_guard">
+        <source>Prevent accidental spaces (press 3 times to unlock)</source>
+        <translation>Prevent accidental spaces (press 3 times to unlock)</translation>
+    </message>
+    <message id="preferences.auto_normalize">
+        <source>Automatically normalize charts</source>
+        <translation>Automatically normalize charts</translation>
+    </message>
+    <message id="preferences.warn_empty_difficulty">
+        <source>Warn before exporting empty difficulties</source>
+        <translation>Warn before exporting empty difficulties</translation>
+    </message>
+    <message id="editor.space_unlocked">
+        <source>Space input unlocked · relocks on focus loss</source>
+        <translation>Space input unlocked · relocks on focus loss</translation>
+    </message>
+    <message id="metadata.advanced.title">
+        <source>Advanced chart information</source>
+        <translation>Advanced chart information</translation>
+    </message>
+    <message id="metadata.advanced.song">
+        <source>Song identifiers</source>
+        <translation>Song identifiers</translation>
+    </message>
+    <message id="metadata.advanced.artist_id">
+        <source>Artist ID</source>
+        <translation>Artist ID</translation>
+    </message>
+    <message id="metadata.advanced.song_id">
+        <source>Song ID</source>
+        <translation>Song ID</translation>
+    </message>
+    <message id="metadata.advanced.timing">
+        <source>Timing and demo</source>
+        <translation>Timing and demo</translation>
+    </message>
+    <message id="metadata.advanced.whole_bpm">
+        <source>BPM metadata</source>
+        <translation>BPM metadata</translation>
+    </message>
+    <message id="metadata.advanced.demo_start">
+        <source>Demo start (seconds)</source>
+        <translation>Demo start (seconds)</translation>
+    </message>
+    <message id="metadata.advanced.demo_length">
+        <source>Demo length (seconds)</source>
+        <translation>Demo length (seconds)</translation>
+    </message>
+    <message id="metadata.advanced.compatibility">
+        <source>Legacy compatibility</source>
+        <translation>Legacy compatibility</translation>
+    </message>
+    <message id="metadata.advanced.legacy_seek">
+        <source>Legacy seek (seconds)</source>
+        <translation>Legacy seek (seconds)</translation>
+    </message>
+    <message id="metadata.advanced.legacy_wait">
+        <source>Legacy wait (seconds)</source>
+        <translation>Legacy wait (seconds)</translation>
+    </message>
+    <message id="metadata.advanced.legacy_warning">
+        <source>The current Fanmade Portal form does not support seek/wait. Keep existing values when needed; use first for timing adjustment.</source>
+        <translation>The current Fanmade Portal form does not support seek/wait. Keep existing values when needed; use first for timing adjustment.</translation>
+    </message>
+    <message id="metadata.advanced.catalog">
+        <source>Category and version</source>
+        <translation>Category and version</translation>
+    </message>
+    <message id="metadata.advanced.genre">
+        <source>Genre</source>
+        <translation>Genre</translation>
+    </message>
+    <message id="metadata.advanced.genre_id">
+        <source>Genre ID</source>
+        <translation>Genre ID</translation>
+    </message>
+    <message id="metadata.advanced.cabinet">
+        <source>Cabinet (SD / DX)</source>
+        <translation>Cabinet (SD / DX)</translation>
+    </message>
+    <message id="metadata.advanced.version">
+        <source>Version</source>
+        <translation>Version</translation>
+    </message>
+    <message id="metadata.advanced.author">
+        <source>Creator information</source>
+        <translation>Creator information</translation>
+    </message>
+    <message id="metadata.advanced.video_url">
+        <source>Chart video URL</source>
+        <translation>Chart video URL</translation>
+    </message>
+    <message id="metadata.advanced.created">
+        <source>Creation date (YYYYMMDD)</source>
+        <translation>Creation date (YYYYMMDD)</translation>
+    </message>
+    <message id="metadata.advanced.comment">
+        <source>Creator comment</source>
+        <translation>Creator comment</translation>
+    </message>
+    <message id="metadata.advanced.difficulty">
+        <source>Difficulty metadata</source>
+        <translation>Difficulty metadata</translation>
+    </message>
+    <message id="metadata.advanced.creator_id">
+        <source>Creator IDs (comma separated)</source>
+        <translation>Creator IDs (comma separated)</translation>
+    </message>
+    <message id="metadata.advanced.constant">
+        <source>Chart constant</source>
+        <translation>Chart constant</translation>
+    </message>
+    <message id="metadata.advanced.regulation">
+        <source>Regulation</source>
+        <translation>Regulation</translation>
+    </message>
+    <message id="metadata.advanced.single_line">
+        <source>This field accepts one line only.</source>
+        <translation>This field accepts one line only.</translation>
+    </message>
+    <message id="metadata.advanced.embedded_field">
+        <source>A field value cannot contain another &amp;key= assignment.</source>
+        <translation>A field value cannot contain another &amp;key= assignment.</translation>
+    </message>
+    <message id="metadata.advanced.invalid_date">
+        <source>Enter a valid date as YYYYMMDD.</source>
+        <translation>Enter a valid date as YYYYMMDD.</translation>
+    </message>
+    <message id="metadata.advanced.invalid_url">
+        <source>Enter a valid HTTP or HTTPS URL.</source>
+        <translation>Enter a valid HTTP or HTTPS URL.</translation>
+    </message>
+    <message id="metadata.advanced.invalid_id">
+        <source>Use digits for IDs; separate collaborating creator IDs with commas.</source>
+        <translation>Use digits for IDs; separate collaborating creator IDs with commas.</translation>
+    </message>
+    <message id="metadata.advanced.positive_number">
+        <source>Enter a finite number greater than zero.</source>
+        <translation>Enter a finite number greater than zero.</translation>
+    </message>
+    <message id="metadata.advanced.nonnegative_number">
+        <source>Enter a finite number of zero or greater.</source>
+        <translation>Enter a finite number of zero or greater.</translation>
+    </message>
+    <message id="metadata.advanced.no_document">
+        <source>No chart is open.</source>
+        <translation>No chart is open.</translation>
+    </message>
+    <message id="metadata.advanced.unknown_field">
+        <source>Unsupported advanced field.</source>
+        <translation>Unsupported advanced field.</translation>
+    </message>
+    <message id="metadata.advanced.update_failed">
+        <source>The metadata change could not be applied.</source>
+        <translation>The metadata change could not be applied.</translation>
+    </message>
+    <message id="timeline.layout.horizontal">
+        <source>Horizontal</source>
+        <translation>Horizontal</translation>
+    </message>
+    <message id="timeline.layout.before_editor">
+        <source>Before editor</source>
+        <translation>Before editor</translation>
+    </message>
+    <message id="timeline.layout.after_editor">
+        <source>After editor</source>
+        <translation>After editor</translation>
+    </message>
+    <message id="timeline.layout.direction">
+        <source>Vertical note direction</source>
+        <translation>Vertical note direction</translation>
+    </message>
+    <message id="timeline.layout.falling">
+        <source>Falling</source>
+        <translation>Falling</translation>
+    </message>
+    <message id="timeline.layout.rising">
+        <source>Rising</source>
+        <translation>Rising</translation>
+    </message>
+    <message id="timeline.layout.lane_order">
+        <source>Lane order</source>
+        <translation>Lane order</translation>
+    </message>
+    <message id="timeline.drop_region">
+        <source>Drop</source>
+        <translation>Drop</translation>
+    </message>
+    <message id="export.document_changed_retry">
+        <source>The chart changed while the export dialog was open. Please export again.</source>
+        <translation>The chart changed while the export dialog was open. Please export again.</translation>
+    </message>
+    <message id="export.empty_difficulty_warning">
+        <source>Empty difficulties were detected. Continue exporting?</source>
+        <translation>Empty difficulties were detected. Continue exporting?</translation>
+    </message>
+    <message id="export.empty_difficulty_continue">
+        <source>I know what I am doing!</source>
+        <translation>I know what I am doing!</translation>
+    </message>
+    <message id="qml.debug_rendering">
+        <source>Debug rendering</source>
+        <translation>Debug rendering</translation>
+    </message>
+    <message id="qml.debug_labeled_judge_area">
+        <source>Labeled judgement areas</source>
+        <translation>Labeled judgement areas</translation>
+    </message>
+    <message id="qml.debug_muri_markers">
+        <source>Muri judgement markers</source>
+        <translation>Muri judgement markers</translation>
+    </message>
+    <message id="qml.debug_touch_trail">
+        <source>Touch trails</source>
+        <translation>Touch trails</translation>
+    </message>
+    <message id="dialog.video_export.less_display">
+        <source>Show less</source>
+        <translation>Show less</translation>
+    </message>
+    <message id="video_size.custom">
+        <source>Custom</source>
+        <translation>Custom</translation>
+    </message>
+    <message id="video_size.target_mbps">
+        <source>Target video bitrate (Mbps)</source>
+        <translation>Target video bitrate (Mbps)</translation>
+    </message>
+    <message id="video_size.estimated_mb">
+        <source>Estimated size: %1 MB</source>
+        <translation>Estimated size: %1 MB</translation>
+    </message>
+    <message id="video_export.include_pv">
+        <source>Export PV</source>
+        <translation>Export PV</translation>
+    </message>
+    <message id="video_export.intro_style_chart_preview">
+        <source>Chart preview</source>
+        <translation>Chart preview</translation>
+    </message>
+    <message id="video_export.drop_range">
+        <source>Drop: %1 – %2</source>
+        <translation>Drop: %1 – %2</translation>
+    </message>
+    <message id="video_export.use_drop_range">
+        <source>Use drop range</source>
+        <translation>Use drop range</translation>
+    </message>
+    <message id="video_export.intro_automatic_segment">
+        <source>Use recommended segment</source>
+        <translation>Use recommended segment</translation>
+    </message>
+    <message id="video_template.file_filter">
+        <source>MiaCode video template (*.miatemplate)</source>
+        <translation>MiaCode video template (*.miatemplate)</translation>
+    </message>
+    <message id="video_template.compatible_file_filter">
+        <source>MiaCode video template (*.miatemplate *.json)</source>
+        <translation>MiaCode video template (*.miatemplate *.json)</translation>
+    </message>
+    <message id="video_export.intro_source_manual">
+        <source>Custom segment</source>
+        <translation>Custom segment</translation>
+    </message>
+    <message id="video_export.intro_source_demo">
+        <source>Chart demo</source>
+        <translation>Chart demo</translation>
+    </message>
+    <message id="video_export.intro_source_drop">
+        <source>Drop</source>
+        <translation>Drop</translation>
+    </message>
+    <message id="video_export.intro_source_default">
+        <source>Default segment</source>
+        <translation>Default segment</translation>
+    </message>
+    <message id="video_export.intro_follow_drop">
+        <source>Follow drop</source>
+        <translation>Follow drop</translation>
+    </message>
+    <message id="video_export.intro_automatic">
+        <source>Automatic</source>
+        <translation>Automatic</translation>
+    </message>
+    <message id="structure.session_only">
+        <source>Drop changes are in this session only</source>
+        <translation>Drop changes are in this session only</translation>
+    </message>
+    <message id="structure.manual_outside">
+        <source>Manual drop is outside the media duration</source>
+        <translation>Manual drop is outside the media duration</translation>
+    </message>
+    <message id="structure.manual_audio_changed">
+        <source>Audio changed. Review the manual drop</source>
+        <translation>Audio changed. Review the manual drop</translation>
+    </message>
+    <message id="structure.manual">
+        <source>Manual drop</source>
+        <translation>Manual drop</translation>
+    </message>
+    <message id="structure.detected">
+        <source>Detected drop</source>
+        <translation>Detected drop</translation>
+    </message>
+    <message id="structure.analyzing">
+        <source>Analyzing chart and audio…</source>
+        <translation>Analyzing chart and audio…</translation>
+    </message>
+    <message id="structure.canceled">
+        <source>Structure analysis canceled</source>
+        <translation>Structure analysis canceled</translation>
+    </message>
+    <message id="structure.wait_for_pause">
+        <source>Analysis waits for playback to pause</source>
+        <translation>Analysis waits for playback to pause</translation>
+    </message>
+    <message id="structure.syntax_estimate">
+        <source>Pressure estimate from a chart with syntax errors</source>
+        <translation>Pressure estimate from a chart with syntax errors</translation>
+    </message>
+    <message id="structure.no_audio">
+        <source>Pressure estimate · Audio unavailable</source>
+        <translation>Pressure estimate · Audio unavailable</translation>
+    </message>
+    <message id="structure.candidates">
+        <source>Drop candidates · Select a range to confirm</source>
+        <translation>Drop candidates · Select a range to confirm</translation>
+    </message>
+    <message id="structure.no_clear_drop">
+        <source>Pressure estimate · No clear drop</source>
+        <translation>Pressure estimate · No clear drop</translation>
+    </message>
+    <message id="structure.cancel_analysis">
+        <source>Cancel analysis</source>
+        <translation>Cancel analysis</translation>
+    </message>
+    <message id="structure.edit_button">
+        <source>Drop…</source>
+        <translation>Drop…</translation>
+    </message>
+    <message id="structure.pressure_tooltip">
+        <source>%1 s · Chart pressure %2/100
+Judgement TPS %3 · Simultaneous %4
+Movement %5 · Rhythm %6 · Sustained load %7
+Held %8 · Slides %9 · Overlap %10</source>
+        <translation>%1 s · Chart pressure %2/100
+Judgement TPS %3 · Simultaneous %4
+Movement %5 · Rhythm %6 · Sustained load %7
+Held %8 · Slides %9 · Overlap %10</translation>
+    </message>
+    <message id="structure.edit_title">
+        <source>Edit drop range</source>
+        <translation>Edit drop range</translation>
+    </message>
+    <message id="structure.start_seconds">
+        <source>Start (seconds)</source>
+        <translation>Start (seconds)</translation>
+    </message>
+    <message id="structure.end_seconds">
+        <source>End (seconds)</source>
+        <translation>End (seconds)</translation>
+    </message>
+    <message id="structure.recommendation">
+        <source>Recommendation · %1–%2 s</source>
+        <translation>Recommendation · %1–%2 s</translation>
+    </message>
+    <message id="structure.candidate">
+        <source>Candidate · %1–%2 s</source>
+        <translation>Candidate · %1–%2 s</translation>
+    </message>
+    <message id="structure.undo">
+        <source>Undo drop edit</source>
+        <translation>Undo drop edit</translation>
+    </message>
+    <message id="structure.redo">
+        <source>Redo drop edit</source>
+        <translation>Redo drop edit</translation>
+    </message>
+    <message id="structure.clear">
+        <source>Clear drop</source>
+        <translation>Clear drop</translation>
+    </message>
+    <message id="structure.analyze_again">
+        <source>Analyze again</source>
+        <translation>Analyze again</translation>
+    </message>
+    <message id="structure.save_drop">
+        <source>Save drop</source>
+        <translation>Save drop</translation>
+    </message>
+    <message id="structure.apply_manual">
+        <source>Apply manual drop</source>
+        <translation>Apply manual drop</translation>
+    </message>
+    <message id="editor.slide_component_edit_rejected">
+        <source>This edit would change an unselected Slide component. Select the whole Slide and try again.</source>
+        <translation>This edit would change an unselected Slide component. Select the whole Slide and try again.</translation>
+    </message>
+    <message id="metadata.advanced.conflict_warning">
+        <source>The original file contains conflicting fields: %1. Review the complete source before saving; automatic metadata saves are blocked.</source>
+        <translation>The original file contains conflicting fields: %1. Review the complete source before saving; automatic metadata saves are blocked.</translation>
+    </message>
+    <message id="export.syntax_before_zip">
+        <source>The chart contains syntax errors. Fix them before exporting ZIP.</source>
+        <translation>The chart contains syntax errors. Fix them before exporting ZIP.</translation>
+    </message>
+    <message id="video_template.path_exists">
+        <source>A template with that name already exists.</source>
+        <translation>A template with that name already exists.</translation>
+    </message>
+    <message id="timeline.note_scale">
+        <source>Note size</source>
+        <translation>Note size</translation>
+    </message>
+    <message id="workspace.menu">
+        <source>Workspace(&amp;W)</source>
+        <translation>Workspace(&amp;W)</translation>
+    </message>
+    <message id="workspace.panels">
+        <source>Panels</source>
+        <translation>Panels</translation>
+    </message>
+    <message id="workspace.default">
+        <source>Default layout</source>
+        <translation>Default layout</translation>
+    </message>
+    <message id="workspace.editing">
+        <source>Editing</source>
+        <translation>Editing</translation>
+    </message>
+    <message id="workspace.preview">
+        <source>Preview</source>
+        <translation>Preview</translation>
+    </message>
+    <message id="workspace.maximize_panel">
+        <source>Maximize active panel</source>
+        <translation>Maximize active panel</translation>
+    </message>
+    <message id="workspace.restore_panel">
+        <source>Restore active panel</source>
+        <translation>Restore active panel</translation>
+    </message>
+    <message id="workspace.save">
+        <source>Save current layout…</source>
+        <translation>Save current layout…</translation>
+    </message>
+    <message id="workspace.reset">
+        <source>Reset layout</source>
+        <translation>Reset layout</translation>
+    </message>
+    <message id="workspace.name">
+        <source>Layout name</source>
+        <translation>Layout name</translation>
+    </message>
+    <message id="workspace.remove">
+        <source>Delete saved layout</source>
+        <translation>Delete saved layout</translation>
+    </message>
+    <message id="workspace.drag_panel">
+        <source>Drag a panel tab to dock, group, or float it</source>
+        <translation>Drag a panel tab to dock, group, or float it</translation>
+    </message>
+    <message id="workspace.editor">
+        <source>Editor</source>
+        <translation>Editor</translation>
+    </message>
+    <message id="workspace.sidebar">
+        <source>Chart outline</source>
+        <translation>Chart outline</translation>
+    </message>
+    <message id="workspace.preview_panel">
+        <source>Preview</source>
+        <translation>Preview</translation>
+    </message>
+    <message id="workspace.timeline">
+        <source>Show timeline</source>
+        <translation>Show timeline</translation>
+    </message>
+    <message id="workspace.diagnostics">
+        <source>Diagnostics</source>
+        <translation>Diagnostics</translation>
+    </message>
+    <message id="editor.set_selection_as_drop">
+        <source>Set selection as Drop</source>
+        <translation>Set selection as Drop</translation>
+    </message>
+    <message id="editor.clear_drop">
+        <source>Clear Drop</source>
+        <translation>Clear Drop</translation>
     </message>
     <message id="library.choose_folder">
         <source>Choose folder</source>
@@ -5291,37 +6296,17 @@ Error: %1</translation>
         <source>No library folder selected</source>
         <translation>No library folder selected</translation>
     </message>
-    <message id="library.refresh">
-        <source>Refresh</source>
-        <translation>Refresh</translation>
-    </message>
     <message id="library.current_editing">
         <source>Currently editing</source>
         <translation>Currently editing</translation>
-    </message>
-    <message id="library.search">
-        <source>Search</source>
-        <translation>Search</translation>
     </message>
     <message id="library.all_difficulties">
         <source>All difficulties</source>
         <translation>All difficulties</translation>
     </message>
-    <message id="library.source_id">
-        <source>Source song ID</source>
-        <translation>Source song ID</translation>
-    </message>
     <message id="library.version">
         <source>Version</source>
         <translation>Version</translation>
-    </message>
-    <message id="library.genre">
-        <source>Genre</source>
-        <translation>Genre</translation>
-    </message>
-    <message id="library.scanning">
-        <source>Scanning chart library…</source>
-        <translation>Scanning chart library…</translation>
     </message>
     <message id="library.missing_folder">
         <source>Library folder unavailable</source>
@@ -5335,17 +6320,9 @@ Error: %1</translation>
         <source>No charts found</source>
         <translation>No charts found</translation>
     </message>
-    <message id="library.audition">
-        <source>Listen</source>
-        <translation>Listen</translation>
-    </message>
     <message id="library.pause">
         <source>Pause</source>
         <translation>Pause</translation>
-    </message>
-    <message id="library.untitled">
-        <source>Untitled chart</source>
-        <translation>Untitled chart</translation>
     </message>
     <message id="library.difficulty.1">
         <source>Easy</source>
@@ -5382,7 +6359,7 @@ Error: %1</translation>
     <message id="library.select_song">
         <source>Select a song to see its details</source>
         <translation>Select a song to see its details</translation>
-    </message>
+        </message>
 </context>
 <context>
     <!-- Qt loads qtbase texts for the system locale; this context keeps the
@@ -5472,4 +6449,407 @@ Error: %1</translation>
 
 
 
+
+
+
+
+
+
+
+<context>
+    <name></name>
+    <message id="structure.hand_order_tooltip">
+        <source>Annotated hands · Load L %1 / R %2
+Movement L %3 / R %4 · Alternation %5</source>
+        <translation>Annotated hands · Load L %1 / R %2
+Movement L %3 / R %4 · Alternation %5</translation>
+    </message>
+</context>
+<context>
+    <name></name>
+    <message id="preview.show_stage_media_when_paused"><source>Show PV / background while paused</source><translation>Show PV / background while paused</translation></message>
+    <message id="preferences.disable_alt_menu"><source>Disable menu activation by Alt alone</source><translation>Disable menu activation by Alt alone</translation></message>
+    <message id="preferences.pv_frame_rate_auto"><source>Auto detect</source><translation>Auto detect</translation></message>
+    <message id="preferences.pv_frame_rate_help"><source>Auto detect follows the source PV timestamps, including fractional and variable frame rates. Other options cap preview updates; export FPS is separate.</source><translation>Auto detect follows the source PV timestamps, including fractional and variable frame rates. Other options cap preview updates; export FPS is separate.</translation></message>
+    <message id="editor.transform_review_title"><source>Change extends beyond the visible chart</source><translation>Change extends beyond the visible chart</translation></message>
+    <message id="editor.transform_review_apply"><source>Apply reviewed change</source><translation>Apply reviewed change</translation></message>
+    <message id="editor.transform_review_stale"><source>The document changed. Review and run the operation again.</source><translation>The document changed. Review and run the operation again.</translation></message>
+</context>
+<context><name></name>
+</context>
+<context><name></name>
+<message id="workspace.manage"><source>Manage workspaces</source><translation>Manage workspaces</translation></message>
+<message id="workspace.manage_hint"><source>Layouts store panel positions and visibility. Switching them keeps the chart and undo history. Press ` outside text inputs to open this manager.</source><translation>Layouts store panel positions and visibility. Switching them keeps the chart and undo history. Press ` outside text inputs to open this manager.</translation></message>
+<message id="workspace.shortcuts"><source>Workspace shortcuts</source><translation>Workspace shortcuts</translation></message>
+<message id="workspace.current_layout"><source>Current layout</source><translation>Current layout</translation></message>
+<message id="workspace.selected_layout"><source>Selected layout</source><translation>Selected layout</translation></message>
+<message id="workspace.unbound"><source>No shortcut</source><translation>No shortcut</translation></message>
+<message id="workspace.floating_panels"><source>Floating: %1</source><translation>Floating: %1</translation></message>
+<message id="workspace.classic"><source>Classic</source><translation>Classic</translation></message>
+<message id="workspace.analysis"><source>Analysis</source><translation>Analysis</translation></message>
+<message id="workspace.saved_presets"><source>Saved layouts</source><translation>Saved layouts</translation></message>
+<message id="workspace.no_saved_presets"><source>Save the current layout with a name to get started.</source><translation>Save the current layout with a name to get started.</translation></message>
+<message id="workspace.apply"><source>Apply</source><translation>Apply</translation></message>
+<message id="workspace.move_up"><source>Move up</source><translation>Move up</translation></message>
+<message id="workspace.move_down"><source>Move down</source><translation>Move down</translation></message>
+<message id="workspace.update_selected"><source>Update selected</source><translation>Update selected</translation></message>
+<message id="workspace.name_exists"><source>This name already exists. Use a different name, or update the selected layout.</source><translation>This name already exists. Use a different name, or update the selected layout.</translation></message>
+<message id="workspace.save_new"><source>Save as new layout</source><translation>Save as new layout</translation></message>
+<message id="workspace.rename"><source>Rename</source><translation>Rename</translation></message>
+<message id="workspace.duplicate"><source>Duplicate</source><translation>Duplicate</translation></message>
+<message id="workspace.confirm_remove"><source>Remove saved layout “%1”? The current layout and chart will stay unchanged.</source><translation>Remove saved layout “%1”? The current layout and chart will stay unchanged.</translation></message>
+<message id="workspace.confirm_update"><source>Replace saved layout “%1” with the current panel arrangement?</source><translation>Replace saved layout “%1” with the current panel arrangement?</translation></message>
+<message id="workspace.metadata_tool"><source>Chart information</source><translation>Chart information</translation></message>
+<message id="timeline.reset_zoom"><source>Reset timeline zoom to 100%</source><translation>Reset timeline zoom to 100%</translation></message>
+<message id="preview.debug_compact"><source>Diagnostics: compact</source><translation>Diagnostics: compact</translation></message>
+<message id="preview.debug_detailed"><source>Diagnostics: detailed</source><translation>Diagnostics: detailed</translation></message>
+<message id="preview.heatmap_off"><source>Off</source><translation>Off</translation></message>
+<message id="preview.heatmap_overlay"><source>Picture overlay</source><translation>Picture overlay</translation></message>
+<message id="preview.hand_order_overlay"><source>Manual hand annotation overlay</source><translation>Manual hand annotation overlay</translation></message>
+<message id="preview.hand_order_overlay_help"><source>Render existing hand annotations with any rendering mode. Does not generate or change annotations. Video export follows this option unless explicitly overridden.</source><translation>Render existing hand annotations with any rendering mode. Does not generate or change annotations. Video export follows this option unless explicitly overridden.</translation></message>
+<message id="metadata.reference.optional"><source>Optional field. Leave blank to omit it; unknown fields elsewhere are retained.</source><translation>Optional field. Leave blank to omit it; unknown fields elsewhere are retained.</translation></message>
+<message id="metadata.reference.meter"><source>Global time signature</source><translation>Global time signature</translation></message>
+<message id="metadata.reference.clock_count"><source>Count-in beats</source><translation>Count-in beats</translation></message>
+<message id="metadata.reference.extensions"><source>MiaCode fields and compatibility</source><translation>MiaCode fields and compatibility</translation></message>
+<message id="metadata.reference.drop"><source>Difficulty drop metadata</source><translation>Difficulty drop metadata</translation></message>
+<message id="metadata.reference.drop_help"><source>MiaCode extension maintained by the preview-region editor. Start/end use media seconds; source is manual, auto or disabled. Version and fingerprint validate automatic results. No equivalent demo-field mapping is applied.</source><translation>MiaCode extension maintained by the preview-region editor. Start/end use media seconds; source is manual, auto or disabled. Version and fingerprint validate automatic results. No equivalent demo-field mapping is applied.</translation></message>
+<message id="metadata.reference.demo_source"><source>Demo-window ownership</source><translation>Demo-window ownership</translation></message>
+<message id="metadata.reference.bookmarks"><source>Editor bookmarks</source><translation>Editor bookmarks</translation></message>
+<message id="metadata.reference.ids"><source>Decimal ID text. Leading zeros are preserved; creator IDs may use a comma-separated list. IDs do not replace author names.</source><translation>Decimal ID text. Leading zeros are preserved; creator IDs may use a comma-separated list. IDs do not replace author names.</translation></message>
+<message id="metadata.reference.bpm"><source>Positive reference BPM used by count-in and metadata tools; it does not rewrite inline tempo changes.</source><translation>Positive reference BPM used by count-in and metadata tools; it does not rewrite inline tempo changes.</translation></message>
+<message id="metadata.reference.meter_help"><source>Positive numerator/denominator, for example 4/4 or 7/8. Suggestions are editable and other valid meters are accepted.</source><translation>Positive numerator/denominator, for example 4/4 or 7/8. Suggestions are editable and other valid meters are accepted.</translation></message>
+<message id="metadata.reference.clock_help"><source>Nonnegative integer. Zero disables count-in. Blank restores the document default (4).</source><translation>Nonnegative integer. Zero disables count-in. Blank restores the document default (4).</translation></message>
+<message id="metadata.reference.demo_start_help"><source>Preview audio start in media seconds, not chart beats. This is a demo window, independent of per-difficulty drop regions.</source><translation>Preview audio start in media seconds, not chart beats. This is a demo window, independent of per-difficulty drop regions.</translation></message>
+<message id="metadata.reference.demo_length_help"><source>Positive preview duration in seconds. It is a duration, not an end timestamp.</source><translation>Positive preview duration in seconds. It is a duration, not an end timestamp.</translation></message>
+<message id="metadata.reference.legacy_help"><source>Legacy timing field. Kept for existing files; target tools may reject it. Do not substitute it for first without checking the target timing rules.</source><translation>Legacy timing field. Kept for existing files; target tools may reject it. Do not substitute it for first without checking the target timing rules.</translation></message>
+<message id="metadata.reference.constant_help"><source>Positive chart constant, separate from the displayed level (for example 13+). Confirm the source before filling it.</source><translation>Positive chart constant, separate from the displayed level (for example 13+). Confirm the source before filling it.</translation></message>
+<message id="metadata.reference.date_help"><source>Calendar date in YYYYMMDD format.</source><translation>Calendar date in YYYYMMDD format.</translation></message>
+<message id="metadata.reference.url_help"><source>Full HTTP or HTTPS address. Saving this value does not upload or download media.</source><translation>Full HTTP or HTTPS address. Saving this value does not upload or download media.</translation></message>
+<message id="metadata.reference.catalog_help"><source>Free-form catalog information. Suggestions are examples only; verify the vocabulary required by the target library or platform.</source><translation>Free-form catalog information. Suggestions are examples only; verify the vocabulary required by the target library or platform.</translation></message>
+<message id="metadata.reference.comment_help"><source>Multiline author comment. Lines that introduce another &amp;field= assignment are rejected.</source><translation>Multiline author comment. Lines that introduce another &amp;field= assignment are rejected.</translation></message>
+<message id="metadata.reference.demo_source_help"><source>Read-only ownership marker: manual or auto. Editing demo_seek/demo_len marks the window manual. Do not rename this to a timestamp field.</source><translation>Read-only ownership marker: manual or auto. Editing demo_seek/demo_len marks the window manual. Do not rename this to a timestamp field.</translation></message>
+<message id="metadata.reference.bookmarks_help"><source>Read-only serialized editor bookmarks. Edit them using the bookmark tools; there is no equivalent playback timing field.</source><translation>Read-only serialized editor bookmarks. Edit them using the bookmark tools; there is no equivalent playback timing field.</translation></message>
+<message id="metadata.reference.invalid_meter"><source>Enter a positive numerator/denominator, such as 4/4.</source><translation>Enter a positive numerator/denominator, such as 4/4.</translation></message>
+<message id="metadata.reference.invalid_clock"><source>Count-in must be a nonnegative integer.</source><translation>Count-in must be a nonnegative integer.</translation></message>
+<message id="metadata.reference.managed_field"><source>This field is managed by its dedicated editor and is read-only here.</source><translation>This field is managed by its dedicated editor and is read-only here.</translation></message>
+<message id="metadata.reference.use_suggestion"><source>Use suggestion %1</source><translation>Use suggestion %1</translation></message>
+<message id="tools.dx_loss.basis"><source>Base score %1 · Break %2 · Scoring objects %3 · Maximum %4%</source><translation>Base score %1 · Break %2 · Scoring objects %3 · Maximum %4%</translation></message>
+<message id="tools.dx_loss.invalid_quantity"><source>Enter whole quantities from zero up to the eligible count in each row.</source><translation>Enter whole quantities from zero up to the eligible count in each row.</translation></message>
+<message id="tools.dx_loss.inventory_exceeded"><source>Combined %1 judgments exceed their eligible note inventory. One note can receive only one judgment.</source><translation>Combined %1 judgments exceed their eligible note inventory. One note can receive only one judgment.</translation></message>
+<message id="tools.dx_loss.scenario_result"><source>%1 entered judgments · Loss %2% · Achievement %3% (maximum %4%)</source><translation>%1 entered judgments · Loss %2% · Achievement %3% (maximum %4%)</translation></message>
+<message id="tools.dx_loss.rules"><source>Official DX achievement rules · Official EX behavior retained · Mine is not supported</source><translation>Official DX achievement rules · Official EX behavior retained · Mine is not supported</translation></message>
+<message id="tools.dx_loss.input_help"><source>Each note may be counted once. Unentered notes receive the best judgment; inputs reset when the chart revision changes. Break/EX counts are overlapping attributes, not extra notes.</source><translation>Each note may be counted once. Unentered notes receive the best judgment; inputs reset when the chart revision changes. Break/EX counts are overlapping attributes, not extra notes.</translation></message>
+<message id="tools.dx_loss.show_tolerance"><source>Show independent SSS tolerance reference</source><translation>Show independent SSS tolerance reference</translation></message>
+<message id="tools.dx_loss.reset_quantities"><source>Reset quantities</source><translation>Reset quantities</translation></message>
+<message id="tools.dx_loss.eligible"><source>Eligible count</source><translation>Eligible count</translation></message>
+<message id="tools.dx_loss.quantity"><source>Quantity</source><translation>Quantity</translation></message>
+<message id="preferences.advanced"><source>Advanced</source><translation>Advanced</translation></message>
+<message id="preview.comparison.add"><source>Add current chart to preview</source><translation>Add current chart to preview</translation></message>
+<message id="preview.comparison.remove"><source>Remove this preview</source><translation>Remove this preview</translation></message>
+<message id="preview.comparison.seek"><source>Preview position</source><translation>Preview position</translation></message>
+<message id="preview.comparison.linked"><source>Linked</source><translation>Linked</translation></message>
+<message id="preview.comparison.sync"><source>Synchronize playback for previews of the same song</source><translation>Synchronize playback for previews of the same song</translation></message>
+<message id="preview.comparison.workspace_title"><source>Child Preview %1</source><translation>Child Preview %1</translation></message>
+<message id="preview.heatmap"><source>Pressure map</source><translation>Pressure map</translation></message>
+<message id="preview.heatmap_youtube"><source>YouTube-style curve</source><translation>YouTube-style curve</translation></message>
+<message id="library.create"><source>New library</source><translation>New library</translation></message>
+<message id="library.folder_name"><source>Chart Library</source><translation>Chart Library</translation></message>
+<message id="library.create_failed"><source>Could not create a library in %1</source><translation>Could not create a library in %1</translation></message>
+<message id="library.choose_parent"><source>Create a library folder here</source><translation>Create a library folder here</translation></message>
+<message id="library.import"><source>Import packs</source><translation>Import packs</translation></message>
+<message id="library.choose_import"><source>Select folders to import as packs</source><translation>Select folders to import as packs</translation></message>
+<message id="library.importing"><source>Importing charts…</source><translation>Importing charts…</translation></message>
+<message id="library.imported"><source>Imported %1 · Already in library %2 · Failed %3</source><translation>Imported %1 · Already in library %2 · Failed %3</translation></message>
+<message id="library.import_stopped"><source>Import stopped.</source><translation>Import stopped.</translation></message>
+<message id="library.all_packs"><source>All packs</source><translation>All packs</translation></message>
+<message id="library.all_genres"><source>All genres</source><translation>All genres</translation></message>
+<message id="library.uncategorized"><source>Uncategorized</source><translation>Uncategorized</translation></message>
+<message id="library.sort"><source>Sort songs</source><translation>Sort songs</translation></message>
+<message id="library.sort_title"><source>Title</source><translation>Title</translation></message>
+<message id="library.sort_artist"><source>Artist</source><translation>Artist</translation></message>
+<message id="library.sort_genre"><source>Genre</source><translation>Genre</translation></message>
+<message id="library.sort_ascending"><source>Ascending order</source><translation>Ascending order</translation></message>
+<message id="library.sort_descending"><source>Descending order</source><translation>Descending order</translation></message>
+<message id="library.sort_constant"><source>Highest chart constant</source><translation>Highest chart constant</translation></message>
+<message id="library.sort_designer"><source>Designer of the highest difficulty</source><translation>Designer of the highest difficulty</translation></message>
+<message id="library.selected_actions"><source>Batch actions (%1 selected)</source><translation>Batch actions (%1 selected)</translation></message>
+<message id="library.exit_selection"><source>Exit selection</source><translation>Exit selection</translation></message>
+<message id="library.batch_normalize"><source>Normalize selected charts</source><translation>Normalize selected charts</translation></message>
+<message id="library.batch_cleanup_metadata"><source>Clean up metadata automatically</source><translation>Clean up metadata automatically</translation></message>
+<message id="library.batch_zip"><source>Export a ZIP for each song</source><translation>Export a ZIP for each song</translation></message>
+<message id="library.batch_zip_failed"><source>Could not write the ZIP.</source><translation>Could not write the ZIP.</translation></message>
+<message id="library.batch_zip_done"><source>ZIP export finished. Completed %1, failed %2.</source><translation>ZIP export finished. Completed %1, failed %2.</translation></message>
+<message id="library.batch_zip_canceled"><source>ZIP export canceled. Completed %1 songs.</source><translation>ZIP export canceled. Completed %1 songs.</translation></message>
+<message id="library.batch_queue"><source>Add to batch render</source><translation>Add to batch render</translation></message>
+<message id="library.batch_queue_help"><source>Choose the difficulties to queue for the selected songs. Missing charts or audio are skipped.</source><translation>Choose the difficulties to queue for the selected songs. Missing charts or audio are skipped.</translation></message>
+<message id="library.batch_queue_done"><source>Queued %1 songs and skipped %2 song–difficulty pairs.</source><translation>Queued %1 songs and skipped %2 song–difficulty pairs.</translation></message>
+<message id="library.batch_unlink"><source>Unlink selected songs</source><translation>Unlink selected songs</translation></message>
+<message id="library.batch_unlink_prompt"><source>Unlink %1 songs from this library? Their files will be preserved.</source><translation>Unlink %1 songs from this library? Their files will be preserved.</translation></message>
+<message id="library.batch_size_limit"><source>The selected charts exceed the 16 MiB batch limit.</source><translation>The selected charts exceed the 16 MiB batch limit.</translation></message>
+<message id="library.empty_start"><source>Create or open a chart library.</source><translation>Create or open a chart library.</translation></message>
+<message id="library.empty_import"><source>Import a folder to add charts.</source><translation>Import a folder to add charts.</translation></message>
+<message id="library.utage"><source>UTAGE</source><translation>UTAGE</translation></message>
+<message id="library.untitled"><source>Untitled</source><translation>Untitled</translation></message>
+<message id="library.kind"><source>Type</source><translation>Type</translation></message>
+<message id="library.pack"><source>Pack</source><translation>Pack</translation></message>
+<message id="library.browse"><source>Browse charts</source><translation>Browse charts</translation></message>
+<message id="library.source_tabs"><source>Source (%1)</source><translation>Source (%1)</translation></message>
+<message id="library.select_chart"><source>Select %1 for batch editing</source><translation>Select %1 for batch editing</translation></message>
+<message id="editor.transform_review_at"><source>This edit affects notes at %1. Apply the change?</source><translation>This edit affects notes at %1. Apply the change?</translation></message>
+<message id="editor.transform_review_range"><source>This edit affects the chart from %1 to %2. Apply the change?</source><translation>This edit affects the chart from %1 to %2. Apply the change?</translation></message>
+<message id="editor.transform_review_unmapped"><source>Time unavailable for lines %1–%2. Apply the change?</source><translation>Time unavailable for lines %1–%2. Apply the change?</translation></message>
+<message id="library.choose_existing"><source>Choose existing</source><translation>Choose existing</translation></message>
+<message id="library.source_id"><source>Source song ID</source><translation>Source song ID</translation></message>
+<message id="library.difficulty"><source>Difficulty</source><translation>Difficulty</translation></message>
+<message id="library.note_count"><source>Notes: %1</source><translation>Notes: %1</translation></message>
+<message id="library.audition"><source>Audition track</source><translation>Audition track</translation></message>
+<message id="library.open_difficulty"><source>Open this chart in editor</source><translation>Open this chart in editor</translation></message>
+<message id="library.invalid_field"><source>This field cannot be edited here.</source><translation>This field cannot be edited here.</translation></message>
+<message id="library.duplicate_field"><source>Multiple entries for %1. Resolve them in the source editor.</source><translation>Multiple entries for %1. Resolve them in the source editor.</translation></message>
+<message id="library.batch"><source>Batch actions</source><translation>Batch actions</translation></message>
+<message id="library.new_song"><source>Create song</source><translation>Create song</translation></message>
+<message id="library.custom_pack"><source>My pack</source><translation>My pack</translation></message>
+<message id="library.invalid_song"><source>Enter a song name and a valid pack folder name.</source><translation>Enter a song name and a valid pack folder name.</translation></message>
+<message id="library.remove_song"><source>Remove from library</source><translation>Remove from library</translation></message>
+<message id="library.remove_prompt"><source>Move the chart for %1 to the library's removed folder? Shared media stays in place.</source><translation>Move the chart for %1 to the library's removed folder? Shared media stays in place.</translation></message>
+<message id="library.removed"><source>Chart archived in %1</source><translation>Chart archived in %1</translation></message>
+<message id="library.remove_failed"><source>Could not remove the selection from the library.</source><translation>Could not remove the selection from the library.</translation></message>
+<message id="library.delete_pack_failed"><source>Could not delete the pack.</source><translation>Could not delete the pack.</translation></message>
+<message id="library.delete_library_failed"><source>Could not delete the library.</source><translation>Could not delete the library.</translation></message>
+<message id="library.manage_genres"><source>Manage genres</source><translation>Manage genres</translation></message>
+<message id="library.manage_versions"><source>Manage versions</source><translation>Manage versions</translation></message>
+<message id="library.category_name"><source>New name</source><translation>New name</translation></message>
+<message id="library.category_usage"><source>Used by %1 songs</source><translation>Used by %1 songs</translation></message>
+<message id="library.category_add"><source>Add</source><translation>Add</translation></message>
+<message id="library.category_rename"><source>Rename (%1 songs)</source><translation>Rename (%1 songs)</translation></message>
+<message id="library.category_remove"><source>Remove unused name</source><translation>Remove unused name</translation></message>
+<message id="library.category_exists"><source>This name already exists or has changed.</source><translation>This name already exists or has changed.</translation></message>
+<message id="library.category_used"><source>This category is still in use.</source><translation>This category is still in use.</translation></message>
+<message id="library.category_working"><source>Updating categories…</source><translation>Updating categories…</translation></message>
+<message id="library.replace_track"><source>Replace audio</source><translation>Replace audio</translation></message>
+<message id="library.add_track"><source>Add audio</source><translation>Add audio</translation></message>
+<message id="library.audio_copy"><source>Copying audio…</source><translation>Copying audio…</translation></message>
+<message id="library.audio_failed"><source>Could not copy the audio file.</source><translation>Could not copy the audio file.</translation></message>
+<message id="library.audio_scope"><source>Choose another supported audio file of the same format as the current track.</source><translation>Choose another supported audio file of the same format as the current track.</translation></message>
+<message id="library.audio_shared"><source>The song folder is open in the editor or shared by several charts.</source><translation>The song folder is open in the editor or shared by several charts.</translation></message>
+<message id="library.audio_added"><source>Audio added.</source><translation>Audio added.</translation></message>
+<message id="library.audio_replaced"><source>Audio replaced. Original saved to %1</source><translation>Audio replaced. Original saved to %1</translation></message>
+<message id="library.import_packs"><source>Import packs</source><translation>Import packs</translation></message>
+<message id="library.import_songs"><source>Import songs</source><translation>Import songs</translation></message>
+<message id="library.target_pack"><source>Destination pack</source><translation>Destination pack</translation></message>
+<message id="library.choose_folders"><source>Choose folders</source><translation>Choose folders</translation></message>
+<message id="library.import_to"><source>Import songs into %1</source><translation>Import songs into %1</translation></message>
+<message id="library.empty_song_manager"><source>Use Import songs to add charts.</source><translation>Use Import songs to add charts.</translation></message>
+<message id="library.genre"><source>Genre</source><translation>Genre</translation></message>
+<message id="library.version_category"><source>Version category</source><translation>Version category</translation></message>
+<message id="library.all_versions"><source>All version categories</source><translation>All version categories</translation></message>
+<message id="library.multiline_field"><source>Edit this multiline field in the source editor.</source><translation>Edit this multiline field in the source editor.</translation></message>
+<message id="library.discard_edits"><source>Discard edits</source><translation>Discard edits</translation></message>
+<message id="library.discard_song_prompt"><source>Discard all unsaved changes to %1?</source><translation>Discard all unsaved changes to %1?</translation></message>
+<message id="library.import_summary"><source>Imported %1 · Merged %2 · Duplicates %3 · Missing audio/art %4 · Conflicts %5 · Failed %6</source><translation>Imported %1 · Merged %2 · Duplicates %3 · Missing audio/art %4 · Conflicts %5 · Failed %6</translation></message>
+<message id="library.choose_zip"><source>Choose ZIP files</source><translation>Choose ZIP files</translation></message>
+<message id="library.clear_import_sources"><source>Clear selection</source><translation>Clear selection</translation></message>
+<message id="library.import_source_count"><source>Selected sources (%1)</source><translation>Selected sources (%1)</translation></message>
+<message id="library.batch_import_summary"><source>Imported %1 · Merged %2 · Duplicates %3 · Conflicts %4 · Failed %5</source><translation>Imported %1 · Merged %2 · Duplicates %3 · Conflicts %4 · Failed %5</translation></message>
+<message id="library.delete_pack"><source>Delete pack</source><translation>Delete pack</translation></message>
+<message id="library.delete_library"><source>Delete library</source><translation>Delete library</translation></message>
+<message id="library.delete_collection_prompt"><source>Type “%1” to delete its registration and the private copies managed by this library.</source><translation>Type “%1” to delete its registration and the private copies managed by this library.</translation></message>
+<message id="library.confirm_collection_name"><source>Collection name to confirm deletion</source><translation>Collection name to confirm deletion</translation></message>
+<message id="library.collection_deleted"><source>Deleted %1</source><translation>Deleted %1</translation></message>
+<message id="library.saved_registration_failed"><source>Could not update the library after saving charts.</source><translation>Could not update the library after saving charts.</translation></message>
+<message id="library.batch_media_hint"><source>Packs skip charts missing music or jacket art. Import songs to include them.</source><translation>Packs skip charts missing music or jacket art. Import songs to include them.</translation></message>
+<message id="library.consolidate"><source>Consolidate duplicates</source><translation>Consolidate duplicates</translation></message>
+<message id="library.consolidate_hint"><source>Merge compatible difficulties. Conflicting editions keep one library entry. Source files stay in place.</source><translation>Merge compatible difficulties. Conflicting editions keep one library entry. Source files stay in place.</translation></message>
+<message id="preview.comparison.mix_audio"><source>Mix preview audio</source><translation>Mix preview audio</translation></message>
+<message id="library.normalize_warning"><source>Chart formatting skipped</source><translation>Chart formatting skipped</translation></message>
+<message id="library.title"><source>Chart library</source><translation>Chart library</translation></message>
+<message id="library.choose_root"><source>Open library</source><translation>Open library</translation></message>
+<message id="library.refresh"><source>Refresh</source><translation>Refresh</translation></message>
+<message id="library.cancel"><source>Cancel</source><translation>Cancel</translation></message>
+<message id="library.search"><source>Search title, artist or ID…</source><translation>Search title, artist or ID…</translation></message>
+<message id="library.duplicates"><source>Identical files only</source><translation>Identical files only</translation></message>
+<message id="library.count"><source>%1 charts · %2 selected</source><translation>%1 charts · %2 selected</translation></message>
+<message id="library.select_visible"><source>Select visible charts</source><translation>Select visible charts</translation></message>
+<message id="library.clear_visible"><source>Clear visible selection</source><translation>Clear visible selection</translation></message>
+<message id="library.edit_buffer"><source>Edit source</source><translation>Edit source</translation></message>
+<message id="library.open_editor"><source>Open in main editor</source><translation>Open in main editor</translation></message>
+<message id="library.save"><source>Save with backup</source><translation>Save with backup</translation></message>
+<message id="library.undo"><source>Undo</source><translation>Undo</translation></message>
+<message id="library.redo"><source>Redo</source><translation>Redo</translation></message>
+<message id="library.close_buffer"><source>Close session</source><translation>Close session</translation></message>
+<message id="library.discard_prompt"><source>Discard this session’s unsaved changes? Closing the library window alone preserves all sessions.</source><translation>Discard this session’s unsaved changes? Closing the library window alone preserves all sessions.</translation></message>
+<message id="library.discard"><source>Discard</source><translation>Discard</translation></message>
+<message id="library.prepare"><source>Preview selected formatting</source><translation>Preview selected formatting</translation></message>
+<message id="library.review"><source>Review %1 changes</source><translation>Review %1 changes</translation></message>
+<message id="library.undo_batch"><source>Undo last batch</source><translation>Undo last batch</translation></message>
+<message id="library.review_title"><source>Review formatting changes</source><translation>Review formatting changes</translation></message>
+<message id="library.review_help"><source>Compare the original (left) with the proposed change (right).</source><translation>Compare the original (left) with the proposed change (right).</translation></message>
+<message id="library.apply"><source>Apply reviewed batch</source><translation>Apply reviewed batch</translation></message>
+<message id="library.apply_prompt"><source>Apply formatting to %1 files? Original bytes will be backed up and every file checked again.</source><translation>Apply formatting to %1 files? Original bytes will be backed up and every file checked again.</translation></message>
+<message id="library.invalid_root"><source>Choose the library’s .miabundle file.</source><translation>Choose the library’s .miabundle file.</translation></message>
+<message id="library.close_sessions_first"><source>Close source sessions before switching library folders.</source><translation>Close source sessions before switching library folders.</translation></message>
+<message id="library.delete_library_close_sessions"><source>Close the open source editor tabs in this library before deleting it.</source><translation>Close the open source editor tabs in this library before deleting it.</translation></message>
+<message id="library.delete_library_recovery_pending"><source>The library contains source edits awaiting recovery and cannot be deleted yet.</source><translation>The library contains source edits awaiting recovery and cannot be deleted yet.</translation></message>
+<message id="library.scanning"><source>Refreshing charts…</source><translation>Refreshing charts…</translation></message>
+<message id="library.canceled"><source>Canceled; existing index and source files are unchanged.</source><translation>Canceled; existing index and source files are unchanged.</translation></message>
+<message id="library.indexed"><source>%1 charts · %2 skipped</source><translation>%1 charts · %2 skipped</translation></message>
+<message id="library.session_limit"><source>At most five source sessions can be open.</source><translation>At most five source sessions can be open.</translation></message>
+<message id="library.close_editor_first"><source>Close the affected chart in the main editor and source sessions first.</source><translation>Close the affected chart in the main editor and source sessions first.</translation></message>
+<message id="library.conflict"><source>Content or selection changed; review the files and prepare again.</source><translation>Content or selection changed; review the files and prepare again.</translation></message>
+<message id="library.saved"><source>Saved with a verified original backup.</source><translation>Saved with a verified original backup.</translation></message>
+<message id="library.save_buffer_first"><source>Save or close this source session before opening its disk file.</source><translation>Save or close this source session before opening its disk file.</translation></message>
+<message id="library.batch_limit"><source>You can format up to 100 charts at a time.</source><translation>You can format up to 100 charts at a time.</translation></message>
+<message id="library.metadata_batch_limit"><source>You can clean up metadata for up to 100 charts at a time.</source><translation>You can clean up metadata for up to 100 charts at a time.</translation></message>
+<message id="library.preparing"><source>Comparing charts before and after formatting…</source><translation>Comparing charts before and after formatting…</translation></message>
+<message id="library.preparing_metadata"><source>Checking which metadata needs to change…</source><translation>Checking which metadata needs to change…</translation></message>
+<message id="library.prepared"><source>%1 files would change. Review the differences before applying.</source><translation>%1 files would change. Review the differences before applying.</translation></message>
+<message id="library.recovered"><source>Recovered independent source sessions; disk conflicts are checked on save.</source><translation>Recovered independent source sessions; disk conflicts are checked on save.</translation></message>
+<message id="library.file_limit"><source>This draft exceeds 4 MiB. Reduce its size before saving or switching sessions.</source><translation>This draft exceeds 4 MiB. Reduce its size before saving or switching sessions.</translation></message>
+</context>
+<context><name></name>
+<message id="workspace.library"><source>Chart library</source><translation>Chart library</translation></message>
+<message id="library.open_manager"><source>Manage library</source><translation>Manage library</translation></message>
+<message id="library.dock_empty"><source>No matching charts.</source><translation>No matching charts.</translation></message>
+</context>
+<context><name></name><message id="library.recovery_failed"><source>Cannot save draft recovery: %1. Unsaved sessions remain in memory; resolve the error or save their files before closing.</source><translation>Cannot save draft recovery: %1. Unsaved sessions remain in memory; resolve the error or save their files before closing.</translation></message></context>
+<context><name></name>
+<message id="library.recovery_unavailable"><source>Some saved sessions are unavailable. Their drafts remain in recovery storage; restore the folder or choose another library to archive them safely.</source><translation>Some saved sessions are unavailable. Their drafts remain in recovery storage; restore the folder or choose another library to archive them safely.</translation></message>
+<message id="library.recovery_archived"><source>Unavailable session drafts were preserved at: %1</source><translation>Unavailable session drafts were preserved at: %1</translation></message>
+</context>
+<context><name></name>
+    <message id="preview.hand_order_breakdown"><source>Hand-order breakdown</source><translation>Hand-order breakdown</translation></message>
+</context>
+<context><name></name><message id="cover.rotation">
+        <source>Rotation</source>
+        <translation>Rotation</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.estimated_size">
+        <source>Estimated size: %1</source>
+        <translation>Estimated size: %1</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.error.size_limit_too_small">
+        <source>The size limit cannot hold this export&apos;s audio. Raise the limit or lower the audio bitrate.</source>
+        <translation>The size limit cannot hold this export&apos;s audio. Raise the limit or lower the audio bitrate.</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.quality_level">
+        <source>Quality</source>
+        <translation>Quality</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.quality_level.high">
+        <source>High</source>
+        <translation>High</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.quality_level.small">
+        <source>Compact</source>
+        <translation>Compact</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.quality_level.standard">
+        <source>Standard</source>
+        <translation>Standard</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.rate_mode">
+        <source>Export strategy</source>
+        <translation>Export strategy</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.rate_mode.bitrate">
+        <source>Bitrate</source>
+        <translation>Bitrate</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.rate_mode.file_size">
+        <source>Size limit</source>
+        <translation>Size limit</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.rate_mode.quality">
+        <source>Quality first</source>
+        <translation>Quality first</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.size_limit">
+        <source>Size limit</source>
+        <translation>Size limit</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.video_bitrate">
+        <source>Video bitrate</source>
+        <translation>Video bitrate</translation>
+    </message></context>
+<context><name></name><message id="media_tools.recovery_files_1">
+        <source>Files preserved for recovery: %1</source>
+        <translation>Files preserved for recovery: %1</translation>
+    </message></context>
+<context><name></name><message id="net.cancelling_download">
+        <source>Cancelling download…</source>
+        <translation>Cancelling download…</translation>
+    </message></context>
+<context><name></name><message id="net.waiting_for_download_1">
+        <source>Waiting for server response: %1</source>
+        <translation>Waiting for server response: %1</translation>
+    </message></context>
+<context><name></name><message id="net.preparing_download">
+        <source>Preparing download…</source>
+        <translation>Preparing download…</translation>
+    </message></context>
+<context><name></name><message id="net.saving_download">
+        <source>Saving downloaded files…</source>
+        <translation>Saving downloaded files…</translation>
+    </message></context>
+<context><name></name><message id="qml.shortcut_moved">
+        <source>Moved shortcut %1 from %2 to %3.</source>
+        <translation>Moved shortcut %1 from %2 to %3.</translation>
+    </message></context>
+<context><name></name><message id="qml.shortcut_reserved">
+        <source>Shortcut %1 is used by %2 and can't be assigned to %3.</source>
+        <translation>Shortcut %1 is used by %2 and can't be assigned to %3.</translation>
+    </message></context>
+<context><name></name><message id="qml.shortcut_unassigned">
+        <source>Not set</source>
+        <translation>Not set</translation>
+    </message></context>
+<context><name></name><message id="shortcut.preview.play_pause_non_text">
+        <source>Play/Pause Preview (Outside Editor)</source>
+        <translation>Play/Pause Preview (Outside Editor)</translation>
+    </message></context>
+<context><name></name><message id="preferences.completion.help">
+        <source>"Duration" sets the completion list shown when typing [.
+"Beat subdivision" sets the completion list shown when typing {.</source>
+        <translation>"Duration" sets the completion list shown when typing [.
+"Beat subdivision" sets the completion list shown when typing {.</translation>
+    </message></context>
+<context><name></name><message id="preferences.completion.duration_suffix">
+        <source>Custom continuation</source>
+        <translation>Custom continuation</translation>
+    </message></context>
+<context><name></name><message id="preferences.completion.duration_suffix_hint">
+        <source>Enter a suffix</source>
+        <translation>Enter a suffix</translation>
+    </message></context>
+<context><name></name><message id="preferences.completion.invalid_duration_suffix">
+        <source>Enter a valid duration suffix</source>
+        <translation>Enter a valid duration suffix</translation>
+    </message></context>
+<context><name></name><message id="color_picker.open">
+        <source>Pick color</source>
+        <translation>Pick color</translation>
+    </message></context>
+
+<context><name></name>
+<message id="hand_order.features.title"><source>Manual hand order</source><translation>Manual hand order</translation></message>
+<message id="hand_order.features.enable"><source>Enable manual hand order</source><translation>Enable manual hand order</translation></message>
+<message id="hand_order.features.watermark"><source>Show hand-order watermark</source><translation>Show hand-order watermark</translation></message>
+<message id="video_watermark.settings.title"><source>Video export watermark</source><translation>Video export watermark</translation></message>
+<message id="video_watermark.settings.enable"><source>Add diagonal watermark</source><translation>Add diagonal watermark</translation></message>
+<message id="video_watermark.settings.text"><source>Watermark text</source><translation>Watermark text</translation></message>
+<message id="video_watermark.settings.font_size"><source>Font size (1080 px)</source><translation>Font size (1080 px)</translation></message>
+<message id="hand_order.features.help"><source>Off by default. Enable manual annotations and their rendering in previews and exports. The watermark has its own setting.</source><translation>Off by default. Enable manual annotations and their rendering in previews and exports. The watermark has its own setting.</translation></message>
+<message id="library.export"><source>Export library</source><translation>Export library</translation></message>
+<message id="library.export_done"><source>Exported to %1</source><translation>Exported to %1</translation></message>
+<message id="library.export_failed"><source>Cannot export %1. Check the source and destination folder.</source><translation>Cannot export %1. Check the source and destination folder.</translation></message>
+<message id="library.unlink_prompt"><source>Remove the library reference to %1?</source><translation>Remove the library reference to %1?</translation></message>
+<message id="library.open_failed"><source>Cannot open %1</source><translation>Cannot open %1</translation></message>
+<message id="document.song_tab_owns_path"><source>Another open song uses this file: %1</source><translation>Another open song uses this file: %1</translation></message>
+<message id="preview.auto_detect"><source>Auto detect</source><translation>Auto detect</translation></message>
+<message id="preview.completion_display"><source>Achievement display</source><translation>Achievement display</translation></message>
+<message id="preview.completion_default"><source>Default</source><translation>Default</translation></message>
+<message id="export.zip.without_pv"><source>Also export a copy without PV</source><translation>Also export a copy without PV</translation></message>
+<message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>Export basic metadata only</translation></message>
+<message id="export.zip.normalize"><source>Normalize exported charts</source><translation>Normalize exported charts</translation></message>
+</context>
 </TS>

@@ -74,20 +74,20 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>完成设置</translation>
     </message>
     <message id="setup.welcome">
-        <source>Welcome to MiaCode</source>
-        <translation>欢迎使用 MiaCode</translation>
+        <source>Welcome to Miacode EX</source>
+        <translation>欢迎使用 Miacode EX</translation>
     </message>
     <message id="setup.configure">
-        <source>Set up appearance, layout, navigation and the editor. You can change these later in Preferences.</source>
-        <translation>接下来设置外观、布局、导航与编辑器，之后可在首选项中修改。</translation>
+        <source>Set up appearance and the editor. You can change these later in Preferences.</source>
+        <translation>接下来设置外观和编辑器，之后可在首选项中修改。</translation>
     </message>
     <message id="setup.imported">
-        <source>Settings from the previous version are in place. Confirm appearance, layout, navigation and the editor; you can change them later in Preferences.</source>
-        <translation>旧版设置已迁入。接下来确认外观、布局、导航与编辑器，之后可在首选项中修改。</translation>
+        <source>Settings from the previous version are in place. You can review appearance and editor settings in Preferences.</source>
+        <translation>旧版设置已迁入。可在首选项中查看外观和编辑器设置。</translation>
     </message>
     <message id="setup.import_pending">
-        <source>Settings from the previous version were loaded, but saving failed. Check the configuration directory permissions and confirm appearance, layout, navigation and the editor.</source>
-        <translation>旧版设置已读取，保存失败。请检查配置目录权限，并确认外观、布局、导航与编辑器。</translation>
+        <source>Settings from the previous version were loaded, but saving failed. Check the configuration directory permissions and confirm appearance and editor settings.</source>
+        <translation>已加载旧版设置，但保存失败。请检查配置目录权限，再确认外观和编辑器设置。</translation>
     </message>
     <message id="setup.wizard">
         <source>Setup wizard</source>
@@ -269,13 +269,25 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>Save As...</source>
         <translation>另存为</translation>
     </message>
+    <message id="action.export_plain_simai">
+        <source>Export plain Simai...</source>
+        <translation>导出纯 Simai...</translation>
+    </message>
     <message id="action.transform.mirror_lr">
         <source>Mirror Left/Right</source>
         <translation>左右镜像</translation>
     </message>
+    <message id="action.transform.mirror_lr_swap_hands">
+        <source>Mirror Left/Right and swap hands</source>
+        <translation>左右镜像并交换左右手</translation>
+    </message>
     <message id="action.transform.mirror_ud">
         <source>Mirror Up/Down</source>
         <translation>上下镜像</translation>
+    </message>
+    <message id="action.transform.mirror_ud_swap_hands">
+        <source>Mirror Up/Down and swap hands</source>
+        <translation>上下镜像并交换左右手</translation>
     </message>
     <message id="action.transform.more">
         <source>More...</source>
@@ -369,6 +381,10 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>failed to read chart file</source>
         <translation>读取谱面文件失败</translation>
     </message>
+    <message id="cli.export.hand_order_annotation_invalid">
+        <source>Sticking annotation is invalid</source>
+        <translation>Sticking 标注无效</translation>
+    </message>
     <message id="cli.export.difficulty_invalid">
         <source>invalid difficulty token</source>
         <translation>难度标识无效</translation>
@@ -446,8 +462,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>--export-video 模式需要 --chart</translation>
     </message>
     <message id="cli.video_export.description">
-        <source>MiaCode CLI video export</source>
-        <translation>MiaCode 命令行视频导出</translation>
+        <source>Miacode EX CLI video export</source>
+        <translation>Miacode EX 命令行视频导出</translation>
     </message>
     <message id="cli.video_export.difficulty">
         <source>Difficulty short name or id (ESY/BAS/ADV/EXP/MAS/REM/UTG or 1..7).</source>
@@ -488,6 +504,14 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
     <message id="cli.video_export.hide_timestamp">
         <source>Hide timestamp overlay in output video.</source>
         <translation>隐藏输出视频中的时间戳。</translation>
+    </message>
+    <message id="cli.video_export.hand_order">
+        <source>Sticking display: annotated or original.</source>
+        <translation>Sticking 显示：annotated 或 original。</translation>
+    </message>
+    <message id="cli.video_export.hand_order_invalid">
+        <source>--hand-order must be annotated or original</source>
+        <translation>--hand-order 必须是 annotated 或 original</translation>
     </message>
     <message id="cli.video_export.inner_brightness">
         <source>Inner background brightness (0.0-1.0).</source>
@@ -582,8 +606,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>导出进程不支持此命令</translation>
     </message>
     <message id="cli.worker.description">
-        <source>MiaCode export worker</source>
-        <translation>MiaCode 导出进程</translation>
+        <source>Miacode EX export worker</source>
+        <translation>Miacode EX 导出进程</translation>
     </message>
     <message id="cli.worker.dispatch_error">
         <source>internal CLI dispatch error: --export-video-worker not set</source>
@@ -951,10 +975,6 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>Reset to default…</source>
         <translation>重置为默认布局…</translation>
     </message>
-    <message id="cover.rotation">
-        <source>Rotation</source>
-        <translation>旋转</translation>
-    </message>
     <message id="cover.save_cover_layout">
         <source>Save cover layout</source>
         <translation>保存封面布局</translation>
@@ -1024,8 +1044,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>当前难度没有可渲染的谱面音符。</translation>
     </message>
     <message id="cover.this_file_is_not_a">
-        <source>This file is not a MiaCode cover layout.</source>
-        <translation>该文件不是 MiaCode 封面布局文件。</translation>
+        <source>This file is not a Miacode EX cover layout.</source>
+        <translation>该文件不是 Miacode EX 封面布局文件。</translation>
     </message>
     <message id="cover.this_preset_needs_a_renderable">
         <source>This preset needs a renderable chart frame</source>
@@ -1092,8 +1112,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>所选文件夹中缺少当前难度。</translation>
     </message>
     <message id="dialog.batch_export.error.missing_track_file">
-        <source>Missing track.mp3.</source>
-        <translation>缺少 track.mp3。</translation>
+        <source>Could not find the audio track. Check for track.mp3, track.wav, track.flac, or track.ogg.</source>
+        <translation>找不到曲目音轨。请检查 track.mp3、track.wav、track.flac 或 track.ogg。</translation>
     </message>
     <message id="dialog.batch_export.error.no_chart_dirs">
         <source>Please add at least one chart folder.</source>
@@ -1649,6 +1669,10 @@ Failed: %2</source>
         <source>Show preview debug info</source>
         <translation>显示预览调试信息</translation>
     </message>
+    <message id="dialog.render_settings.gameplay.hand_order">
+        <source>Show Sticking annotations</source>
+        <translation>显示 Sticking 标注</translation>
+    </message>
     <message id="dialog.render_settings.preview_group">
         <source>Preview</source>
         <translation>预览</translation>
@@ -1733,6 +1757,10 @@ Failed: %2</source>
         <source>Tap Flow Speed</source>
         <translation>Tap流速</translation>
     </message>
+    <message id="preview.game.star_fade_timing">
+        <source>Star fade-in timing</source>
+        <translation>星星淡入时间</translation>
+    </message>
     <message id="dialog.render_settings.video.touch_flow_speed">
         <source>Touch Flow Speed</source>
         <translation>Touch流速</translation>
@@ -1746,10 +1774,10 @@ Failed: %2</source>
         <translation>画面设置</translation>
     </message>
     <message id="dialog.restore_backup.abnormal_exit_confirm">
-        <source>MiaCode did not exit normally last time.
+        <source>Miacode EX did not exit normally last time.
 
 Restore the backup from %1?</source>
-        <translation>MiaCode 上次未正常退出。
+        <translation>Miacode EX 上次未正常退出。
 
 是否恢复 %1 的备份？</translation>
     </message>
@@ -1814,8 +1842,8 @@ Restore the backup from %1?</source>
         <translation>打开下载页</translation>
     </message>
     <message id="dialog.update.message">
-        <source>MiaCode %1 has been released.</source>
-        <translation>MiaCode %1 已发布。</translation>
+        <source>Miacode EX %1 has been released.</source>
+        <translation>Miacode EX %1 已发布。</translation>
     </message>
     <message id="dialog.update.released">
         <source>Released: %1</source>
@@ -1842,8 +1870,8 @@ Restore the backup from %1?</source>
         <translation>选择片头背景</translation>
     </message>
     <message id="dialog.video_export.error.executable_missing">
-        <source>Failed to locate MiaCode executable.</source>
-        <translation>未找到 MiaCode 可执行文件。</translation>
+        <source>Failed to locate Miacode EX executable.</source>
+        <translation>未找到 Miacode EX 可执行文件。</translation>
     </message>
     <message id="dialog.video_export.error.failed">
         <source>Export failed.</source>
@@ -1901,10 +1929,6 @@ Restore the backup from %1?</source>
         <source>Failed to send export snapshot to worker.</source>
         <translation>无法将导出快照发送给导出子进程。</translation>
     </message>
-    <message id="dialog.video_export.estimated_size">
-        <source>Estimated size: %1</source>
-        <translation>预计体积：%1</translation>
-    </message>
     <message id="dialog.video_export.error.disk_full_temp">
         <source>%1 is out of space. Export writes the video to the system temp folder (%2) first.</source>
         <translation>%1空间不足。导出会先在系统临时目录（%2）生成视频。</translation>
@@ -1922,16 +1946,12 @@ Restore the backup from %1?</source>
         <translation>无法写入 %1，文件可能正被其他程序占用。</translation>
     </message>
     <message id="dialog.video_export.error.ffmpeg_missing">
-        <source>The ffmpeg component is missing. Reinstall MiaCode and try again.</source>
-        <translation>缺少 ffmpeg 组件，重新安装 MiaCode 后重试。</translation>
+        <source>The ffmpeg component is missing. Reinstall Miacode EX and try again.</source>
+        <translation>缺少 ffmpeg 组件，重新安装 Miacode EX 后重试。</translation>
     </message>
     <message id="dialog.video_export.error.render_failed">
         <source>Rendering the export frames failed.</source>
         <translation>导出画面渲染失败。</translation>
-    </message>
-    <message id="dialog.video_export.error.size_limit_too_small">
-        <source>The size limit cannot hold this export&apos;s audio. Raise the limit or lower the audio bitrate.</source>
-        <translation>体积上限装不下本次导出的音频，请调高上限或降低音频码率。</translation>
     </message>
     <message id="dialog.video_export.error.audio_failed">
         <source>Could not generate the export audio track.</source>
@@ -1985,6 +2005,14 @@ Restore the backup from %1?</source>
         <source>Top-left export info</source>
         <translation>左上角导出信息</translation>
     </message>
+    <message id="preview.hud_extra_info">
+        <source>Top-right extra information</source>
+        <translation>右上角额外信息</translation>
+    </message>
+    <message id="preview.advanced_render_info">
+        <source>Advanced rendering information</source>
+        <translation>高级渲染信息</translation>
+    </message>
     <message id="dialog.video_export.option.hud_font_area.debug">
         <source>Debug info</source>
         <translation>调试信息</translation>
@@ -2005,9 +2033,37 @@ Restore the backup from %1?</source>
         <source>Show object stats</source>
         <translation>显示物量统计</translation>
     </message>
+    <message id="dialog.video_export.option.hand_order_mode">
+        <source>Sticking display</source>
+        <translation>Sticking 显示</translation>
+    </message>
+    <message id="dialog.video_export.hand_order.follow_preview">
+        <source>Follow preview</source>
+        <translation>跟随预览</translation>
+    </message>
+    <message id="dialog.video_export.hand_order.original">
+        <source>Original chart</source>
+        <translation>强制原谱</translation>
+    </message>
+    <message id="dialog.video_export.hand_order.annotated">
+        <source>Sticking colors</source>
+        <translation>强制 Sticking</translation>
+    </message>
     <message id="dialog.video_export.option.show_timestamp">
         <source>Show bottom-left timestamp</source>
         <translation>显示左下角时间戳</translation>
+    </message>
+    <message id="dialog.video_export.preset">
+        <source>Export Quality</source>
+        <translation>导出质量</translation>
+    </message>
+    <message id="dialog.video_export.preset.fast">
+        <source>Fast</source>
+        <translation>快速</translation>
+    </message>
+    <message id="dialog.video_export.preset.high_quality">
+        <source>High Quality</source>
+        <translation>高质量</translation>
     </message>
     <message id="preview.stop">
         <source>Stop</source>
@@ -2085,22 +2141,6 @@ Restore the backup from %1?</source>
         <source>Worker ready...</source>
         <translation>后台已就绪...</translation>
     </message>
-    <message id="dialog.video_export.quality_level">
-        <source>Quality</source>
-        <translation>画质</translation>
-    </message>
-    <message id="dialog.video_export.quality_level.high">
-        <source>High</source>
-        <translation>高</translation>
-    </message>
-    <message id="dialog.video_export.quality_level.small">
-        <source>Compact</source>
-        <translation>精简</translation>
-    </message>
-    <message id="dialog.video_export.quality_level.standard">
-        <source>Standard</source>
-        <translation>标准</translation>
-    </message>
     <message id="dialog.video_export.range.end">
         <source>End</source>
         <translation>结束</translation>
@@ -2109,37 +2149,33 @@ Restore the backup from %1?</source>
         <source>Start</source>
         <translation>开始</translation>
     </message>
-    <message id="dialog.video_export.rate_mode">
-        <source>Export strategy</source>
-        <translation>导出策略</translation>
-    </message>
-    <message id="dialog.video_export.rate_mode.bitrate">
-        <source>Bitrate</source>
-        <translation>指定码率</translation>
-    </message>
-    <message id="dialog.video_export.rate_mode.file_size">
-        <source>Size limit</source>
-        <translation>限制体积</translation>
-    </message>
-    <message id="dialog.video_export.rate_mode.quality">
-        <source>Quality first</source>
-        <translation>画质优先</translation>
-    </message>
     <message id="dialog.video_export.resolution">
         <source>Resolution</source>
         <translation>分辨率</translation>
     </message>
-    <message id="dialog.video_export.size_limit">
-        <source>Size limit</source>
-        <translation>体积上限</translation>
+    <message id="dialog.video_export.size_preset">
+        <source>File size</source>
+        <translation>文件体积</translation>
+    </message>
+    <message id="dialog.video_export.size_preset.compact">
+        <source>Smaller</source>
+        <translation>较小</translation>
+    </message>
+    <message id="dialog.video_export.size_preset.standard">
+        <source>Standard</source>
+        <translation>标准</translation>
+    </message>
+    <message id="dialog.video_export.size_preset.ultra_compact">
+        <source>Smallest (No PV)</source>
+        <translation>极小（无 PV）</translation>
+    </message>
+    <message id="dialog.video_export.size_preset.ultra_compact_with_pv">
+        <source>Smallest (With PV)</source>
+        <translation>极小（带 PV）</translation>
     </message>
     <message id="dialog.video_export.title">
         <source>Export Video</source>
         <translation>导出视频</translation>
-    </message>
-    <message id="dialog.video_export.video_bitrate">
-        <source>Video bitrate</source>
-        <translation>视频码率</translation>
     </message>
     <message id="document.all_difficulties_share_this_designer">
         <source>All difficulties share this designer</source>
@@ -2284,6 +2320,10 @@ File: </source>
     <message id="document.save_failed">
         <source>Save failed</source>
         <translation>保存失败</translation>
+    </message>
+    <message id="document.plain_export_same_path">
+        <source>Choose a different file to keep the annotated chart.</source>
+        <translation>请选择其他文件，以保留含 Sticking 标注的原谱。</translation>
     </message>
     <message id="document.selection_beats">
         <source>Selection beats: %1</source>
@@ -2745,10 +2785,6 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
 
 文件可能正在被预览、播放器、资源管理器预览窗格或其他程序占用。</translation>
     </message>
-    <message id="media_tools.recovery_files_1">
-        <source>Files preserved for recovery: %1</source>
-        <translation>用于恢复的文件已保留在：%1</translation>
-    </message>
     <message id="media_tools.failed_to_stage_original_file">
         <source>Failed to stage original file for replacement: %1
 
@@ -3097,22 +3133,6 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Packaging ZIP...</source>
         <translation>正在打包 ZIP...</translation>
     </message>
-    <message id="net.cancelling_download">
-        <source>Cancelling download…</source>
-        <translation>正在取消下载…</translation>
-    </message>
-    <message id="net.waiting_for_download_1">
-        <source>Waiting for server response: %1</source>
-        <translation>等待服务器响应：%1</translation>
-    </message>
-    <message id="net.preparing_download">
-        <source>Preparing download…</source>
-        <translation>正在准备下载…</translation>
-    </message>
-    <message id="net.saving_download">
-        <source>Saving downloaded files…</source>
-        <translation>正在保存下载文件…</translation>
-    </message>
     <message id="net.paused">
         <source>Paused</source>
         <translation>已暂停</translation>
@@ -3322,8 +3342,8 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>Touch</translation>
     </message>
     <message id="pet.accessible_name">
-        <source>MiaCode desktop pet</source>
-        <translation>MiaCode 桌宠</translation>
+        <source>Miacode EX desktop pet</source>
+        <translation>Miacode EX 桌宠</translation>
     </message>
     <message id="pet.camera_mirror">
         <source>Mirror Camera</source>
@@ -3350,8 +3370,8 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>缩小桌宠</translation>
     </message>
     <message id="pet.window_title">
-        <source>MiaCode Desktop Pet</source>
-        <translation>MiaCode 桌宠</translation>
+        <source>Miacode EX Desktop Pet</source>
+        <translation>Miacode EX 桌宠</translation>
     </message>
     <message id="preferences.auto_completion">
         <source>Auto-completion</source>
@@ -3400,6 +3420,10 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
     <message id="preview.canvas.free_aspect">
         <source>Free Aspect</source>
         <translation>自由比例</translation>
+    </message>
+    <message id="preview.show_note_statistics">
+        <source>Show note counts</source>
+        <translation>显示音符统计</translation>
     </message>
     <message id="preview.canvas.hide_pv">
         <source>Hide PV</source>
@@ -3470,8 +3494,8 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>%1x</translation>
     </message>
     <message id="qml.about_miacode">
-        <source>About MiaCode</source>
-        <translation>关于 MiaCode</translation>
+        <source>About Miacode EX</source>
+        <translation>关于 Miacode EX</translation>
     </message>
     <message id="qml.add">
         <source>Add</source>
@@ -3620,6 +3644,10 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
     <message id="qml.enable_application_background">
         <source>Enable application background</source>
         <translation>启用应用背景</translation>
+    </message>
+    <message id="dialog.video_export.more_display">
+        <source>More Display Options</source>
+        <translation>更多显示</translation>
     </message>
     <message id="qml.enable_clock_count">
         <source>Enable clock_count</source>
@@ -3949,18 +3977,6 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Set as local default</source>
         <translation>设为本地默认</translation>
     </message>
-    <message id="qml.shortcut_moved">
-        <source>Moved shortcut %1 from %2 to %3.</source>
-        <translation>组合键“%1”已从“%2”转移到“%3”。</translation>
-    </message>
-    <message id="qml.shortcut_reserved">
-        <source>Shortcut %1 is used by %2 and can't be assigned to %3.</source>
-        <translation>组合键“%1”已用于“%2”，不能分配给“%3”。</translation>
-    </message>
-    <message id="qml.shortcut_unassigned">
-        <source>Not set</source>
-        <translation>未设置</translation>
-    </message>
     <message id="qml.show_all_open_editors">
         <source>Show all open editors</source>
         <translation>显示所有已打开的编辑器</translation>
@@ -4125,10 +4141,6 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Play/Pause Preview</source>
         <translation>播放/暂停预览</translation>
     </message>
-    <message id="shortcut.preview.play_pause_non_text">
-        <source>Play/Pause Preview (Outside Editor)</source>
-        <translation>播放/暂停预览（编辑器外）</translation>
-    </message>
     <message id="shortcut.preview.speed_down">
         <source>Playback Speed -</source>
         <translation>播放速度降低</translation>
@@ -4142,12 +4154,12 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <translation>停止或播放预览</translation>
     </message>
     <message id="shortcut.timeline.zoom_in">
-        <source>Timeline Zoom In</source>
-        <translation>Timeline 放大</translation>
+        <source>Timeline zoom in</source>
+        <translation>时间轴放大</translation>
     </message>
     <message id="shortcut.timeline.zoom_out">
-        <source>Timeline Zoom Out</source>
-        <translation>Timeline 缩小</translation>
+        <source>Timeline zoom out</source>
+        <translation>时间轴缩小</translation>
     </message>
     <message id="shortcut.transform.clear_complete_elements">
         <source>Clear Complete Elements</source>
@@ -5079,12 +5091,6 @@ Error: %1</source>
         <source>Custom candidates</source>
         <translation>自定义候选</translation>
     </message>
-    <message id="preferences.completion.help">
-        <source>"Duration" sets the completion list shown when typing [.
-"Beat subdivision" sets the completion list shown when typing {.</source>
-        <translation>“时值”为设置输入[时的自动补全列表。
-“节拍”为设置输入{时的自动补全列表。</translation>
-    </message>
     <message id="preferences.completion.expand">
         <source>Expand custom candidates</source>
         <translation>展开自定义候选</translation>
@@ -5108,18 +5114,6 @@ Error: %1</source>
     <message id="preferences.completion.division_hint">
         <source>Enter subdivision</source>
         <translation>输入节拍细分</translation>
-    </message>
-    <message id="preferences.completion.duration_suffix">
-        <source>Custom continuation</source>
-        <translation>自定义后续</translation>
-    </message>
-    <message id="preferences.completion.duration_suffix_hint">
-        <source>Enter a suffix</source>
-        <translation>输入后续</translation>
-    </message>
-    <message id="preferences.completion.invalid_duration_suffix">
-        <source>Enter a valid duration suffix</source>
-        <translation>请输入有效的时值后续</translation>
     </message>
     <message id="preferences.completion.reorder">
         <source>Drag to reorder; use Up or Down when focused</source>
@@ -5189,6 +5183,64 @@ Error: %1</source>
         <source>Could not open the system folder picker.</source>
         <translation>无法打开系统文件夹选择窗口。</translation>
     </message>
+
+    <!-- ID translations use the unnamed context for qtTrId in Qt 6.11. -->
+
+<message id="dialog.video_export.range.play_clip">
+        <source>Play Range</source>
+        <translation>播放区间</translation>
+    </message>
+<message id="dialog.batch_export.cover_preset">
+        <source>Cover preset</source>
+        <translation>封面预设</translation>
+    </message>
+<message id="dialog.batch_export.cover_none">
+        <source>Cover export off</source>
+        <translation>关闭封面导出</translation>
+    </message>
+<message id="dialog.batch_export.cover_summary">
+        <source>Covers: %1 succeeded, %2 failed</source>
+        <translation>封面导出：成功 %1 项，失败 %2 项</translation>
+    </message>
+<message id="dialog.batch_export.cover_preset_unavailable">
+        <source>The cover preset cannot be applied to this chart</source>
+        <translation>封面预设无法应用到此谱面</translation>
+    </message>
+<message id="dialog.batch_export.cover_frame_adjusted">
+        <source>%1: frame time adjusted from %2 s to %3 s</source>
+        <translation>%1：截图时间从 %2 秒调整为 %3 秒</translation>
+    </message>
+    <message id="video_template.title"><source>Video templates</source><translation>视频模板</translation></message>
+    <message id="video_template.export"><source>Export current template…</source><translation>导出当前模板…</translation></message>
+    <message id="video_template.import"><source>Import and apply template…</source><translation>导入并应用模板…</translation></message>
+    <message id="video_template.invalid"><source>This video template is invalid or uses an unsupported version.</source><translation>视频模板无效或版本不受支持。</translation></message>
+    <message id="video_cover.multiple"><source>Companion covers</source><translation>同步导出封面</translation></message>
+    <message id="video_size.target30">
+        <source>30 MB (video %1 kbps, audio %2 kbps)</source>
+        <translation>30 MB（视频 %1 kbps，音频 %2 kbps）</translation>
+    </message>
+    <message id="video_size.target100"><source>100 MB (video %1 kbps, audio %2 kbps)</source><translation>100 MB（视频 %1 kbps，音频 %2 kbps）</translation></message>
+    <message id="video_size.target200"><source>200 MB (video %1 kbps, audio %2 kbps)</source><translation>200 MB（视频 %1 kbps，音频 %2 kbps）</translation></message>
+    <message id="video_size.parameters"><source> (video %1 kbps, audio %2 kbps)</source><translation>（视频 %1 kbps，音频 %2 kbps）</translation></message>
+    <message id="video_size.adaptive_parameters"><source> (adaptive; hardware reference %1 kbps, audio %2 kbps)</source><translation>（自适应；硬编参考 %1 kbps，音频 %2 kbps）</translation></message>
+    <message id="tools.dx_loss.simple_summary"><source>Tap Great budget: SSS %1 · SSS+ %2</source><translation>Tap Great 容许数：SSS %1 · SSS+ %2</translation></message>
+    <message id="tools.dx_loss.unreachable"><source>unreachable</source><translation>不可达</translation></message>
+    <message id="tools.bpm.import"><source>Import BPM…</source><translation>导入 BPM…</translation></message>
+    <message id="tools.bpm.paste"><source>Paste BPM</source><translation>粘贴 BPM</translation></message>
+    <message id="tools.bpm.apply"><source>Apply to current chart</source><translation>应用到当前谱面</translation></message>
+    <message id="tools.bpm.import_hint"><source>Import audio timestamps or an empty maidata. Existing note times and durations are preserved.</source><translation>支持音频时间格式或空 maidata，保留现有音符的音频时间与持续时长。</translation></message>
+    <message id="tools.bpm.import_placeholder"><source>Paste audio timestamps or empty maidata here</source><translation>在此粘贴音频时间格式或空 maidata</translation></message>
+    <message id="tools.bpm.import_summary"><source>Preview: %1 timing states, %2 note objects. Apply as one undoable edit.</source><translation>预览：%1 个时序点，%2 个音符对象。应用后可一次撤销。</translation></message>
+    <message id="tools.bpm.import_invalid"><source>Invalid BPM input. Use audio timestamps or an empty maidata.</source><translation>BPM 数据无效，请使用音频时间格式或空 maidata。</translation></message>
+    <message id="tools.bpm.import_one_difficulty"><source>The timing maidata must contain exactly one difficulty.</source><translation>时序 maidata 必须只包含一个难度。</translation></message>
+    <message id="tools.bpm.import_empty_required"><source>The imported maidata must be valid and contain no notes.</source><translation>导入的 maidata 必须有效且不含音符。</translation></message>
+    <message id="tools.bpm.import_chart_invalid"><source>Fix the current chart syntax before importing BPM.</source><translation>请先修复当前谱面的语法错误，再导入 BPM。</translation></message>
+    <message id="tools.bpm.import_precision"><source>The timing cannot be embedded without changing note times. The chart was not modified.</source><translation>无法在保持音符时间的条件下嵌入此时序，谱面未修改。</translation></message>
+    <message id="tools.bpm.import_stale"><source>The chart changed. Import or paste the timing again.</source><translation>谱面已更改，请重新导入或粘贴时序。</translation></message>
+    <message id="tools.bpm.import_applied"><source>BPM applied. Undo in the source editor to restore the chart.</source><translation>BPM 已应用，可在源码编辑器中撤销恢复。</translation></message>
+<message id="tools.bpm.import_preview"><source>Chart preview after applying BPM</source><translation>应用后的谱面预览</translation></message>
+<message id="tools.bpm.back_export"><source>Back to export</source><translation>返回导出</translation></message>
+<message id="tools.bpm.import_subdivisions"><source>Keeping note times requires subdivisions %1; check chart-converter compatibility.</source><translation>保持原时间需使用分音 %1；转谱兼容性请先核对。</translation></message>
     <message id="dialog.preferences.font.family">
         <source>Chart text font</source>
         <translation>谱面文本字体</translation>
@@ -5239,49 +5291,1002 @@ Error: %1</source>
     <message id="dialog.preferences.theme.dracula"><source>Dracula</source><translation>德古拉</translation></message>
     <message id="dialog.preferences.theme.tokyo_night"><source>Tokyo Night</source><translation>东京之夜</translation></message>
     <message id="dialog.preferences.theme.noah"><source>Noa</source><translation>诺亚</translation></message>
-    <message id="cover.text_stroke">
+
+<message id="hand_order.title">
+        <source>Sticking</source>
+        <translation>Sticking</translation>
+    </message>
+    <message id="hand_order.set_left">
+        <source>Set Selection to Left Hand</source>
+        <translation>选中内容设为左手</translation>
+    </message>
+    <message id="hand_order.set_right">
+        <source>Set Selection to Right Hand</source>
+        <translation>选中内容设为右手</translation>
+    </message>
+    <message id="hand_order.set_either">
+        <source>Set Selection to Either Hand</source>
+        <translation>选中内容设为无色/任选</translation>
+    </message>
+    <message id="hand_order.split_annotation">
+        <source>Split Sticking Intervals</source>
+        <translation>拆分 Sticking 区间</translation>
+    </message>
+    <message id="hand_order.bisect_annotation">
+        <source>Bisect Sticking Intervals</source>
+        <translation>一键二分 Sticking 区间</translation>
+    </message>
+    <message id="hand_order.swap_hands">
+        <source>Swap Left and Right Hands in Selection</source>
+        <translation>交换选中内容左右手</translation>
+    </message>
+    <message id="hand_order.selection_scope">
+        <source>Edit complete notes in the source selection, including slide heads and all branches</source>
+        <translation>对源文本选区中的完整音符操作；整条 slide 的头与全部分支一并修改</translation>
+    </message>
+    <message id="hand_order.feedback">
+        <source>Sticking: %1 changed, %2 partial tokens skipped, %3 unsupported, %4 diagnostics (click for details)</source>
+        <translation>Sticking：修改 %1 项，跳过部分 token %2 项、不支持 %3 项，诊断 %4 项（点击查看）</translation>
+    </message>
+    <message id="hand_order.diagnostic">
+        <source>Line %1, column %2: %3</source>
+        <translation>第 %1 行，第 %2 列：%3</translation>
+    </message>
+    <message id="hand_order.intervals">
+        <source>Sticking Intervals</source>
+        <translation>Sticking 区间</translation>
+    </message>
+    <message id="hand_order.draft_notice">
+        <source>Changes affect the corresponding interval. Assign every track interval, then write them to the chart in one edit. An unspecified head keeps its original skin. Unwritten choices remain in this session for the matching document version and are not saved with the chart.</source>
+        <translation>更改只作用于对应区间。所有轨迹区间都赋予手别后，点击“写入谱面”一次应用。未指定的头保持原皮肤。关闭后暂存于当前会话的对应文档版本，尚未写入的区间不会随谱面保存。</translation>
+    </message>
+    <message id="hand_order.head_row">
+        <source>%1:%2 · Head</source>
+        <translation>%1:%2 · 头</translation>
+    </message>
+    <message id="hand_order.track_row">
+        <source>%1:%2 · Branch %3 · %4–%5%</source>
+        <translation>%1:%2 · 分支 %3 · %4–%5%</translation>
+    </message>
+    <message id="hand_order.unspecified">
+        <source>Unspecified</source>
+        <translation>未指定</translation>
+    </message>
+    <message id="hand_order.left">
+        <source>Left</source>
+        <translation>左手</translation>
+    </message>
+    <message id="hand_order.right">
+        <source>Right</source>
+        <translation>右手</translation>
+    </message>
+    <message id="hand_order.either">
+        <source>Either</source>
+        <translation>无色/任选</translation>
+    </message>
+    <message id="hand_order.either_white"><source>Either hand (white)</source><translation>左右手均可（白色）</translation></message>
+    <message id="hand_order.apply_intervals">
+        <source>Write to Chart</source>
+        <translation>写入谱面</translation>
+    </message>
+    <message id="hand_order.applied">
+        <source>Sticking intervals written; undo restores them in one step.</source>
+        <translation>Sticking 区间已写入谱面，可一次撤销。</translation>
+    </message>
+
+
+
+
+
+    <message id="hand_order.wifi_mode_notice">
+        <source>Wifi sectors 1/2 follow the native sides and exchange on reflection. Single mode selects one hand for the whole track; the circled 1 marks explicit single-hand execution. Either still means one selected hand.</source>
+        <translation>Wifi 扇区 1/2 对应原生两侧，镜像会交换扇区。单手模式整条选择同一只手；预览中的圈 1 表示显式单手，m 仍为左右任选一只手。</translation>
+    </message>
+    <message id="hand_order.wifi_single_row">
+        <source>%1:%2 branch %3 · whole-track single hand</source>
+        <translation>%1:%2 分支 %3 · 整条单手</translation>
+    </message>
+    <message id="hand_order.wifi_sector_row">
+        <source>%1:%2 branch %3 · sector %4 · %5–%6%</source>
+        <translation>%1:%2 分支 %3 · 扇区 %4 · %5–%6%</translation>
+    </message>
+    <message id="hand_order.wifi_legacy">
+        <source>Legacy whole track</source>
+        <translation>兼容整体轨迹</translation>
+    </message>
+    <message id="hand_order.wifi_split">
+        <source>Two sectors</source>
+        <translation>双扇区</translation>
+    </message>
+    <message id="hand_order.wifi_single">
+        <source>Explicit single hand</source>
+        <translation>显式单手</translation>
+    </message>
+    <message id="hand_order.split_native_slide">
+        <source>Split into Independent Slides</source>
+        <translation>拆成独立 slide</translation>
+    </message>
+    <message id="hand_order.native.notice">
+        <source>An applicable plan preserves native geometry and actual motion times, but gives each segment an independent judgement. Counting, scoring (especially Break), Each, track appearance/disappearance, sounds and Muri may change. Review every item. Any unreliable complete slide target blocks the batch; Cancel makes no edit.</source>
+        <translation>可应用方案保持原生几何与实际运动时刻，但每段会独立判定。物量、计分（尤其 Break）、Each、轨迹出现/消失、音效和 Muri 可能改变。请逐项复核；任一完整 slide 目标不可靠时整批不应用，取消不编辑。</translation>
+    </message>
+    <message id="hand_order.native.summary">
+        <source>Prepared %1 · ignored non-slides %2 · partial tokens skipped %3 · unsupported %4</source>
+        <translation>准备转换 %1 项 · 忽略非 slide %2 项 · 跳过部分 token %3 项 · 不支持 %4 项</translation>
+    </message>
+    <message id="hand_order.native.blocked">
+        <source>The whole batch is blocked. Close this preview and select convertible chains again.</source>
+        <translation>本批不可应用。请关闭预览，重新选择可转换的链式 slide。</translation>
+    </message>
+    <message id="hand_order.native.stale">
+        <source>The document, timing or parser policy changed. Prepare a new preview.</source>
+        <translation>文档、时序或解析策略已变化，请重新生成预览。</translation>
+    </message>
+    <message id="hand_order.native.counts">
+        <source>Tracks %1 → %2 · heads %3 → %4 · %5 additional independent judgement boundaries</source>
+        <translation>轨迹物件 %1 → %2 · 可打头 %3 → %4 · 新增 %5 个独立判定边界</translation>
+    </message>
+    <message id="hand_order.native.before">
+        <source>Before</source>
+        <translation>修改前</translation>
+    </message>
+    <message id="hand_order.native.after">
+        <source>Proposed result</source>
+        <translation>修改后草案</translation>
+    </message>
+    <message id="hand_order.native.apply">
+        <source>Apply Entire Prepared Batch</source>
+        <translation>应用整批拆分</translation>
+    </message>
+    <message id="hand_order.native.status.ready">
+        <source>Prepared draft</source>
+        <translation>转换草案</translation>
+    </message>
+    <message id="hand_order.native.status.partial">
+        <source>Skipped partial token</source>
+        <translation>跳过部分选中</translation>
+    </message>
+    <message id="hand_order.native.status.ignored">
+        <source>Ignored non-slide</source>
+        <translation>忽略非 slide</translation>
+    </message>
+    <message id="hand_order.native.status.unsupported">
+        <source>Blocks this batch</source>
+        <translation>阻止本批</translation>
+    </message>
+    <message id="hand_order.native.reason.empty_selection">
+        <source>Select complete native chains first.</source>
+        <translation>请先完整选中原生链式 slide。</translation>
+    </message>
+    <message id="hand_order.native.reason.partial_token">
+        <source>This token is only partly selected and will stay unchanged.</source>
+        <translation>此 token 仅部分选中，保持原文。</translation>
+    </message>
+    <message id="hand_order.native.reason.non_slide">
+        <source>This ordinary note is not a slide target and will stay unchanged.</source>
+        <translation>普通音符不是 slide 拆分目标，保持原文。</translation>
+    </message>
+    <message id="hand_order.native.reason.native_segments">
+        <source>Draft generated from the existing native segments.</source>
+        <translation>按已有原生链段生成的独立轨迹草案。</translation>
+    </message>
+    <message id="hand_order.native.reason.invalid_chart">
+        <source>Native syntax errors prevent a reliable conversion.</source>
+        <translation>原生语法错误使转换无法可靠完成。</translation>
+    </message>
+    <message id="hand_order.native.reason.invalid_annotation">
+        <source>A selected target has an invalid hand annotation.</source>
+        <translation>选中目标含非法 Sticking 标注。</translation>
+    </message>
+    <message id="hand_order.native.reason.wifi_not_supported">
+        <source>Wifi paths cannot be split into independent native segments here. Use Sticking interval splitting for colouring.</source>
+        <translation>Wifi 展开路径不在原生结构拆分范围；精细染色可用“拆分 Sticking 区间”。</translation>
+    </message>
+    <message id="hand_order.native.reason.missing_markers">
+        <source>Parsed native objects are missing.</source>
+        <translation>缺少可核对的原生解析对象。</translation>
+    </message>
+    <message id="hand_order.native.reason.single_segment">
+        <source>This slide has one native segment. Use Sticking interval splitting for colouring.</source>
+        <translation>此 slide 只有一个原生段；精细染色可用“拆分 Sticking 区间”。</translation>
+    </message>
+    <message id="hand_order.native.reason.invalid_geometry">
+        <source>Native geometry or motion times are missing or invalid.</source>
+        <translation>原生几何或运动时刻缺失/无效。</translation>
+    </message>
+    <message id="hand_order.native.reason.unrepresentable_native">
+        <source>The native segment cannot be represented reliably in Simai.</source>
+        <translation>此原生段无法可靠表示为合法 Simai。</translation>
+    </message>
+    <message id="hand_order.native.reason.hand_order_unrepresentable">
+        <source>The original hand intervals cannot be mapped reliably to every new segment.</source>
+        <translation>原有 Sticking无法可靠重映射到全部新段。</translation>
+    </message>
+    <message id="hand_order.native.reason.no_chain_selected">
+        <source>No convertible native chain is fully selected.</source>
+        <translation>未完整选中可转换的原生链式 slide。</translation>
+    </message>
+    <message id="hand_order.native.reason.round_trip_invalid">
+        <source>The proposed result failed strict Simai validation.</source>
+        <translation>转换草案未通过 Simai 严格验证。</translation>
+    </message>
+    <message id="hand_order.native.reason.round_trip_mismatch">
+        <source>Reparsing did not preserve geometry, actual motion times or annotations.</source>
+        <translation>复读核对未能保持几何、实际运动时刻或 Sticking。</translation>
+    </message>
+    <message id="hand_order.native.reason.head_count_mismatch">
+        <source>The proposed result would change the real shared-head count.</source>
+        <translation>转换草案改变了实际共享头数量。</translation>
+    </message>
+    <message id="hand_order.native.change.independent_judgement_boundaries">
+        <source>Each resulting segment has an independent judgement boundary.</source>
+        <translation>每个新段都会拥有独立判定边界。</translation>
+    </message>
+    <message id="hand_order.native.change.slide_count_changes">
+        <source>The number of slide track objects increases as shown above.</source>
+        <translation>slide 轨迹物件数量按上方实际计数增加。</translation>
+    </message>
+    <message id="hand_order.native.change.availability_may_change">
+        <source>Independent segments may accept input at different times or react differently to early contact.</source>
+        <translation>独立段的判定起效与提前接触关系可能改变。</translation>
+    </message>
+    <message id="hand_order.native.change.scoring_may_change">
+        <source>Scoring may change; this is not a per-chart score simulation.</source>
+        <translation>计分可能改变；此处不是逐谱计分模拟。</translation>
+    </message>
+    <message id="hand_order.native.change.each_may_change">
+        <source>Each relationships may change.</source>
+        <translation>Each 关系可能改变。</translation>
+    </message>
+    <message id="hand_order.native.change.disappearance_may_change">
+        <source>Track appearance and disappearance may change, including headless-track presentation.</source>
+        <translation>轨迹出现与消失方式可能改变，包括无头轨迹的显示。</translation>
+    </message>
+    <message id="hand_order.native.change.sfx_may_change">
+        <source>Sound events may change.</source>
+        <translation>音效事件可能改变。</translation>
+    </message>
+    <message id="hand_order.native.change.muri_may_change">
+        <source>Muri results may change; before/after Muri is not calculated in this preview.</source>
+        <translation>Muri 结果可能改变；本预览未计算前后 Muri 结果。</translation>
+    </message>
+    <message id="hand_order.native.change.break_count_scoring_changes">
+        <source>Split native Break segments retain Break, which may change Break counts and scoring.</source>
+        <translation>拆出的原生 Break 段保留 Break，Break 物量和计分可能改变。</translation>
+    </message>
+    <message id="action.play_selection">
+        <source>Play Selection</source>
+        <translation>播放选区</translation>
+    </message>
+    <message id="preview.canvas.show_measure_lines">
+        <source>Show Measure Lines</source>
+        <translation>显示小节线</translation>
+    </message>
+    <message id="preview.canvas.show_judgement_skeleton">
+        <source>Show Judgement Skeleton</source>
+        <translation>显示判定骨骼</translation>
+    </message>
+    <message id="preview.canvas.slide_timing_from_launch_beat">
+        <source>Start on a matching launch beat</source>
+        <translation>有启动拍时从启动拍开始</translation>
+    </message>
+    <message id="preview.canvas.slide_timing_early_perfect_from_head">
+        <source>Fully bright from star head when Perfect starts before launch beat</source>
+        <translation>启动拍前已进入 Perfect 时，从头拍全亮</translation>
+    </message>
+    <message id="preview.canvas.show_slide_judgement_timing">
+        <source>Show Slide Judgement Timing</source>
+        <translation>显示 Slide 判定时值</translation>
+    </message>
+    <message id="preview.canvas.measure_mode">
+        <source>Measure Line Mode</source>
+        <translation>小节线模式</translation>
+    </message>
+    <message id="preview.canvas.measure_chart_clock">
+        <source>Default (automatic)</source>
+        <translation>默认（自动检测）</translation>
+    </message>
+    <message id="preview.canvas.measure_custom_beats">
+        <source>Custom beats per measure</source>
+        <translation>自定义每小节拍数</translation>
+    </message>
+    <message id="preview.canvas.measure_text_lines">
+        <source>Text line starts</source>
+        <translation>按文本行首</translation>
+    </message>
+<message id="dialog.render_settings.gameplay.judge_line.none">
+        <source>None</source>
+        <translation>无</translation>
+    </message>
+
+<message id="dialog.video_export.option.show_bpm_hud">
+        <source>Show BPM</source>
+        <translation>显示 BPM</translation>
+    </message>
+
+<message id="dialog.video_export.option.show_cps_hud">
+        <source>Show CPS</source>
+        <translation>显示 CPS</translation>
+    </message>
+
+<message id="dialog.video_export.option.show_meter_hud">
+        <source>Show explicit meter</source>
+        <translation>显示拍号</translation>
+    </message>
+
+<message id="dialog.video_export.option.show_mods_hud">
+        <source>Show Mods</source>
+        <translation>显示 Mods</translation>
+    </message>
+
+<message id="tools.bpm.title">
+        <source>Export BPM</source>
+        <translation>导出 BPM</translation>
+    </message>
+
+<message id="tools.bpm.sequence">
+        <source>BPM sequence (xx.xx-xx.xx)</source>
+        <translation>BPM 顺序（xx.xx-xx.xx）</translation>
+    </message>
+
+<message id="tools.bpm.audio_time">
+        <source>Audio timestamps (mm:ss:fff)</source>
+        <translation>音频时间（mm:ss:fff）</translation>
+    </message>
+
+<message id="tools.bpm.empty_maidata">
+        <source>Empty maidata with timing</source>
+        <translation>保留时间轨的空 maidata</translation>
+    </message>
+
+<message id="tools.bpm.preview">
+        <source>BPM export preview</source>
+        <translation>BPM 导出预览</translation>
+    </message>
+
+<message id="tools.bpm.copy">
+        <source>Copy</source>
+        <translation>复制</translation>
+    </message>
+
+<message id="tools.bpm.save">
+        <source>Save as…</source>
+        <translation>另存为…</translation>
+    </message>
+
+<message id="tools.bpm.save_error">
+        <source>Could not save BPM export: %1</source>
+        <translation>无法保存 BPM 导出：%1</translation>
+    </message>
+
+<message id="tools.chart.invalid_first">
+        <source>Invalid &amp;first value</source>
+        <translation>&amp;first 数值无效</translation>
+    </message>
+
+<message id="tools.chart.parse_error">
+        <source>The chart contains parse errors</source>
+        <translation>谱面含有解析错误</translation>
+    </message>
+
+<message id="tools.dx_loss.title">
+        <source>DX achievement loss</source>
+        <translation>DX 达成率失分</translation>
+    </message>
+
+<message id="tools.dx_loss.attributes">
+        <source>Break, Ex and Firework are attributes, not extra objects. Total counts scoring objects; Mine is listed separately. Capacities assume all other objects are Critical Perfect and respect reachable EX judgments (long EX holds can lose grades on release).</source>
+        <translation>Break、Ex、Firework 是附加属性，不重复计数。Total 为计分物件总数，Mine 单列。最大个数按其余全部 Critical Perfect 计算，并限制 EX 实际可达判定（长 EX Hold 可因松手降档）。</translation>
+    </message>
+
+<message id="tools.dx_loss.object">
+        <source>Object</source>
+        <translation>物件</translation>
+    </message>
+
+<message id="tools.dx_loss.judgment">
+        <source>Judgment</source>
+        <translation>判定</translation>
+    </message>
+
+<message id="tools.dx_loss.single">
+        <source>Loss per judgment</source>
+        <translation>单个判定失分</translation>
+    </message>
+
+<message id="tools.dx_loss.empty">
+        <source>The chart has no scoring objects</source>
+        <translation>谱面没有计分物件，无法计算</translation>
+    </message>
+
+<message id="tools.dx_loss.extensions">
+        <source>Unofficial extensions: counts are available; DX calculation is disabled</source>
+        <translation>谱面含非官方扩展：显示统计，禁用 DX 失分计算</translation>
+    </message>
+
+<message id="tools.dx_loss.maximum_break">
+        <source>Maximum achievement: 101%. Other objects are assumed Critical Perfect.</source>
+        <translation>实际满分：101%。其余物件按 Critical Perfect 计算。</translation>
+    </message>
+
+<message id="tools.dx_loss.maximum_no_break">
+        <source>Maximum achievement: 100% (no Break). Other objects are assumed Critical Perfect.</source>
+        <translation>实际满分：100%（无 Break）。其余物件按 Critical Perfect 计算。</translation>
+    </message>
+
+<message id="tools.bpm.empty_timing_note">
+        <source>The empty maidata preserves BPM changes, explicit meters, &amp;first and the source terminal beat. Removing long notes also removes their tail duration; no extra BPM changes are added.</source>
+        <translation>空 maidata 保留 BPM 变更、显式拍号、&amp;first 与原谱终止拍位。删除长音符后，其尾部时长也随之移除，不会添加虚假 BPM。</translation>
+    </message>
+
+<message id="cover.text_stroke">
         <source>Text outline</source>
         <translation>文字描边</translation>
     </message>
-    <message id="cover.text_stroke_color">
+
+<message id="cover.text_stroke_color">
         <source>Outline color</source>
         <translation>描边颜色</translation>
     </message>
-    <message id="color_picker.open">
-        <source>Pick color</source>
-        <translation>选择颜色</translation>
-    </message>
-    <message id="cover.text_stroke_width">
+
+<message id="cover.text_stroke_width">
         <source>Outline width</source>
         <translation>描边宽度</translation>
     </message>
-    <message id="cover.text_shadow">
+
+<message id="cover.text_shadow">
         <source>Text shadow</source>
         <translation>文字阴影</translation>
     </message>
-    <message id="cover.text_shadow_color">
+
+<message id="cover.text_shadow_color">
         <source>Shadow color</source>
         <translation>阴影颜色</translation>
     </message>
-    <message id="cover.text_shadow_opacity">
+
+<message id="cover.text_shadow_opacity">
         <source>Shadow opacity</source>
         <translation>阴影不透明度</translation>
     </message>
-    <message id="cover.text_shadow_blur">
+
+<message id="cover.text_shadow_blur">
         <source>Shadow blur</source>
         <translation>阴影模糊</translation>
     </message>
-    <message id="cover.text_shadow_x">
+
+<message id="cover.text_shadow_x">
         <source>Shadow X offset</source>
         <translation>阴影水平偏移</translation>
     </message>
-    <message id="cover.text_shadow_y">
+
+<message id="cover.text_shadow_y">
         <source>Shadow Y offset</source>
         <translation>阴影垂直偏移</translation>
     </message>
-    <message id="library.title">
-        <source>Chart library</source>
-        <translation>谱库</translation>
+
+<message id="dialog.video_export.cover_preset">
+        <source>Companion cover</source>
+        <translation>同步导出封面</translation>
+    </message>
+
+<message id="dialog.video_export.cover_failed_video_kept">
+        <source>Cover export failed. The video was kept.</source>
+        <translation>封面导出失败，视频已保留。</translation>
+    </message>
+
+<message id="cli.settings.title">
+        <source>Command line</source>
+        <translation>命令行</translation>
+    </message>
+
+<message id="cli.settings.enable">
+        <source>Enable command-line support</source>
+        <translation>开启命令行支持</translation>
+    </message>
+
+<message id="dialog.video_export.cover_source_changed">
+        <source>The chart changed while preparing the cover. Export again.</source>
+        <translation>准备封面时谱面已更改，请重新导出。</translation>
+    </message>
+
+<message id="hand_order.object_selection_requires_contiguous"><source>This command requires a contiguous selection. Select one continuous source range first.</source><translation>此命令需要连续选区。请先在源码中选择一个连续范围。</translation></message>
+    <message id="preferences.advanced_metadata">
+        <source>Enable advanced chart information</source>
+        <translation>启用高级信息编辑</translation>
+    </message>
+    <message id="preferences.low_performance">
+        <source>Low performance mode (prioritize 60 Hz preview)</source>
+        <translation>低性能模式（优先保证 60 Hz 预览）</translation>
+    </message>
+    <message id="preferences.space_guard">
+        <source>Prevent accidental spaces (press 3 times to unlock)</source>
+        <translation>防空格误触（三连按解锁输入）</translation>
+    </message>
+    <message id="preferences.auto_normalize">
+        <source>Automatically normalize charts</source>
+        <translation>自动整理谱面</translation>
+    </message>
+    <message id="preferences.warn_empty_difficulty">
+        <source>Warn before exporting empty difficulties</source>
+        <translation>导出 ZIP 前提示空难度</translation>
+    </message>
+    <message id="editor.space_unlocked">
+        <source>Space input unlocked · relocks on focus loss</source>
+        <translation>空格输入已解锁 · 失焦后重新锁定</translation>
+    </message>
+    <message id="metadata.advanced.title">
+        <source>Advanced chart information</source>
+        <translation>高级谱面信息</translation>
+    </message>
+    <message id="metadata.advanced.song">
+        <source>Song identifiers</source>
+        <translation>歌曲标识</translation>
+    </message>
+    <message id="metadata.advanced.artist_id">
+        <source>Artist ID</source>
+        <translation>曲师 ID</translation>
+    </message>
+    <message id="metadata.advanced.song_id">
+        <source>Song ID</source>
+        <translation>曲目 ID</translation>
+    </message>
+    <message id="metadata.advanced.timing">
+        <source>Timing and demo</source>
+        <translation>时间与试听</translation>
+    </message>
+    <message id="metadata.advanced.whole_bpm">
+        <source>BPM metadata</source>
+        <translation>BPM 资料</translation>
+    </message>
+    <message id="metadata.advanced.demo_start">
+        <source>Demo start (seconds)</source>
+        <translation>试听起点（秒）</translation>
+    </message>
+    <message id="metadata.advanced.demo_length">
+        <source>Demo length (seconds)</source>
+        <translation>试听长度（秒）</translation>
+    </message>
+    <message id="metadata.advanced.compatibility">
+        <source>Legacy compatibility</source>
+        <translation>旧格式兼容</translation>
+    </message>
+    <message id="metadata.advanced.legacy_seek">
+        <source>Legacy seek (seconds)</source>
+        <translation>旧 seek（秒）</translation>
+    </message>
+    <message id="metadata.advanced.legacy_wait">
+        <source>Legacy wait (seconds)</source>
+        <translation>旧 wait（秒）</translation>
+    </message>
+    <message id="metadata.advanced.legacy_warning">
+        <source>The current Fanmade Portal form does not support seek/wait. Keep existing values when needed; use first for timing adjustment.</source>
+        <translation>当前 Fanmade Portal 新版表单不支持 seek/wait。按需保留旧值；时间偏移请使用 first。</translation>
+    </message>
+    <message id="metadata.advanced.catalog">
+        <source>Category and version</source>
+        <translation>分类与版本</translation>
+    </message>
+    <message id="metadata.advanced.genre">
+        <source>Genre</source>
+        <translation>分类</translation>
+    </message>
+    <message id="metadata.advanced.genre_id">
+        <source>Genre ID</source>
+        <translation>分类 ID</translation>
+    </message>
+    <message id="metadata.advanced.cabinet">
+        <source>Cabinet (SD / DX)</source>
+        <translation>谱面制式（SD / DX）</translation>
+    </message>
+    <message id="metadata.advanced.version">
+        <source>Version</source>
+        <translation>版本</translation>
+    </message>
+    <message id="metadata.advanced.author">
+        <source>Creator information</source>
+        <translation>作者资料</translation>
+    </message>
+    <message id="metadata.advanced.video_url">
+        <source>Chart video URL</source>
+        <translation>谱面视频链接</translation>
+    </message>
+    <message id="metadata.advanced.created">
+        <source>Creation date (YYYYMMDD)</source>
+        <translation>创建日期（YYYYMMDD）</translation>
+    </message>
+    <message id="metadata.advanced.comment">
+        <source>Creator comment</source>
+        <translation>作者评论</translation>
+    </message>
+    <message id="metadata.advanced.difficulty">
+        <source>Difficulty metadata</source>
+        <translation>难度资料</translation>
+    </message>
+    <message id="metadata.advanced.creator_id">
+        <source>Creator IDs (comma separated)</source>
+        <translation>谱师 ID（多人以逗号分隔）</translation>
+    </message>
+    <message id="metadata.advanced.constant">
+        <source>Chart constant</source>
+        <translation>谱面定数</translation>
+    </message>
+    <message id="metadata.advanced.regulation">
+        <source>Regulation</source>
+        <translation>谱面规则分类</translation>
+    </message>
+    <message id="metadata.advanced.single_line">
+        <source>This field accepts one line only.</source>
+        <translation>此字段只允许一行文字。</translation>
+    </message>
+    <message id="metadata.advanced.embedded_field">
+        <source>A field value cannot contain another &amp;key= assignment.</source>
+        <translation>字段值不能包含另一条 &amp;key= 赋值。</translation>
+    </message>
+    <message id="metadata.advanced.invalid_date">
+        <source>Enter a valid date as YYYYMMDD.</source>
+        <translation>请输入有效的 YYYYMMDD 日期。</translation>
+    </message>
+    <message id="metadata.advanced.invalid_url">
+        <source>Enter a valid HTTP or HTTPS URL.</source>
+        <translation>请输入有效的 HTTP 或 HTTPS 链接。</translation>
+    </message>
+    <message id="metadata.advanced.invalid_id">
+        <source>Use digits for IDs; separate collaborating creator IDs with commas.</source>
+        <translation>ID 请使用数字；多人谱师 ID 用逗号分隔。</translation>
+    </message>
+    <message id="metadata.advanced.positive_number">
+        <source>Enter a finite number greater than zero.</source>
+        <translation>请输入大于 0 的有限数字。</translation>
+    </message>
+    <message id="metadata.advanced.nonnegative_number">
+        <source>Enter a finite number of zero or greater.</source>
+        <translation>请输入大于或等于 0 的有限数字。</translation>
+    </message>
+    <message id="metadata.advanced.no_document">
+        <source>No chart is open.</source>
+        <translation>尚未打开谱面。</translation>
+    </message>
+    <message id="metadata.advanced.unknown_field">
+        <source>Unsupported advanced field.</source>
+        <translation>不支持的高级字段。</translation>
+    </message>
+    <message id="metadata.advanced.update_failed">
+        <source>The metadata change could not be applied.</source>
+        <translation>无法应用元数据修改。</translation>
+    </message>
+    <message id="timeline.layout.horizontal">
+        <source>Horizontal</source>
+        <translation>横向</translation>
+    </message>
+    <message id="timeline.layout.before_editor">
+        <source>Before editor</source>
+        <translation>编辑区左侧</translation>
+    </message>
+    <message id="timeline.layout.after_editor">
+        <source>After editor</source>
+        <translation>编辑区右侧</translation>
+    </message>
+    <message id="timeline.layout.direction">
+        <source>Vertical note direction</source>
+        <translation>纵向音符方向</translation>
+    </message>
+    <message id="timeline.layout.falling">
+        <source>Falling</source>
+        <translation>下落</translation>
+    </message>
+    <message id="timeline.layout.rising">
+        <source>Rising</source>
+        <translation>上落</translation>
+    </message>
+    <message id="timeline.layout.lane_order">
+        <source>Lane order</source>
+        <translation>键位排列</translation>
+    </message>
+    <message id="timeline.drop_region">
+        <source>Drop</source>
+        <translation>Drop</translation>
+    </message>
+    <message id="export.document_changed_retry">
+        <source>The chart changed while the export dialog was open. Please export again.</source>
+        <translation>导出对话框打开期间谱面发生了变化，请重新导出。</translation>
+    </message>
+    <message id="export.empty_difficulty_warning">
+        <source>Empty difficulties were detected. Continue exporting?</source>
+        <translation>检测到有空难度，还要继续导出吗？</translation>
+    </message>
+    <message id="export.empty_difficulty_continue">
+        <source>I know what I am doing!</source>
+        <translation>我知道我在做什么！</translation>
+    </message>
+    <message id="qml.debug_rendering">
+        <source>Debug rendering</source>
+        <translation>调试渲染</translation>
+    </message>
+    <message id="qml.debug_labeled_judge_area">
+        <source>Labeled judgement areas</source>
+        <translation>带编号的判定区</translation>
+    </message>
+    <message id="qml.debug_muri_markers">
+        <source>Muri judgement markers</source>
+        <translation>无理判定标记</translation>
+    </message>
+    <message id="qml.debug_touch_trail">
+        <source>Touch trails</source>
+        <translation>触摸轨迹</translation>
+    </message>
+    <message id="dialog.video_export.less_display">
+        <source>Show less</source>
+        <translation>收起更多</translation>
+    </message>
+    <message id="video_size.custom">
+        <source>Custom</source>
+        <translation>自定义</translation>
+    </message>
+    <message id="video_size.target_mbps">
+        <source>Target video bitrate (Mbps)</source>
+        <translation>目标视频码率（Mbps）</translation>
+    </message>
+    <message id="video_size.estimated_mb">
+        <source>Estimated size: %1 MB</source>
+        <translation>预计体积：%1 MB</translation>
+    </message>
+    <message id="video_export.include_pv">
+        <source>Export PV</source>
+        <translation>导出 PV</translation>
+    </message>
+    <message id="video_export.intro_style_chart_preview">
+        <source>Chart preview</source>
+        <translation>谱面预览</translation>
+    </message>
+    <message id="video_export.drop_range">
+        <source>Drop: %1 – %2</source>
+        <translation>Drop：%1 – %2</translation>
+    </message>
+    <message id="video_export.use_drop_range">
+        <source>Use drop range</source>
+        <translation>采用 Drop 区间</translation>
+    </message>
+    <message id="video_export.intro_automatic_segment">
+        <source>Use recommended segment</source>
+        <translation>使用推荐片段</translation>
+    </message>
+    <message id="video_template.file_filter">
+        <source>MiaCode video template (*.miatemplate)</source>
+        <translation>MiaCode 视频模板 (*.miatemplate)</translation>
+    </message>
+    <message id="video_template.compatible_file_filter">
+        <source>MiaCode video template (*.miatemplate *.json)</source>
+        <translation>MiaCode 视频模板 (*.miatemplate *.json)</translation>
+    </message>
+    <message id="video_export.intro_source_manual">
+        <source>Custom segment</source>
+        <translation>自定义片段</translation>
+    </message>
+    <message id="video_export.intro_source_demo">
+        <source>Chart demo</source>
+        <translation>谱面试听</translation>
+    </message>
+    <message id="video_export.intro_source_drop">
+        <source>Drop</source>
+        <translation>Drop</translation>
+    </message>
+    <message id="video_export.intro_source_default">
+        <source>Default segment</source>
+        <translation>默认片段</translation>
+    </message>
+    <message id="video_export.intro_follow_drop">
+        <source>Follow drop</source>
+        <translation>跟随 Drop</translation>
+    </message>
+    <message id="video_export.intro_automatic">
+        <source>Automatic</source>
+        <translation>自动</translation>
+    </message>
+    <message id="structure.session_only">
+        <source>Drop changes are in this session only</source>
+        <translation>Drop 修改仅保留在本次会话</translation>
+    </message>
+    <message id="structure.manual_outside">
+        <source>Manual drop is outside the media duration</source>
+        <translation>手动 Drop 超出媒体时长</translation>
+    </message>
+    <message id="structure.manual_audio_changed">
+        <source>Audio changed. Review the manual drop</source>
+        <translation>音频已更换，请复核手动 Drop</translation>
+    </message>
+    <message id="structure.manual">
+        <source>Manual drop</source>
+        <translation>手动 Drop</translation>
+    </message>
+    <message id="structure.detected">
+        <source>Detected drop</source>
+        <translation>已检测到 Drop</translation>
+    </message>
+    <message id="structure.analyzing">
+        <source>Analyzing chart and audio…</source>
+        <translation>正在分析谱面与音频…</translation>
+    </message>
+    <message id="structure.canceled">
+        <source>Structure analysis canceled</source>
+        <translation>已取消结构分析</translation>
+    </message>
+    <message id="structure.wait_for_pause">
+        <source>Analysis waits for playback to pause</source>
+        <translation>暂停播放后开始分析</translation>
+    </message>
+    <message id="structure.syntax_estimate">
+        <source>Pressure estimate from a chart with syntax errors</source>
+        <translation>谱面有语法错误，压力为估计值</translation>
+    </message>
+    <message id="structure.no_audio">
+        <source>Pressure estimate · Audio unavailable</source>
+        <translation>压力估计 · 无法读取音频</translation>
+    </message>
+    <message id="structure.candidates">
+        <source>Drop candidates · Select a range to confirm</source>
+        <translation>Drop 候选 · 选择区间以确认</translation>
+    </message>
+    <message id="structure.no_clear_drop">
+        <source>Pressure estimate · No clear drop</source>
+        <translation>压力估计 · 未找到明显的 Drop</translation>
+    </message>
+    <message id="structure.cancel_analysis">
+        <source>Cancel analysis</source>
+        <translation>取消分析</translation>
+    </message>
+    <message id="structure.edit_button">
+        <source>Drop…</source>
+        <translation>Drop…</translation>
+    </message>
+    <message id="structure.pressure_tooltip">
+        <source>%1 s · Chart pressure %2/100
+Judgement TPS %3 · Simultaneous %4
+Movement %5 · Rhythm %6 · Sustained load %7
+Held %8 · Slides %9 · Overlap %10</source>
+        <translation>%1 秒 · 谱面压力 %2/100
+判定 TPS %3 · 同时触击 %4
+位移 %5 · 节奏 %6 · 持续负荷 %7
+长按 %8 · 滑轨 %9 · 操作重叠 %10</translation>
+    </message>
+    <message id="structure.edit_title">
+        <source>Edit drop range</source>
+        <translation>编辑 Drop 区间</translation>
+    </message>
+    <message id="structure.start_seconds">
+        <source>Start (seconds)</source>
+        <translation>起点（秒）</translation>
+    </message>
+    <message id="structure.end_seconds">
+        <source>End (seconds)</source>
+        <translation>终点（秒）</translation>
+    </message>
+    <message id="structure.recommendation">
+        <source>Recommendation · %1–%2 s</source>
+        <translation>推荐 · %1–%2 秒</translation>
+    </message>
+    <message id="structure.candidate">
+        <source>Candidate · %1–%2 s</source>
+        <translation>候选 · %1–%2 秒</translation>
+    </message>
+    <message id="structure.undo">
+        <source>Undo drop edit</source>
+        <translation>撤销区间编辑</translation>
+    </message>
+    <message id="structure.redo">
+        <source>Redo drop edit</source>
+        <translation>重做区间编辑</translation>
+    </message>
+    <message id="structure.clear">
+        <source>Clear drop</source>
+        <translation>清除 Drop</translation>
+    </message>
+    <message id="structure.analyze_again">
+        <source>Analyze again</source>
+        <translation>重新分析</translation>
+    </message>
+    <message id="structure.save_drop">
+        <source>Save drop</source>
+        <translation>保存 Drop</translation>
+    </message>
+    <message id="structure.apply_manual">
+        <source>Apply manual drop</source>
+        <translation>应用手动 Drop</translation>
+    </message>
+    <message id="editor.slide_component_edit_rejected">
+        <source>This edit would change an unselected Slide component. Select the whole Slide and try again.</source>
+        <translation>这项操作会改动未选中的 Slide 组件。请选中整条 Slide 后重试。</translation>
+    </message>
+    <message id="metadata.advanced.conflict_warning">
+        <source>The original file contains conflicting fields: %1. Review the complete source before saving; automatic metadata saves are blocked.</source>
+        <translation>原文件包含值冲突的重复字段：%1。请在全文编辑中确认后保存；已阻止自动元数据覆盖。</translation>
+    </message>
+    <message id="export.syntax_before_zip">
+        <source>The chart contains syntax errors. Fix them before exporting ZIP.</source>
+        <translation>谱面存在语法错误，请修复后再导出 ZIP。</translation>
+    </message>
+    <message id="video_template.path_exists">
+        <source>A template with that name already exists.</source>
+        <translation>已存在同名模板。</translation>
+    </message>
+    <message id="timeline.note_scale">
+        <source>Note size</source>
+        <translation>音符大小</translation>
+    </message>
+    <message id="workspace.menu">
+        <source>Workspace(&amp;W)</source>
+        <translation>工作区(&amp;W)</translation>
+    </message>
+    <message id="workspace.panels">
+        <source>Panels</source>
+        <translation>面板</translation>
+    </message>
+    <message id="workspace.default">
+        <source>Default layout</source>
+        <translation>默认布局</translation>
+    </message>
+    <message id="workspace.editing">
+        <source>Editing</source>
+        <translation>编辑</translation>
+    </message>
+    <message id="workspace.preview">
+        <source>Preview</source>
+        <translation>预览</translation>
+    </message>
+    <message id="workspace.maximize_panel">
+        <source>Maximize active panel</source>
+        <translation>最大化当前面板</translation>
+    </message>
+    <message id="workspace.restore_panel">
+        <source>Restore active panel</source>
+        <translation>还原当前面板</translation>
+    </message>
+    <message id="workspace.save">
+        <source>Save current layout…</source>
+        <translation>保存当前布局…</translation>
+    </message>
+    <message id="workspace.reset">
+        <source>Reset layout</source>
+        <translation>重置布局</translation>
+    </message>
+    <message id="workspace.name">
+        <source>Layout name</source>
+        <translation>布局名称</translation>
+    </message>
+    <message id="workspace.remove">
+        <source>Delete saved layout</source>
+        <translation>删除已保存布局</translation>
+    </message>
+    <message id="workspace.drag_panel">
+        <source>Drag a panel tab to dock, group, or float it</source>
+        <translation>拖动面板标签以停靠、合并或浮动</translation>
+    </message>
+    <message id="workspace.editor">
+        <source>Editor</source>
+        <translation>编辑器</translation>
+    </message>
+    <message id="workspace.sidebar">
+        <source>Chart outline</source>
+        <translation>谱面大纲</translation>
+    </message>
+    <message id="workspace.preview_panel">
+        <source>Preview</source>
+        <translation>预览</translation>
+    </message>
+    <message id="workspace.timeline">
+        <source>Show timeline</source>
+        <translation>显示时间轴</translation>
+    </message>
+    <message id="workspace.diagnostics">
+        <source>Diagnostics</source>
+        <translation>诊断</translation>
+    </message>
+    <message id="editor.set_selection_as_drop">
+        <source>Set selection as Drop</source>
+        <translation>将选区设为 Drop</translation>
+    </message>
+    <message id="editor.clear_drop">
+        <source>Clear Drop</source>
+        <translation>取消 Drop</translation>
     </message>
     <message id="library.choose_folder">
         <source>Choose folder</source>
@@ -5291,37 +6296,17 @@ Error: %1</source>
         <source>No library folder selected</source>
         <translation>尚未选择谱库目录</translation>
     </message>
-    <message id="library.refresh">
-        <source>Refresh</source>
-        <translation>刷新</translation>
-    </message>
     <message id="library.current_editing">
         <source>Currently editing</source>
         <translation>正在编辑</translation>
-    </message>
-    <message id="library.search">
-        <source>Search</source>
-        <translation>搜索</translation>
     </message>
     <message id="library.all_difficulties">
         <source>All difficulties</source>
         <translation>全部难度</translation>
     </message>
-    <message id="library.source_id">
-        <source>Source song ID</source>
-        <translation>源曲目 ID</translation>
-    </message>
     <message id="library.version">
         <source>Version</source>
         <translation>版本</translation>
-    </message>
-    <message id="library.genre">
-        <source>Genre</source>
-        <translation>流派</translation>
-    </message>
-    <message id="library.scanning">
-        <source>Scanning chart library…</source>
-        <translation>正在读取谱库…</translation>
     </message>
     <message id="library.missing_folder">
         <source>Library folder unavailable</source>
@@ -5335,17 +6320,9 @@ Error: %1</source>
         <source>No charts found</source>
         <translation>没有找到谱面</translation>
     </message>
-    <message id="library.audition">
-        <source>Listen</source>
-        <translation>试听</translation>
-    </message>
     <message id="library.pause">
         <source>Pause</source>
         <translation>暂停</translation>
-    </message>
-    <message id="library.untitled">
-        <source>Untitled chart</source>
-        <translation>未命名谱面</translation>
     </message>
     <message id="library.difficulty.1">
         <source>Easy</source>
@@ -5382,7 +6359,7 @@ Error: %1</source>
     <message id="library.select_song">
         <source>Select a song to see its details</source>
         <translation>选择一首歌曲查看详情</translation>
-    </message>
+        </message>
 </context>
 <context>
     <!-- Qt loads qtbase texts for the system locale; this context keeps the
@@ -5491,4 +6468,407 @@ Error: %1</source>
 
 
 
+
+
+
+
+
+
+
+<context>
+    <name></name>
+    <message id="structure.hand_order_tooltip">
+        <source>Annotated hands · Load L %1 / R %2
+Movement L %3 / R %4 · Alternation %5</source>
+        <translation>人工手序 · 占用 左 %1 / 右 %2
+移动 左 %3 / 右 %4 · 交替 %5</translation>
+    </message>
+</context>
+<context>
+    <name></name>
+    <message id="preview.show_stage_media_when_paused"><source>Show PV / background while paused</source><translation>暂停时显示 PV / 背景</translation></message>
+    <message id="preferences.disable_alt_menu"><source>Disable menu activation by Alt alone</source><translation>禁用单按 Alt 激活应用菜单</translation></message>
+    <message id="preferences.pv_frame_rate_auto"><source>Auto detect</source><translation>自动检测</translation></message>
+    <message id="preferences.pv_frame_rate_help"><source>Auto detect follows the source PV timestamps, including fractional and variable frame rates. Other options cap preview updates; export FPS is separate.</source><translation>“自动检测”跟随源 PV 的时间戳，支持小数帧率和可变帧率；其他选项限制预览刷新频率，导出帧率另行设置。</translation></message>
+    <message id="editor.transform_review_title"><source>Change extends beyond the visible chart</source><translation>改动涉及屏幕外的谱面</translation></message>
+    <message id="editor.transform_review_apply"><source>Apply reviewed change</source><translation>应用本次更改</translation></message>
+    <message id="editor.transform_review_stale"><source>The document changed. Review and run the operation again.</source><translation>文档已变化，本次更改未应用。请检查后重新执行。</translation></message>
+</context>
+<context><name></name>
+</context>
+<context><name></name>
+<message id="workspace.manage"><source>Manage workspaces</source><translation>管理工作区</translation></message>
+<message id="workspace.manage_hint"><source>Layouts store panel positions and visibility. Switching them keeps the chart and undo history. Press ` outside text inputs to open this manager.</source><translation>布局只保存面板位置和显示状态，切换时保留谱面与撤销历史。在文本输入区外按 ` 打开管理器。</translation></message>
+<message id="workspace.shortcuts"><source>Workspace shortcuts</source><translation>工作区快捷槽位</translation></message>
+<message id="workspace.current_layout"><source>Current layout</source><translation>当前布局</translation></message>
+<message id="workspace.selected_layout"><source>Selected layout</source><translation>所选布局</translation></message>
+<message id="workspace.unbound"><source>No shortcut</source><translation>不绑定</translation></message>
+<message id="workspace.floating_panels"><source>Floating: %1</source><translation>浮动面板：%1</translation></message>
+<message id="workspace.classic"><source>Classic</source><translation>经典</translation></message>
+<message id="workspace.analysis"><source>Analysis</source><translation>分析</translation></message>
+<message id="workspace.saved_presets"><source>Saved layouts</source><translation>已保存布局</translation></message>
+<message id="workspace.no_saved_presets"><source>Save the current layout with a name to get started.</source><translation>输入名称，将当前布局保存为预设。</translation></message>
+<message id="workspace.apply"><source>Apply</source><translation>应用</translation></message>
+<message id="workspace.move_up"><source>Move up</source><translation>上移</translation></message>
+<message id="workspace.move_down"><source>Move down</source><translation>下移</translation></message>
+<message id="workspace.update_selected"><source>Update selected</source><translation>更新所选布局</translation></message>
+<message id="workspace.name_exists"><source>This name already exists. Use a different name, or update the selected layout.</source><translation>名称已存在，请换一个名称，或选择“更新所选布局”。</translation></message>
+<message id="workspace.save_new"><source>Save as new layout</source><translation>保存为新布局</translation></message>
+<message id="workspace.rename"><source>Rename</source><translation>重命名</translation></message>
+<message id="workspace.duplicate"><source>Duplicate</source><translation>复制</translation></message>
+<message id="workspace.confirm_remove"><source>Remove saved layout “%1”? The current layout and chart will stay unchanged.</source><translation>删除已保存布局“%1”？当前布局与谱面不会变化。</translation></message>
+<message id="workspace.confirm_update"><source>Replace saved layout “%1” with the current panel arrangement?</source><translation>用当前面板布局覆盖已保存的“%1”？</translation></message>
+<message id="workspace.metadata_tool"><source>Chart information</source><translation>谱面信息</translation></message>
+<message id="timeline.reset_zoom"><source>Reset timeline zoom to 100%</source><translation>重置时间轴缩放为 100%</translation></message>
+<message id="preview.debug_compact"><source>Diagnostics: compact</source><translation>诊断图层：精简</translation></message>
+<message id="preview.debug_detailed"><source>Diagnostics: detailed</source><translation>诊断图层：详细</translation></message>
+<message id="preview.heatmap_off"><source>Off</source><translation>关闭</translation></message>
+<message id="preview.heatmap_overlay"><source>Picture overlay</source><translation>画面叠加</translation></message>
+<message id="preview.hand_order_overlay"><source>Manual hand annotation overlay</source><translation>人工手序叠加</translation></message>
+<message id="preview.hand_order_overlay_help"><source>Render existing hand annotations with any rendering mode. Does not generate or change annotations. Video export follows this option unless explicitly overridden.</source><translation>在任意渲染模式下显示已有人工手序；不生成、不修改标注。视频导出默认跟随此选项，也可单独覆盖。</translation></message>
+<message id="metadata.reference.optional"><source>Optional field. Leave blank to omit it; unknown fields elsewhere are retained.</source><translation>可选字段，留空时不写入；其他未知字段仍会保留。</translation></message>
+<message id="metadata.reference.meter"><source>Global time signature</source><translation>全局拍号</translation></message>
+<message id="metadata.reference.clock_count"><source>Count-in beats</source><translation>预备拍数</translation></message>
+<message id="metadata.reference.extensions"><source>MiaCode fields and compatibility</source><translation>MiaCode 字段与兼容说明</translation></message>
+<message id="metadata.reference.drop"><source>Difficulty drop metadata</source><translation>当前难度 drop 元数据</translation></message>
+<message id="metadata.reference.drop_help"><source>MiaCode extension maintained by the preview-region editor. Start/end use media seconds; source is manual, auto or disabled. Version and fingerprint validate automatic results. No equivalent demo-field mapping is applied.</source><translation>由预览区间编辑器维护的 MiaCode 扩展。start/end 使用媒体秒；source 为 manual、auto 或 disabled；version 与 fingerprint 用于核对自动结果。不会映射成语义不同的试听字段。</translation></message>
+<message id="metadata.reference.demo_source"><source>Demo-window ownership</source><translation>试听区间来源</translation></message>
+<message id="metadata.reference.bookmarks"><source>Editor bookmarks</source><translation>编辑器书签</translation></message>
+<message id="metadata.reference.ids"><source>Decimal ID text. Leading zeros are preserved; creator IDs may use a comma-separated list. IDs do not replace author names.</source><translation>十进制编号文本，保留前导零；谱师 ID 可用逗号分隔多个编号。编号不代替姓名。</translation></message>
+<message id="metadata.reference.bpm"><source>Positive reference BPM used by count-in and metadata tools; it does not rewrite inline tempo changes.</source><translation>正数参考 BPM，供预备拍和信息工具使用；不会改写谱面中的变速。</translation></message>
+<message id="metadata.reference.meter_help"><source>Positive numerator/denominator, for example 4/4 or 7/8. Suggestions are editable and other valid meters are accepted.</source><translation>格式为正整数分子/分母，例如 4/4、7/8。参考选项不是限制，其他合法拍号也可输入。</translation></message>
+<message id="metadata.reference.clock_help"><source>Nonnegative integer. Zero disables count-in. Blank restores the document default (4).</source><translation>非负整数，0 表示不播放预备拍；清空后恢复文档默认值 4。</translation></message>
+<message id="metadata.reference.demo_start_help"><source>Preview audio start in media seconds, not chart beats. This is a demo window, independent of per-difficulty drop regions.</source><translation>试听起点，单位为媒体秒，不是谱面拍数；与各难度的 drop 区间独立。</translation></message>
+<message id="metadata.reference.demo_length_help"><source>Positive preview duration in seconds. It is a duration, not an end timestamp.</source><translation>正数试听时长，单位为秒；这是时长，不是结束时间戳。</translation></message>
+<message id="metadata.reference.legacy_help"><source>Legacy timing field. Kept for existing files; target tools may reject it. Do not substitute it for first without checking the target timing rules.</source><translation>旧版时间字段，为现有文件保留；目标工具可能不接受。未核对目标时序规则前，不应直接替换 first。</translation></message>
+<message id="metadata.reference.constant_help"><source>Positive chart constant, separate from the displayed level (for example 13+). Confirm the source before filling it.</source><translation>正数谱面定数，与 13+ 等显示等级分开；填写前核对来源。</translation></message>
+<message id="metadata.reference.date_help"><source>Calendar date in YYYYMMDD format.</source><translation>公历日期，格式为 YYYYMMDD。</translation></message>
+<message id="metadata.reference.url_help"><source>Full HTTP or HTTPS address. Saving this value does not upload or download media.</source><translation>完整的 HTTP/HTTPS 地址；保存地址不会自动上传或下载媒体。</translation></message>
+<message id="metadata.reference.catalog_help"><source>Free-form catalog information. Suggestions are examples only; verify the vocabulary required by the target library or platform.</source><translation>自由填写的分类信息。参考选项仅作示例；请按目标谱库或平台核对词表。</translation></message>
+<message id="metadata.reference.comment_help"><source>Multiline author comment. Lines that introduce another &amp;field= assignment are rejected.</source><translation>可多行填写作者留言；禁止在新行插入其他 &amp;字段= 赋值。</translation></message>
+<message id="metadata.reference.demo_source_help"><source>Read-only ownership marker: manual or auto. Editing demo_seek/demo_len marks the window manual. Do not rename this to a timestamp field.</source><translation>只读来源标记：manual 或 auto。编辑 demo_seek/demo_len 会标为 manual；不能改名为时间字段。</translation></message>
+<message id="metadata.reference.bookmarks_help"><source>Read-only serialized editor bookmarks. Edit them using the bookmark tools; there is no equivalent playback timing field.</source><translation>只读的编辑器书签序列化内容，请通过书签工具编辑；没有等价的播放时间字段。</translation></message>
+<message id="metadata.reference.invalid_meter"><source>Enter a positive numerator/denominator, such as 4/4.</source><translation>请输入正整数分子/分母，例如 4/4。</translation></message>
+<message id="metadata.reference.invalid_clock"><source>Count-in must be a nonnegative integer.</source><translation>预备拍数必须为非负整数。</translation></message>
+<message id="metadata.reference.managed_field"><source>This field is managed by its dedicated editor and is read-only here.</source><translation>此字段由专用编辑器维护，在此处只读。</translation></message>
+<message id="metadata.reference.use_suggestion"><source>Use suggestion %1</source><translation>使用参考值 %1</translation></message>
+<message id="tools.dx_loss.basis"><source>Base score %1 · Break %2 · Scoring objects %3 · Maximum %4%</source><translation>计分基数 %1 · Break %2 个 · 计分对象 %3 个 · 最高达成率 %4%</translation></message>
+<message id="tools.dx_loss.invalid_quantity"><source>Enter whole quantities from zero up to the eligible count in each row.</source><translation>请输入 0 至该行可用数量之间的整数。</translation></message>
+<message id="tools.dx_loss.inventory_exceeded"><source>Combined %1 judgments exceed their eligible note inventory. One note can receive only one judgment.</source><translation>%1 的组合判定数量超过可用音符数量；同一音符只能计入一种判定。</translation></message>
+<message id="tools.dx_loss.scenario_result"><source>%1 entered judgments · Loss %2% · Achievement %3% (maximum %4%)</source><translation>已输入 %1 次判定 · 失分 %2% · 达成率 %3%（最高 %4%）</translation></message>
+<message id="tools.dx_loss.rules"><source>Official DX achievement rules · Official EX behavior retained · Mine is not supported</source><translation>官方 DX 达成率规则 · 保留官方 EX 判定规则 · 不支持 Mine 计分</translation></message>
+<message id="tools.dx_loss.input_help"><source>Each note may be counted once. Unentered notes receive the best judgment; inputs reset when the chart revision changes. Break/EX counts are overlapping attributes, not extra notes.</source><translation>每个音符只能计入一行；未输入部分按最高判定计算，谱面版本变化后重置输入。Break/EX 属于重叠属性计数，不是额外音符。</translation></message>
+<message id="tools.dx_loss.show_tolerance"><source>Show independent SSS tolerance reference</source><translation>显示独立 SSS 容错参考</translation></message>
+<message id="tools.dx_loss.reset_quantities"><source>Reset quantities</source><translation>重置数量</translation></message>
+<message id="tools.dx_loss.eligible"><source>Eligible count</source><translation>可用数量</translation></message>
+<message id="tools.dx_loss.quantity"><source>Quantity</source><translation>判定数量</translation></message>
+<message id="preferences.advanced"><source>Advanced</source><translation>高级</translation></message>
+<message id="preview.comparison.add"><source>Add current chart to preview</source><translation>添加当前谱面到预览</translation></message>
+<message id="preview.comparison.remove"><source>Remove this preview</source><translation>移除此预览</translation></message>
+<message id="preview.comparison.seek"><source>Preview position</source><translation>预览播放位置</translation></message>
+<message id="preview.comparison.linked"><source>Linked</source><translation>同步</translation></message>
+<message id="preview.comparison.sync"><source>Synchronize playback for previews of the same song</source><translation>同一首歌的预览同步播放</translation></message>
+<message id="preview.comparison.workspace_title"><source>Child Preview %1</source><translation>子预览%1</translation></message>
+<message id="preview.heatmap"><source>Pressure map</source><translation>热力图</translation></message>
+<message id="preview.heatmap_youtube"><source>YouTube-style curve</source><translation>YouTube 风格曲线</translation></message>
+<message id="library.create"><source>New library</source><translation>新建谱库</translation></message>
+<message id="library.folder_name"><source>Chart Library</source><translation>谱库</translation></message>
+<message id="library.create_failed"><source>Could not create a library in %1</source><translation>无法在 %1 新建谱库</translation></message>
+<message id="library.choose_parent"><source>Create a library folder here</source><translation>选择新谱库的存放位置</translation></message>
+<message id="library.import"><source>Import packs</source><translation>批量导入</translation></message>
+<message id="library.choose_import"><source>Select folders to import as packs</source><translation>选择要导入的曲包文件夹</translation></message>
+<message id="library.importing"><source>Importing charts…</source><translation>正在导入谱面…</translation></message>
+<message id="library.imported"><source>Imported %1 · Already in library %2 · Failed %3</source><translation>已导入 %1 首，库中已有 %2 首，失败 %3 项</translation></message>
+<message id="library.import_stopped"><source>Import stopped.</source><translation>已停止导入。</translation></message>
+<message id="library.all_packs"><source>All packs</source><translation>全部曲包</translation></message>
+<message id="library.all_genres"><source>All genres</source><translation>全部分类</translation></message>
+<message id="library.uncategorized"><source>Uncategorized</source><translation>无分类</translation></message>
+<message id="library.sort"><source>Sort songs</source><translation>曲目排序</translation></message>
+<message id="library.sort_title"><source>Title</source><translation>曲名</translation></message>
+<message id="library.sort_artist"><source>Artist</source><translation>曲师</translation></message>
+<message id="library.sort_genre"><source>Genre</source><translation>流派</translation></message>
+<message id="library.sort_ascending"><source>Ascending order</source><translation>正序</translation></message>
+<message id="library.sort_descending"><source>Descending order</source><translation>倒序</translation></message>
+<message id="library.sort_constant"><source>Highest chart constant</source><translation>谱面定数</translation></message>
+<message id="library.sort_designer"><source>Designer of the highest difficulty</source><translation>谱师</translation></message>
+<message id="library.selected_actions"><source>Batch actions (%1 selected)</source><translation>批量操作（已选 %1 首）</translation></message>
+<message id="library.exit_selection"><source>Exit selection</source><translation>退出多选</translation></message>
+<message id="library.batch_normalize"><source>Normalize selected charts</source><translation>批量整理谱面</translation></message>
+<message id="library.batch_cleanup_metadata"><source>Clean up metadata automatically</source><translation>批量自动整理元数据</translation></message>
+<message id="library.batch_zip"><source>Export a ZIP for each song</source><translation>批量导出谱面</translation></message>
+<message id="library.batch_zip_failed"><source>Could not write the ZIP.</source><translation>无法写入 ZIP。</translation></message>
+<message id="library.batch_zip_done"><source>ZIP export finished. Completed %1, failed %2.</source><translation>ZIP 导出完成，成功 %1 首，失败 %2 首。</translation></message>
+<message id="library.batch_zip_canceled"><source>ZIP export canceled. Completed %1 songs.</source><translation>已取消 ZIP 导出，已完成 %1 首。</translation></message>
+<message id="library.batch_queue"><source>Add to batch render</source><translation>批量添加到渲染任务</translation></message>
+<message id="library.batch_queue_help"><source>Choose the difficulties to queue for the selected songs. Missing charts or audio are skipped.</source><translation>选择要加入队列的难度。缺少指定难度或音轨时自动跳过。</translation></message>
+<message id="library.batch_queue_done"><source>Queued %1 songs and skipped %2 song–difficulty pairs.</source><translation>已加入 %1 首，跳过 %2 个乐曲难度。</translation></message>
+<message id="library.batch_unlink"><source>Unlink selected songs</source><translation>批量移出谱库</translation></message>
+<message id="library.batch_unlink_prompt"><source>Unlink %1 songs from this library? Their files will be preserved.</source><translation>将 %1 首曲目从谱库解除关联？曲目文件会保留。</translation></message>
+<message id="library.batch_size_limit"><source>The selected charts exceed the 16 MiB batch limit.</source><translation>所选谱面超过单次操作 16 MiB 上限。</translation></message>
+<message id="library.empty_start"><source>Create or open a chart library.</source><translation>新建或打开一个谱库。</translation></message>
+<message id="library.empty_import"><source>Import a folder to add charts.</source><translation>选择「批量导入」添加曲包。</translation></message>
+<message id="library.utage"><source>UTAGE</source><translation>宴谱</translation></message>
+<message id="library.untitled"><source>Untitled</source><translation>未命名曲目</translation></message>
+<message id="library.kind"><source>Type</source><translation>谱种</translation></message>
+<message id="library.pack"><source>Pack</source><translation>曲包</translation></message>
+<message id="library.browse"><source>Browse charts</source><translation>浏览曲目</translation></message>
+<message id="library.source_tabs"><source>Source (%1)</source><translation>原文（%1）</translation></message>
+<message id="library.select_chart"><source>Select %1 for batch editing</source><translation>勾选 %1 以批量处理</translation></message>
+<message id="editor.transform_review_at"><source>This edit affects notes at %1. Apply the change?</source><translation>此次改动涉及 %1 附近的谱面。要应用吗？</translation></message>
+<message id="editor.transform_review_range"><source>This edit affects the chart from %1 to %2. Apply the change?</source><translation>此次改动涉及 %1 至 %2 的谱面。要应用吗？</translation></message>
+<message id="editor.transform_review_unmapped"><source>Time unavailable for lines %1–%2. Apply the change?</source><translation>第 %1 至 %2 行的时间暂时无法确定。要应用改动吗？</translation></message>
+<message id="library.choose_existing"><source>Choose existing</source><translation>选择已有项</translation></message>
+<message id="library.source_id"><source>Source song ID</source><translation>源曲目 ID</translation></message>
+<message id="library.difficulty"><source>Difficulty</source><translation>难度</translation></message>
+<message id="library.note_count"><source>Notes: %1</source><translation>音符数量　%1</translation></message>
+<message id="library.audition"><source>Audition track</source><translation>试听音轨</translation></message>
+<message id="library.open_difficulty"><source>Open this chart in editor</source><translation>在主编辑器打开此难度</translation></message>
+<message id="library.invalid_field"><source>This field cannot be edited here.</source><translation>此字段无法在乐曲资料中更改。</translation></message>
+<message id="library.duplicate_field"><source>Multiple entries for %1. Resolve them in the source editor.</source><translation>%1 出现多次，请先在原文中核对。</translation></message>
+<message id="library.batch"><source>Batch actions</source><translation>批量操作</translation></message>
+<message id="library.new_song"><source>Create song</source><translation>创建乐曲</translation></message>
+<message id="library.custom_pack"><source>My pack</source><translation>自制曲包</translation></message>
+<message id="library.invalid_song"><source>Enter a song name and a valid pack folder name.</source><translation>请填写曲名和有效的曲包名称。</translation></message>
+<message id="library.remove_song"><source>Remove from library</source><translation>移出谱库</translation></message>
+<message id="library.remove_prompt"><source>Move the chart for %1 to the library's removed folder? Shared media stays in place.</source><translation>将《%1》的谱面移到谱库的 removed 文件夹吗？共用音轨和曲绘会保留在原位置。</translation></message>
+<message id="library.removed"><source>Chart archived in %1</source><translation>谱面已移至 %1</translation></message>
+<message id="library.remove_failed"><source>Could not remove the selection from the library.</source><translation>移出谱库失败</translation></message>
+<message id="library.delete_pack_failed"><source>Could not delete the pack.</source><translation>删除曲包失败</translation></message>
+<message id="library.delete_library_failed"><source>Could not delete the library.</source><translation>删除谱库失败</translation></message>
+<message id="library.manage_genres"><source>Manage genres</source><translation>流派管理</translation></message>
+<message id="library.manage_versions"><source>Manage versions</source><translation>版本管理</translation></message>
+<message id="library.category_name"><source>New name</source><translation>新名称</translation></message>
+<message id="library.category_usage"><source>Used by %1 songs</source><translation>%1 首乐曲正在使用</translation></message>
+<message id="library.category_add"><source>Add</source><translation>新增</translation></message>
+<message id="library.category_rename"><source>Rename (%1 songs)</source><translation>重命名并更新 %1 首</translation></message>
+<message id="library.category_remove"><source>Remove unused name</source><translation>移除未使用项</translation></message>
+<message id="library.category_exists"><source>This name already exists or has changed.</source><translation>名称已存在，或分类已发生变化。</translation></message>
+<message id="library.category_used"><source>This category is still in use.</source><translation>仍有乐曲使用此项。</translation></message>
+<message id="library.category_working"><source>Updating categories…</source><translation>正在更新分类…</translation></message>
+<message id="library.replace_track"><source>Replace audio</source><translation>替换音轨</translation></message>
+<message id="library.add_track"><source>Add audio</source><translation>添加音轨</translation></message>
+<message id="library.audio_copy"><source>Copying audio…</source><translation>正在复制音轨…</translation></message>
+<message id="library.audio_failed"><source>Could not copy the audio file.</source><translation>无法复制音轨，请检查文件和磁盘空间。</translation></message>
+<message id="library.audio_scope"><source>Choose another supported audio file of the same format as the current track.</source><translation>请选择另一份与现有音轨格式一致的音频文件。</translation></message>
+<message id="library.audio_shared"><source>The song folder is open in the editor or shared by several charts.</source><translation>请先关闭主编辑器中的同目录谱面。多份谱面共用目录时请单独整理音轨。</translation></message>
+<message id="library.audio_added"><source>Audio added.</source><translation>已添加音轨。</translation></message>
+<message id="library.audio_replaced"><source>Audio replaced. Original saved to %1</source><translation>音轨已替换，原文件保存在 %1</translation></message>
+<message id="library.import_packs"><source>Import packs</source><translation>导入曲包</translation></message>
+<message id="library.import_songs"><source>Import songs</source><translation>导入乐曲</translation></message>
+<message id="library.target_pack"><source>Destination pack</source><translation>目标曲包</translation></message>
+<message id="library.choose_folders"><source>Choose folders</source><translation>选择乐曲文件夹</translation></message>
+<message id="library.import_to"><source>Import songs into %1</source><translation>选择要导入「%1」的乐曲文件夹</translation></message>
+<message id="library.empty_song_manager"><source>Use Import songs to add charts.</source><translation>使用「导入乐曲」添加谱面。</translation></message>
+<message id="library.genre"><source>Genre</source><translation>流派</translation></message>
+<message id="library.version_category"><source>Version category</source><translation>版本分类</translation></message>
+<message id="library.all_versions"><source>All version categories</source><translation>全部版本分类</translation></message>
+<message id="library.multiline_field"><source>Edit this multiline field in the source editor.</source><translation>此字段含有多行内容，请在原文中编辑。</translation></message>
+<message id="library.discard_edits"><source>Discard edits</source><translation>放弃修改</translation></message>
+<message id="library.discard_song_prompt"><source>Discard all unsaved changes to %1?</source><translation>放弃《%1》尚未保存的修改吗？</translation></message>
+<message id="library.import_summary"><source>Imported %1 · Merged %2 · Duplicates %3 · Missing audio/art %4 · Conflicts %5 · Failed %6</source><translation>新增 %1，合并 %2，重复 %3，缺音轨或曲绘 %4，冲突 %5，失败 %6</translation></message>
+<message id="library.choose_zip"><source>Choose ZIP files</source><translation>选择 ZIP 压缩包</translation></message>
+<message id="library.clear_import_sources"><source>Clear selection</source><translation>清空选择</translation></message>
+<message id="library.import_source_count"><source>Selected sources (%1)</source><translation>已选来源（%1）</translation></message>
+<message id="library.batch_import_summary"><source>Imported %1 · Merged %2 · Duplicates %3 · Conflicts %4 · Failed %5</source><translation>新增 %1，合并 %2，重复 %3，冲突 %4，失败 %5</translation></message>
+<message id="library.delete_pack"><source>Delete pack</source><translation>删除曲包</translation></message>
+<message id="library.delete_library"><source>Delete library</source><translation>删除谱库</translation></message>
+<message id="library.delete_collection_prompt"><source>Type “%1” to delete its registration and the private copies managed by this library.</source><translation>输入「%1」以删除登记及本谱库管理的私有副本。</translation></message>
+<message id="library.confirm_collection_name"><source>Collection name to confirm deletion</source><translation>输入名称以确认删除</translation></message>
+<message id="library.collection_deleted"><source>Deleted %1</source><translation>已删除「%1」</translation></message>
+<message id="library.saved_registration_failed"><source>Could not update the library after saving charts.</source><translation>谱面已保存，但谱库更新失败。</translation></message>
+<message id="library.batch_media_hint"><source>Packs skip charts missing music or jacket art. Import songs to include them.</source><translation>导入曲包会跳过缺音轨或曲绘的谱面。要保留这些谱面，请选「导入乐曲」。</translation></message>
+<message id="library.consolidate"><source>Consolidate duplicates</source><translation>整理重复曲目</translation></message>
+<message id="library.consolidate_hint"><source>Merge compatible difficulties. Conflicting editions keep one library entry. Source files stay in place.</source><translation>合并互补难度，同署名的冲突版本保留一个索引。源文件保留在原位置。</translation></message>
+<message id="preview.comparison.mix_audio"><source>Mix preview audio</source><translation>混合预览音频</translation></message>
+<message id="library.normalize_warning"><source>Chart formatting skipped</source><translation>已跳过谱面整理</translation></message>
+<message id="library.title"><source>Chart library</source><translation>谱库管理</translation></message>
+<message id="library.choose_root"><source>Open library</source><translation>打开谱库</translation></message>
+<message id="library.refresh"><source>Refresh</source><translation>刷新</translation></message>
+<message id="library.cancel"><source>Cancel</source><translation>取消</translation></message>
+<message id="library.search"><source>Search title, artist or ID…</source><translation>搜索曲名、曲师或 ID…</translation></message>
+<message id="library.duplicates"><source>Identical files only</source><translation>仅相同内容文件</translation></message>
+<message id="library.count"><source>%1 charts · %2 selected</source><translation>共 %1 首，已选 %2 首</translation></message>
+<message id="library.select_visible"><source>Select visible charts</source><translation>全选当前结果</translation></message>
+<message id="library.clear_visible"><source>Clear visible selection</source><translation>取消勾选当前结果</translation></message>
+<message id="library.edit_buffer"><source>Edit source</source><translation>编辑原文</translation></message>
+<message id="library.open_editor"><source>Open in main editor</source><translation>在主编辑器打开</translation></message>
+<message id="library.save"><source>Save with backup</source><translation>备份并保存</translation></message>
+<message id="library.undo"><source>Undo</source><translation>撤销</translation></message>
+<message id="library.redo"><source>Redo</source><translation>重做</translation></message>
+<message id="library.close_buffer"><source>Close session</source><translation>关闭会话</translation></message>
+<message id="library.discard_prompt"><source>Discard this session’s unsaved changes? Closing the library window alone preserves all sessions.</source><translation>放弃此会话的未保存修改吗？仅关闭谱库窗口会保留所有会话。</translation></message>
+<message id="library.discard"><source>Discard</source><translation>放弃</translation></message>
+<message id="library.prepare"><source>Preview selected formatting</source><translation>预览所选文件格式化</translation></message>
+<message id="library.review"><source>Review %1 changes</source><translation>查看 %1 项更改</translation></message>
+<message id="library.undo_batch"><source>Undo last batch</source><translation>撤销上次批量修改</translation></message>
+<message id="library.review_title"><source>Review formatting changes</source><translation>检查格式化差异</translation></message>
+<message id="library.review_help"><source>Compare the original (left) with the proposed change (right).</source><translation>左侧是原文，右侧是修改后的内容。</translation></message>
+<message id="library.apply"><source>Apply reviewed batch</source><translation>应用已检查的批量更改</translation></message>
+<message id="library.apply_prompt"><source>Apply formatting to %1 files? Original bytes will be backed up and every file checked again.</source><translation>将格式化写入 %1 份文件吗？将备份原始字节，并重新核对每份文件。</translation></message>
+<message id="library.invalid_root"><source>Choose the library’s .miabundle file.</source><translation>请选择谱库的 .miabundle 文件。</translation></message>
+<message id="library.close_sessions_first"><source>Close source sessions before switching library folders.</source><translation>切换谱库目录前请先关闭原文会话。</translation></message>
+<message id="library.delete_library_close_sessions"><source>Close the open source editor tabs in this library before deleting it.</source><translation>删除谱库前，请先关闭谱库中打开的原文编辑页。</translation></message>
+<message id="library.delete_library_recovery_pending"><source>The library contains source edits awaiting recovery and cannot be deleted yet.</source><translation>谱库中有待恢复的原文编辑，暂时无法删除。</translation></message>
+<message id="library.scanning"><source>Refreshing charts…</source><translation>正在刷新谱库…</translation></message>
+<message id="library.canceled"><source>Canceled; existing index and source files are unchanged.</source><translation>已取消，原有索引及源文件未改变。</translation></message>
+<message id="library.indexed"><source>%1 charts · %2 skipped</source><translation>共 %1 首，跳过 %2 项</translation></message>
+<message id="library.session_limit"><source>At most five source sessions can be open.</source><translation>最多同时打开五份原文会话。</translation></message>
+<message id="library.close_editor_first"><source>Close the affected chart in the main editor and source sessions first.</source><translation>请先在主编辑器及原文会话中关闭涉及的谱面。</translation></message>
+<message id="library.conflict"><source>Content or selection changed; review the files and prepare again.</source><translation>内容或选择已变化，请核对文件并重新准备。</translation></message>
+<message id="library.saved"><source>Saved with a verified original backup.</source><translation>已保存，原文备份已校验。</translation></message>
+<message id="library.save_buffer_first"><source>Save or close this source session before opening its disk file.</source><translation>打开磁盘文件前，请先保存或关闭此原文会话。</translation></message>
+<message id="library.batch_limit"><source>You can format up to 100 charts at a time.</source><translation>每次最多整理 100 份谱面。</translation></message>
+<message id="library.metadata_batch_limit"><source>You can clean up metadata for up to 100 charts at a time.</source><translation>每次最多整理 100 份谱面的元数据。</translation></message>
+<message id="library.preparing"><source>Comparing charts before and after formatting…</source><translation>正在比较整理前后的谱面…</translation></message>
+<message id="library.preparing_metadata"><source>Checking which metadata needs to change…</source><translation>正在检查需要修改的元数据…</translation></message>
+<message id="library.prepared"><source>%1 files would change. Review the differences before applying.</source><translation>预计更改 %1 份文件，请先检查差异再应用。</translation></message>
+<message id="library.recovered"><source>Recovered independent source sessions; disk conflicts are checked on save.</source><translation>已恢复独立原文会话，保存时会检查磁盘冲突。</translation></message>
+<message id="library.file_limit"><source>This draft exceeds 4 MiB. Reduce its size before saving or switching sessions.</source><translation>草稿超过 4 MiB，请缩小内容后再保存或切换会话。</translation></message>
+</context>
+<context><name></name>
+<message id="workspace.library"><source>Chart library</source><translation>谱库浏览</translation></message>
+<message id="library.open_manager"><source>Manage library</source><translation>管理谱库</translation></message>
+<message id="library.dock_empty"><source>No matching charts.</source><translation>没有匹配的谱面。</translation></message>
+</context>
+<context><name></name><message id="library.recovery_failed"><source>Cannot save draft recovery: %1. Unsaved sessions remain in memory; resolve the error or save their files before closing.</source><translation>无法保存草稿恢复记录：%1。未保存会话仍在内存中，请先处理错误或保存文件，再关闭窗口。</translation></message></context>
+<context><name></name>
+<message id="library.recovery_unavailable"><source>Some saved sessions are unavailable. Their drafts remain in recovery storage; restore the folder or choose another library to archive them safely.</source><translation>部分待恢复会话的文件暂时不可用，草稿仍保留在恢复记录中。可恢复目录，或选择其他谱库并保留恢复快照。</translation></message>
+<message id="library.recovery_archived"><source>Unavailable session drafts were preserved at: %1</source><translation>不可用会话的草稿已另存恢复快照：%1</translation></message>
+</context>
+<context><name></name>
+    <message id="preview.hand_order_breakdown"><source>Hand-order breakdown</source><translation>手序拆解</translation></message>
+</context>
+<context><name></name><message id="cover.rotation">
+        <source>Rotation</source>
+        <translation>旋转</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.estimated_size">
+        <source>Estimated size: %1</source>
+        <translation>预计体积：%1</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.error.size_limit_too_small">
+        <source>The size limit cannot hold this export&apos;s audio. Raise the limit or lower the audio bitrate.</source>
+        <translation>体积上限装不下本次导出的音频，请调高上限或降低音频码率。</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.quality_level">
+        <source>Quality</source>
+        <translation>画质</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.quality_level.high">
+        <source>High</source>
+        <translation>高</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.quality_level.small">
+        <source>Compact</source>
+        <translation>精简</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.quality_level.standard">
+        <source>Standard</source>
+        <translation>标准</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.rate_mode">
+        <source>Export strategy</source>
+        <translation>导出策略</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.rate_mode.bitrate">
+        <source>Bitrate</source>
+        <translation>指定码率</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.rate_mode.file_size">
+        <source>Size limit</source>
+        <translation>限制体积</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.rate_mode.quality">
+        <source>Quality first</source>
+        <translation>画质优先</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.size_limit">
+        <source>Size limit</source>
+        <translation>体积上限</translation>
+    </message></context>
+<context><name></name><message id="dialog.video_export.video_bitrate">
+        <source>Video bitrate</source>
+        <translation>视频码率</translation>
+    </message></context>
+<context><name></name><message id="media_tools.recovery_files_1">
+        <source>Files preserved for recovery: %1</source>
+        <translation>用于恢复的文件已保留在：%1</translation>
+    </message></context>
+<context><name></name><message id="net.cancelling_download">
+        <source>Cancelling download…</source>
+        <translation>正在取消下载…</translation>
+    </message></context>
+<context><name></name><message id="net.waiting_for_download_1">
+        <source>Waiting for server response: %1</source>
+        <translation>等待服务器响应：%1</translation>
+    </message></context>
+<context><name></name><message id="net.preparing_download">
+        <source>Preparing download…</source>
+        <translation>正在准备下载…</translation>
+    </message></context>
+<context><name></name><message id="net.saving_download">
+        <source>Saving downloaded files…</source>
+        <translation>正在保存下载文件…</translation>
+    </message></context>
+<context><name></name><message id="qml.shortcut_moved">
+        <source>Moved shortcut %1 from %2 to %3.</source>
+        <translation>组合键“%1”已从“%2”转移到“%3”。</translation>
+    </message></context>
+<context><name></name><message id="qml.shortcut_reserved">
+        <source>Shortcut %1 is used by %2 and can't be assigned to %3.</source>
+        <translation>组合键“%1”已用于“%2”，不能分配给“%3”。</translation>
+    </message></context>
+<context><name></name><message id="qml.shortcut_unassigned">
+        <source>Not set</source>
+        <translation>未设置</translation>
+    </message></context>
+<context><name></name><message id="shortcut.preview.play_pause_non_text">
+        <source>Play/Pause Preview (Outside Editor)</source>
+        <translation>播放/暂停预览（编辑器外）</translation>
+    </message></context>
+<context><name></name><message id="preferences.completion.help">
+        <source>"Duration" sets the completion list shown when typing [.
+"Beat subdivision" sets the completion list shown when typing {.</source>
+        <translation>“时值”为设置输入[时的自动补全列表。
+“节拍”为设置输入{时的自动补全列表。</translation>
+    </message></context>
+<context><name></name><message id="preferences.completion.duration_suffix">
+        <source>Custom continuation</source>
+        <translation>自定义后续</translation>
+    </message></context>
+<context><name></name><message id="preferences.completion.duration_suffix_hint">
+        <source>Enter a suffix</source>
+        <translation>输入后续</translation>
+    </message></context>
+<context><name></name><message id="preferences.completion.invalid_duration_suffix">
+        <source>Enter a valid duration suffix</source>
+        <translation>请输入有效的时值后续</translation>
+    </message></context>
+<context><name></name><message id="color_picker.open">
+        <source>Pick color</source>
+        <translation>选择颜色</translation>
+    </message></context>
+
+<context><name></name>
+<message id="hand_order.features.title"><source>Manual hand order</source><translation>人工手序</translation></message>
+<message id="hand_order.features.enable"><source>Enable manual hand order</source><translation>启用人工手序</translation></message>
+<message id="hand_order.features.watermark"><source>Show hand-order watermark</source><translation>显示手序拆解水印</translation></message>
+<message id="video_watermark.settings.title"><source>Video export watermark</source><translation>视频导出水印</translation></message>
+<message id="video_watermark.settings.enable"><source>Add diagonal watermark</source><translation>添加斜向防盗水印</translation></message>
+<message id="video_watermark.settings.text"><source>Watermark text</source><translation>水印文字</translation></message>
+<message id="video_watermark.settings.font_size"><source>Font size (1080 px)</source><translation>水印字号（1080 基准）</translation></message>
+<message id="hand_order.features.help"><source>Off by default. Enable manual annotations and their rendering in previews and exports. The watermark has its own setting.</source><translation>默认为关闭。开启后可编辑手序标注并在预览与导出中显示手序。水印可单独启用。</translation></message>
+<message id="library.export"><source>Export library</source><translation>导出谱库</translation></message>
+<message id="library.export_done"><source>Exported to %1</source><translation>已导出到 %1</translation></message>
+<message id="library.export_failed"><source>Cannot export %1. Check the source and destination folder.</source><translation>无法导出到 %1，请检查来源或选择未包含同名谱库的目录。</translation></message>
+<message id="library.unlink_prompt"><source>Remove the library reference to %1?</source><translation>从谱库移除“%1”的索引？</translation></message>
+<message id="library.open_failed"><source>Cannot open %1</source><translation>无法打开 %1</translation></message>
+<message id="document.song_tab_owns_path"><source>Another open song uses this file: %1</source><translation>另一张曲目标签正在使用此文件：%1</translation></message>
+<message id="preview.auto_detect"><source>Auto detect</source><translation>自动检测</translation></message>
+<message id="preview.completion_display"><source>Achievement display</source><translation>完成度显示</translation></message>
+<message id="preview.completion_default"><source>Default</source><translation>默认</translation></message>
+<message id="export.zip.without_pv"><source>Also export a copy without PV</source><translation>同步导出不含 pv.mp4 的版本</translation></message>
+<message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>只导出基础元数据</translation></message>
+<message id="export.zip.normalize"><source>Normalize exported charts</source><translation>自动整理导出谱面</translation></message>
+</context>
 </TS>

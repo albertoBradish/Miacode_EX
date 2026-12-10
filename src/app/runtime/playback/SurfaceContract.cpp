@@ -1,3 +1,4 @@
+#include "app/services/HandOrderFeaturePreferences.h"
 #include "app/runtime/Session.h"
 #include "app/runtime/Shared.h"
 #include "app/runtime/shell/ShellHost.h"
@@ -110,6 +111,7 @@ void miacode::runtime::PlaybackCoordinator::setPlaybackRangeEnabled(
                     || endSecond <= startSecond)) {
         return;
     }
+    cancelSelectionPlayback();
     rangePlaybackStartSeconds_ = enabled ? qMax(0.0, startSecond) : 0.0;
     rangePlaybackEndSeconds_ = enabled ? endSecond : 0.0;
     if (state_.timeline_.timelineQuickStateBridge_ != nullptr) {
@@ -158,6 +160,7 @@ void miacode::runtime::PlaybackCoordinator::beginScrub()
     if (!beginPlaybackCommand()) {
         return;
     }
+    cancelSelectionPlayback();
     appendQuickShellBackendLog(QStringLiteral("preview_scrub_begin"));
     stopPreviewHeldSeek();
     state_.previewScrubDragging_ = true;
@@ -376,9 +379,16 @@ void miacode::runtime::PlaybackCoordinator::toggleMuriRenderMode()
         nextMode = RenderMode::MaimuriDxStyle;
         break;
     case RenderMode::MaimuriDxStyle:
+        nextMode = RenderMode::HandOrderBreakdown;
+        break;
+    case RenderMode::HandOrderBreakdown:
+        nextMode = RenderMode::Debug;
+        break;
+    case RenderMode::Debug:
         nextMode = RenderMode::Native;
         break;
     }
+    if (!miacode::hand_order_features::enabled() && renderModeShowsHandOrder(nextMode)) nextMode = RenderMode::Debug;
     validation_.setMuriRenderMode(nextMode, true);
 }
 
@@ -657,9 +667,7 @@ void miacode::runtime::PlaybackCoordinator::setCurrentBottomTabsTabId(RuntimeCon
     }
     const RuntimeContext::BottomTabsTabId previousTabId = state_.currentBottomTabsTabId_;
     state_.currentBottomTabsTabId_ = tabId;
-    if (tabId == RuntimeContext::BottomTabsTabId::Timeline) {
-        flushDeferredTimelineBridgeState();
-    }
+    flushDeferredTimelineBridgeState();
     if (previousTabId != tabId) {
         emit services_.shellNotifications().presentationChanged();
     }

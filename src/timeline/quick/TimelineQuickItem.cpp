@@ -11,6 +11,8 @@
 #include <QSGGeometry>
 #include <QSGGeometryNode>
 #include <QSGNode>
+#include <QSGSimpleRectNode>
+#include <QSGTransformNode>
 #include <QSGRendererInterface>
 #include <QStringList>
 #include <QMetaObject>
@@ -65,7 +67,7 @@ std::shared_ptr<TimelineFramePresentationClock> presentationClockForWindow(QQuic
 
 constexpr double kTimelineKeyHoldAccelerationPerSecond = 1.0;
 constexpr int kTimelineKeyHoldTickIntervalMs = 16;
-constexpr int kTimelineLayerSlotCount = 6;  // grid + header + gridLines + wave(translucent,on-top) + notes + overlay
+constexpr int kTimelineLayerSlotCount = 7;  // grid, header, grid lines, waveform, notes, overlay, selection box
 
 // Phase 7 scroll-bucket index. Sole definition on purpose: the bucket is computed in two
 // places (the revision offset in applyDynamicSceneState, the rebuild cache key in
@@ -163,7 +165,7 @@ double timelineHeldKeyPlaybackRate(double heldSeconds, double maxPlaybackRate)
     return accelerated > maxPlaybackRate ? maxPlaybackRate : accelerated;
 }
 
-QSGNode* ensureSlotRoot(QSGNode* oldNode)
+QSGTransformNode* ensureSlotRoot(QSGNode* oldNode)
 {
     auto childCountFor = [](QSGNode* node) {
         int count = 0;
@@ -172,11 +174,12 @@ QSGNode* ensureSlotRoot(QSGNode* oldNode)
         }
         return count;
     };
-    if (oldNode != nullptr && childCountFor(oldNode) == kTimelineLayerSlotCount) {
-        return oldNode;
+    if (auto* root = dynamic_cast<QSGTransformNode*>(oldNode);
+        root != nullptr && childCountFor(root) == kTimelineLayerSlotCount) {
+        return root;
     }
     delete oldNode;
-    auto* root = new QSGNode();
+    auto* root = new QSGTransformNode();
     for (int index = 0; index < kTimelineLayerSlotCount; ++index) {
         root->appendChildNode(new QSGNode());
     }
@@ -314,7 +317,7 @@ void applyDynamicSceneState(
 
     const miacode::timeline::TimelineThemeColors theme = miacode::timeline::timelineThemeColors();
     // Cached-scene updates use the same sub-pixel coordinates as a full scene
-    // build and centerOnSecond(), so the followed playhead stays at the center.
+    // build and centerOnSecond(), so playback stays pinned to the viewport anchor.
     const qreal cursorX =
         miacode::timeline::TimelineSceneStateBuilder::secondToSceneXExact(*state, stateBridge->cursorSeconds());
     if (cursorX > state->timelineLeft) {
@@ -352,7 +355,8 @@ void applyDynamicSceneState(
     }
 
     if (dragActive) {
-        const qreal dragCenterX = state->viewportSize.width() / 2.0;
+        const qreal dragCenterX = miacode::timeline::timelinePlayheadAnchor(
+            state->axisMode, state->viewportSize.width(), state->timelineLeft);
         if (dragCenterX > state->timelineLeft) {
             state->hasDragCenterLine = true;
             state->dragCenterLine = miacode::timeline::TimelineSceneLine{
@@ -900,6 +904,7 @@ void TimelineQuickItem::setStateBridge(TimelineQuickStateBridge* stateBridge)
     if (bridgePlayheadConnection_) {
         QObject::disconnect(bridgePlayheadConnection_);
     }
+    cancelNoteSelection();
     stateBridge_ = stateBridge;
     cachedSceneStateValid_ = false;
     lastPaintedHorizontalScrollValue_ = -1;
@@ -985,6 +990,16 @@ void TimelineQuickItem::setHeaderMarkerRightLimit(int value)
     ++appearanceRevision_;
     update();
     emit headerInsetsChanged();
+}
+
+void TimelineQuickItem::setLowPerformanceMode(bool enabled)
+{
+    if (lowPerformanceMode_ == enabled) {
+        return;
+    }
+    lowPerformanceMode_ = enabled;
+    emit lowPerformanceModeChanged();
+    update();
 }
 
 qreal TimelineQuickItem::zoomScale() const
@@ -1096,6 +1111,11 @@ bool TimelineQuickItem::isReady() const
     return ready_;
 }
 
+static qreal viewportAnchor(const miacode::timeline::TimelineSceneState& state)
+{
+    return miacode::timeline::timelinePlayheadAnchor(state.axisMode, state.viewportSize.width(), state.timelineLeft);
+}
+
 void TimelineQuickItem::cycleZoomPreset()
 {
     if (stateBridge_ == nullptr) {
@@ -1103,7 +1123,7 @@ void TimelineQuickItem::cycleZoomPreset()
     }
     const miacode::timeline::TimelineSceneState state = currentSceneState();
     stateBridge_->cycleZoomPreset(
-        miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, width() / 2.0));
+        miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, viewportAnchor(state)));
 }
 
 void TimelineQuickItem::stepZoomPreset(int deltaSteps)
@@ -1114,7 +1134,7 @@ void TimelineQuickItem::stepZoomPreset(int deltaSteps)
     const miacode::timeline::TimelineSceneState state = currentSceneState();
     stateBridge_->stepZoomPreset(
         deltaSteps,
-        miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, width() / 2.0));
+        miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, viewportAnchor(state)));
 }
 
 void TimelineQuickItem::setZoomScale(qreal scale)
@@ -1125,7 +1145,7 @@ void TimelineQuickItem::setZoomScale(qreal scale)
     const miacode::timeline::TimelineSceneState state = currentSceneState();
     stateBridge_->setZoomScaleAnchored(
         static_cast<double>(scale),
-        miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, width() / 2.0));
+        miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, viewportAnchor(state)));
 }
 
 void TimelineQuickItem::refreshTheme()
@@ -1145,6 +1165,22 @@ void TimelineQuickItem::syncSourceState()
     const bool nextViewportLock = stateBridge_ != nullptr && stateBridge_->viewportLockEnabled();
     const bool nextProgressFollow = stateBridge_ == nullptr || stateBridge_->followProgressEnabled();
     const int nextTimelineTop = stateBridge_ != nullptr ? stateBridge_->timelineTop() : 0;
+    const auto nextAxisMode = stateBridge_ != nullptr
+        ? miacode::timeline::timelineAxisModeForToken(stateBridge_->axisMode())
+        : miacode::timeline::TimelineAxisMode::Horizontal;
+    if (cachedAxisMode_ != nextAxisMode) {
+        cachedAxisMode_ = nextAxisMode;
+        stopHeldHorizontalKeyScroll();
+        if (dragActive_ && stateBridge_ != nullptr) {
+            dragActive_ = false;
+            stateBridge_->restorePlayheadIndicator(true);
+            emit timelineDragFinished(stateBridge_->viewportCenterSecond());
+        }
+    }
+    if (selectionDragActive_ && stateBridge_ != nullptr
+        && selectionLayoutRevision_ != stateBridge_->layoutRevision()) {
+        cancelNoteSelection();
+    }
     bool appearanceBumpNeeded = false;
     if (!qFuzzyCompare(cachedZoomScale_ + 1.0, nextZoom + 1.0)) {
         cachedZoomScale_ = nextZoom;
@@ -1217,12 +1253,20 @@ bool TimelineQuickItem::canBecomeReady() const
     return window() != nullptr && stateBridge_ != nullptr && width() > 0.0 && height() > 0.0;
 }
 
+miacode::timeline::TimelineAxisProjection TimelineQuickItem::axisProjection() const
+{
+    const auto size = miacode::pixel_geometry::coveringSize(boundingRect().size());
+    const miacode::timeline::TimelineAxisProjection axis{cachedAxisMode_};
+    return {cachedAxisMode_, qreal(axis.axisSize(size).width())};
+}
+
 miacode::timeline::TimelineSceneState TimelineQuickItem::currentSceneState() const
 {
     if (stateBridge_ == nullptr) {
         return miacode::timeline::TimelineSceneState();
     }
-    const QSize viewportSize = miacode::pixel_geometry::coveringSize(boundingRect().size());
+    const auto axis = axisProjection();
+    const QSize viewportSize = axis.axisSize(miacode::pixel_geometry::coveringSize(boundingRect().size()));
     // Phase 7 — bucket size = one viewport. Build emits primitives
     // for [bucket-1, bucket+2] (3 viewports total: bucket itself + 1
     // buffer each side). Scrolling within a bucket reuses the
@@ -1256,10 +1300,13 @@ miacode::timeline::TimelineSceneState TimelineQuickItem::currentSceneState() con
         timer.start();
         miacode::timeline::TimelineSceneBuildRequest request;
         request.snapshot = stateBridge_->renderSnapshot();
+        request.dropRegion = stateBridge_->dropRegion();
         request.waveformData = stateBridge_->waveformData();
         request.muriMarkersByLocation = stateBridge_->muriMarkersByLocation();
         request.muriMarkerTooltips = stateBridge_->muriMarkerTooltips();
+        request.axisMode = axis.mode;
         request.viewportSize = viewportSize;
+        request.laneOrder = miacode::timeline::timelineLaneOrderForToken(stateBridge_->laneOrder());
         request.headerLineNumberFont = stateBridge_->headerLineNumberFont();
         request.skinDirectory = stateBridge_->skinDirectory();
         request.horizontalScrollValue = currentScroll;
@@ -1272,6 +1319,7 @@ miacode::timeline::TimelineSceneState TimelineQuickItem::currentSceneState() con
             headerMarkerRightLimit_ > 0 ? headerMarkerRightLimit_ : request.viewportSize.width();
         request.zoomScale = stateBridge_->zoomScale();
         request.contentScale = stateBridge_->contentScale();
+        request.noteScale = stateBridge_->noteScale();
         request.fitViewportHeight = true;
         request.waveformBrightness = stateBridge_->waveformBrightness();
         request.measureLineBrightness = stateBridge_->measureLineBrightness();
@@ -1280,6 +1328,7 @@ miacode::timeline::TimelineSceneState TimelineQuickItem::currentSceneState() con
         request.cursorSeconds = stateBridge_->cursorSeconds();
         request.playheadUpperLimitSeconds = stateBridge_->playheadUpperLimitSeconds();
         request.showSlideTracks = stateBridge_->showSlideTracks();
+        request.showHandOrderAnnotations = stateBridge_->showHandOrderAnnotations();
         request.playheadIndicatorSuppressed = stateBridge_->playheadIndicatorSuppressed();
         request.dragActive = dragActive_;
         request.appearanceRevision = appearanceRevision_;
@@ -1288,6 +1337,7 @@ miacode::timeline::TimelineSceneState TimelineQuickItem::currentSceneState() con
         request.waveformRevision = stateBridge_->waveformRevision();
         request.headerRevision = stateBridge_->headerRevision();
         request.notesRevision = stateBridge_->notesRevision();
+        request.selectedNoteLocations = stateBridge_->selectedNoteLocations();
         request.overlayRevision = stateBridge_->overlayRevision();
         request.overlayDynamicRevision = overlayDynamicRevisionForState(stateBridge_, dragActive_);
         cachedSceneState_ = miacode::timeline::TimelineSceneStateBuilder::build(request);
@@ -1364,7 +1414,7 @@ double TimelineQuickItem::viewportCenterSecondForScroll(double horizontalScrollV
     miacode::timeline::TimelineSceneState state = currentSceneState();
     state.horizontalScrollValue = qMax(0.0, horizontalScrollValue);
     return clampSceneSecond(
-        miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, width() / 2.0));
+        miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, viewportAnchor(state)));
 }
 
 bool TimelineQuickItem::playheadNearViewportCenter() const
@@ -1372,7 +1422,7 @@ bool TimelineQuickItem::playheadNearViewportCenter() const
     const miacode::timeline::TimelineSceneState state = currentSceneState();
     return qAbs(
                (stateBridge_ != nullptr ? stateBridge_->playheadSeconds() : 0.0)
-               - miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, width() / 2.0))
+               - miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, viewportAnchor(state)))
         <= (0.5 / qMax(1.0, state.pixelsPerSecond));
 }
 
@@ -1511,6 +1561,10 @@ QSGNode* TimelineQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeDat
                 .arg(qMax(0, state.contentWidth - state.viewportSize.width())));
     }
     lastPaintedHorizontalScrollValue_ = state.horizontalScrollValue;
+    const QMatrix4x4 projection(state.axisProjection().toScreenTransform());
+    if (root->matrix() != projection) {
+        root->setMatrix(projection);
+    }
     int slotIndex = 0;
     updateLayerSlot(layerSlotAt(root, slotIndex++), [&](QSGNode* oldChild) {
         return gridLayer_->updateNode(oldChild, state, window(), textures_.get());
@@ -1518,6 +1572,7 @@ QSGNode* TimelineQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeDat
     updateLayerSlot(layerSlotAt(root, slotIndex++), [&](QSGNode* oldChild) {
         return headerLayer_->updateNode(oldChild, state, window());
     });
+    // The Drop wash is part of the grid, beneath the waveform and notes.
     updateLayerSlot(layerSlotAt(root, slotIndex++), [&](QSGNode* oldChild) {
         return gridLinesLayer_->updateNode(oldChild, state, window());
     });
@@ -1535,6 +1590,21 @@ QSGNode* TimelineQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeDat
     });
     updateLayerSlot(layerSlotAt(root, slotIndex++), [&](QSGNode* oldChild) {
         return overlayLayer_->updateNode(oldChild, state, window(), textures_.get());
+    });
+    updateLayerSlot(layerSlotAt(root, slotIndex++), [&](QSGNode* oldChild) -> QSGNode* {
+        delete oldChild;
+        if (!selectionDragActive_) return nullptr;
+        auto* rectangle = new QSGNode();
+        const QRectF area = QRectF(selectionDragStart_, selectionDragEnd_).normalized().intersected(
+            QRectF(state.timelineLeft, state.timelineTop, state.viewportSize.width() - state.timelineLeft, state.timelineHeight));
+        const QColor border(70, 150, 255);
+        rectangle->appendChildNode(new QSGSimpleRectNode(area, QColor(70, 150, 255, 35)));
+        for (const auto& edge : {QRectF(area.left(), area.top(), area.width(), 1),
+                 QRectF(area.left(), area.bottom() - 1, area.width(), 1),
+                 QRectF(area.left(), area.top(), 1, area.height()),
+                 QRectF(area.right() - 1, area.top(), 1, area.height())})
+            rectangle->appendChildNode(new QSGSimpleRectNode(edge, border));
+        return rectangle;
     });
     updateReadyState(true);
 
@@ -1702,6 +1772,9 @@ void TimelineQuickItem::bindRenderCadence(QQuickWindow* window)
             if (stateBridge_ == nullptr || !isVisible()) {
                 return;
             }
+            if (lowPerformanceMode_ && stateBridge_->playbackCadenceActive()) {
+                return;
+            }
             presentationClock->beginGuiFrame(stateBridge_->playbackCadenceActive());
             stateBridge_->notifyRenderCadenceTick(presentationClock->presentationLeadSeconds());
             // Keep the loop spinning for as long as playback owns the cadence. The tick above
@@ -1726,32 +1799,48 @@ void TimelineQuickItem::mousePressEvent(QMouseEvent* event)
     }
     forceActiveFocus(Qt::MouseFocusReason);
     const miacode::timeline::TimelineSceneState state = currentSceneState();
+    const QPointF position = state.axisProjection().toAxis(event->position());
     const double clickSecond = clampSceneSecond(
-        miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, event->position().x()));
+        miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, position.x()));
     // The number strip is the timeline's navigation area.
     const QRectF headerRect(
         state.timelineLeft,
         0.0,
-        width() - state.timelineLeft,
+        state.viewportSize.width() - state.timelineLeft,
         static_cast<qreal>(state.timelineTop));
-    const QRectF bodyRect(state.timelineLeft, state.timelineTop, width() - state.timelineLeft, state.timelineHeight);
-    if (headerRect.contains(event->position())) {
+    const QRectF bodyRect(state.timelineLeft, state.timelineTop,
+        state.viewportSize.width() - state.timelineLeft, state.timelineHeight);
+    if (headerRect.contains(position)) {
         emit timelineUserInteractionStarted();
         emit headerNavigateRequested(clickSecond);
         event->accept();
         return;
     }
-    if (!bodyRect.contains(event->position())) {
+    if (!bodyRect.contains(position)) {
         QQuickItem::mousePressEvent(event);
         return;
     }
-    if (event->modifiers().testFlag(Qt::ControlModifier) || event->modifiers().testFlag(Qt::MetaModifier)) {
+    if (stateBridge_ && event->modifiers().testFlag(Qt::ShiftModifier)) {
         emit timelineUserInteractionStarted();
-        emit headerNavigateRequested(clickSecond);
+        stopHeldHorizontalKeyScroll();
+        const auto captured = currentSceneState();
+        selectionDragActive_ = true;
+        selectionDragStart_ = selectionDragEnd_ = position;
+        selectionHitAreas_ = captured.noteHitAreas;
+        selectionNotesRevision_ = stateBridge_->notesRevision();
+        selectionLayoutRevision_ = stateBridge_->layoutRevision();
+        selectionScroll_ = captured.horizontalScrollValue;
+        setKeepMouseGrab(true);
+        update();
         event->accept();
         return;
     }
 
+    if (event->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)) {
+        emit timelineUserInteractionStarted();
+        emit headerNavigateRequested(clickSecond);
+        event->accept(); return;
+    }
     emit timelineUserInteractionStarted();
     if (followProgressEnabled() && !playheadNearViewportCenter()) {
         const double centerSecond = viewportCenterSecondForScroll(
@@ -1759,12 +1848,12 @@ void TimelineQuickItem::mousePressEvent(QMouseEvent* event)
         emit centerNavigateRequested(centerSecond);
     }
     dragActive_ = true;
-    dragStartX_ = qRound(event->position().x());
+    dragStartTimePosition_ = position.x();
     dragStartScrollValue_ = stateBridge_ != nullptr ? stateBridge_->horizontalScrollValue() : 0.0;
     appendTimelineQuickInteractionLog(
         QStringLiteral("drag_begin"),
         QString("x=%1 scroll_start=%2")
-            .arg(dragStartX_)
+            .arg(dragStartTimePosition_)
             .arg(dragStartScrollValue_));
     if (stateBridge_ != nullptr) {
         stateBridge_->focusPlayhead(false);
@@ -1779,14 +1868,18 @@ void TimelineQuickItem::mousePressEvent(QMouseEvent* event)
 
 void TimelineQuickItem::mouseMoveEvent(QMouseEvent* event)
 {
+    if (event && selectionDragActive_) {
+        selectionDragEnd_ = axisProjection().toAxis(event->position());
+        update(); event->accept(); return;
+    }
     if (event == nullptr || !dragActive_ || stateBridge_ == nullptr) {
         QQuickItem::mouseMoveEvent(event);
         return;
     }
     // double, not int: dragStartScrollValue_ carries a fraction now, and narrowing here would
     // truncate it — snapping the view by up to a pixel the instant a drag begins.
-    const double newScroll =
-        dragStartScrollValue_ - static_cast<double>(qRound(event->position().x()) - dragStartX_);
+    const qreal position = axisProjection().toAxis(event->position()).x();
+    const double newScroll = dragStartScrollValue_ - (position - dragStartTimePosition_);
     stateBridge_->setHorizontalScrollValue(newScroll);
     const double centerSecond = viewportCenterSecondForScroll(stateBridge_->horizontalScrollValue());
     if (followProgressEnabled()) {
@@ -1802,7 +1895,7 @@ void TimelineQuickItem::hoverMoveEvent(QHoverEvent* event)
         return;
     }
     const miacode::timeline::TimelineSceneState state = currentSceneState();
-    QPointF hitPosition = event->position();
+    QPointF hitPosition = state.axisProjection().toAxis(event->position());
     hitPosition.rx() += state.horizontalScrollValue;
     QString tooltipText;
     for (const auto& glyph : state.muriDots) {
@@ -1833,6 +1926,27 @@ void TimelineQuickItem::updateHoverTooltip(const QString& text, const QPointF& p
 
 void TimelineQuickItem::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (event && event->button() == Qt::LeftButton && selectionDragActive_) {
+        const QPointF position = axisProjection().toAxis(event->position());
+        QRectF area(selectionDragStart_, position);
+        area = area.normalized();
+        if (area.width() < 2 && area.height() < 2)
+            area = QRectF(position - QPointF(1, 1), QSizeF(2, 2));
+        const auto state = currentSceneState();
+        const QRectF noteArea(state.timelineLeft, state.timelineTop,
+            state.viewportSize.width() - state.timelineLeft, state.timelineHeight);
+        area = area.intersected(noteArea);
+        area.translate(selectionScroll_, 0);
+        QSet<quint64> locations;
+        for (const auto& hit : selectionHitAreas_)
+            if (hit.rect.intersects(area)) locations.insert(hit.locationId);
+        const bool current = stateBridge_ && selectionNotesRevision_ == stateBridge_->notesRevision()
+            && selectionLayoutRevision_ == stateBridge_->layoutRevision()
+            && selectionScroll_ == stateBridge_->horizontalScrollValue();
+        cancelNoteSelection();
+        if (current) stateBridge_->requestNoteSelection(locations, true);
+        event->accept(); return;
+    }
     if (event != nullptr && event->button() == Qt::LeftButton && dragActive_) {
         dragActive_ = false;
         if (stateBridge_ != nullptr && followProgressEnabled()) {
@@ -1870,25 +1984,33 @@ void TimelineQuickItem::wheelEvent(QWheelEvent* event)
 
     // Scrolling leaves keyboard focus where it is, usually the chart editor.
     const int delta = angle != 0 ? angle : pixel;
+    const auto axis = axisProjection();
     appendTimelineQuickInteractionLog(
         QStringLiteral("wheel_scroll"),
         QString("delta=%1 modifiers=%2 scroll_before=%3")
             .arg(delta)
             .arg(static_cast<int>(event->modifiers()))
             .arg(stateBridge_->horizontalScrollValue(), 0, 'f', 3));
-    const bool zoomInWheel = miacode::input_shortcut::wheelEventMatchesAnyGesture(
+    const bool shortcutZoomIn = miacode::input_shortcut::wheelEventMatchesAnyGesture(
         event,
         stateBridge_->zoomInWheelShortcuts());
-    const bool zoomOutWheel = miacode::input_shortcut::wheelEventMatchesAnyGesture(
+    const bool shortcutZoomOut = miacode::input_shortcut::wheelEventMatchesAnyGesture(
         event,
         stateBridge_->zoomOutWheelShortcuts());
-    if (zoomInWheel || zoomOutWheel) {
-        const miacode::timeline::TimelineSceneState state = currentSceneState();
+    // Keep custom direction bindings authoritative, including an intentional
+    // reversed Alt-wheel mapping; the built-in alias fills only unbound input.
+    const bool altZoom = event->modifiers() == Qt::AltModifier && !shortcutZoomIn && !shortcutZoomOut;
+    if (altZoom) {
+        const double wheelSteps = pixel != 0 ? pixel / 60.0 : angle / 120.0;
+        const double scale = stateBridge_->zoomScale() * std::pow(1.20, qBound(-24.0, wheelSteps, 24.0));
+        stateBridge_->zoomAtViewportPosition(scale, axis.toAxis(event->position()).x());
+        event->accept();
+        return;
+    }
+    if (shortcutZoomIn || shortcutZoomOut) {
         const int steps = qMax(1, qAbs(qRound(static_cast<double>(delta) / 120.0)))
-            * (zoomInWheel ? 1 : -1);
-        stateBridge_->stepZoomPreset(
-            steps,
-            miacode::timeline::TimelineSceneStateBuilder::sceneXToSecond(state, width() / 2.0));
+            * (shortcutZoomIn ? 1 : -1);
+        stateBridge_->stepZoomPreset(steps, stateBridge_->viewportCenterSecond());
         event->accept();
         return;
     }
@@ -1897,7 +2019,7 @@ void TimelineQuickItem::wheelEvent(QWheelEvent* event)
     stateBridge_->focusPlayhead(false);
     const double scrollDelta = pixel != 0 ? static_cast<double>(pixel)
                                           : static_cast<double>(angle) / 2.0;
-    stateBridge_->setHorizontalScrollValue(stateBridge_->horizontalScrollValue() - scrollDelta);
+    stateBridge_->setHorizontalScrollValue(stateBridge_->horizontalScrollValue() - scrollDelta * axis.direction());
     const double centerSecond = viewportCenterSecondForScroll(stateBridge_->horizontalScrollValue());
     appendTimelineQuickInteractionLog(
         QStringLiteral("wheel_scroll_applied"),
@@ -1910,13 +2032,34 @@ void TimelineQuickItem::wheelEvent(QWheelEvent* event)
     event->accept();
 }
 
+void TimelineQuickItem::cancelNoteSelection()
+{
+    selectionDragActive_ = false;
+    selectionHitAreas_.clear();
+    setKeepMouseGrab(false);
+    update();
+}
+
+void TimelineQuickItem::mouseUngrabEvent()
+{
+    cancelNoteSelection();
+    QQuickItem::mouseUngrabEvent();
+}
+
 void TimelineQuickItem::keyPressEvent(QKeyEvent* event)
 {
+    if (event && event->key() == Qt::Key_Escape && selectionDragActive_) {
+        cancelNoteSelection(); event->accept(); return;
+    }
     if (event != nullptr
         && stateBridge_ != nullptr
         && event->modifiers() == Qt::NoModifier
-        && (event->key() == Qt::Key_Left || event->key() == Qt::Key_Right)) {
-        const int direction = event->key() == Qt::Key_Left ? -1 : 1;
+        && (event->key() == Qt::Key_Left || event->key() == Qt::Key_Right
+            || (axisProjection().vertical() && (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down)))) {
+        int direction = event->key() == Qt::Key_Left ? -1 : 1;
+        if (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down) {
+            direction = (event->key() == Qt::Key_Up ? -1 : 1) * axisProjection().direction();
+        }
         if (!event->isAutoRepeat()) {
             emit timelineUserInteractionStarted();
             beginHeldHorizontalKeyScroll(direction, event->key());
@@ -1935,7 +2078,7 @@ void TimelineQuickItem::keyReleaseEvent(QKeyEvent* event)
     if (event != nullptr
         && event->modifiers() == Qt::NoModifier
         && !event->isAutoRepeat()
-        && (event->key() == Qt::Key_Left || event->key() == Qt::Key_Right)) {
+        && heldHorizontalKeyScrollKey_ != 0 && event->key() == heldHorizontalKeyScrollKey_) {
         stopHeldHorizontalKeyScroll(event->key());
         event->accept();
         return;

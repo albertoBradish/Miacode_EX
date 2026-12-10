@@ -16,7 +16,11 @@ inline bool previewSpritesMatch(
 {
     return a.image == b.image && a.center == b.center && a.width == b.width && a.height == b.height
         && a.rotationDegrees == b.rotationDegrees && a.opacity == b.opacity
-        && a.sourceRect == b.sourceRect && a.effect == b.effect && a.cacheable == b.cacheable;
+        && a.sourceRect == b.sourceRect && a.effect == b.effect && a.cacheable == b.cacheable
+        && a.brightness == b.brightness && a.unrevealedBrightness == b.unrevealedBrightness
+        && a.revealOffset == b.revealOffset && a.revealDirection == b.revealDirection
+        && a.handOrderHand == b.handOrderHand && a.handOrderClipOrigin == b.handOrderClipOrigin
+        && a.handOrderClipNormal == b.handOrderClipNormal;
 }
 
 inline PreviewSpriteRepetition previewSpriteRepetitionAt(

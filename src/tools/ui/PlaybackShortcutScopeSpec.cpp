@@ -35,6 +35,12 @@ Window {
     property int stops: 0
     property int normalizations: 0
     property bool normalizationEnabled: true
+    Binding {
+        target: testInput
+        property: "normalizationShortcut"
+        value: main.normalizationEnabled && !testShortcuts.captureActive && testShortcuts.revision >= 0
+            ? testShortcuts.sequence("editor.normalize_chart") : ""
+    }
     QtObject {
         id: preview
         function stopOrPlay() { main.stops++ }
@@ -73,6 +79,15 @@ Window {
         }
         Item { objectName: "neutral" }
     }
+    Window {
+        objectName: "floatingWorkbenchWindow"; property Window workbenchRootWindow: main; width: 200; height: 200
+        visible: false; transientParent: main
+        Chrome.PreviewShortcuts {
+            shortcuts: testShortcuts; previewSession: preview; inputContext: testInput
+            commandsEnabled: testInput.workbenchCommandsAllowed
+        }
+        Item { objectName: "neutral" }
+    }
 }
 )").replace("CHROME_DIR", MIACODE_SOURCE_ROOT "/src/app/ui/chrome"), QUrl());
     QScopedPointer<QObject> object(component.create());
@@ -88,9 +103,12 @@ Window {
     check(shortcuts.sequence("preview.play_pause_non_text") == "Space",
           "outside-editor playback is a registered Space binding");
 
-    for (auto* active : {window, window->findChild<QQuickWindow*>("detachedPreviewWindow")}) {
+    for (auto* active : {window, window->findChild<QQuickWindow*>("detachedPreviewWindow"),
+                         window->findChild<QQuickWindow*>("floatingWorkbenchWindow")}) {
+        active->show();
         active->requestActivate();
-        QTest::qWait(80);
+        check(QTest::qWaitFor([&] { return QGuiApplication::focusWindow() == active; }, 1000),
+              "test input goes to the actual active window");
         const auto press = [&](Qt::Key key, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
             QTest::keyClick(active, key, modifiers);
         };
@@ -161,6 +179,7 @@ Window {
         legacyBinding("preview.play_pause_global", QString());
     }
 
+    window->findChild<QQuickWindow*>("floatingWorkbenchWindow")->hide();
     auto* source = window->findChild<QQuickItem*>("source");
     auto* neutral = window->findChild<QQuickItem*>("neutral");
     input.setTypingTarget(source);
@@ -180,9 +199,9 @@ Window {
     };
 
     shortcuts.setShortcutText("preview.stop_or_play", "Space");
-    check(typeFrom("source", Qt::Key_Space).isEmpty() && window->property("stops").toInt() == 1,
-          "a bound Space runs its shortcut in the chart editor without inserting text");
-    check(typeFrom("neutral", Qt::Key_Space).isEmpty() && window->property("stops").toInt() == 2
+    check(typeFrom("source", Qt::Key_Space) == " " && window->property("stops").toInt() == 0,
+          "the chart editor keeps Space for its typing and playback gesture");
+    check(typeFrom("neutral", Qt::Key_Space).isEmpty() && window->property("stops").toInt() == 1
               && window->activeFocusItem() == neutral,
           "outside the editor a bound Space stays a shortcut");
     window->setProperty("stops", 0);

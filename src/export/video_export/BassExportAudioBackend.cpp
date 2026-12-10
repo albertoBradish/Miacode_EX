@@ -7,7 +7,7 @@
 #include "core/scene/PreviewSfxAssets.h"
 
 #include <QCoreApplication>
-#include <QDataStream>
+#include <QtEndian>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -50,77 +50,6 @@ bool runtimeLibraryExists(const QString& fileName)
 {
     return QFileInfo::exists(runtimeFilePath(fileName));
 }
-
-class Pcm16WavWriter
-{
-public:
-    bool open(const QString& path, int sampleRate, int channels, qint64 totalFrames)
-    {
-        if (path.isEmpty() || sampleRate <= 0 || channels <= 0 || totalFrames <= 0) {
-            return false;
-        }
-
-        file_.setFileName(path);
-        if (!file_.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            return false;
-        }
-
-        stream_.setDevice(&file_);
-        stream_.setByteOrder(QDataStream::LittleEndian);
-
-        const quint64 totalSamples = static_cast<quint64>(totalFrames) * static_cast<quint64>(channels);
-        const quint32 dataBytes = static_cast<quint32>(totalSamples * sizeof(qint16));
-        const quint32 riffChunkSize = 36u + dataBytes;
-        const quint16 bitsPerSample = 16;
-        const quint16 blockAlign = static_cast<quint16>(channels * (bitsPerSample / 8));
-        const quint32 byteRate = static_cast<quint32>(sampleRate * blockAlign);
-
-        stream_.writeRawData("RIFF", 4);
-        stream_ << riffChunkSize;
-        stream_.writeRawData("WAVE", 4);
-        stream_.writeRawData("fmt ", 4);
-        stream_ << quint32(16);
-        stream_ << quint16(1);
-        stream_ << quint16(channels);
-        stream_ << quint32(sampleRate);
-        stream_ << byteRate;
-        stream_ << blockAlign;
-        stream_ << bitsPerSample;
-        stream_.writeRawData("data", 4);
-        stream_ << dataBytes;
-        return true;
-    }
-
-    bool append(const float* samples, int sampleCount)
-    {
-        if (samples == nullptr || sampleCount <= 0 || !file_.isOpen()) {
-            return false;
-        }
-
-        constexpr int kPcmChunkSamples = 16384;
-        int offset = 0;
-        QByteArray pcmBytes;
-        pcmBytes.resize(kPcmChunkSamples * static_cast<int>(sizeof(qint16)));
-        while (offset < sampleCount) {
-            const int chunkSamples = qMin(kPcmChunkSamples, sampleCount - offset);
-            const int chunkBytes = chunkSamples * static_cast<int>(sizeof(qint16));
-            qint16* out = reinterpret_cast<qint16*>(pcmBytes.data());
-            for (int i = 0; i < chunkSamples; ++i) {
-                const float clamped = qBound(-1.0f, samples[offset + i], 1.0f);
-                out[i] = static_cast<qint16>(qRound(clamped * 32767.0f));
-            }
-            if (file_.write(pcmBytes.constData(), chunkBytes) != chunkBytes) {
-                return false;
-            }
-            offset += chunkSamples;
-        }
-        return true;
-    }
-
-private:
-    QFile file_;
-    QDataStream stream_;
-};
 
 struct ScheduledSource {
     DWORD stream = 0;
@@ -212,7 +141,7 @@ void BassExportAudioBackend::shutdownBass()
     bassDeviceLease_.release();
 }
 
-bool BassExportAudioBackend::renderMixedTrackToWav(
+bool BassExportAudioBackend::renderMixedTrackToFloatPcm(
     const VideoExportAudioRenderPlan& plan,
     const QString& outputPath,
     QString* errorMessage
@@ -546,12 +475,12 @@ bool BassExportAudioBackend::renderMixedTrackToWav(
     }
 
     const qint64 totalFrames = qMax<qint64>(1, qCeil(plan.alignedTotalSeconds * kMixSampleRate));
-    Pcm16WavWriter writer;
-    if (!writer.open(outputPath, kMixSampleRate, kMixChannels, totalFrames)) {
+    QFile output(outputPath);
+    if (!output.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         BASS_StreamFree(masterMixer);
         cleanupPlugins();
         if (errorMessage != nullptr) {
-            *errorMessage = QStringLiteral("failed to open export wav for writing");
+            *errorMessage = QStringLiteral("failed to open export audio for writing");
         }
         return false;
     }
@@ -579,7 +508,8 @@ bool BassExportAudioBackend::renderMixedTrackToWav(
         if (samplesRead < expectedSamples) {
             std::fill(buffer.begin() + samplesRead, buffer.begin() + expectedSamples, 0.0f);
         }
-        if (!writer.append(buffer.constData(), expectedSamples)) {
+        qToLittleEndian<quint32>(buffer.constData(), expectedSamples, buffer.data());
+        if (output.write(reinterpret_cast<const char*>(buffer.constData()), bytesToRead) != bytesToRead) {
             BASS_StreamFree(masterMixer);
             cleanupPlugins();
             if (errorMessage != nullptr) {
@@ -592,6 +522,12 @@ bool BassExportAudioBackend::renderMixedTrackToWav(
 
     BASS_StreamFree(masterMixer);
     cleanupPlugins();
+    if (!output.flush()) {
+        if (errorMessage != nullptr) {
+            *errorMessage = output.errorString();
+        }
+        return false;
+    }
     appendExportLog(
         QStringLiteral("audio_backend_render_complete"),
         QStringLiteral("backend=%1 mode=bass output=%2 bgm=%3 sfx=%4 touchhold=%5 frames=%6 seconds=%7")

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include <QObject>
 #include <QElapsedTimer>
 #include <QHash>
@@ -16,6 +18,7 @@
 #include "core/analysis/MuriTypes.h"
 #include "preview/quick_scene/PreviewTextureRepository.h"
 #include "core/scene/PreviewFrameState.h"
+#include "core/scene/PreviewVisualAidTiming.h"
 #include "preview/runtime/PreviewSceneAssetRepository.h"
 
 class QQuickWindow;
@@ -91,6 +94,8 @@ public:
     explicit PreviewRuntime(QObject* parent = nullptr);
     ~PreviewRuntime() override;
 
+    void inheritDisplaySettings(const PreviewRuntime& source,
+        const miacode::preview::scene::PreviewAssetState* outline = nullptr);
     void setVisibleHostWindow(QQuickWindow* window);
     void clearVisibleHostWindow(QQuickWindow* window);
     void notifyVisibleFramePresented();
@@ -139,6 +144,7 @@ public:
         const QUrl& backgroundImage,
         const QUrl& logoImage,
         const QVariantMap& bannerStyle = {});
+    void setIntroChartOutline(PreviewOutlineVariant variant, const QString& imagePath);
     void setIntroOverlayFrame(int authoringFrame, bool active, bool requestUpdate = true);
     void clearIntroOverlay(bool requestUpdate = true);
     void setIntroHidesChart(bool hides);
@@ -163,6 +169,17 @@ public:
     );
     void setRetainedVideoFallbackFrame(const QImage& frame);
     void setNoteMarkers(const QVector<TimelineNoteMarker>& notes);
+    void setVisualAidChartTiming(const SimaiParseResult& parsed, int clockCount, double firstSeconds);
+    const QVector<TimelineTimingPoint>& timingPoints() const { return frameState_.timingPoints; }
+    void setVisualAidSettings(bool measureLines, bool skeleton, int mode, int customBeats);
+    void setSlideJudgementTiming(bool enabled);
+    void setSlideTimingFromLaunchBeat(bool enabled);
+    void setSlideTimingEarlyPerfectFromHead(bool enabled);
+    void setSelectedNoteLocations(const QSet<quint64>& locations) {
+        if (frameState_.selectedNoteLocations == locations) return;
+        frameState_.selectedNoteLocations = locations;
+        update();
+    }
     void setProgressStatsCache(std::shared_ptr<const miacode::preview::scene::PreviewProgressStatsCache> cache);
     void setMuriAnalysisReport(const MuriAnalysisReport& report);
     void setMuriRenderOptions(const MuriRenderOptions& options);
@@ -187,6 +204,7 @@ public:
     void setBackgroundScaleMode(PreviewBackgroundScaleMode mode);
     void setTapFlowSpeed(double flowSpeed);
     void setTouchFlowSpeed(double flowSpeed);
+    void setStarFadeTiming(double timing);
     void setNoteFlowSpeed(double flowSpeed);
     void setSlideEarlierSecondAndTextOnTop(bool enabled);
     void setTapJudgeTextDistance(PreviewTapJudgeTextDistance distance);
@@ -202,11 +220,14 @@ public:
     void setSuppressDebugInfo(bool suppress);
     void setHudFontSettings(const miacode::preview::scene::PreviewHudFontSettings& settings);
     void setShowTimestamp(bool show);
+    void setCompletionDisplay(CompletionDisplay display);
     void setShowObjectStatsHud(bool show);
     void setCenterDisplayMode(miacode::preview_gameplay::CenterDisplayMode mode);
     void setSuppressObjectStatsHud(bool suppress);
     void setShowChartInfoHud(bool show);
     void setUseMineSkin(bool enabled);
+    void setShowHandOrderAnnotations(bool enabled);
+    void setShowHandOrderWatermark(bool enabled);
     void setChartInfo(const QString& title,
                       const QString& artist,
                       const QString& difficultyLabel,
@@ -214,6 +235,15 @@ public:
     bool showTimestamp() const;
     bool showObjectStatsHud() const;
     bool showChartInfoHud() const;
+    void setShowBpmHud(bool show);
+    bool showBpmHud() const;
+    void setShowCpsHud(bool show);
+    bool showCpsHud() const;
+    void setShowMeterHud(bool show);
+    bool showMeterHud() const;
+    void setShowModsHud(bool show);
+    bool showModsHud() const;
+
     bool useMineSkin() const;
     miacode::preview_gameplay::CenterDisplayMode centerDisplayMode() const;
 
@@ -278,8 +308,19 @@ signals:
     void introOverlayDataChanged();
     void introOverlayStateChanged();
     void touchPadAuthoringClicked(const QString& pad, QChar separator);
+    void noteSelectionStarted();
+    void noteSelectionInvalidated();
+    void noteSelectionFinished(const QSet<quint64>& locations, bool additive);
 
 private:
+    void refreshDebugInfoVisibility();
+    quint64 assetRevision_ = 0;
+    quint64 inheritedAssetRevision_ = 0;
+    SimaiParseResult visualAidTiming_;
+    int visualAidClockCount_ = 0;
+    double visualAidFirstSeconds_ = 0.0;
+    int visualAidMode_ = 0;
+    int visualAidCustomBeats_ = 4;
     void requestFrameUpdate(bool sceneFrameChanged, bool forceWindowUpdate = false);
     void publishFrameStateSnapshot(bool sceneFrameChanged = true);
     void handlePresentedFrame();
@@ -308,6 +349,10 @@ private:
     bool introOverlayActive_ = false;
     int introOverlayFrame_ = 0;
     bool introHidesChart_ = false;
+    bool chartIntroPresentation_ = false;
+    std::optional<PreviewOutlineVariant> introOutlineVariant_;
+    QString introOutlineImagePath_;
+    miacode::preview::scene::PreviewAssetState introOutlineAssets_;
     bool introStillFrame_ = false;
     QVariantMap introBannerTrack_;
     QVariantMap introBannerTemplate_;

@@ -31,6 +31,7 @@ struct ChartZipInput {
     QString videoFieldValue;
     // Destination .zip path (already chosen by the caller's save dialog).
     QString outputZipPath;
+    bool includeVideo = true;
 };
 
 struct ChartZipResult {
@@ -40,6 +41,7 @@ struct ChartZipResult {
     // Archive-relative names of everything that made it into the zip,
     // for the success popup.
     QStringList includedEntries;
+    QString companionPath;
 };
 
 // Progress callback: (oneBasedIndex, total, archiveEntryName). Return
@@ -48,6 +50,9 @@ struct ChartZipResult {
 using ChartZipProgressFn = std::function<bool(int current, int total, const QString& entryName)>;
 
 ChartZipResult packChartToZip(const ChartZipInput& input, const ChartZipProgressFn& progress = {});
+
+// The video path that would be included in this package, or an empty string.
+QString packageVideoPath(const ChartZipInput& input);
 
 // File-name-safe stem derived from the chart title (mirrors the export
 // pipeline's cleaning); falls back to "chart" when the title is empty or

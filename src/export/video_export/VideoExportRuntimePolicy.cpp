@@ -1,4 +1,5 @@
 #include "export/video_export/VideoExportRuntimePolicy.h"
+#include <cmath>
 
 namespace miacode::video_export {
 

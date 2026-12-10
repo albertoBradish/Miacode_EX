@@ -170,8 +170,7 @@ bool AnalysisModel::completeRowActivation(
     completionIdentity.second = second;
     miacode::ui::AnalysisRow pending;
     if (!activationState_.complete(completionIdentity, &pending)) return false;
-    if (!rowIsCurrent(pending, activationMuriIndex_)) return false;
-    return true;
+    return rowIsCurrent(pending, activationMuriIndex_);
 }
 
 void AnalysisModel::cancelRowActivation(
@@ -229,7 +228,8 @@ void AnalysisModel::refresh()
             projection_.validationRows.append(std::move(row));
         }
     }
-    if (activationState_.hasPending() && !rowIsCurrent(activationState_.pending(), activationMuriIndex_)) {
+    if (activationState_.hasPending()
+        && !rowIsCurrent(activationState_.pending(), activationMuriIndex_)) {
         activationState_.cancel(activationState_.pending());
     }
 }

@@ -13,6 +13,8 @@ AppDialog {
     required property var preferences
     required property var appBackground
     property var updateService: null
+    property var cliIntegration: null
+    property var previewSession: null
 
     signal updateRequested()
     signal completionSettingsClosed()
@@ -73,6 +75,8 @@ AppDialog {
         }
     }
     onAboutToHide: {
+        if (videoWatermarkTextField.activeFocus)
+            videoWatermarkTextField.commitPendingEdit()
         root.releaseCompletionInputFocus()
         root.preferencesModel.finishCompletionEditing()
     }
@@ -115,12 +119,12 @@ AppDialog {
     readonly property int settingsRowHeight: Theme.controlMinHeight + 10
     readonly property int settingsLabelWidth: root.width < 650 ? 120 : 140
     readonly property int sectionSpacing: 2 * Theme.settingsRowSpacing
-    readonly property var pageIds: ["interface", "editor", "background", "performance", "shortcuts", "about"]
+    readonly property var pageIds: ["interface", "editor", "background", "performance", "shortcuts", "advanced", "about"]
     readonly property var pageTitles: [
         qsTrId("qml.interface"), qsTrId("dialog.preferences.editor_group"),
         qsTrId("dialog.preferences.background_group"), qsTrId("dialog.preferences.performance_group"),
         qsTrId("dialog.preferences.shortcuts_group"),
-        qsTrId("action.about")
+        qsTrId("preferences.advanced"), qsTrId("action.about")
     ]
 
     onCurrentPageIndexChanged: {
@@ -161,10 +165,19 @@ AppDialog {
 
     function refreshShortcuts() {
         const keepY = shortcutList.contentY
-        root.shortcutRows = root.shortcuts.editableShortcuts().map(row =>
+        root.shortcutRows = root.shortcuts.editableShortcuts().filter(row => root.preferencesModel.handOrderFeaturesEnabled
+            || (!row.id.startsWith("hand_order.") && !row.id.endsWith("_swap_hands"))).map(row =>
             Object.assign({group: root.shortcutGroup(row.id)}, row))
         shortcutList.contentY = Math.max(
             0, Math.min(keepY, Math.max(0, shortcutList.contentHeight - shortcutList.height)))
+    }
+
+    Connections {
+        target: root.preferencesModel
+        function onHandOrderFeaturesChanged() {
+            root.capturingId = ""
+            root.refreshShortcuts()
+        }
     }
 
     function shortcutLabel(row) {
@@ -446,11 +459,6 @@ AppDialog {
                                     root.preferencesModel.lightThemeToken = value
                             }
                         }
-                    }
-
-                    PreferenceGroup {
-                        title: qsTrId("dialog.preferences.group.workspace")
-                        Layout.topMargin: 6
 
                         PreferenceCombo {
                             objectName: "preferencesLanguageCombo"
@@ -463,85 +471,6 @@ AppDialog {
                             }
                         }
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 5
-
-                            Text {
-                                Layout.preferredWidth: root.settingsLabelWidth
-                                Layout.alignment: Qt.AlignTop
-                                Layout.topMargin: Math.round((Theme.controlMinHeight - implicitHeight) / 2)
-                                text: qsTrId("dialog.preferences.sidebar_mode")
-                                color: Theme.colors.text.secondary
-                                font.family: Theme.uiFont
-                                font.pixelSize: Theme.uiFontSize
-                                wrapMode: Text.WordWrap
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Layout.topMargin: Theme.chromeInsetY
-                                spacing: 12
-
-                                SidebarModeCard {
-                                    objectName: "preferencesStandardSidebarCard"
-                                    Layout.fillWidth: true
-                                    Layout.maximumWidth: 200
-                                    classic: false
-                                    selected: !root.preferences.efficientSidebarEnabled
-                                    onClicked: root.preferences.efficientSidebarEnabled = false
-                                }
-                                SidebarModeCard {
-                                    objectName: "preferencesClassicSidebarCard"
-                                    Layout.fillWidth: true
-                                    Layout.maximumWidth: 200
-                                    classic: true
-                                    selected: root.preferences.efficientSidebarEnabled
-                                    onClicked: root.preferences.efficientSidebarEnabled = true
-                                }
-                                Item { Layout.fillWidth: true }
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 5
-
-                            Text {
-                                Layout.preferredWidth: root.settingsLabelWidth
-                                Layout.alignment: Qt.AlignTop
-                                Layout.topMargin: Math.round((Theme.controlMinHeight - implicitHeight) / 2)
-                                text: qsTrId("dialog.preferences.interface_layout")
-                                color: Theme.colors.text.secondary
-                                font.family: Theme.uiFont
-                                font.pixelSize: Theme.uiFontSize
-                                wrapMode: Text.WordWrap
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Layout.topMargin: Theme.chromeInsetY
-                                spacing: 12
-
-                                PreviewPositionCard {
-                                    objectName: "preferencesPreviewRightCard"
-                                    Layout.fillWidth: true
-                                    Layout.maximumWidth: 200
-                                    previewOnLeft: false
-                                    selected: !root.preferencesModel.previewOnLeft
-                                    onClicked: root.preferencesModel.previewOnLeft = false
-                                }
-                                PreviewPositionCard {
-                                    objectName: "preferencesPreviewLeftCard"
-                                    Layout.fillWidth: true
-                                    Layout.maximumWidth: 200
-                                    previewOnLeft: true
-                                    selected: root.preferencesModel.previewOnLeft
-                                    onClicked: root.preferencesModel.previewOnLeft = true
-                                }
-                                Item { Layout.fillWidth: true }
-                            }
-                        }
                     }
                 }
 
@@ -681,6 +610,13 @@ AppDialog {
                             }
 
                             PreferenceSwitch {
+                                objectName: "preferencesAutoNormalizeSwitch"
+                                text: qsTrId("preferences.auto_normalize")
+                                checked: root.preferences.autoNormalizeEnabled
+                                onToggled: root.preferences.autoNormalizeEnabled = checked
+                            }
+
+                            PreferenceSwitch {
                                 objectName: "preferencesAutoWrapSwitch"
                                 text: qsTrId("preferences.editor_auto_wrap")
                                 checked: root.preferencesModel.editorAutoWrap
@@ -705,6 +641,19 @@ AppDialog {
                                 text: root.previewSettings.labels.touchPadAuthoringShortcut || ""
                                 checked: root.previewSettings.values.touchPadAuthoringShortcut === true
                                 onToggled: root.previewSettings.setValue("touchPadAuthoringShortcut", checked)
+                            }
+
+                            PreferenceSwitch {
+                            objectName: "disableAltMenuActivationSwitch"
+                            text: qsTrId("preferences.disable_alt_menu")
+                            checked: root.preferences.disableAltMenuActivation
+                            onToggled: root.preferences.disableAltMenuActivation = checked
+                        }
+                        PreferenceSwitch {
+                                objectName: "preferencesSpaceGuardSwitch"
+                                text: qsTrId("preferences.space_guard")
+                                checked: root.preferences.spaceGuardEnabled
+                                onToggled: root.preferences.spaceGuardEnabled = checked
                             }
 
                             PreferenceSwitch {
@@ -735,6 +684,13 @@ AppDialog {
                             title: qsTrId("dialog.preferences.group.editing_aids")
 
                             PreferenceSwitch {
+                                objectName: "preferencesWarnEmptyDifficultySwitch"
+                                text: qsTrId("preferences.warn_empty_difficulty")
+                                checked: root.preferences.warnEmptyDifficulty
+                                onToggled: root.preferences.warnEmptyDifficulty = checked
+                            }
+
+                            PreferenceSwitch {
                                 objectName: "preferencesScrollPastEndSwitch"
                                 text: qsTrId("preferences.editor_scroll_past_end")
                                 checked: root.preferencesModel.editorScrollPastEnd
@@ -755,6 +711,7 @@ AppDialog {
                                 onToggled: root.preferencesModel.editorOverviewRulerEnabled = checked
                             }
                         }
+
                     }
                 }
 
@@ -868,6 +825,17 @@ AppDialog {
 
                 PreferencePage {
                     PreferenceGroup {
+                        title: qsTrId("dialog.preferences.performance_group")
+                        first: true
+                            PreferenceSwitch {
+                                objectName: "preferencesLowPerformanceSwitch"
+                                text: qsTrId("preferences.low_performance")
+                                checked: root.preferences.lowPerformanceMode
+                                onToggled: root.preferences.lowPerformanceMode = checked
+                            }
+
+                    }
+                    PreferenceGroup {
                         title: qsTrId("dialog.preferences.group.video")
                         first: true
 
@@ -881,10 +849,17 @@ AppDialog {
 
                         PreferenceCombo {
                             objectName: "preferencesPvFrameRateCombo"
+                            enabled: !root.preferences.lowPerformanceMode
                             label: qsTrId("qml.pv_frame_rate")
-                            options: root.preferencesModel.appFrameRateOptions
+                            options: root.preferencesModel.stageMediaFrameRateOptions
                             currentValue: root.preferencesModel.stageMediaFrameRateMode
                             onPicked: function(value) { root.preferencesModel.stageMediaFrameRateMode = value }
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: qsTrId("preferences.pv_frame_rate_help")
+                            color: Theme.colors.text.secondary
                         }
                     }
 
@@ -893,6 +868,7 @@ AppDialog {
 
                         PreferenceSwitch {
                             objectName: "preferencesBlurMaterialsSwitch"
+                            enabled: !root.preferences.lowPerformanceMode
                             text: qsTrId("dialog.preferences.blur_materials")
                             checked: root.preferencesModel.blurMaterialsEnabled
                             onToggled: root.preferencesModel.blurMaterialsEnabled = checked
@@ -900,6 +876,7 @@ AppDialog {
 
                         PreferenceCombo {
                             objectName: "preferencesCanvasFrameRateCombo"
+                            enabled: !root.preferences.lowPerformanceMode
                             label: qsTrId("qml.canvas_frame_rate")
                             options: root.preferencesModel.canvasFrameRateOptions
                             currentValue: root.preferencesModel.canvasFrameRateMode
@@ -908,6 +885,7 @@ AppDialog {
 
                         PreferenceCombo {
                             objectName: "preferencesTimelineFrameRateCombo"
+                            enabled: !root.preferences.lowPerformanceMode
                             label: qsTrId("qml.timeline_frame_rate")
                             options: root.preferencesModel.appFrameRateOptions
                             currentValue: root.preferencesModel.timelineFrameRateMode
@@ -1066,6 +1044,124 @@ AppDialog {
                 }
 
                 PreferencePage {
+                    PreferenceGroup {
+                        title: qsTrId("dialog.render_settings.preview_group")
+                        first: true
+                        PreferenceSwitch {
+                            objectName: "preferencesMixPreviewAudio"
+                            text: qsTrId("preview.comparison.mix_audio")
+                            enabled: !!root.previewSession?.comparisons
+                            checked: root.previewSession?.comparisons?.mixAudio ?? false
+                            onToggled: root.previewSession.comparisons.mixAudio = checked
+                        }
+                    }
+                    PreferenceGroup {
+                        title: qsTrId("metadata.advanced.title")
+                        PreferenceSwitch {
+                            objectName: "preferencesAdvancedMetadataSwitch"
+                            text: qsTrId("preferences.advanced_metadata")
+                            checked: root.preferences.advancedMetadataEnabled
+                            onToggled: root.preferences.advancedMetadataEnabled = checked
+                        }
+                    }
+                    PreferenceGroup {
+                        title: qsTrId("hand_order.features.title")
+                        PreferenceSwitch {
+                            objectName: "preferencesHandOrderFeaturesEnabled"
+                            text: qsTrId("hand_order.features.enable")
+                            checked: root.preferencesModel.handOrderFeaturesEnabled
+                            onToggled: {
+                                root.preferencesModel.handOrderFeaturesEnabled = checked
+                                checked = Qt.binding(() => root.preferencesModel.handOrderFeaturesEnabled)
+                            }
+                        }
+
+                        PreferenceSwitch {
+                            objectName: "preferencesHandOrderWatermarkEnabled"
+                            text: qsTrId("hand_order.features.watermark")
+                            visible: root.preferencesModel.handOrderFeaturesEnabled
+                            checked: root.preferencesModel.handOrderWatermarkEnabled
+                            onToggled: root.preferencesModel.handOrderWatermarkEnabled = checked
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            visible: root.preferencesModel.handOrderFeaturesEnabled
+                            text: qsTrId("hand_order.features.help")
+                            color: Theme.colors.text.secondary
+                            font.family: Theme.uiFont
+                            font.pixelSize: Theme.secondaryFontSize
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    PreferenceGroup {
+                        title: qsTrId("video_watermark.settings.title")
+
+                        PreferenceSwitch {
+                            objectName: "preferencesVideoWatermarkEnabled"
+                            text: qsTrId("video_watermark.settings.enable")
+                            checked: root.preferencesModel.videoWatermarkEnabled
+                            onToggled: root.preferencesModel.videoWatermarkEnabled = checked
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumHeight: root.settingsRowHeight
+                            visible: root.preferencesModel.videoWatermarkEnabled
+
+                            Text {
+                                Layout.preferredWidth: root.settingsLabelWidth
+                                text: qsTrId("video_watermark.settings.text")
+                                color: Theme.colors.text.secondary
+                                font.family: Theme.uiFont
+                                font.pixelSize: Theme.uiFontSize
+                                wrapMode: Text.WordWrap
+                            }
+                            AppTextField {
+                                id: videoWatermarkTextField
+                                objectName: "preferencesVideoWatermarkText"
+                                Layout.fillWidth: true
+                                Accessible.name: qsTrId("video_watermark.settings.text")
+                                text: root.preferencesModel.videoWatermarkText
+                                onEditingFinished: root.preferencesModel.videoWatermarkText = text
+                            }
+                        }
+                        PreferenceSlider {
+                            objectName: "preferencesVideoWatermarkFontSize"
+                            visible: root.preferencesModel.videoWatermarkEnabled
+                            label: qsTrId("video_watermark.settings.font_size")
+                            from: root.preferencesModel.videoWatermarkMinFontSize
+                            to: root.preferencesModel.videoWatermarkMaxFontSize
+                            value: root.preferencesModel.videoWatermarkFontSize
+                            suffix: " px"
+                            onMoved: function(size) { root.preferencesModel.videoWatermarkFontSize = Math.round(size) }
+                        }
+                    }
+
+                    PreferenceGroup {
+                        title: qsTrId("cli.settings.title")
+                        PreferenceSwitch {
+                            objectName: "preferencesCliEnabled"
+                            text: qsTrId("cli.settings.enable")
+                            enabled: root.cliIntegration !== null
+                            checked: root.cliIntegration ? root.cliIntegration.enabled : false
+                            onToggled: {
+                                if (root.cliIntegration) root.cliIntegration.setEnabled(checked)
+                                checked = Qt.binding(() => root.cliIntegration ? root.cliIntegration.enabled : false)
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.cliIntegration ? (root.cliIntegration.status || root.cliIntegration.commandPath) : ""
+                            color: Theme.colors.text.secondary
+                            font.family: Theme.uiFont
+                            font.pixelSize: Theme.secondaryFontSize
+                            wrapMode: Text.WrapAnywhere
+                        }
+                    }
+
+                }
+
+                PreferencePage {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 12
@@ -1138,6 +1234,7 @@ AppDialog {
 
                     PreferenceGroup {
                         title: qsTrId("dialog.preferences.updates_group")
+                        visible: root.updateService !== null
 
                         PreferenceSwitch {
                             objectName: "preferencesUpdateCheckSwitch"

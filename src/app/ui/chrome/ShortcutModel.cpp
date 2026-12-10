@@ -86,6 +86,8 @@ bool ShortcutModel::overlapsOtherShortcut(const QString& id) const
 
 QString ShortcutModel::reservedShortcutOwner(const QString& shortcutText) const
 {
+    if (bindingsOverlap(shortcutText, QStringLiteral("`")) || bindingsOverlap(shortcutText, QStringLiteral("Ctrl+`")))
+        return QStringLiteral("workspace.maximize_panel");
     // Keep in step with the fixed bindings in MainMenu.qml and WindowTitleBar.qml.
     static const std::pair<QKeySequence::StandardKey, const char*> standardKeys[] = {
         {QKeySequence::Save, "action.save"}, {QKeySequence::SaveAs, "action.save_as"},

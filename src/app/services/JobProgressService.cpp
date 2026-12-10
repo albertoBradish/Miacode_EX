@@ -68,7 +68,6 @@ void JobProgressService::retranslate()
 {
     if (active_) emit changed();
 }
-
 void JobProgressService::end(const LocalizedText& completionMessage)
 {
     if (!active_) {

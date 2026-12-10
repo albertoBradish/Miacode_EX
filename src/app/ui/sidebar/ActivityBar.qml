@@ -8,19 +8,10 @@ Rectangle {
 
     property string activeView: "chart"
     property bool documentAvailable: true
-    property bool netUploadEnabled: false
-    property bool networkActive: false
     property bool toolsAvailable: true
     property var buttonStateColors: Theme.chromeStateColors
-    readonly property bool toolsMenuActive: toolsPopup.active
     signal viewRequested(string viewId)
-    signal toolRequested(string toolId)
     signal settingsRequested()
-
-    function showMediaToolsMenu(anchorItem) {
-        if (root.toolsAvailable)
-            toolsPopup.popup(anchorItem || toolsButton, (anchorItem || toolsButton).width, 0)
-    }
 
     implicitWidth: Theme.activityButtonSize
     color: Theme.chromeSurfaceColor(Theme.colors.background.activityBar, false)
@@ -76,33 +67,12 @@ Rectangle {
         }
     }
 
-    AppMenu {
-        id: toolsPopup
-        hugContent: true
-
-        AudioProcessingMenu {
-            enabled: root.toolsAvailable
-            documentAvailable: root.documentAvailable
-            onToolRequested: toolId => root.toolRequested("media." + toolId)
-        }
-        VideoProcessingMenu {
-            enabled: root.toolsAvailable
-            documentAvailable: root.documentAvailable
-            onToolRequested: toolId => root.toolRequested("media." + toolId)
-        }
-    }
-
-    onToolsAvailableChanged: {
-        if (!toolsAvailable)
-            toolsPopup.close()
-    }
-
     ActivityButton {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         iconSource: Qt.resolvedUrl("icons/settings.svg")
-        tooltip: qsTrId("qml.view_settings")
+        tooltip: qsTrId("dialog.preferences.title")
         onClicked: root.settingsRequested()
     }
 
@@ -114,10 +84,12 @@ Rectangle {
         required property string tooltip
         property bool selected: false
 
+        Accessible.name: button.tooltip
+        Accessible.selected: button.selected
+        focusPolicy: Qt.StrongFocus
         width: Theme.activityButtonSize
         height: Theme.activityButtonSize
         hoverEnabled: true
-        Accessible.name: button.tooltip
 
         // Controls size contentItem to the button's available area. Keep the
         // icon inside a container so its higher-resolution source cannot
@@ -148,6 +120,7 @@ Rectangle {
                 hovered: button.hovered
                 pressed: button.down
                 selected: button.selected
+                focused: button.visualFocus
             }
 
         }

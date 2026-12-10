@@ -1,5 +1,7 @@
 #pragma once
 
+#include "export/video_export/VideoWatermarkSettings.h"
+
 #include <QImage>
 #include <QObject>
 #include <QSize>
@@ -91,7 +93,8 @@ public:
     void setChartLayersVisible(bool visible);
     bool introOverlayReady() const { return introItem_ != nullptr; }
 
-    bool initialize(QString* errorMessage = nullptr);
+    bool initialize(QString* errorMessage = nullptr,
+                    const miacode::video_export::VideoWatermarkSettings& watermark = {});
     void invalidate();
     bool isInitialized() const;
 
@@ -126,6 +129,7 @@ private:
     void resetReadbackRing();
     void applyFrameSize();
     void applyIntroGeometry();
+    void applyChartGeometry();
     void destroyIntroOverlay();
     void applyFrameState();
     void bindFrameStateIfNeeded();
@@ -149,6 +153,7 @@ private:
     QQmlEngine* qmlEngine_ = nullptr;
     QQuickItem* introItem_ = nullptr;
     bool introActive_ = false;
+    bool introChartPreviewSplit_ = false;
     std::unique_ptr<D3dObjects> d3d_;
     static constexpr int kReadbackRingSize = 8;
     QImage readbackRing_[kReadbackRingSize];

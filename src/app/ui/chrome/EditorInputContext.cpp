@@ -81,6 +81,11 @@ EditorInputContext::EditorInputContext(QObject* parent) : QObject(parent)
     qGuiApp->installEventFilter(this);
 }
 
+QQuickWindow* EditorInputContext::activeWindow() const
+{
+    return qobject_cast<QQuickWindow*>(QGuiApplication::focusWindow());
+}
+
 void EditorInputContext::setWindow(QQuickWindow* window)
 {
     if (window_ == window) return;
@@ -126,10 +131,14 @@ void EditorInputContext::refresh()
         focusedItem_ = focused;
         watch(focused, {"inputMethodComposingChanged()", "imeComposingChanged()"}, focusConnections_);
     }
+    QObject* owner = window_ ? window_->property("workbenchRootWindow").value<QObject*>() : nullptr;
+    if (!owner) owner = window_;
+    const bool ownedWindow = activeWindow && (activeWindow == owner
+        || activeWindow->property("workbenchRootWindow").value<QObject*>() == owner);
     modalBlocked_ = QGuiApplication::modalWindow() != nullptr
         || hasMarker(focused, "blocksWorkbenchShortcuts")
         || (activeWindow && activeWindow != window_
-            && activeWindow->objectName() != QStringLiteral("detachedPreviewWindow"));
+            && activeWindow->objectName() != QStringLiteral("detachedPreviewWindow") && !ownedWindow);
     composing_ = focused && (focused->property("inputMethodComposing").toBool()
                               || focused->property("imeComposing").toBool());
     // Menus keep the editor/input that opened them as their edit command target.
@@ -210,6 +219,24 @@ bool EditorInputContext::eventFilter(QObject* object, QEvent* event)
     }
     case QEvent::InputMethod:
         QTimer::singleShot(0, this, &EditorInputContext::refresh);
+        break;
+    case QEvent::ShortcutOverride:
+        // Let the window shortcut run even when a regular text field would
+        // normally accept this printable key before Qt checks shortcuts.
+        if (object == activeWindow() && object && object->property("panelMaximizeKeyActive").toBool()) {
+            const auto* key = static_cast<QKeyEvent*>(event);
+            if (key->key() == Qt::Key_QuoteLeft && key->modifiers() == Qt::NoModifier) {
+                event->ignore();
+                return true;
+            }
+        }
+        if (object == typingTarget_ && typingTargetWritable() && isTypingKey(static_cast<QKeyEvent*>(event))) {
+            const auto* key = static_cast<QKeyEvent*>(event);
+            if (workbenchCommandsAllowed() && normalizationShortcut_.count() == 1
+                && normalizationShortcut_[0] == key->keyCombination()) break;
+            event->accept();
+            return true;
+        }
         break;
     case QEvent::KeyPress:
         // A key reaches the root item only after shortcuts and every focused item declined it.

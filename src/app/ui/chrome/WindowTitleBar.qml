@@ -16,7 +16,7 @@ Rectangle {
     property bool applicationMenusVisible: true
     property string documentTitle: ""
     property string titleText: (root.documentSession && root.documentSession.dirty ? "* " : "")
-        + (root.documentTitle.length > 0 ? root.documentTitle : Qt.application.name)
+        + (root.documentTitle.length > 0 ? root.documentTitle : Theme.brandName)
     property real leadingInset: 0
     property bool saveEnabled: true
     property bool wholeDocumentSaveEnabled: true
@@ -81,6 +81,10 @@ Rectangle {
     readonly property real titleAvailableWidth: Math.max(0, root.applicationMenusVisible || root.useNativeMenu
         ? 2 * Math.min(width / 2 - titleAreaLeft, titleAreaRight - width / 2)
         : titleAreaRight - titleAreaLeft)
+
+    function toggleWorkspaceMenuAt(anchor) {
+        mainMenuLoader.item?.toggleWorkspaceMenu(anchor)
+    }
 
     WindowGestureArea {
         anchors.fill: parent

@@ -6,6 +6,7 @@
 #include "core/analysis/MuriTypes.h"
 #include "core/scene/PreviewChartReviewLayerState.h"
 #include "core/scene/PreviewFrameState.h"
+#include "core/scene/PreviewSlideTiming.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,8 +18,12 @@ struct PreviewPreparedSceneCacheKey {
     quint64 storageGeneration = 0;
     double tapFlowSpeed = 0.0;
     double touchFlowSpeed = 0.0;
+    double starFadeTiming = 0.0;
     RenderMode renderMode = RenderMode::Native;
     bool showSlideTracks = true;
+    bool showSlideJudgementTiming = false;
+    bool slideTimingFromLaunchBeat = false;
+    quintptr slideTimingLaunchBeatIdentity = 0;
     bool showJudgeMarkers = false;
     bool showTouchTrail = false;
     bool slideEarlierSecondAndTextOnTop = miacode::preview_gameplay::kPreviewSlideEarlierSecondAndTextOnTop;
@@ -34,10 +39,14 @@ struct PreviewPreparedSceneCacheKey {
             && storageGeneration == other.storageGeneration
             && qFuzzyCompare(tapFlowSpeed + 1.0, other.tapFlowSpeed + 1.0)
             && qFuzzyCompare(touchFlowSpeed + 1.0, other.touchFlowSpeed + 1.0)
+            && starFadeTiming == other.starFadeTiming
             && renderMode == other.renderMode
             && showJudgeMarkers == other.showJudgeMarkers
             && showTouchTrail == other.showTouchTrail
             && showSlideTracks == other.showSlideTracks
+            && showSlideJudgementTiming == other.showSlideJudgementTiming
+            && slideTimingFromLaunchBeat == other.slideTimingFromLaunchBeat
+            && slideTimingLaunchBeatIdentity == other.slideTimingLaunchBeatIdentity
             && slideEarlierSecondAndTextOnTop == other.slideEarlierSecondAndTextOnTop
             && tapJudgeTextDistance == other.tapJudgeTextDistance
             && showChartReviewSlideJudgeOverlay == other.showChartReviewSlideJudgeOverlay
@@ -59,6 +68,7 @@ struct PreviewPreparedMarkerEntry {
     double activeStart = 0.0;
     double activeEnd = 0.0;
     int headRepresentativeMarkerIndex = -1;
+    std::shared_ptr<const PreviewSlideTimingGeometry> slideTimingGeometry;
 };
 
 struct PreviewPreparedChartReviewEntry {

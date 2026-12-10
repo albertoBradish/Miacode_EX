@@ -21,8 +21,8 @@ body:
     id: proposal
     attributes:
       label: Proposed solution
-      description: Describe the behavior you would like MiaCode to support.
-      placeholder: "It would help if MiaCode could..."
+      description: Describe the behavior you would like Miacode EX to support.
+      placeholder: "It would help if Miacode EX could..."
     validations:
       required: true
 

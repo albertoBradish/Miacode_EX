@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QSet>
 #include <QMetaObject>
 #include <QObject>
 #include <QFont>
@@ -37,6 +38,8 @@ class TimelineQuickStateBridge : public QObject
                WRITE setWaveformBrightness NOTIFY waveformBrightnessChanged)
     Q_PROPERTY(double measureLineBrightness READ measureLineBrightness
                WRITE setMeasureLineBrightness NOTIFY measureLineBrightnessChanged)
+    Q_PROPERTY(QString axisMode READ axisMode WRITE setAxisMode NOTIFY axisModeChanged)
+    Q_PROPERTY(QString laneOrder READ laneOrder WRITE setLaneOrder NOTIFY laneOrderChanged)
     Q_PROPERTY(double zoomScale READ zoomScale NOTIFY zoomScaleChanged)
     Q_PROPERTY(QVariantList zoomPresetValues READ zoomPresetValues CONSTANT)
 
@@ -49,6 +52,8 @@ public:
 
     void clear();
     void setTimelineData(const TimelineRenderSnapshot& snapshot);
+    const QSet<quint64>& selectedNoteLocations() const { return selectedNoteLocations_; }
+    void setSelectedNoteLocations(const QSet<quint64>& locations);
     void replaceTimelineData(const TimelineRenderSnapshot& snapshot, double second, double durationSeconds);
     const TimelineRenderSnapshot& renderSnapshot() const;
     void setWaveformData(const std::shared_ptr<const miacode::waveform::WaveformData>& waveformData);
@@ -63,6 +68,14 @@ public:
     // not a position.
     double horizontalScrollValue() const;
     void setHorizontalScrollValue(double value);
+    const QString& axisMode() const { return axisMode_; }
+    void setAxisMode(const QString& mode);
+    const QString& laneOrder() const { return laneOrder_; }
+    void setLaneOrder(const QString& order);
+    double noteScale() const { return noteScale_; }
+    Q_INVOKABLE void setNoteScale(double scale);
+    const miacode::timeline::TimelineDropRegion& dropRegion() const { return dropRegion_; }
+    Q_INVOKABLE void setDropRegion(double start, double end, const QString& label);
     double zoomScale() const;
     void setZoomScale(double scale);
     QVector<double> zoomPresets() const;
@@ -78,6 +91,7 @@ public:
     double viewportCenterSecond();
     QSize viewportSize() const;
     void setZoomScaleAnchored(double scale, double anchorSecond);
+    void zoomAtViewportPosition(double scale, qreal timePosition);
     double contentScale() const;
     void setContentScale(double scale);
     double waveformBrightness() const;
@@ -103,6 +117,7 @@ public:
     void notifyRenderCadenceTick(double presentationLeadSeconds = 0.0);
     // Measured from this window's completed frames; zero while playback is paused.
     double presentationLeadSeconds() const;
+    void requestNoteSelection(const QSet<quint64>& locations, bool additive) { emit noteSelectionRequested(locations, additive); }
     // True while preview playback is driving the timeline. The item uses this to keep the
     // render loop spinning (QQuickWindow::update) so afterAnimating keeps arriving; without
     // it the cadence would depend on whether an update() issued during afterAnimating also
@@ -111,6 +126,8 @@ public:
     bool playbackCadenceActive() const;
     bool showSlideTracks() const;
     void setShowSlideTracks(bool show);
+    bool showHandOrderAnnotations() const;
+    void setShowHandOrderAnnotations(bool show);
     bool followPreviewEnabled() const;
     void setFollowPreviewEnabled(bool enabled);
     bool viewportLockEnabled() const;
@@ -132,8 +149,11 @@ public:
     quint64 overlayDynamicRevision() const { return overlayDynamicRevision_; }
 
 signals:
+    void noteSelectionRequested(const QSet<quint64>& locations, bool additive);
     void renderStateChanged();
     void playheadChanged(double second);
+    void axisModeChanged();
+    void laneOrderChanged();
     void zoomScaleChanged(double scale);
     // Emitted once per timeline frame from TimelineQuickItem's afterAnimating hook, on the
     // GUI thread, immediately before the render thread syncs that frame. Playback samples
@@ -157,12 +177,16 @@ private:
     void refreshLayoutMetrics();
     int maxHorizontalScrollValue() const;
     bool centerOnSecond(double second);
+    void applyZoomScale(double scale, double anchorSecond, qreal anchorPosition);
+    qreal playheadAnchorPosition() const;
+    bool placeSecondAt(double second, qreal position);
     void bumpAllRevisions();
     void bumpHeaderRevision();
     void bumpNotesRevision();
     void bumpOverlayRevision();
     void bumpOverlayDynamicRevision();
 
+    QSet<quint64> selectedNoteLocations_;
     TimelineRenderSnapshot snapshot_;
     std::shared_ptr<const miacode::waveform::WaveformData> waveformData_;
     QHash<quint64, QVector<miacode::timeline::TimelineMuriMarkerPlacement>> muriMarkersByLocation_;
@@ -173,7 +197,11 @@ private:
     QVector<double> zoomPresets_;
     QStringList zoomInWheelShortcuts_{QStringLiteral("Ctrl+WheelUp")};
     QStringList zoomOutWheelShortcuts_{QStringLiteral("Ctrl+WheelDown")};
-    int zoomPresetIndex_ = 1;
+    QString axisMode_ = QStringLiteral("horizontal");
+    QString laneOrder_ = QStringLiteral("natural");
+    double noteScale_ = 1.5;
+    miacode::timeline::TimelineDropRegion dropRegion_;
+    double zoomScale_ = 0.5;
     double horizontalScrollValue_ = 0.0;
     bool playbackCadenceActive_ = false;
     double contentScale_ = 1.0;
@@ -185,6 +213,7 @@ private:
     double playheadSeconds_ = 0.0;
     double cursorSeconds_ = 0.0;
     bool showSlideTracks_ = true;
+    bool showHandOrderAnnotations_ = false;
     bool followPreviewEnabled_ = true;
     bool viewportLockEnabled_ = false;
     bool followProgressEnabled_ = true;

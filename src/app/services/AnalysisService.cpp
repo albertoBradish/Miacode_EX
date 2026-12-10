@@ -134,7 +134,7 @@ void AnalysisService::requestAnalysis()
     const bool reuseParse = sameParseSource(parsedSnapshot_, request);
     const bool reuseDiagnostics = reuseParse && snapshot_.available;
     cancelPendingAnalysis();
-
+    if (reuseParse) parsedSnapshot_.revision = request.revision;
     if (reuseDiagnostics) {
         parsedSnapshot_.revision = request.revision;
         snapshot_.revision = request.revision;

@@ -13,7 +13,9 @@ Rectangle {
     required property var previewSession
     required property var previewSettings
     readonly property var session: pages && pages.exportSession ? pages.exportSession : null
-    readonly property bool settingsAvailable: !!root.session && root.session.unavailableReason.length === 0
+    readonly property bool settingsAvailable: !!root.session && (root.session.unavailableReason.length === 0
+        || (root.session.activeTab === "batch" && root.session.hasLibraryBatch))
+    readonly property var libraryBatchLabels: root.session ? root.session.libraryBatchLabels : ({})
     readonly property alias cornerSourceItem: heading
     readonly property bool introSettingsEnabled: !!root.session
                                                   && root.session.introEnabled
@@ -67,6 +69,36 @@ Rectangle {
         }
     }
 
+    component CoverChecks: ColumnLayout {
+        id: coverChecks
+        property bool batch: false
+        readonly property var presets: root.session
+            ? (batch ? root.session.batchCoverPresets : root.session.singleCoverPresets) : []
+        enabled: !!root.session && !root.session.exportRunning
+        Layout.fillWidth: true
+        AppSwitch {
+            text: qsTrId("video_cover.multiple")
+            sectionTitle: true
+            checked: coverChecks.presets.length > 0
+            onToggled: root.session.setCompanionCoversEnabled(checked, coverChecks.batch)
+        }
+        Flow {
+            Layout.fillWidth: true
+            visible: coverChecks.presets.length > 0
+            spacing: 12
+            Repeater {
+                model: root.session ? root.session.singleCoverPresetOptions : []
+                delegate: AppCheckBox {
+                    required property var modelData
+                    visible: modelData.value !== ""
+                    text: modelData.label
+                    checked: coverChecks.presets.indexOf(modelData.value) >= 0
+                    onToggled: root.session.setCoverPresetChecked(modelData.value, checked, coverChecks.batch)
+                }
+            }
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.bottomMargin: Theme.dialogPadding
@@ -79,6 +111,14 @@ Rectangle {
             sidebarTitle: true
             showMore: false
 
+            AppButton {
+                id: videoTemplateButton
+                objectName: "videoTemplateButton"
+                text: qsTrId("video_template.title")
+                selected: videoTemplateMenu.active
+                enabled: root.settingsAvailable && !root.session.exportRunning
+                onClicked: videoTemplateMenu.active ? videoTemplateMenu.close() : videoTemplateMenu.openAt(videoTemplateButton)
+            }
             AppChoiceButton {
                 text: qsTrId("action.batch_export")
                 enabled: root.session !== null
@@ -214,13 +254,18 @@ Rectangle {
                                 objectName: "batchOutputDirectoryField"
                                 Layout.fillWidth: true
                                 text: root.session ? root.session.batchOutputDirectory : ""
-                                onEditingFinished: if (root.session) root.session.batchOutputDirectory = text
+                                onEditingFinished: {
+                                    if (root.session) root.session.batchOutputDirectory = text
+                                    text = Qt.binding(() => root.session ? root.session.batchOutputDirectory : "")
+                                }
                             }
                             AppButton {
                                 text: qsTrId("action.browse")
                                 onClicked: if (root.session) root.session.browseBatchOutputDirectory()
                             }
                         }
+
+                        CoverChecks { batch: true }
 
                         SettingsSection {
                             title: qsTrId("dialog.batch_export.chart_folders")
@@ -322,6 +367,15 @@ Rectangle {
                                                         }
                                                     }
 
+                                                    Label {
+                                                        readonly property string difficulties: root.libraryBatchLabels[chartDirectoryDelegate.modelData] ?? ""
+                                                        visible: difficulties.length > 0
+                                                        Layout.maximumWidth: chartDirectoryRow.width * 0.45
+                                                        text: difficulties
+                                                        color: Theme.colors.text.secondary
+                                                        elide: Text.ElideRight
+                                                    }
+
                                                     IconButton {
                                                         compact: true
                                                         iconSource: Qt.resolvedUrl("icons/remove.svg")
@@ -385,13 +439,27 @@ Rectangle {
                             }
                         }
 
-                        RowLayout {
+                        CoverChecks { visible: root.session && root.session.activeTab === "export" }
+
+                        GridLayout {
+                            id: mediaGrid
                             Layout.fillWidth: true
-                            spacing: 12
+                            columns: width >= resolutionMinimum + 230 ? 3 : 2
+                            columnSpacing: 12
+                            rowSpacing: Theme.settingsRowSpacing
+                            readonly property real resolutionMinimum: Math.max(156, Math.ceil(resolutionSize.advanceWidth) + 40)
 
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                Layout.preferredWidth: 0
+                                Layout.row: 0
+                                Layout.column: 0
+                                Layout.columnSpan: mediaGrid.columns === 3 ? 1 : 2
+                                Layout.preferredWidth: mediaGrid.resolutionMinimum
+                                TextMetrics {
+                                    id: resolutionSize
+                                    font: resolutionSelector.font
+                                    text: resolutionSelector.displayText
+                                }
                                 spacing: Theme.settingsLabelSpacing
                                 Text {
                                     text: qsTrId("dialog.video_export.resolution")
@@ -400,6 +468,7 @@ Rectangle {
                                     font.pixelSize: Theme.uiFontSize
                                 }
                                 AppComboBox {
+                                    id: resolutionSelector
                                     Layout.fillWidth: true
                                     enabled: root.session && root.session.outputModeIndex !== 1
                                     model: root.session ? root.session.resolutionOptions : []
@@ -410,7 +479,9 @@ Rectangle {
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                Layout.preferredWidth: 0
+                                Layout.row: mediaGrid.columns === 3 ? 0 : 1
+                                Layout.column: mediaGrid.columns === 3 ? 1 : 0
+                                Layout.preferredWidth: 100
                                 spacing: Theme.settingsLabelSpacing
                                 Text {
                                     text: qsTrId("dialog.video_export.fps")
@@ -435,7 +506,9 @@ Rectangle {
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                Layout.preferredWidth: 0
+                                Layout.row: mediaGrid.columns === 3 ? 0 : 1
+                                Layout.column: mediaGrid.columns === 3 ? 2 : 1
+                                Layout.preferredWidth: 100
                                 spacing: Theme.settingsLabelSpacing
                                 Text {
                                     text: qsTrId("dialog.video_export.audio_bitrate")
@@ -517,6 +590,13 @@ Rectangle {
                             font.pixelSize: Theme.secondaryFontSize
                         }
 
+                        AppCheckBox {
+                            text: qsTrId("video_export.include_pv")
+                            enabled: root.session && root.session.outputModeIndex !== 1
+                            checked: root.session ? root.session.includePv : true
+                            onToggled: if (root.session) root.session.includePv = checked
+                        }
+
                         SettingsSection {
                             title: qsTrId("video_export.export_range")
 
@@ -528,6 +608,31 @@ Rectangle {
                                 Layout.fillWidth: true
                                 exportSession: root.session
                                 previewSession: root.previewSession
+                                highlightRange: root.session && root.session.dropAvailable
+                                highlightStartSeconds: root.session ? root.session.dropStartSeconds : 0
+                                highlightEndSeconds: root.session ? root.session.dropEndSeconds : 0
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                visible: root.session && root.session.dropAvailable
+                                Text {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: root.session ? qsTrId("video_export.drop_range")
+                                        .arg(exportRangeSelector.formatSecond(root.session.dropStartSeconds))
+                                        .arg(exportRangeSelector.formatSecond(root.session.dropEndSeconds)) : ""
+                                    color: Theme.colors.text.secondary
+                                    font.family: Theme.uiFont
+                                    font.pixelSize: Theme.uiFontSize
+                                }
+                                AppButton {
+                                    text: qsTrId("video_export.use_drop_range")
+                                    enabled: root.settingsAvailable && root.session.rangePreviewAvailable
+                                    onClicked: {
+                                        root.session.adoptDropRange()
+                                        exportRangeSelector.seekToSelectedStart()
+                                    }
+                                }
                             }
                             RowLayout {
                                 Layout.fillWidth: true
@@ -597,6 +702,15 @@ Rectangle {
                         SettingsSection {
                             title: ""
 
+                            LabeledCombo {
+                                objectName: "exportHandOrderModeCombo"
+                                visible: root.previewSession && root.previewSession.handOrderFeaturesEnabled === true
+                                Layout.fillWidth: true
+                                label: qsTrId("dialog.video_export.option.hand_order_mode")
+                                options: root.session ? root.session.handOrderModeOptions : []
+                                currentValue: root.session ? root.session.handOrderModeIndex : 0
+                                onPicked: function(value) { if (root.session) root.session.handOrderModeIndex = value }
+                            }
 
                             AppSwitch {
                                 text: qsTrId("dialog.video_export.option.show_object_stats")
@@ -607,6 +721,68 @@ Rectangle {
                                 text: qsTrId("qml.show_chart_information")
                                 checked: root.session ? root.session.showChartInfoHud : false
                                 onToggled: if (root.session) root.session.showChartInfoHud = checked
+                            }
+                            AppButton {
+                                id: moreDisplayButton
+                                objectName: "exportMoreDisplayButton"
+                                text: checked ? qsTrId("dialog.video_export.less_display")
+                                              : qsTrId("dialog.video_export.more_display")
+                                Accessible.name: text
+                                checkable: true
+                                checked: false
+                                selected: checked
+                                Layout.fillWidth: true
+                            }
+                            ColumnLayout {
+                                objectName: "exportMoreDisplayOptions"
+                                visible: moreDisplayButton.checked
+                                Layout.fillWidth: true
+                                spacing: Theme.settingsRowSpacing
+                                AppSwitch {
+                                    text: qsTrId("dialog.video_export.option.show_bpm_hud")
+                                    checked: root.session ? root.session.showBpmHud : false
+                                    onToggled: if (root.session) root.session.showBpmHud = checked
+                                }
+                                AppSwitch {
+                                    text: qsTrId("dialog.video_export.option.show_cps_hud")
+                                    checked: root.session ? root.session.showCpsHud : false
+                                    onToggled: if (root.session) root.session.showCpsHud = checked
+                                }
+                                AppSwitch {
+                                    text: qsTrId("dialog.video_export.option.show_meter_hud")
+                                    checked: root.session ? root.session.showMeterHud : false
+                                    onToggled: if (root.session) root.session.showMeterHud = checked
+                                }
+                                AppSwitch {
+                                    text: qsTrId("dialog.video_export.option.show_mods_hud")
+                                    checked: root.session ? root.session.showModsHud : false
+                                    onToggled: if (root.session) root.session.showModsHud = checked
+                                }
+                                AppSwitch {
+                                    objectName: "exportShowMeasureLinesSwitch"
+                                    text: qsTrId("preview.canvas.show_measure_lines")
+                                    checked: root.session ? root.session.showMeasureLines : false
+                                    onToggled: if (root.session) root.session.showMeasureLines = checked
+                                }
+                                AppSwitch {
+                                    objectName: "exportShowJudgementSkeletonSwitch"
+                                    text: qsTrId("preview.canvas.show_judgement_skeleton")
+                                    checked: root.session ? root.session.showJudgementSkeleton : false
+                                    onToggled: if (root.session) root.session.showJudgementSkeleton = checked
+                                }
+                                AppSwitch {
+                                    objectName: "exportShowSlideJudgementTimingSwitch"
+                                    text: qsTrId("preview.canvas.show_slide_judgement_timing")
+                                    checked: root.session ? root.session.showSlideJudgementTiming : false
+                                    onToggled: if (root.session) root.session.showSlideJudgementTiming = checked
+                                }
+                                AppSwitch {
+                                    objectName: "exportSlideTimingFromLaunchBeatSwitch"
+                                    text: qsTrId("preview.canvas.slide_timing_from_launch_beat")
+                                    enabled: root.session && root.session.showSlideJudgementTiming
+                                    checked: root.session ? root.session.slideTimingFromLaunchBeat : false
+                                    onToggled: if (root.session) root.session.slideTimingFromLaunchBeat = checked
+                                }
                             }
                             AppSwitch {
                                 text: qsTrId("qml.enable_clock_count")
@@ -661,9 +837,10 @@ Rectangle {
                                     objectName: "introStyleCombo"
                                     Layout.fillWidth: true
                                     model: [qsTrId("video_export.intro_style_classic"),
-                                            qsTrId("video_export.intro_style_pv_preview")]
-                                    currentIndex: root.session && root.session.introPvPreview ? 1 : 0
-                                    onActivated: if (root.session) root.session.introPvPreview = currentIndex === 1
+                                            qsTrId("video_export.intro_style_pv_preview"),
+                                            qsTrId("video_export.intro_style_chart_preview")]
+                                    currentIndex: root.session ? root.session.introStyleIndex : 0
+                                    onActivated: if (root.session) root.session.introStyleIndex = currentIndex
                                 }
                             }
                             // The PV preview plays the song segment instead of an opening music.
@@ -771,11 +948,10 @@ Rectangle {
                             }
                             LabeledSlider {
                                 objectName: "introPvBrightnessSlider"
-                                visible: !!root.session && root.session.introPvPreview
                                 label: qsTrId("dialog.render_settings.video.brightness")
                                 from: 0
                                 to: 100
-                                value: root.session ? root.session.introPvBrightness * 100 : 100
+                                value: root.session ? root.session.introPvBrightness * 100 : 80
                                 onMoved: function(v) {
                                     if (root.session)
                                         root.session.introPvBrightness = v / 100
@@ -790,7 +966,7 @@ Rectangle {
                             }
                             AppSwitch {
                                 text: qsTrId("cover.card_drop_shadow")
-                                checked: root.session ? root.session.introCardShadow : false
+                                checked: root.session ? root.session.introCardShadow : true
                                 onToggled: if (root.session) root.session.introCardShadow = checked
                             }
                             AppSwitch {
@@ -808,6 +984,26 @@ Rectangle {
                                    : qsTrId("video_export.intro_pv_segment")
                             visible: !!root.session && root.session.introPvPreview
                             enabled: root.introSettingsEnabled
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                AppComboBox {
+                                    Layout.fillWidth: true
+                                    model: [qsTrId("video_export.intro_automatic"), qsTrId("video_export.intro_follow_drop")]
+                                    currentIndex: root.session ? root.session.introWindowModeIndex : 0
+                                    onActivated: if (root.session) root.session.introWindowModeIndex = currentIndex
+                                }
+                                AppButton {
+                                    text: qsTrId("video_export.intro_automatic_segment")
+                                    onClicked: if (root.session) root.session.clearIntroWindowOverride()
+                                }
+                            }
+                            Text {
+                                text: root.session ? root.session.introSourceLabel : ""
+                                color: Theme.colors.text.secondary
+                                font.family: Theme.uiFont
+                                font.pixelSize: Theme.uiFontSize
+                            }
 
                             // The lane is the song. While the intro's music plays the
                             // playhead is the segment position (start + intro elapsed);
@@ -1026,4 +1222,48 @@ Rectangle {
                 exportRangeEndField.text = root.session.exportEndSeconds.toFixed(3)
         }
     }
+    AppMenu {
+        id: videoTemplateMenu
+        hugContent: true
+        AppMenuItem { text: qsTrId("video_template.export"); onTriggered: root.session.exportVideoTemplate() }
+        AppMenuItem { text: qsTrId("video_template.import"); onTriggered: root.session.importVideoTemplate() }
+        AppMenuItem { text: qsTrId("cover.manage_presets"); onTriggered: videoTemplateDialog.open() }
+        AppMenuSeparator {}
+        Instantiator {
+            model: root.session ? root.session.videoTemplates : []
+            delegate: AppMenuItem {
+                required property var modelData
+                text: modelData.name
+                onTriggered: root.session.applyVideoTemplate(modelData.name)
+            }
+            onObjectAdded: (index, item) => videoTemplateMenu.insertItem(index + 4, item)
+            onObjectRemoved: (index, item) => videoTemplateMenu.removeItem(item)
+        }
+    }
+    AppDialog {
+        id: videoTemplateDialog
+        title: qsTrId("video_template.title")
+        preferredWidth: 560
+        preferredHeight: 400
+        footer: DialogFooter { acceptText: qsTrId("action.close"); onAccepted: videoTemplateDialog.close() }
+        body: ColumnLayout {
+            spacing: Theme.settingsRowSpacing
+            RowLayout {
+                AppTextField { id: templateName; Layout.fillWidth: true; placeholderText: qsTrId("cover.preset_name") }
+                AppButton { text: qsTrId("cover.save_preset"); enabled: templateName.text.trim().length > 0; onClicked: root.session.saveVideoTemplate(templateName.text) }
+            }
+            Repeater {
+                model: root.session ? root.session.videoTemplates : []
+                delegate: RowLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    AppTextField { id: savedName; Layout.fillWidth: true; text: modelData.name }
+                    AppButton { text: qsTrId("cover.apply_preset"); onClicked: root.session.applyVideoTemplate(modelData.name) }
+                    AppButton { text: qsTrId("cover.rename_preset"); onClicked: root.session.renameVideoTemplate(modelData.name, savedName.text) }
+                    AppButton { text: qsTrId("cover.delete_preset"); onClicked: root.session.removeVideoTemplate(modelData.name) }
+                }
+            }
+        }
+    }
+
 }

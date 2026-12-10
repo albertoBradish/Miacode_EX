@@ -1,7 +1,10 @@
 #include "export/video_export/VideoExportSnapshot.h"
+#include "export/video_export/VideoExportSettings.h"
+#include "export/video_export/VideoExportRuntimePolicy.h"
 
 #include "core/chart/document/SimaiDocument.h"
 #include "core/chart/parser/SimaiParser.h"
+#include "core/scene/PreviewVisualAidTiming.h"
 #include "core/chart/document/ChartClockCount.h"
 #include "core/chart/ChartAssetPaths.h"
 #include "core/chart/model/TimelineMarkerOffset.h"
@@ -24,6 +27,8 @@ using miacode::timeline::offset::shiftedNoteMarkers;
 QString outlineVariantToken(PreviewOutlineVariant variant)
 {
     switch (variant) {
+    case PreviewOutlineVariant::None:
+        return QStringLiteral("none");
     case PreviewOutlineVariant::Point:
         return QStringLiteral("point");
     case PreviewOutlineVariant::JudgeArea:
@@ -39,6 +44,7 @@ QString outlineVariantToken(PreviewOutlineVariant variant)
 PreviewOutlineVariant outlineVariantFromToken(const QString& token)
 {
     const QString normalized = token.trimmed().toLower();
+    if (normalized == QLatin1String("none")) return PreviewOutlineVariant::None;
     if (normalized == QLatin1String("point")) {
         return PreviewOutlineVariant::Point;
     }
@@ -133,12 +139,14 @@ QJsonObject VideoExportSnapshot::toJson() const
     render.insert(QStringLiteral("background_brightness_inner"), backgroundBrightnessInner);
     render.insert(QStringLiteral("layout_square_scale"), layoutSquareScale);
     render.insert(QStringLiteral("firework_brightness"), fireworkBrightness);
+    render.insert(QStringLiteral("completion_display"), static_cast<int>(completionDisplay));
     render.insert(QStringLiteral("firework_style"), QString::fromLatin1(fireworkStyleToken(fireworkStyle)));
     render.insert(QStringLiteral("smooth_brightness"), smoothBrightness);
     render.insert(QStringLiteral("outline_variant"), outlineVariantToken(outlineVariant));
     render.insert(QStringLiteral("background_scale_mode"), QString::fromLatin1(backgroundScaleModeToken(backgroundScaleMode)));
     render.insert(QStringLiteral("tap_flow_speed"), tapFlowSpeed);
     render.insert(QStringLiteral("touch_flow_speed"), touchFlowSpeed);
+    render.insert(QStringLiteral("star_fade_timing"), starFadeTiming);
     render.insert(QStringLiteral("slide_earlier_second_and_text_on_top"), slideEarlierSecondAndTextOnTop);
     render.insert(QStringLiteral("tap_judge_text_distance"), QString::fromLatin1(tapJudgeTextDistanceToken(tapJudgeTextDistance)));
     render.insert(QStringLiteral("judge_effect_style"), QString::fromLatin1(judgeEffectStyleToken(judgeEffectStyle)));
@@ -166,8 +174,23 @@ QJsonObject VideoExportSnapshot::toJson() const
     render.insert(QStringLiteral("hand_radius_px"), muriRenderOptions.handRadiusPx);
     render.insert(QStringLiteral("static_tap_on_slide_threshold_seconds"), staticTapOnSlideThresholdSeconds);
     render.insert(QStringLiteral("show_timestamp"), showTimestamp);
+    render.insert(QStringLiteral("show_hand_order_annotations"), showHandOrderAnnotations);
+    render.insert(QStringLiteral("show_hand_order_watermark"), showHandOrderWatermark);
+    render.insert(QStringLiteral("video_watermark"), videoWatermark.toJson());
+    render.insert(QStringLiteral("show_measure_lines"), showMeasureLines);
+    render.insert(QStringLiteral("show_judgement_skeleton"), showJudgementSkeleton);
+    render.insert(QStringLiteral("show_slide_judgement_timing"), showSlideJudgementTiming);
+    render.insert(QStringLiteral("slide_timing_from_launch_beat"), slideTimingFromLaunchBeat);
+    render.insert(QStringLiteral("slide_timing_early_perfect_from_head"), slideTimingEarlyPerfectFromHead);
+    render.insert(QStringLiteral("measure_line_mode"), measureLineMode);
+    render.insert(QStringLiteral("measure_line_custom_beats"), measureLineCustomBeats);
     render.insert(QStringLiteral("show_object_stats_hud"), showObjectStatsHud);
     render.insert(QStringLiteral("show_chart_info_hud"), showChartInfoHud);
+    render.insert(QStringLiteral("show_bpm_hud"), showBpmHud);
+    render.insert(QStringLiteral("show_cps_hud"), showCpsHud);
+    render.insert(QStringLiteral("show_meter_hud"), showMeterHud);
+    render.insert(QStringLiteral("show_mods_hud"), showModsHud);
+
     render.insert(QStringLiteral("clock_count_enabled"), clockCountEnabled);
     render.insert(
         QStringLiteral("center_display_mode"),
@@ -191,6 +214,7 @@ QJsonObject VideoExportSnapshot::toJson() const
         QStringLiteral("quality_level"), miacode::video_export::videoQualityLevelToken(encoding.quality));
     exportObject.insert(QStringLiteral("size_limit_mb"), encoding.sizeLimitMb);
     exportObject.insert(QStringLiteral("video_bitrate_kbps"), encoding.videoBitrateKbps);
+    exportObject.insert(QStringLiteral("include_pv"), includePv);
     exportObject.insert(QStringLiteral("full_range_export"), fullRangeExport);
     exportObject.insert(QStringLiteral("output_path"), outputPath);
     exportObject.insert(QStringLiteral("output_mode"), videoExportOutputModeToken(outputMode));
@@ -214,6 +238,13 @@ QJsonObject VideoExportSnapshot::toJson() const
     introObject.insert(QStringLiteral("font_display_path"), intro.fontDisplayPath);
     introObject.insert(QStringLiteral("font_body_path"), intro.fontBodyPath);
     introObject.insert(QStringLiteral("pv_preview"), intro.pvPreview);
+    introObject.insert(QStringLiteral("chart_preview"), intro.chartPreview);
+    if (intro.chartOutline) {
+        introObject.insert(QStringLiteral("chart_outline_variant"), static_cast<int>(intro.chartOutline->variant));
+        introObject.insert(QStringLiteral("chart_outline_path"), intro.chartOutline->imagePath);
+    }
+    introObject.insert(QStringLiteral("pv_preview_end_seconds"), intro.pvPreviewEndSeconds);
+    introObject.insert(QStringLiteral("preview_window_source"), static_cast<int>(intro.previewWindowSource));
     introObject.insert(QStringLiteral("pv_preview_start_seconds"), intro.pvPreviewStartSeconds);
     introObject.insert(QStringLiteral("pv_preview_brightness"), intro.pvPreviewBrightness);
     if (!introSoundFileName.trimmed().isEmpty()) {
@@ -238,6 +269,11 @@ bool VideoExportSnapshot::fromJson(
 
     VideoExportSnapshot parsed;
     parsed.schema = object.value(QStringLiteral("schema")).toString(parsed.schema);
+    // Existing CLI integrations still send v1. Its encoding fields are migrated
+    // by the shared preference reader below; always write the current protocol.
+    if (parsed.schema == QLatin1String("miacode_export_snapshot_v1")) {
+        parsed.schema = QString::fromLatin1(kVideoExportSnapshotSchema);
+    }
     if (parsed.schema != QLatin1String(kVideoExportSnapshotSchema)) {
         if (errorMessage != nullptr) {
             *errorMessage = QStringLiteral("unsupported export snapshot schema");
@@ -275,6 +311,7 @@ bool VideoExportSnapshot::fromJson(
         render.value(QStringLiteral("layout_square_scale")).toDouble(parsed.layoutSquareScale);
     parsed.fireworkBrightness = miacode::preview_video::normalizedFireworkBrightness(
         render.value(QStringLiteral("firework_brightness")).toDouble(parsed.fireworkBrightness));
+    parsed.completionDisplay = completionDisplayFromId(render.value(QStringLiteral("completion_display")).toInt(static_cast<int>(CompletionDisplay::Both)));
     parsed.fireworkStyle = fireworkStyleFromToken(render.value(QStringLiteral("firework_style")).toString());
     parsed.smoothBrightness =
         render.value(QStringLiteral("smooth_brightness")).toBool(parsed.smoothBrightness);
@@ -291,6 +328,7 @@ bool VideoExportSnapshot::fromJson(
     parsed.touchFlowSpeed = render.value(QStringLiteral("touch_flow_speed")).toDouble(
         render.contains(QStringLiteral("note_flow_speed")) ? legacyFlowSpeed : parsed.touchFlowSpeed
     );
+    parsed.starFadeTiming = miacode::preview_gameplay::normalizedStarFadeTiming(render.value(QStringLiteral("star_fade_timing")).toDouble());
     parsed.slideEarlierSecondAndTextOnTop =
         render.value(QStringLiteral("slide_earlier_second_and_text_on_top"))
             .toBool(parsed.slideEarlierSecondAndTextOnTop);
@@ -328,12 +366,30 @@ bool VideoExportSnapshot::fromJson(
     parsed.staticTapOnSlideThresholdSeconds =
         render.value(QStringLiteral("static_tap_on_slide_threshold_seconds"))
             .toDouble(parsed.staticTapOnSlideThresholdSeconds);
+    parsed.showMeasureLines = render.value(QStringLiteral("show_measure_lines")).toBool(false);
+    parsed.showJudgementSkeleton = render.value(QStringLiteral("show_judgement_skeleton")).toBool(false);
+    parsed.showSlideJudgementTiming = render.value(QStringLiteral("show_slide_judgement_timing")).toBool(false);
+    parsed.slideTimingFromLaunchBeat = render.value(QStringLiteral("slide_timing_from_launch_beat")).toBool(false);
+    parsed.slideTimingEarlyPerfectFromHead = render.value(QStringLiteral("slide_timing_early_perfect_from_head")).toBool(false);
+    parsed.measureLineMode = static_cast<int>(miacode::preview::scene::normalizedMeasureLineMode(
+        render.value(QStringLiteral("measure_line_mode")).toInt(0)));
+    parsed.measureLineCustomBeats = render.value(QStringLiteral("measure_line_custom_beats")).toInt(4);
+    if (parsed.measureLineCustomBeats <= 0) parsed.measureLineCustomBeats = 4;
     parsed.showTimestamp =
         render.value(QStringLiteral("show_timestamp")).toBool(parsed.showTimestamp);
+    parsed.showHandOrderAnnotations = render.value(
+        QStringLiteral("show_hand_order_annotations")).toBool(parsed.showHandOrderAnnotations);
+    parsed.showHandOrderWatermark = render.value(QStringLiteral("show_hand_order_watermark")).toBool(false);
+    parsed.videoWatermark = miacode::video_export::VideoWatermarkSettings::fromJson(
+        render.value(QStringLiteral("video_watermark")).toObject());
     parsed.showObjectStatsHud =
         render.value(QStringLiteral("show_object_stats_hud")).toBool(parsed.showObjectStatsHud);
     parsed.showChartInfoHud =
         render.value(QStringLiteral("show_chart_info_hud")).toBool(parsed.showChartInfoHud);
+    parsed.showBpmHud = render.value(QStringLiteral("show_bpm_hud")).toBool(false);
+    parsed.showCpsHud = render.value(QStringLiteral("show_cps_hud")).toBool(false);
+    parsed.showMeterHud = render.value(QStringLiteral("show_meter_hud")).toBool(false);
+    parsed.showModsHud = render.value(QStringLiteral("show_mods_hud")).toBool(false);
     parsed.clockCountEnabled =
         render.value(QStringLiteral("clock_count_enabled")).toBool(parsed.clockCountEnabled);
     parsed.centerDisplayMode = miacode::preview_gameplay::centerDisplayModeFromToken(
@@ -348,6 +404,13 @@ bool VideoExportSnapshot::fromJson(
     parsed.timingSettings.normalize();
 
     const QJsonObject exportObject = object.value(QStringLiteral("export")).toObject();
+    for (const char* retired : {"preset", "size_preset", "target_video_bitrate_mbps"}) {
+        if (exportObject.contains(QLatin1String(retired))) {
+            if (errorMessage) *errorMessage = QStringLiteral(
+                "Retired export encoding fields; use rate_mode, quality_level, size_limit_mb and video_bitrate_kbps.");
+            return false;
+        }
+    }
     parsed.exportStartSeconds = exportObject.value(QStringLiteral("start_seconds")).toDouble(parsed.exportStartSeconds);
     parsed.contentDurationSeconds = exportObject.value(QStringLiteral("duration_seconds")).toDouble(parsed.contentDurationSeconds);
     parsed.outputWidth = exportObject.value(QStringLiteral("output_width")).toInt(parsed.outputWidth);
@@ -355,14 +418,15 @@ bool VideoExportSnapshot::fromJson(
     parsed.fps = exportObject.value(QStringLiteral("fps")).toInt(parsed.fps);
     parsed.audioBitrateKbps = exportObject.value(QStringLiteral("audio_bitrate_kbps"))
                                   .toInt(parsed.audioBitrateKbps);
-    parsed.encoding.mode = miacode::video_export::videoRateModeFromToken(
-        exportObject.value(QStringLiteral("rate_mode")).toString(), parsed.encoding.mode);
-    parsed.encoding.quality = miacode::video_export::videoQualityLevelFromToken(
-        exportObject.value(QStringLiteral("quality_level")).toString(), parsed.encoding.quality);
-    parsed.encoding.sizeLimitMb =
-        exportObject.value(QStringLiteral("size_limit_mb")).toInt(parsed.encoding.sizeLimitMb);
-    parsed.encoding.videoBitrateKbps =
-        exportObject.value(QStringLiteral("video_bitrate_kbps")).toInt(parsed.encoding.videoBitrateKbps);
+    VideoExportTask encodingTask;
+    encodingTask.outputWidth = parsed.outputWidth;
+    encodingTask.outputHeight = parsed.outputHeight;
+    encodingTask.fps = parsed.fps;
+    encodingTask.audioBitrateKbps = parsed.audioBitrateKbps;
+    miacode::video_export::applyVideoExportPreferences(exportObject, &encodingTask);
+    parsed.includePv = encodingTask.includePv;
+    parsed.audioBitrateKbps = encodingTask.audioBitrateKbps;
+    parsed.encoding = encodingTask.encoding;
     parsed.fullRangeExport = exportObject.value(QStringLiteral("full_range_export")).toBool(parsed.fullRangeExport);
     parsed.outputPath = exportObject.value(QStringLiteral("output_path")).toString();
     parsed.outputMode = videoExportOutputModeFromToken(exportObject.value(QStringLiteral("output_mode")).toString());
@@ -394,6 +458,20 @@ bool VideoExportSnapshot::fromJson(
         introObject.value(QStringLiteral("pv_preview")).toBool(parsed.intro.pvPreview);
     parsed.intro.pvPreviewStartSeconds = qMax(
         0.0, introObject.value(QStringLiteral("pv_preview_start_seconds")).toDouble(parsed.intro.pvPreviewStartSeconds));
+    parsed.intro.chartPreview = parsed.intro.pvPreview && introObject.value(QStringLiteral("chart_preview")).toBool();
+    const int chartOutline = introObject.value(QStringLiteral("chart_outline_variant")).toInt(-1);
+    if (chartOutline >= static_cast<int>(PreviewOutlineVariant::Point)
+        && chartOutline <= static_cast<int>(PreviewOutlineVariant::None)) {
+        parsed.intro.chartOutline = ChartIntroOutline{
+            chartIntroOutlineVariant(static_cast<PreviewOutlineVariant>(chartOutline)),
+            introObject.value(QStringLiteral("chart_outline_path")).toString()};
+    }
+    parsed.intro.pvPreviewEndSeconds = qMax(0.0,
+        introObject.value(QStringLiteral("pv_preview_end_seconds")).toDouble());
+    const int source = introObject.value(QStringLiteral("preview_window_source")).toInt(-1);
+    using IntroWindowSource = miacode::chart_preview::IntroWindowSource;
+    if (source >= static_cast<int>(IntroWindowSource::Explicit) && source <= static_cast<int>(IntroWindowSource::Default))
+        parsed.intro.previewWindowSource = static_cast<IntroWindowSource>(source);
     parsed.intro.pvPreviewBrightness = qBound(
         0.0, introObject.value(QStringLiteral("pv_preview_brightness")).toDouble(parsed.intro.pvPreviewBrightness), 1.0);
     parsed.introSoundFileName = QFileInfo(introObject.value(QStringLiteral("sound_file")).toString()).fileName();
@@ -447,6 +525,14 @@ bool buildVideoExportTaskFromSnapshot(
     const SimaiParseResult nativeResult = SimaiParser::parseForTimeline(
         difficulty->chart,
         timingMetadata);
+    if (snapshot.showHandOrderAnnotations && !nativeResult.annotationErrors.isEmpty()) {
+        const SimaiMessage& issue = nativeResult.annotationErrors.constFirst();
+        if (errorMessage != nullptr) {
+            *errorMessage = QStringLiteral("Invalid hand-order annotation at %1:%2: %3")
+                .arg(issue.line).arg(issue.col).arg(issue.message);
+        }
+        return false;
+    }
     bool firstOk = false;
     const double firstSeconds = parsedFirstSeconds(document.first, &firstOk);
     if (!firstOk) {
@@ -461,14 +547,20 @@ bool buildVideoExportTaskFromSnapshot(
     built.outputPath = snapshot.outputPath;
     built.outputMode = snapshot.outputMode;
     built.chartPath = snapshot.originalChartPath;
-    built.backgroundMediaPath = miacode::chart_assets::resolvePreferredBackgroundMediaPath(
-        snapshot.originalChartPath,
-        snapshot.backgroundMediaPath
-    );
+    if (usesBackgroundMedia(backgroundPolicyForRenderMode(snapshot.muriRenderOptions.renderMode))
+        || hasChartPreviewIntro(snapshot.intro, snapshot.fullRangeExport)) {
+        built.backgroundMediaPath = miacode::chart_assets::isSupportedBackgroundMediaPath(
+            snapshot.backgroundMediaPath, snapshot.includePv)
+            ? snapshot.backgroundMediaPath
+            : miacode::chart_assets::resolvePreferredBackgroundMediaPath(
+                snapshot.originalChartPath, snapshot.backgroundMediaPath, snapshot.includePv);
+    }
     built.trackPath = snapshot.trackPath;
     built.skinDirectory = snapshot.skinDirectory;
     built.noteMarkers =
         shiftedNoteMarkers(nativeResult.noteMarkers, firstSeconds, NonFiniteHandling::Propagate);
+    built.timingPoints = nativeResult.timingPoints;
+    for (auto& point : built.timingPoints) point.second += firstSeconds;
     built.audioSettings = snapshot.audioSettings;
     built.audioSettings.normalize();
     built.timingSettings = snapshot.timingSettings;
@@ -477,6 +569,8 @@ bool buildVideoExportTaskFromSnapshot(
     built.backgroundBrightnessInner = snapshot.backgroundBrightnessInner;
     built.layoutSquareScale = snapshot.layoutSquareScale;
     built.fireworkBrightness = snapshot.fireworkBrightness;
+    built.completionDisplay = snapshot.completionDisplay;
+    built.outlineAutomatic = false;
     built.fireworkStyle = snapshot.fireworkStyle;
     built.smoothBrightness = snapshot.smoothBrightness;
     built.outlineVariant = snapshot.outlineVariant;
@@ -484,6 +578,7 @@ bool buildVideoExportTaskFromSnapshot(
     built.backgroundScaleMode = snapshot.backgroundScaleMode;
     built.tapFlowSpeed = snapshot.tapFlowSpeed;
     built.touchFlowSpeed = snapshot.touchFlowSpeed;
+    built.starFadeTiming = snapshot.starFadeTiming;
     built.slideEarlierSecondAndTextOnTop = snapshot.slideEarlierSecondAndTextOnTop;
     built.tapJudgeTextDistance = snapshot.tapJudgeTextDistance;
     built.judgeEffectStyle = snapshot.judgeEffectStyle;
@@ -496,10 +591,31 @@ bool buildVideoExportTaskFromSnapshot(
     built.fps = snapshot.fps;
     built.audioBitrateKbps = qBound(96, snapshot.audioBitrateKbps, 320);
     built.encoding = miacode::video_export::normalizedVideoEncodingSettings(snapshot.encoding);
+    built.includePv = snapshot.includePv;
     built.fullRangeExport = snapshot.fullRangeExport;
     built.showTimestamp = snapshot.showTimestamp;
+    built.showHandOrderAnnotations = snapshot.showHandOrderAnnotations;
+    built.showHandOrderWatermark = snapshot.showHandOrderWatermark;
+    built.videoWatermark = snapshot.videoWatermark;
+    built.handOrderExportMode = snapshot.showHandOrderAnnotations
+        ? HandOrderExportMode::Annotated : HandOrderExportMode::Original;
+    built.showMeasureLines = snapshot.showMeasureLines;
+    built.showJudgementSkeleton = snapshot.showJudgementSkeleton;
+    built.showSlideJudgementTiming = snapshot.showSlideJudgementTiming;
+    built.slideTimingFromLaunchBeat = snapshot.slideTimingFromLaunchBeat;
+    built.slideTimingEarlyPerfectFromHead = snapshot.slideTimingEarlyPerfectFromHead;
+    built.measureLineMode = snapshot.measureLineMode;
+    built.measureLineCustomBeats = snapshot.measureLineCustomBeats;
+    built.measureLineSeconds = miacode::preview::scene::buildPreviewMeasureLineSeconds(nativeResult,
+        miacode::chart_clock::clockCountFromDocument(document),
+        miacode::preview::scene::normalizedMeasureLineMode(built.measureLineMode), built.measureLineCustomBeats, firstSeconds);
     built.showObjectStatsHud = snapshot.showObjectStatsHud;
     built.showChartInfoHud = snapshot.showChartInfoHud;
+    built.showBpmHud = snapshot.showBpmHud;
+    built.showCpsHud = snapshot.showCpsHud;
+    built.showMeterHud = snapshot.showMeterHud;
+    built.showModsHud = snapshot.showModsHud;
+
     // Reconstruct chart metadata from the parsed SimaiDocument so the
     // out-of-process worker can populate the chart info HUD without
     // shipping the strings separately. Per-difficulty designer takes

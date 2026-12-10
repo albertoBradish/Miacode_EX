@@ -376,6 +376,7 @@
         double previewBackgroundBrightnessInner_ = miacode::preview_video::kBackgroundBrightnessInnerDefault;
         double previewLayoutSquareScale_ = miacode::preview_video::kLayoutSquareScaleDefault;
         double previewFireworkBrightness_ = miacode::preview_video::kFireworkBrightnessDefault;
+        CompletionDisplay completionDisplay_ = CompletionDisplay::Automatic;
         PreviewFireworkStyle previewFireworkStyle_ = PreviewFireworkStyle::Standard;
         bool previewSmoothBrightness_ = miacode::preview_video::kSmoothBrightnessDefault;
         // The preview appearance values that used to live here now belong to
@@ -387,14 +388,17 @@
         PreviewBackgroundScaleMode previewBackgroundScaleMode_ = PreviewBackgroundScaleMode::FillCrop;
         double previewTapFlowSpeed_ = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
         double previewTouchFlowSpeed_ = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
+        double previewStarFadeTiming_ = 0.0;
+        bool lowPerformanceMode_ = false;
         PreviewCanvasFrameRateMode previewCanvasFrameRateMode_ = PreviewCanvasFrameRateMode::DisplayRefresh;
-        PreviewCanvasFrameRateMode previewStageMediaFrameRateMode_ = PreviewCanvasFrameRateMode::Fps30;
+        PreviewCanvasFrameRateMode previewStageMediaFrameRateMode_ = PreviewCanvasFrameRateMode::SourceRate;
         // Preview video decode mode preference: false = hardware (default), true =
         // software. Pushed to PreviewStageMediaHost::setVideoDecodePreference.
         bool videoDecodePrefersSoftware_ = false;
         double previewCanvasAspectRatio_ = 1.0;
         bool previewAutoRestoreSquareAfterExport_ = false;
         bool previewForceLabeledJudgeLineWhenPaused_ = true;
+        bool previewShowStageMediaWhenPaused_ = true;
         bool previewTouchPadAuthoringShortcutEnabled_ = true;
         bool touchPadAuthoringCtrlHoldActive_ = false;
         // Transient (not persisted): what the last touch-pad authoring click
@@ -412,18 +416,29 @@
         // ("暂停时显示判定区") is ignored so PV/BG renders exactly as it will in the
         // exported video. Normal preview leaves this false → option behaves as usual.
         bool exportPreviewActive_ = false;
-        // Transient (not persisted): true while Alt is held with the preview
-        // paused. Inverts the effective "暂停时显示判定区" option so the paused view
-        // flips judge area ⇄ PV/BG until Alt is released (or the app
-        // deactivates, e.g. Alt+Tab). Set from Session::eventFilter via
-        // Session::setPauseDisplayAltHoldActive.
-        bool pauseDisplayAltHoldActive_ = false;
+        QJsonObject previewModeProfiles_;
         bool previewShowDebugInfo_ = false;
         bool previewShowTimestamp_ = true;
+        bool previewShowHandOrderAnnotations_ = false;
+        bool previewShowMeasureLines_ = false;
+        bool previewShowJudgementSkeleton_ = false;
+        bool previewShowSlideJudgementTiming_ = false;
+        bool previewSlideTimingFromLaunchBeat_ = false;
+        bool previewSlideTimingEarlyPerfectFromHead_ = false;
+        int previewMeasureLineMode_ = 0;
+        int previewMeasureLineCustomBeats_ = 4;
         bool previewShowObjectStatsHud_ = false;
         bool exportShowObjectStatsHud_ = false;
         bool previewShowChartInfoHud_ = false;
+        bool previewShowBpmHud_ = false;
+        bool previewShowCpsHud_ = false;
+        bool previewShowMeterHud_ = false;
+        bool previewShowModsHud_ = false;
         bool exportShowChartInfoHud_ = false;
+        bool exportShowBpmHud_ = false;
+        bool exportShowCpsHud_ = false;
+        bool exportShowMeterHud_ = false;
+        bool exportShowModsHud_ = false;
         bool previewShowValidationSummary_ = true;
         bool ignoreMuriIssuePrompts_ = false;
         bool chartNormalizeStartAtNewMeasure_ = true;
@@ -699,6 +714,7 @@
     PreviewBackgroundScaleMode& previewBackgroundScaleMode_ = state_.previewBackgroundScaleMode_;
     double& previewTapFlowSpeed_ = state_.previewTapFlowSpeed_;
     double& previewTouchFlowSpeed_ = state_.previewTouchFlowSpeed_;
+    double& previewStarFadeTiming_ = state_.previewStarFadeTiming_;
     bool& previewSlideEarlierSecondAndTextOnTop_ =
         previewAppearanceValues_.slideEarlierSecondAndTextOnTop;
     PreviewTapJudgeTextDistance& previewTapJudgeTextDistance_ =
@@ -715,10 +731,19 @@
     bool& exportPreviewActive_ = state_.exportPreviewActive_;
     bool& previewShowDebugInfo_ = state_.previewShowDebugInfo_;
     bool& previewShowTimestamp_ = state_.previewShowTimestamp_;
+    bool& previewShowHandOrderAnnotations_ = state_.previewShowHandOrderAnnotations_;
     bool& previewShowObjectStatsHud_ = state_.previewShowObjectStatsHud_;
     bool& exportShowObjectStatsHud_ = state_.exportShowObjectStatsHud_;
     bool& previewShowChartInfoHud_ = state_.previewShowChartInfoHud_;
+    bool& previewShowBpmHud_ = state_.previewShowBpmHud_;
+    bool& previewShowCpsHud_ = state_.previewShowCpsHud_;
+    bool& previewShowMeterHud_ = state_.previewShowMeterHud_;
+    bool& previewShowModsHud_ = state_.previewShowModsHud_;
     bool& exportShowChartInfoHud_ = state_.exportShowChartInfoHud_;
+    bool& exportShowBpmHud_ = state_.exportShowBpmHud_;
+    bool& exportShowCpsHud_ = state_.exportShowCpsHud_;
+    bool& exportShowMeterHud_ = state_.exportShowMeterHud_;
+    bool& exportShowModsHud_ = state_.exportShowModsHud_;
     miacode::preview_gameplay::CenterDisplayMode& previewCenterDisplayMode_ =
         previewAppearanceValues_.centerDisplayMode;
     bool& previewShowValidationSummary_ = state_.previewShowValidationSummary_;

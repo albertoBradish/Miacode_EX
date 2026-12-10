@@ -210,6 +210,11 @@ void appendClockCountPlaybacks(
 
 namespace miacode::video_export {
 
+double videoExportAlignedDurationSeconds(const VideoExportTask& task)
+{
+    return videoExportTiming(task).alignedTotalSeconds;
+}
+
 VideoExportTiming videoExportTiming(const VideoExportTask& task)
 {
     const int fps = qMax(1, task.fps);
@@ -331,8 +336,7 @@ bool buildVideoExportAudioRenderPlan(
             introPlan.gain = built.backgroundTrack.gain;
             introPlan.sourceStartSecond = qMax(0.0, task.intro.pvPreviewStartSeconds);
             introPlan.mixStartSecond = 0.0;
-            introPlan.durationSeconds =
-                miacode::intro::kPvPreviewHoldSeconds + miacode::intro::kPvPreviewAudioTailSeconds;
+            introPlan.durationSeconds = introPreviewMusicSeconds(task.intro);
             introPlan.fadeInSeconds = miacode::intro::kPvPreviewAudioFadeInSeconds;
             introPlan.fadeOutSeconds = miacode::intro::kPvPreviewAudioFadeOutSeconds;
             built.introPreviewTrack = introPlan;

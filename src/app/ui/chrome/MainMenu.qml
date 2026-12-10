@@ -26,6 +26,10 @@ Item {
     property bool playbackCommandsEnabled: true
     property bool toolCommandsEnabled: true
     property bool nativeMenuMode: false
+    property bool handOrderKeyboardEnabled: false
+    readonly property bool leftHandOwnsAltW: root.documentSession.handOrderFeaturesEnabled === true && root.commands.canTransform && !root.shortcuts.captureActive
+        && (root.handOrderKeyboardEnabled || root.Window.window?.sourceEditorFocused === true)
+        && root.shortcuts.revision >= 0 && root.shortcuts.sequence("hand_order.set_left") === "Alt+W"
     // Re-read each time the menu opens rather than kept live: the list only
     // changes when a document is opened, and a menu nobody is looking at has no
     // reason to hold a copy.
@@ -36,8 +40,8 @@ Item {
     readonly property int overflowButtonWidth: 30
     readonly property real fullWidth: fileButton.implicitWidth + editButton.implicitWidth
         + adjustButton.implicitWidth + toolsButton.implicitWidth + previewButton.implicitWidth
-        + majnetButton.implicitWidth + extrasButton.implicitWidth
-    property int visibleCount: 7
+        + majnetButton.implicitWidth + extrasButton.implicitWidth + workspaceButton.implicitWidth
+    property int visibleCount: 8
     property bool layoutReady: false
     property var _activeMenu: null
 
@@ -55,15 +59,42 @@ Item {
     }
 
     function topButtons() {
-        return [fileButton, editButton, adjustButton, toolsButton, previewButton, majnetButton, extrasButton]
+        return [fileButton, editButton, adjustButton, toolsButton, previewButton, workspaceButton, majnetButton, extrasButton]
     }
 
     function topMenus() {
-        return [fileMenu, editMenu, adjustMenu, toolsMenu, previewMenu, majnetMenu, extrasMenu]
+        return [fileMenu, editMenu, adjustMenu, toolsMenu, previewMenu, workspaceMenu, majnetMenu, extrasMenu]
     }
 
     function nativeMenus() {
         return root.topMenus()
+    }
+
+    function toggleWorkspaceMenu(anchor) {
+        if (anchor) {
+            if (workspaceMenu.visible) {
+                workspaceMenu.close()
+            } else {
+                root.closeActiveMenu()
+                workspaceMenu.dockedParent = workspaceMenu.parent
+                workspaceMenu.floatingPopup = true
+                workspaceMenu.closePolicy = Popup.CloseOnEscape | Popup.CloseOnPressOutside
+                workspaceMenu.popup(anchor, 12, 12)
+            }
+            return
+        }
+        if (root.nativeMenuMode) {
+            if (workspaceMenu.visible) workspaceMenu.close()
+            else workspaceMenu.open()
+            return
+        }
+        root.toggleAnchoredMenu(workspaceMenu, workspaceButton.visible ? workspaceButton : moreButton)
+    }
+
+    Shortcut {
+        sequence: "Alt+W"
+        enabled: root.visible && root.commandsEnabled && !root.nativeMenuMode && !root.leftHandOwnsAltW
+        onActivated: root.toggleWorkspaceMenu()
     }
 
     function menuTitle(text) {
@@ -262,15 +293,20 @@ Item {
             menuIndex: 4
         }
         TopLevelItem {
+            id: workspaceButton
+            menu: workspaceMenu
+            menuIndex: 5
+        }
+        TopLevelItem {
             id: majnetButton
             menu: majnetMenu
-            menuIndex: 5
+            menuIndex: 6
             enabled: root.commandsEnabled
         }
         TopLevelItem {
             id: extrasButton
             menu: extrasMenu
-            menuIndex: 6
+            menuIndex: 7
         }
         IconButton {
             id: moreButton
@@ -278,7 +314,7 @@ Item {
             width: root.overflowButtonWidth
             y: (root.height - height) / 2
             height: Math.min(Theme.controlMinHeight, root.height)
-            visible: root.visibleCount < 7
+            visible: root.visibleCount < root.topButtons().length
             iconSource: Qt.resolvedUrl("icons/more.svg")
             filledIconSource: Qt.resolvedUrl("icons/more-fill.svg")
             iconWidth: 16
@@ -419,6 +455,11 @@ Item {
                 enabled: root.commandsEnabled && root.documentAvailable
                 onTriggered: root.commands.saveAsRequested()
             }
+            AppMenuAction {
+                text: qsTrId("action.export_plain_simai")
+                enabled: root.documentSession.handOrderFeaturesEnabled === true && root.commandsEnabled && root.documentAvailable
+                onTriggered: root.commands.exportPlainSimaiRequested()
+            }
         }
 
         AppMenu {
@@ -483,6 +524,16 @@ Item {
             }
             AppMenuSeparator {}
             AppMenuAction {
+                text: qsTrId("tools.dx_loss.title")
+                enabled: root.commandsEnabled && root.documentAvailable
+                onTriggered: root.commands.scoreLossRequested()
+            }
+            AppMenuAction {
+                text: qsTrId("tools.bpm.title")
+                enabled: root.commandsEnabled && root.documentAvailable
+                onTriggered: root.commands.bpmExportRequested()
+            }
+            AppMenuAction {
                 text: qsTrId("dialog.unsaved_field_changes.field.metadata")
                 enabled: root.commandsEnabled && root.toolCommandsEnabled
                 onTriggered: root.commands.metadataRequested()
@@ -529,6 +580,13 @@ Item {
             // Rows, labels and grouping come from the shared transform table,
             // so this menu cannot drift from the shortcut editor or the
             // editor's context menu.
+            AppMenuAction {
+                objectName: "adjustPlaySelection"
+                text: qsTrId("action.play_selection")
+                enabled: root.commandsEnabled && root.chartCommandsEnabled && root.commands.canPlaySelection
+                onTriggered: root.commands.playSelectionRequested()
+            }
+            AppMenuSeparator {}
             readonly property var transformRows: root.documentSession.chartTransformMenu()
 
             Repeater {
@@ -587,6 +645,29 @@ Item {
                                  && root.commands.canTransform
                         onTriggered: root.commands.chartTransformRequested(
                                          transformItem.modelData.id)
+                    }
+                }
+            }
+
+            AppMenu {
+                title: qsTrId("hand_order.title")
+                enabled: root.documentSession.handOrderFeaturesEnabled === true && root.commandsEnabled && root.chartCommandsEnabled
+                    && !root.shortcuts.captureActive
+                Repeater {
+                    model: root.documentSession.handOrderFeaturesEnabled ? root.documentSession.handOrderMenu() : []
+                    delegate: AppMenuItem {
+                        id: handOrderItem
+                        required property var modelData
+                        action: AppMenuAction {
+                            text: qsTrId(handOrderItem.modelData.labelKey)
+                            shortcut: root.nativeMenuMode && root.handOrderKeyboardEnabled && root.shortcuts.revision >= 0
+                                ? root.shortcuts.sequence(handOrderItem.modelData.id) : ""
+                            shortcutText: root.shortcuts.displayText(handOrderItem.modelData.id)
+                            enabled: root.commandsEnabled && root.chartCommandsEnabled
+                                && (handOrderItem.modelData.requiresSelection === false || root.commands.canTransform)
+                                && !root.shortcuts.captureActive
+                            onTriggered: root.commands.chartTransformRequested(handOrderItem.modelData.id)
+                        }
                     }
                 }
             }
@@ -662,6 +743,177 @@ Item {
                 text: qsTrId("action.video_settings")
                 enabled: root.commandsEnabled
                 onTriggered: root.commands.previewSettingsRequested()
+            }
+        }
+
+        AppMenu {
+            id: workspaceMenu
+            property Item dockedParent: null
+            property bool floatingPopup: false
+            retainBackdrop: true
+            onClosed: {
+                if (floatingPopup) {
+                    parent = dockedParent
+                    dockedParent = null
+                    floatingPopup = false
+                }
+            }
+            title: root.menuTitle(qsTrId("workspace.menu"))
+            readonly property var workspace: root.commands.workspace
+
+            AppMenuAction {
+                text: qsTrId("workspace.manage")
+                enabled: !!workspaceMenu.workspace
+                onTriggered: Qt.callLater(workspaceMenu.workspace.showManager)
+            }
+
+            AppMenuAction {
+                text: qsTrId("workspace.classic")
+                enabled: !!workspaceMenu.workspace
+                onTriggered: workspaceMenu.workspace.applyBuiltin("default")
+            }
+            AppMenuAction {
+                text: qsTrId("workspace.editing")
+                enabled: !!workspaceMenu.workspace
+                onTriggered: workspaceMenu.workspace.applyBuiltin("editing")
+            }
+            AppMenuAction {
+                text: qsTrId("workspace.preview")
+                enabled: !!workspaceMenu.workspace
+                onTriggered: workspaceMenu.workspace.applyBuiltin("preview")
+            }
+            AppMenuSeparator {}
+            AppMenu {
+                id: shownPanels
+                title: qsTrId("workspace.panels")
+
+                Instantiator {
+                    model: workspaceMenu.workspace?.panelIds ?? []
+                    delegate: AppMenuItem {
+                        required property string modelData
+                        text: workspaceMenu.workspace?.panelTitle(modelData) ?? ""
+                        enabled: !!workspaceMenu.workspace
+                        checkable: true
+                        checked: workspaceMenu.workspace?.panelShown(modelData) ?? false
+                        onTriggered: workspaceMenu.workspace.setPanelShown(modelData, checked)
+                    }
+                    onObjectAdded: (index, object) => shownPanels.insertItem(index, object)
+                    onObjectRemoved: (index, object) => shownPanels.removeItem(object)
+                }
+            }
+
+            AppMenu {
+                title: qsTrId("dialog.preferences.interface_layout")
+
+                AppMenuAction {
+                    text: qsTrId("dialog.preferences.layout.editor_preview")
+                    enabled: !!workspaceMenu.workspace
+                    checkable: true
+                    checked: !(workspaceMenu.workspace?.preferencesModel?.previewOnLeft ?? false)
+                    onTriggered: workspaceMenu.workspace.applyPreviewSide(false)
+                }
+                AppMenuAction {
+                    text: qsTrId("dialog.preferences.layout.preview_editor")
+                    enabled: !!workspaceMenu.workspace
+                    checkable: true
+                    checked: workspaceMenu.workspace?.preferencesModel?.previewOnLeft ?? false
+                    onTriggered: workspaceMenu.workspace.applyPreviewSide(true)
+                }
+            }
+
+            AppMenu {
+                title: qsTrId("dialog.preferences.sidebar_mode")
+
+                AppMenuAction {
+                    text: qsTrId("dialog.preferences.sidebar_mode.standard")
+                    enabled: !!workspaceMenu.workspace
+                    checkable: true
+                    checked: !(workspaceMenu.workspace?.preferences.efficientSidebarEnabled ?? false)
+                    onTriggered: workspaceMenu.workspace.preferences.efficientSidebarEnabled = false
+                }
+                AppMenuAction {
+                    text: qsTrId("dialog.preferences.sidebar_mode.efficient")
+                    enabled: !!workspaceMenu.workspace
+                    checkable: true
+                    checked: workspaceMenu.workspace?.preferences.efficientSidebarEnabled ?? false
+                    onTriggered: workspaceMenu.workspace.preferences.efficientSidebarEnabled = true
+                }
+            }
+
+            AppMenu {
+                id: timelineLayoutMenu
+                title: qsTrId("dialog.preferences.group.timeline")
+
+                Instantiator {
+                    model: [
+                        { mode: "horizontal", label: qsTrId("timeline.layout.horizontal") },
+                        { mode: "falling", label: qsTrId("timeline.layout.falling") },
+                        { mode: "rising", label: qsTrId("timeline.layout.rising") }
+                    ]
+                    delegate: AppMenuItem {
+                        required property var modelData
+                        text: modelData.label
+                        enabled: !!workspaceMenu.workspace
+                        checkable: true
+                        checked: (workspaceMenu.workspace?.preferences.timelineLayoutMode === "horizontal"
+                            ? "horizontal" : workspaceMenu.workspace?.preferences.timelineVerticalDirection) === modelData.mode
+                        onTriggered: workspaceMenu.workspace.applyTimelineStyle(modelData.mode)
+                    }
+                    onObjectAdded: (index, object) => timelineLayoutMenu.insertItem(index, object)
+                    onObjectRemoved: (index, object) => timelineLayoutMenu.removeItem(object)
+                }
+
+                AppMenu {
+                    id: laneOrderMenu
+                    title: qsTrId("timeline.layout.lane_order")
+
+                    Instantiator {
+                        model: [
+                            { order: "natural", label: "1-2-3-4-5-6-7-8" },
+                            { order: "rotated", label: "5-6-7-8-1-2-3-4" },
+                            { order: "reversed", label: "8-7-6-5-4-3-2-1" },
+                            { order: "rotated_reversed", label: "4-3-2-1-8-7-6-5" }
+                        ]
+                        delegate: AppMenuItem {
+                            required property var modelData
+                            text: modelData.label
+                            enabled: !!workspaceMenu.workspace
+                            checkable: true
+                            checked: workspaceMenu.workspace?.preferences.timelineLaneOrder === modelData.order
+                            onTriggered: workspaceMenu.workspace.preferences.timelineLaneOrder = modelData.order
+                        }
+                        onObjectAdded: (index, object) => laneOrderMenu.insertItem(index, object)
+                        onObjectRemoved: (index, object) => laneOrderMenu.removeItem(object)
+                    }
+                }
+            }
+
+            AppMenuSeparator {}
+            AppMenuAction {
+                text: workspaceMenu.workspace?.targetMaximized ? qsTrId("workspace.restore_panel") : qsTrId("workspace.maximize_panel")
+                shortcutText: "`"
+                enabled: (workspaceMenu.workspace?.maximizationTarget.length ?? 0) > 0
+                onTriggered: workspaceMenu.workspace.toggleCurrentPanelMaximization()
+            }
+            AppMenuAction {
+                text: qsTrId("workspace.save")
+                enabled: !!workspaceMenu.workspace
+                onTriggered: Qt.callLater(workspaceMenu.workspace.showSaveDialog)
+            }
+            AppMenuAction {
+                text: qsTrId("workspace.reset")
+                enabled: !!workspaceMenu.workspace
+                onTriggered: workspaceMenu.workspace.applyBuiltin("default")
+            }
+            Instantiator {
+                model: workspaceMenu.workspace?.savedNames ?? []
+                delegate: AppMenuItem {
+                    required property string modelData
+                    text: modelData
+                    onTriggered: workspaceMenu.workspace.applySaved(modelData)
+                }
+                onObjectAdded: (index, object) => workspaceMenu.insertItem(5 + index, object)
+                onObjectRemoved: (index, object) => workspaceMenu.removeItem(object)
             }
         }
 

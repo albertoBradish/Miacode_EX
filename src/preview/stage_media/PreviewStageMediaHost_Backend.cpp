@@ -132,6 +132,15 @@ void PreviewStageMediaHost::initializeBackendObjects()
     qRegisterMetaType<QAVVideoFrame>();
 
     player_ = new QAVPlayer(this);
+    connect(player_, &QAVPlayer::videoFrameRateChanged, this, [this](double secondsPerFrame) {
+        // QtAVPlayer's frameRate API returns a frame period (av_q2d(den/num)).
+        sourceFrameRate_ = std::isfinite(secondsPerFrame) && secondsPerFrame > 0.0
+            ? 1.0 / secondsPerFrame : 0.0;
+        frameRateGate_.reset();
+        emit sourceFrameRateChanged();
+        appendPreviewStageMediaLog(QStringLiteral("video_frame_rate_detected"),
+            QStringLiteral("source_fps=%1 native_timestamps=1").arg(sourceFrameRate_, 0, 'g', 12));
+    });
     // Windows installs D3D11 diagnostics here; other platforms use the
     // platform-neutral diagnostic hook.
     miacode::preview::installPreviewDecodeDiagnostics();
@@ -464,4 +473,5 @@ void PreviewStageMediaHost::setVideoDecodePreference(bool preferSoftware)
                 videoDecodeUsesSoftware() ? QStringLiteral("software") : QString());
         }
     }
+    emit decodeSettingsChanged();
 }

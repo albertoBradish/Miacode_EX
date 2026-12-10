@@ -23,10 +23,12 @@
 #include <QHoverEvent>
 #include <QMetaObject>
 #include <QMouseEvent>
+#include <QKeyEvent>
 #include <QPainter>
 #include <QMutexLocker>
 #include <QQuickWindow>
 #include <QSGSimpleTextureNode>
+#include <QSGSimpleRectNode>
 #include <QSGNode>
 #include <rhi/qrhi.h>
 
@@ -35,7 +37,7 @@
 
 namespace {
 
-constexpr int kPreviewQuickSceneLayerSlotCount = 18;
+constexpr int kPreviewQuickSceneLayerSlotCount = 23;
 constexpr qint64 kNoteLayersEmptyAnomalyLogIntervalMs = 2000;
 
 class PreviewQuickRootNode final : public QSGNode
@@ -47,6 +49,10 @@ public:
         QColor background;
         miacode::preview::scene::PreviewRenderLayerFlags layers;
         qreal devicePixelRatio = 1.0;
+        bool stageBackground;
+        bool stageBrightness;
+        bool innerBrightnessOnly;
+        std::optional<QRectF> selectionBox;
         bool operator==(const FrameKey&) const = default;
     };
     std::optional<FrameKey> renderedFrame;
@@ -389,10 +395,20 @@ void PreviewQuickSceneRoot::setRuntime(PreviewRuntime* runtime)
     if (runtimeUpdateConnection_) {
         QObject::disconnect(runtimeUpdateConnection_);
     }
+    QObject::disconnect(selectionInvalidatedConnection_);
+    selectionDragActive_ = false;
+    selectionHitShapes_.clear();
+    setKeepMouseGrab(false);
     clearPendingTextureStatsForPresentation();
     runtime_ = runtime;
     if (runtime_ != nullptr) {
         frameState_ = nullptr;
+        selectionInvalidatedConnection_ = connect(runtime_, &PreviewRuntime::noteSelectionInvalidated, this, [this] {
+            selectionDragActive_ = false;
+            selectionHitShapes_.clear();
+            setKeepMouseGrab(false);
+            ungrabMouse(); update();
+        });
         if (miacode::debug_options::runtimeDebugOutputEnabled()) {
             runtime_->noteV2UiSceneRootBound(instanceId_, isVisible());
         }
@@ -472,6 +488,27 @@ void PreviewQuickSceneRoot::hoverLeaveEvent(QHoverEvent* event)
 
 void PreviewQuickSceneRoot::mousePressEvent(QMouseEvent* event)
 {
+    if (event && runtime_ && event->button() == Qt::LeftButton) {
+        const bool shift = event->modifiers().testFlag(Qt::ShiftModifier);
+        if (shift) {
+            emit runtime_->noteSelectionStarted();
+            const auto state = runtime_->frameStateSnapshot();
+            if (state) {
+                auto shapes = miacode::preview::selection::visibleNoteHitShapes(*state,
+                    miacode::pixel_geometry::coveringSize(boundingRect().size()));
+                runtime_->cancelTouchPadAuthoringPress();
+                selectionDragActive_ = true;
+                selectionAdditive_ = true;
+                selectionDragStart_ = selectionDragEnd_ = event->position();
+                selectionContentRevision_ = state->sceneContentRevision;
+                selectionStorageGeneration_ = state->sceneStorageGeneration;
+                selectionHitShapes_ = std::move(shapes);
+                forceActiveFocus(Qt::MouseFocusReason);
+                setKeepMouseGrab(true);
+                update(); event->accept(); return;
+            }
+        }
+    }
     if (event == nullptr
         || !miacode::preview::scene::touchPadAuthoringMouseButtonSupported(event->button())
         || runtime_ == nullptr) {
@@ -494,6 +531,9 @@ void PreviewQuickSceneRoot::mousePressEvent(QMouseEvent* event)
 
 void PreviewQuickSceneRoot::mouseMoveEvent(QMouseEvent* event)
 {
+    if (event && selectionDragActive_) {
+        selectionDragEnd_ = event->position(); update(); event->accept(); return;
+    }
     if (event != nullptr && runtime_ != nullptr && runtime_->touchPadAuthoringEnabled()) {
         updateHoveredTouchPadAtItemPoint(event->position());
         event->accept();
@@ -504,6 +544,21 @@ void PreviewQuickSceneRoot::mouseMoveEvent(QMouseEvent* event)
 
 void PreviewQuickSceneRoot::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (event && event->button() == Qt::LeftButton && selectionDragActive_) {
+        selectionDragEnd_ = event->position();
+        const auto state = runtime_ ? runtime_->frameStateSnapshot() : nullptr;
+        selectionDragActive_ = false;
+        setKeepMouseGrab(false);
+        if (state && state->sceneContentRevision == selectionContentRevision_
+            && state->sceneStorageGeneration == selectionStorageGeneration_) {
+            QRectF area(selectionDragStart_, selectionDragEnd_);
+            area = area.normalized();
+            if (area.width() < 2 && area.height() < 2)
+                area = QRectF(selectionDragEnd_ - QPointF(1, 1), QSizeF(2, 2));
+            emit runtime_->noteSelectionFinished(miacode::preview::selection::notesIntersecting(selectionHitShapes_, area), selectionAdditive_);
+        }
+        selectionHitShapes_.clear(); update(); event->accept(); return;
+    }
     if (event != nullptr
         && miacode::preview::scene::touchPadAuthoringMouseButtonSupported(event->button())
         && event->button() == touchPadAuthoringPressedButton_
@@ -523,11 +578,26 @@ void PreviewQuickSceneRoot::mouseReleaseEvent(QMouseEvent* event)
 
 void PreviewQuickSceneRoot::mouseUngrabEvent()
 {
+    selectionDragActive_ = false;
+    selectionHitShapes_.clear();
+    setKeepMouseGrab(false);
+    update();
     if (runtime_ != nullptr) {
         runtime_->cancelTouchPadAuthoringPress();
     }
     touchPadAuthoringPressedButton_ = Qt::NoButton;
     QQuickItem::mouseUngrabEvent();
+}
+
+void PreviewQuickSceneRoot::keyPressEvent(QKeyEvent* event)
+{
+    if (event && event->key() == Qt::Key_Escape && selectionDragActive_) {
+        selectionDragActive_ = false;
+        selectionHitShapes_.clear();
+        setKeepMouseGrab(false);
+        ungrabMouse(); update(); event->accept(); return;
+    }
+    QQuickItem::keyPressEvent(event);
 }
 
 void PreviewQuickSceneRoot::setRuntimeObject(QObject* runtimeObject)
@@ -537,6 +607,10 @@ void PreviewQuickSceneRoot::setRuntimeObject(QObject* runtimeObject)
 
 void PreviewQuickSceneRoot::setFrameState(const miacode::preview::scene::PreviewFrameState* frameState)
 {
+    QObject::disconnect(selectionInvalidatedConnection_);
+    selectionDragActive_ = false;
+    selectionHitShapes_.clear();
+    setKeepMouseGrab(false);
     QObject::disconnect(framePresentedCaptureConnection_);
 #ifdef Q_OS_MACOS
     QObject::disconnect(guiFrameConnection_);
@@ -574,6 +648,29 @@ void PreviewQuickSceneRoot::setLayerFlags(miacode::preview::scene::PreviewRender
         return;
     }
     layerFlags_ = layerFlags;
+    update();
+}
+
+void PreviewQuickSceneRoot::setInnerBrightnessOnly(bool enabled)
+{
+    if (innerBrightnessOnly_ == enabled) return;
+    innerBrightnessOnly_ = enabled;
+    emit innerBrightnessOnlyChanged();
+    update();
+}
+
+void PreviewQuickSceneRoot::setStageBrightnessEnabled(bool enabled)
+{
+    if (stageBrightnessEnabled_ == enabled) return;
+    stageBrightnessEnabled_ = enabled;
+    update();
+}
+
+void PreviewQuickSceneRoot::setStageBackgroundEnabled(bool enabled)
+{
+    if (stageBackgroundEnabled_ == enabled) return;
+    stageBackgroundEnabled_ = enabled;
+    emit stageBackgroundEnabledChanged();
     update();
 }
 
@@ -971,7 +1068,9 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     }
 
     const PreviewQuickRootNode::FrameKey frameKey{
-        runtimeStateSnapshot, renderSize, backgroundColor_, layerFlags_, window()->effectiveDevicePixelRatio()};
+        runtimeStateSnapshot, renderSize, backgroundColor_, layerFlags_, window()->effectiveDevicePixelRatio(),
+        stageBackgroundEnabled_, stageBrightnessEnabled_, innerBrightnessOnly_,
+        selectionDragActive_ ? std::optional{QRectF(selectionDragStart_, selectionDragEnd_).normalized()} : std::nullopt};
     // A present used to pace playback can carry the same immutable snapshot.
     // Keep its geometry and transient textures alive until the snapshot changes.
     if (runtimeStateSnapshot != nullptr && root->renderedFrame == frameKey) {
@@ -1038,11 +1137,13 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     int slotIndex = 0;
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
-        miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::StageBackgroundLayer),
+        innerBrightnessOnly_ || (stageBackgroundEnabled_ && miacode::preview::scene::previewRenderLayerEnabled(
+            layerFlags_, miacode::preview::scene::StageBackgroundLayer)),
         "stage_background",
         layerStatsForFrame,
         [&](QSGNode* oldChild) {
-            return stageBackgroundLayer_.updateNode(oldChild, *state, renderSize, window(), textures, backgroundColor_);
+            return stageBackgroundLayer_.updateNode(oldChild, *state, renderSize, window(), textures,
+                                                    backgroundColor_, innerBrightnessOnly_, stageBrightnessEnabled_);
         });
     updateCenterDisplaySlot(
         layerSlotAt(root, slotIndex++),
@@ -1054,7 +1155,8 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     bool judgeFireworkNodeProduced = false;
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
-        miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::JudgeFireworkLayer),
+        miacode::preview::scene::previewRenderLayerEnabled(
+            layerFlags_, miacode::preview::scene::JudgeFireworkLayer),
         "judge_firework",
         layerStatsForFrame,
         [&](QSGNode* oldChild) {
@@ -1100,6 +1202,14 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         layerStatsForFrame,
         [&](QSGNode* oldChild) {
             return muriActionLayer_.updateNode(oldChild, *state, muriActionIndices_, renderSize, window(), textures);
+        });
+    updateLayerSlotProfiled(
+        layerSlotAt(root, slotIndex++),
+        miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::VisualAidLayer)
+            && state->render.showMeasureLines,
+        "measure_lines", layerStatsForFrame,
+        [&](QSGNode* oldChild) {
+            return measureLineLayer_.updateNode(oldChild, *state, &preparedCache_, &trackCursor_, renderSize, true);
         });
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
@@ -1152,6 +1262,14 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     );
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
+        miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::VisualAidLayer)
+            && state->render.showJudgementSkeleton,
+        "judgement_skeleton", layerStatsForFrame,
+        [&](QSGNode* oldChild) {
+            return judgementSkeletonLayer_.updateNode(oldChild, *state, &preparedCache_, &trackCursor_, renderSize, false);
+        });
+    updateLayerSlotProfiled(
+        layerSlotAt(root, slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::SlideMotionLayer),
         "slide_motion",
         layerStatsForFrame,
@@ -1176,7 +1294,8 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     // slots). Matches MajdataPlay, where Slide-OK sprites sit under the notes.
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
-        miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::ChartReviewLayer),
+        miacode::preview::scene::previewRenderLayerEnabled(
+            layerFlags_, miacode::preview::scene::ChartReviewLayer),
         "slide_shape_native",
         layerStatsForFrame,
         [&](QSGNode* oldChild) {
@@ -1208,7 +1327,8 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         });
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
-        miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::JudgeTouchLayer),
+        miacode::preview::scene::previewRenderLayerEnabled(
+            layerFlags_, miacode::preview::scene::JudgeTouchLayer),
         "touch_judge",
         layerStatsForFrame,
         [&](QSGNode* oldChild) {
@@ -1280,7 +1400,8 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     );
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
-        miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::JudgeLayer),
+        miacode::preview::scene::previewRenderLayerEnabled(
+            layerFlags_, miacode::preview::scene::JudgeLayer),
         "judge_effect",
         layerStatsForFrame,
         [&](QSGNode* oldChild) {
@@ -1300,7 +1421,8 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     );
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
-        miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::ChartReviewLayer),
+        miacode::preview::scene::previewRenderLayerEnabled(
+            layerFlags_, miacode::preview::scene::ChartReviewLayer),
         "chart_review",
         layerStatsForFrame,
         [&](QSGNode* oldChild) {
@@ -1340,6 +1462,23 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         preparedCache_.maimuriDxJudgeLayer().entries.size(),
         maimuriDxJudgeCursor_.activePreparedIndices.size()
     );
+    // Selection is transient editor feedback. Export roots have no runtime.
+    updateLayerSlotProfiled(layerSlotAt(root, slotIndex++), runtime_ != nullptr,
+        "selection", layerStatsForFrame, [&](QSGNode* oldChild) {
+            return selectionLayer_.updateNode(oldChild, *state, renderSize, window(), textures);
+        });
+    updateLayerSlotProfiled(layerSlotAt(root, slotIndex++), runtime_ != nullptr && selectionDragActive_,
+        "selection_box", layerStatsForFrame, [&](QSGNode* oldChild) -> QSGNode* {
+            delete oldChild;
+            const QRectF rect = *frameKey.selectionBox;
+            auto* band = new QSGSimpleRectNode(rect, QColor(64, 156, 255, 36));
+            const QColor edge(91, 178, 255, 230);
+            band->appendChildNode(new QSGSimpleRectNode(QRectF(rect.left(), rect.top(), rect.width(), 1), edge));
+            band->appendChildNode(new QSGSimpleRectNode(QRectF(rect.left(), rect.bottom() - 1, rect.width(), 1), edge));
+            band->appendChildNode(new QSGSimpleRectNode(QRectF(rect.left(), rect.top(), 1, rect.height()), edge));
+            band->appendChildNode(new QSGSimpleRectNode(QRectF(rect.right() - 1, rect.top(), 1, rect.height()), edge));
+            return band;
+        });
     root->renderedFrame = frameKey;
     if (miacode::debug_options::previewProfileOutputEnabled()) {
         enqueueTextureStatsForPresentation(mergedTextureStats(*textures, layerProfileStats_));
@@ -1617,6 +1756,12 @@ void PreviewQuickSceneRoot::geometryChange(const QRectF& newGeometry, const QRec
 {
     QQuickItem::geometryChange(newGeometry, oldGeometry);
     if (newGeometry.size() != oldGeometry.size()) {
+        if (selectionDragActive_) {
+            selectionDragActive_ = false;
+            selectionHitShapes_.clear();
+            setKeepMouseGrab(false);
+            ungrabMouse();
+        }
         if (runtime_ != nullptr) {
             runtime_->setFrameSize(miacode::pixel_geometry::coveringSize(newGeometry.size()));
         }

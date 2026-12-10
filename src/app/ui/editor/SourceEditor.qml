@@ -12,12 +12,27 @@ Rectangle {
     required property var syncController
     required property var analysisSession
     property var preferences: null
+    property var preferencesModel: null
+    property var shortcuts: null
+    property var chartStructure: null
     readonly property bool overviewRulerEnabled: preferences ? preferences.editorOverviewRulerEnabled : false
+    readonly property var sceneWindow: root.Window.window
+    onSceneWindowChanged: {
+        editorContextMenu?.close()
+        bookmarkMenu?.close()
+        completionPopup?.close()
+        handOrderDetails?.close()
+        handOrderIntervals?.close()
+        nativeSlideSplitDialog?.close()
+        ++editorRailSceneRevision
+    }
     property bool navigationVisible: false
     onNavigationVisibleChanged: {
         if (!navigationVisible) {
             editorContextMenu.close()
             bookmarkMenu.close()
+            handOrderIntervals.close()
+            nativeSlideSplitDialog.close()
         }
     }
     property int pendingBookmarkLine: -1
@@ -52,6 +67,7 @@ Rectangle {
         Behavior on opacity { NumberAnimation { duration: 150 } }
     }
 
+    signal playbackToggleRequested()
     signal normalizeChartRequested()
     signal completionSettingsRequested(string group)
     function focusEditor() { sourceArea.forceActiveFocus() }
@@ -140,8 +156,22 @@ Rectangle {
     function jumpToLine(line) { sourceArea.jumpToLine(line) }
     function openFindReplace() { findReplaceBar.show() }
     function exportSelectionRange() { sourceArea.exportSelectionRange() }
+    function playSelection() { syncController.playSelection() }
+    function applyChartTransform(operation) {
+        if (operation.startsWith("hand_order.") && !root.editorController.handOrderFeaturesEnabled) return false
+        sourceArea.forceActiveFocus()
+        if (operation === "hand_order.split_native_slide") {
+            const prepared = sourceArea.prepareNativeSlideSplit()
+            if (prepared) nativeSlideSplitDialog.open()
+            return prepared
+        }
+        const applied = sourceArea.applyChartTransform(operation)
+        if (operation === "hand_order.split_annotation" && editorController.handOrderSplitAvailable)
+            handOrderIntervals.open()
+        return applied
+    }
+    function applyBpmImport(original, replacement, difficulty, revision) { return sourceArea.applyBpmImport(original, replacement, difficulty, revision) }
     function exportSelectionGif() { sourceArea.exportSelectionGif() }
-    function applyChartTransform(operation) { return sourceArea.applyChartTransform(operation) }
     function applyNormalization(options) { return sourceArea.applyNormalization(options) }
     function selectionDescription() {
         if (sourceArea.selectionStart === sourceArea.selectionEnd)
@@ -204,6 +234,9 @@ Rectangle {
         property int contextDifficulty: -1
         property double contextRevision: 0
         property double contextGeneration: 0
+        property int contextSelectionStart: 0
+        property int contextSelectionEnd: 0
+        property bool canSetDrop: false
         onClosed: {
             const operation = pendingOperation
             pendingOperation = ""
@@ -215,7 +248,7 @@ Rectangle {
                 executeOperation(operation)
             }
         }
-        parent: Overlay.overlay
+        parent: root.Overlay.overlay
 
         property rect placement: Qt.rect(0, 0, 0, 0)
         property int anchorPosition: 0
@@ -277,6 +310,11 @@ Rectangle {
             contextRevision = root.documentSession.documentRevision
             contextGeneration = root.documentSession.documentOpenGeneration
             const selected = root.canCopy
+            contextSelectionStart = sourceArea.selectionStart
+            contextSelectionEnd = sourceArea.selectionEnd
+            canSetDrop = selected && !sourceArea.readonly && root.chartStructure !== null
+                && root.chartStructure.canSetDropFromEditorSelection(contextDifficulty,
+                    contextRevision, contextGeneration, sourceArea.text, contextSelectionStart, contextSelectionEnd)
             const transform = root.canTransform
             const normalize = root.canNormalize
             if (menuEntries.count > 0 && selected === hasSelection
@@ -297,12 +335,15 @@ Rectangle {
             action("action.copy", "copy")
             action("action.paste", "paste")
             separator()
+            action("action.play_selection", "play_selection")
             action("net.select_all", "select_all")
             action("qml.find_and_replace", "find")
             if (selected || normalize)
                 separator()
             if (selected) {
                 action("qml.export_selection", "export")
+                action("editor.set_selection_as_drop", "set_drop")
+                action("editor.clear_drop", "clear_drop")
                 action("export.gif.action", "export_gif")
             }
             if (transform) {
@@ -316,6 +357,10 @@ Rectangle {
             }
             if (normalize)
                 action("qml.normalize_whole_chart", "normalize")
+            if (normalize && !transform && root.editorController.handOrderFeaturesEnabled)
+                action("hand_order.bisect_annotation", "hand_order.bisect_annotation")
+            if (transform && root.editorController.handOrderFeaturesEnabled)
+                rows.push({ kind: "handOrder", labelKey: "hand_order.title", operation: "" })
             if (transform)
                 rows.push({ kind: "submenu", labelKey: "action.transform.more", operation: "" })
             menuEntries.clear()
@@ -334,6 +379,18 @@ Rectangle {
             case "select_all": root.selectAll(); break
             case "find": root.openFindReplace(); break
             case "export": root.exportSelectionRange(); break
+            case "play_selection": root.playSelection(); break
+            case "set_drop":
+                if (!sourceArea.readonly && sourceArea.selectionStart === contextSelectionStart
+                        && sourceArea.selectionEnd === contextSelectionEnd) {
+                    root.chartStructure?.setDropFromEditorSelection(contextDifficulty,
+                        contextRevision, contextGeneration, sourceArea.text, contextSelectionStart, contextSelectionEnd)
+                }
+                break
+            case "clear_drop":
+                if (!sourceArea.readonly && root.chartStructure?.dropAvailable)
+                    root.chartStructure.clearDrop()
+                break
             case "export_gif": root.exportSelectionGif(); break
             case "normalize": root.normalizeChartRequested(); break
             default: root.applyChartTransform(operation); break
@@ -352,15 +409,39 @@ Rectangle {
                         required property string labelKey
                         required property string operation
                         text: qsTrId(labelKey)
-                        enabled: operation === "cut" ? root.canCut
+                        enabled: operation === "play_selection" ? root.syncController.canPlaySelection
+                            : operation === "cut" ? root.canCut
                             : operation === "copy" ? root.canCopy
-                            : operation === "paste" ? root.canPaste : true
+                            : operation === "paste" ? root.canPaste
+                            : operation === "set_drop" ? editorContextMenu.canSetDrop
+                            : operation === "clear_drop" ? (!sourceArea.readonly && root.chartStructure?.dropAvailable === true)
+                            : true
                         onTriggered: editorContextMenu.triggerOperation(operation)
                     }
                 }
                 DelegateChoice {
                     roleValue: "separator"
                     delegate: AppMenuSeparator {}
+                }
+                DelegateChoice {
+                    roleValue: "handOrder"
+                    delegate: AppMenu {
+                        id: contextHandOrderMenu
+                        title: qsTrId("hand_order.title")
+                        Instantiator {
+                            model: root.documentSession.handOrderFeaturesEnabled
+                                ? root.documentSession.handOrderMenu().filter(row => row.requiresSelection !== false || row.id === "hand_order.bisect_annotation") : []
+                            delegate: AppMenuItem {
+                                required property var modelData
+                                text: qsTrId(modelData.labelKey)
+                                shortcutText: root.shortcuts && root.shortcuts.revision >= 0
+                                    ? root.shortcuts.displayText(modelData.id) : ""
+                                onTriggered: editorContextMenu.triggerOperation(modelData.id)
+                            }
+                            onObjectAdded: (index, item) => contextHandOrderMenu.insertItem(index, item)
+                            onObjectRemoved: (index, item) => contextHandOrderMenu.removeItem(item)
+                        }
+                    }
                 }
                 DelegateChoice {
                     roleValue: "submenu"
@@ -416,11 +497,32 @@ Rectangle {
         anchors.top: parent.top
         editor: sourceArea
     }
+    Label {
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 8
+        z: 20
+        visible: sourceArea.spaceInputUnlocked && sourceArea.activeFocus
+        text: qsTrId("editor.space_unlocked")
+        color: Theme.colors.text.secondary
+        padding: 6
+        background: Rectangle { color: Theme.colors.background.elevated; radius: 4 }
+    }
     ScintillaEditor {
         id: sourceArea
+        onTransformReviewStale: ToolTip.show(qsTrId("editor.transform_review_stale"), 5000)
+        onNoteComponentEditRejected: ToolTip.show(qsTrId("editor.slide_component_edit_rejected"), 3500)
         objectName: "sourceArea"
         property bool chartEditorInput: true
         property bool reservesPlainSpace: true
+        readonly property bool workspaceSourceEditor: true
+        workspaceMaximizeKeyEnabled: activeFocus && root.sceneWindow?.workspace?.keyboardAllowed(root.sceneWindow, true) === true
+        onWorkspaceMaximizeRequested: {
+            const window = root.sceneWindow
+            Qt.callLater(() => window?.workspace?.togglePanelMaximization("editor", window))
+        }
+        spaceGuardEnabled: root.preferences ? root.preferences.spaceGuardEnabled : true
+        onPlaybackToggleRequested: root.playbackToggleRequested()
         anchors.left: parent.left
         anchors.right: verticalBar.left
         anchors.top: findReplaceBar.bottom
@@ -611,7 +713,7 @@ Rectangle {
         id: horizontalBar
         anchors.left: sourceArea.left
         anchors.right: verticalBar.left
-        anchors.bottom: parent.bottom
+        anchors.bottom: handOrderFeedback.top
         orientation: Qt.Horizontal
         visible: !sourceArea.autoWrap && sourceArea.horizontal_scroll_max > 0
         height: visible ? implicitHeight : 0
@@ -642,8 +744,49 @@ Rectangle {
         position: sourceArea.horizontal_scroll_value / Math.max(1, sourceArea.horizontal_scroll_max + sourceArea.horizontal_scroll_page)
         onPositionChanged: if (pressed) sourceArea.scrollHorizontal(Math.round(position * (sourceArea.horizontal_scroll_max + sourceArea.horizontal_scroll_page)))
     }
+    AppButton {
+        id: handOrderFeedback
+        objectName: "handOrderFeedback"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: visible ? implicitHeight : 0
+        visible: root.editorController.handOrderFeedback.length > 0
+        text: root.editorController.handOrderFeedback.split("\n")[0]
+        focusPolicy: Qt.NoFocus
+        onClicked: handOrderDetails.open()
+    }
+    AppDialog {
+        id: handOrderDetails
+        parent: root.Overlay.overlay
+        title: qsTrId("hand_order.title")
+        body: Label {
+            text: root.editorController.handOrderFeedback
+            wrapMode: Text.Wrap
+            color: Theme.colors.text.primary
+        }
+        footer: DialogFooter {
+            cancelText: qsTrId("action.close")
+            onRejected: handOrderDetails.close()
+        }
+    }
+    HandOrderIntervalsDialog {
+        id: handOrderIntervals
+        parent: root.Overlay.overlay
+        controller: root.editorController
+        applyEdit: () => sourceArea.applyHandOrderIntervals()
+        onEditingFinished: sourceArea.forceActiveFocus()
+    }
+    NativeSlideSplitDialog {
+        id: nativeSlideSplitDialog
+        parent: root.Overlay.overlay
+        controller: root.editorController
+        applyEdit: () => sourceArea.applyNativeSlideSplit()
+        onEditingFinished: sourceArea.forceActiveFocus()
+    }
     CompletionPopup {
         id: completionPopup
+        parent: root.Overlay.overlay
         editor: sourceArea
         controller: root.editorController
         onSettingsRequested: function(group) { root.completionSettingsRequested(group) }
@@ -660,7 +803,7 @@ Rectangle {
     }
     AppMenu {
         id: bookmarkMenu
-        parent: Overlay.overlay
+        parent: root.Overlay.overlay
         modal: true
         dim: false
         property string pendingOperation: ""

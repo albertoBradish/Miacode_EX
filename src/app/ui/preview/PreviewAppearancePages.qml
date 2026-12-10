@@ -9,6 +9,8 @@ AppTabPages {
     id: root
 
     required property var previewSettings
+    property var structure: null
+    property var workbenchSettings: null
 
     readonly property var values: root.previewSettings ? root.previewSettings.values : ({})
     readonly property var labels: root.previewSettings ? root.previewSettings.labels : ({})
@@ -29,6 +31,24 @@ AppTabPages {
         Layout.alignment: Qt.AlignTop
         spacing: Theme.settingsRowSpacing
 
+        LabeledCombo {
+            visible: !!root.structure
+            label: qsTrId("preview.heatmap")
+            options: [
+                { value: "overlay", label: qsTrId("preview.heatmap_overlay") },
+                { value: "youtube", label: qsTrId("preview.heatmap_youtube") },
+                { value: "off", label: qsTrId("preview.heatmap_off") }
+            ]
+            currentValue: root.structure?.heatmapStyle ?? "off"
+            onPicked: value => root.structure.heatmapStyle = value
+        }
+        AppSwitch {
+            objectName: "previewNoteStatisticsSwitch"
+            visible: !!root.workbenchSettings
+            text: qsTrId("preview.show_note_statistics")
+            checked: root.workbenchSettings?.previewNoteStatisticsVisible !== false
+            onToggled: root.workbenchSettings.previewNoteStatisticsVisible = checked
+        }
         LabeledSlider {
             objectName: "previewBrightnessOuterSlider"
             label: root.labels.brightnessOuter || ""
@@ -75,6 +95,42 @@ AppTabPages {
             onToggled: root.put("showTimestamp", checked)
         }
         AppSwitch {
+            objectName: "previewShowBpmHudSwitch"
+            text: root.labels.showBpmHud || ""
+            checked: root.values.showBpmHud === true
+            onToggled: root.put("showBpmHud", checked)
+        }
+        AppSwitch {
+            objectName: "previewShowCpsHudSwitch"
+            text: root.labels.showCpsHud || ""
+            checked: root.values.showCpsHud === true
+            onToggled: root.put("showCpsHud", checked)
+        }
+        AppSwitch {
+            objectName: "previewShowMeterHudSwitch"
+            text: root.labels.showMeterHud || ""
+            checked: root.values.showMeterHud === true
+            onToggled: root.put("showMeterHud", checked)
+        }
+        AppSwitch {
+            objectName: "previewShowModsHudSwitch"
+            text: root.labels.showModsHud || ""
+            checked: root.values.showModsHud === true
+            onToggled: root.put("showModsHud", checked)
+        }
+        AppSwitch {
+            objectName: "previewTouchPadAuthoringSwitch"
+            text: root.labels.touchPadAuthoringShortcut || ""
+            checked: root.values.touchPadAuthoringShortcut === true
+            onToggled: root.put("touchPadAuthoringShortcut", checked)
+        }
+        AppSwitch {
+            objectName: "previewShowStageMediaWhenPausedSwitch"
+            text: qsTrId("preview.show_stage_media_when_paused")
+            checked: root.values.showStageMediaWhenPaused === true
+            onToggled: root.put("showStageMediaWhenPaused", checked)
+        }
+        AppSwitch {
             objectName: "previewForceLabeledJudgeLineSwitch"
             text: root.labels.forceLabeledJudgeLineWhenPaused || ""
             checked: root.values.forceLabeledJudgeLineWhenPaused === true
@@ -117,6 +173,17 @@ AppTabPages {
             decimals: 2
             readout: root.flowSpeedLabel(root.values.touchFlowSpeed || 0)
             onMoved: function(v) { root.put("touchFlowSpeed", v) }
+        }
+        LabeledSlider {
+            objectName: "previewStarFadeTimingSlider"
+            label: root.labels.starFadeTiming || ""
+            from: -1
+            to: 1
+            stepSize: 0.1
+            value: root.values.starFadeTiming || 0
+            decimals: 1
+            suffix: ""
+            onMoved: function(v) { root.put("starFadeTiming", v) }
         }
         LabeledCombo {
             objectName: "previewSlideStackOrderCombo"
@@ -254,6 +321,19 @@ AppTabPages {
                 text: qsTrId("dialog.skin_settings.open_directory")
                 onClicked: if (root.previewSettings) root.previewSettings.openJudgeLineDirectory()
             }
+        }
+
+        LabeledCombo {
+            objectName: "previewCompletionDisplayCombo"
+            label: qsTrId("preview.completion_display")
+            options: [
+                {value: 0, label: qsTrId("preview.auto_detect")},
+                {value: 1, label: qsTrId("dialog.skin_settings.firework.standard")},
+                {value: 2, label: qsTrId("dialog.skin_settings.firework.modern")},
+                {value: 3, label: qsTrId("preview.completion_default")}
+            ]
+            currentValue: root.values.completionDisplay ?? 0
+            onPicked: function(value) { root.put("completionDisplay", value) }
         }
 
         SettingsSection {

@@ -1,8 +1,11 @@
 #include "app/ui/preview/PreviewModel.h"
+#include "app/services/PreviewModePreferences.h"
 
 #include "common/DebugLog.h"
 #include "common/DebugOptions.h"
 #include "core/analysis/MuriRenderOptions.h"
+#include "core/chart/ChartTiming.h"
+#include "preview/runtime/PreviewRuntime.h"
 #include "app/ui/preferences/LocaleService.h"
 
 #include <array>
@@ -56,8 +59,31 @@ PreviewModel::PreviewModel(miacode::ShellNotifications& notifications,
     });
     connect(&miacode::LocaleService::instance(), &miacode::LocaleService::languageChanged,
             this, [this](const QString&) { refreshFromBackend(true); });
+    connect(notifications_, &miacode::ShellNotifications::previewRenderSettingsChanged,
+            this, &PreviewModel::canvasSettingsChanged);
     refreshSkinDirectory();
     refreshFromBackend(/*force=*/true);
+}
+
+QVariantMap PreviewModel::canvasSettings() const
+{
+    return surface() != nullptr ? surface()->renderSettings() : QVariantMap{};
+}
+
+void PreviewModel::setCanvasSetting(const QString& key, const QVariant& value)
+{
+    if (surface() != nullptr) surface()->setRenderSetting(key, value);
+}
+
+bool PreviewModel::handOrderOverlayEnabled() const
+{
+    return canvasSettings().value(QStringLiteral("showHandOrderAnnotations"), true).toBool();
+}
+
+void PreviewModel::setHandOrderOverlayEnabled(bool enabled)
+{
+    // This is a presentation layer over existing annotations, never a solver command.
+    setCanvasSetting(QStringLiteral("showHandOrderAnnotations"), enabled);
 }
 
 void PreviewModel::resetV2UiProbe()
@@ -170,15 +196,23 @@ void PreviewModel::refreshFromBackend(bool force)
     }
     const bool nextMuriCheckEnabled = nextRenderModeValue == RenderMode::MaimuriDxStyle;
     const bool nextSmoothStarErase = lastRegularMode_ != RenderMode::EraseByArea;
-    const QString nextRenderModeLabel = nextMuriCheckEnabled
-        ? qtTrId("qml.muri_analysis")
-        : qtTrId("qml.normal_rendering");
+    QString nextRenderModeLabel;
+    switch (nextRenderModeValue) {
+    case RenderMode::MaimuriDxStyle: nextRenderModeLabel = qtTrId("qml.muri_analysis"); break;
+    case RenderMode::Debug: nextRenderModeLabel = qtTrId("qml.debug_rendering"); break;
+    case RenderMode::HandOrderBreakdown: nextRenderModeLabel = qtTrId("preview.hand_order_breakdown"); break;
+    default: nextRenderModeLabel = qtTrId("qml.normal_rendering"); break;
+    }
     const QStringList nextStatisticsTexts = surface()->statsTexts();
     const bool nextStatisticsAvailable = !nextStatisticsTexts.isEmpty();
     const int nextMuriHandRadiusPx = surface()->muriHandRadiusPx();
     const int nextMuriTapOnSlideThresholdMs = surface()->muriTapOnSlideThresholdMs();
 
-    const bool positionChangedValue = force || nextPosition != positionSeconds_;
+    const auto* runtime = qobject_cast<PreviewRuntime*>(surface()->previewRuntimeObject());
+    const double nextQuarterBeat = runtime
+        ? miacode::chart::timingAt(runtime->timingPoints(), nextPosition).quarterBeat : 0.0;
+    const bool positionChangedValue = force || nextPosition != positionSeconds_
+        || nextQuarterBeat != quarterBeat_;
     const bool transportChangedValue = force
         || nextDuration != durationSeconds_
         || nextLowerBound != lowerBoundSeconds_
@@ -196,6 +230,7 @@ void PreviewModel::refreshFromBackend(bool force)
         || nextMuriTapOnSlideThresholdMs != muriTapOnSlideThresholdMs_;
 
     positionSeconds_ = nextPosition;
+    quarterBeat_ = nextQuarterBeat;
     durationSeconds_ = nextDuration;
     lowerBoundSeconds_ = nextLowerBound;
     rate_ = rateOk ? nextRate : 1.0;
@@ -341,12 +376,60 @@ void PreviewModel::setMuriCheckEnabled(bool enabled)
         }
         surface()->setMuriRenderMode(RenderMode::MaimuriDxStyle);
     } else {
-        if (current != RenderMode::MaimuriDxStyle) {
+        if (current == RenderMode::Native || current == RenderMode::EraseByArea) {
             return;
         }
         surface()->setMuriRenderMode(lastRegularMode_);
     }
     refreshFromBackend();
+}
+
+void PreviewModel::setDebugRendering()
+{
+    if (surface() != nullptr && surface()->muriRenderMode() != RenderMode::Debug) {
+        surface()->setMuriRenderMode(RenderMode::Debug);
+        refreshFromBackend();
+    }
+}
+
+void PreviewModel::setHandOrderFeaturesEnabled(bool enabled)
+{
+    handOrderFeaturesEnabled_ = enabled;
+    setCanvasSetting(QStringLiteral("handOrderFeaturesEnabled"), enabled);
+    refreshFromBackend();
+    emit renderModeChanged();
+}
+
+void PreviewModel::setHandOrderBreakdown()
+{
+    if (!handOrderFeaturesEnabled_) return;
+    if (surface() != nullptr && surface()->muriRenderMode() != RenderMode::HandOrderBreakdown) {
+        surface()->setMuriRenderMode(RenderMode::HandOrderBreakdown);
+        refreshFromBackend();
+    }
+}
+
+int PreviewModel::debugDisplayPreset() const
+{
+    const auto values = canvasSettings();
+    for (int preset : {0, 1}) {
+        const auto expected = miacode::preview_mode_preferences::debugDisplayPreset(preset);
+        bool matches = true;
+        for (auto it = expected.begin(); it != expected.end(); ++it)
+            matches = matches && values.value(it.key()).toBool() == it.value().toBool();
+        if (matches) return preset;
+    }
+    return -1;
+}
+
+void PreviewModel::applyDebugDisplayPreset(int preset)
+{
+    if (!surface()) return;
+    const auto values = miacode::preview_mode_preferences::debugDisplayPreset(preset);
+    if (values.isEmpty()) return;
+    setDebugRendering();
+    for (auto it = values.begin(); it != values.end(); ++it) setCanvasSetting(it.key(), it.value().toVariant());
+    emit canvasSettingsChanged();
 }
 
 void PreviewModel::setMuriHandRadiusPx(int radiusPx)
@@ -374,7 +457,8 @@ void PreviewModel::setSmoothStarErase(bool enabled)
         return;
     }
     lastRegularMode_ = enabled ? RenderMode::Native : RenderMode::EraseByArea;
-    if (surface()->muriRenderMode() != RenderMode::MaimuriDxStyle) {
+    if (surface()->muriRenderMode() == RenderMode::Native
+        || surface()->muriRenderMode() == RenderMode::EraseByArea) {
         surface()->setMuriRenderMode(lastRegularMode_);
     }
     refreshFromBackend();

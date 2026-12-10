@@ -73,6 +73,12 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
     editorSyncController_ = &applicationServices_.editorSync();
     connect(editorSyncController_, &miacode::EditorSyncController::editorContextChanged,
             this, &Session::refreshEditorAuthoringContext);
+    connect(editorSyncController_, &miacode::EditorSyncController::editorContextChanged,
+            this, [this] { if (playback_) playback_->refreshEditorNoteSelection(); });
+    connect(editorSyncController_, &miacode::EditorSyncController::selectionPlaybackRequested,
+            this, [this](int difficultyId, quint64 revision, int start, int end) {
+                if (playback_) playback_->playEditorSelection(difficultyId, revision, start, end);
+            });
     connect(editorSyncController_, &miacode::EditorSyncController::caretLocationPublished,
             this, &Session::onEditorCaretLocationPublished);
     connect(editorSyncController_, &miacode::EditorSyncController::pointerInteractionStarted,
@@ -179,8 +185,10 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
     connect(&applicationServices_.workspace(), &miacode::ChartWorkspace::changed,
             this, [this](quint64 revision) {
                 documents_->syncRuntimeFromWorkspace();
+                stageMedia_->refreshChartVersion();
                 playback_->setDocumentRevision(revision);
                 timelineHost_->setDocumentRevision(revision);
+                emit applicationServices_.shellNotifications().documentRevisionChanged(revision);
             });
     // unique_ptr owns it; pass no QObject parent to avoid double-delete.
     latencySandboxController_ = std::make_unique<miacode::latency::LatencySandboxController>(this, nullptr);
@@ -216,6 +224,12 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
     logStartupStage("runtime_pages_ready");
 
     scene_ = new PreviewRuntime(this);
+    connect(scene_, &PreviewRuntime::noteSelectionStarted, this, [this] {
+        if (playback_) playback_->beginPreviewNoteSelection();
+    });
+    connect(scene_, &PreviewRuntime::noteSelectionFinished, this, [this](const QSet<quint64>& locations, bool additive) {
+        if (playback_) playback_->finishPreviewNoteSelection(locations, additive);
+    });
     connect(scene_, &PreviewRuntime::touchPadAuthoringClicked, this, [this](const QString& pad, QChar separator) {
         if (editorSyncController_ != nullptr) {
             editorSyncController_->requestTouchPadAuthoring(pad, separator);
@@ -231,6 +245,9 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
     logStartupStage("preview_skin_async_dispatched");
 
     previewSfxRuntime_ = new QtPreviewSfxRuntime(this);
+    applicationServices_.shellNotifications().setPreviewOutputRoute(previewSfxRuntime_->outputRoute());
+    connect(&applicationServices_.shellNotifications(), &miacode::ShellNotifications::previewOutputRouteChanged,
+            previewSfxRuntime_, &QtPreviewSfxRuntime::setOutputRoute);
     connect(previewSfxRuntime_,
             &QtPreviewSfxRuntime::commandCompleted,
             this,
@@ -299,6 +316,25 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
     connect(scene_, &PreviewRuntime::framePresented, this, [this]() {
         playback_->handlePreviewStartupCanvasPresented();
         if (!playing_) {
+            return;
+        }
+        if (state_.lowPerformanceMode_) {
+            // Count real window presents without using them to drive the next update.
+            ++qtPreviewFixedGateFramePresentSeq_;
+            if (miacode::debug_options::previewFramePacingDiagnosticsEnabled()) {
+                const qint64 nowMs = qtPreviewWatchdogElapsed_.elapsed();
+                if (qtPreviewFramePacingDiagLastPresentLogMs_ < 0
+                    || nowMs - qtPreviewFramePacingDiagLastPresentLogMs_
+                        >= miacode::debug_options::previewFramePacingDiagnosticSampleMs()) {
+                    qtPreviewFramePacingDiagLastPresentLogMs_ = nowMs;
+                    appendPreviewFramePacingDiagLog(
+                        QStringLiteral("low_mode_present"),
+                        QStringLiteral("request_seq=%1 present_seq=%2 target_ms=%3")
+                            .arg(qtPreviewFixedGateFrameRequestSeq_)
+                            .arg(qtPreviewFixedGateFramePresentSeq_)
+                            .arg(previewCanvasTargetFrameIntervalNs() / 1000000.0, 0, 'f', 3));
+                }
+            }
             return;
         }
         if (previewCanvasUsesFrameSwappedPacing()) {
@@ -393,6 +429,13 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
     logStartupStage("preview_runtime_ready");
 
     state_.timeline_.timelineQuickStateBridge_ = new TimelineQuickStateBridge(this, editorFont());
+    connect(state_.timeline_.timelineQuickStateBridge_, &TimelineQuickStateBridge::noteSelectionRequested,
+        this, [this](const QSet<quint64>& locations, bool additive) {
+            if (playback_) {
+                playback_->beginPreviewNoteSelection();
+                playback_->finishPreviewNoteSelection(locations, additive);
+            }
+        });
     state_.timeline_.timelineQuickStateBridge_->setShowSlideTracks(true);
     state_.timeline_.timelineQuickStateBridge_->setSkinDirectory(resolvePreviewSkinDir());
     state_.timeline_.timelineQuickStateBridge_->setViewportLockEnabled(previewViewportLockEnabled_);
@@ -409,8 +452,14 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
             &TimelineQuickStateBridge::renderCadenceTick,
             this,
             &Session::onTimelineRenderCadenceTick);
-    connect(state_.timeline_.timelineQuickStateBridge_, &TimelineQuickStateBridge::zoomScaleChanged, this, [this](double) {
-        savePortableState();
+    auto* zoomSaveTimer = new QTimer(this);
+    zoomSaveTimer->setSingleShot(true);
+    zoomSaveTimer->setInterval(250);
+    connect(zoomSaveTimer, &QTimer::timeout, this, [this] { savePortableState(); });
+    connect(state_.timeline_.timelineQuickStateBridge_, &TimelineQuickStateBridge::zoomScaleChanged,
+            zoomSaveTimer, [zoomSaveTimer](double) { zoomSaveTimer->start(); });
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this, zoomSaveTimer] {
+        if (zoomSaveTimer->isActive()) { zoomSaveTimer->stop(); savePortableState(); }
     });
     connect(state_.timeline_.timelineQuickStateBridge_, &TimelineQuickStateBridge::waveformBrightnessChanged, this, [this](double) {
         savePortableState();

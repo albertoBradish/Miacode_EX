@@ -1,9 +1,13 @@
+#include "app/ui/document/HandOrderCommands.h"
+#include "app/services/StickingChartCopy.h"
+#include "app/services/AutomaticChartPreparation.h"
 #include "app/services/FileDialogPreferences.h"
 #include "common/LocalizedText.h"
 
 #include "app/ui/document/ChartTransformCommands.h"
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartNormalization.h"
+#include "core/chart/transform/PlainSimaiExport.h"
 #include "core/chart/selection/ChartSelectionBeatSummary.h"
 #include "app/ui/document/DocumentModel.h"
 #include "app/ui/preferences/LocaleService.h"
@@ -14,6 +18,7 @@
 #include "app/services/ChartBannerData.h"
 #include "core/chart/ChartAssetPaths.h"
 #include "common/DebugLog.h"
+#include "common/RuntimePaths.h"
 #include "common/FileWriteFailure.h"
 #include "app/services/Id3TagReader.h"
 #include "app/services/ProjectPreferences.h"
@@ -26,7 +31,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QStandardPaths>
 #include <QImage>
 #include <QImageReader>
 #include <QJsonObject>
@@ -227,6 +231,7 @@ DocumentModel::DocumentModel(
     bridge()->setDocumentSaveHandler([this](const QString& path) {
         return saveToPath(path);
     });
+    bridge()->setLeaveAllSongsHandler([this](auto decided) { requestLeaveAllSongs(std::move(decided)); });
     bridge()->setLeaveDocumentHandler(
         [this](std::function<void(bool)> onDecided) { requestLeaveDocument(std::move(onDecided)); });
     bridge()->setChartTextHandler([this](const QString& text) {
@@ -242,6 +247,7 @@ DocumentModel::DocumentModel(
     connect(workspace_, &miacode::ChartWorkspace::changed, this, [this](quint64) {
         if (suppressWorkspaceChanged_) return;
         publishWorkspaceCommit(WorkspaceCommitKind::Incremental);
+        scheduleFirstOpenPreparation();
     });
     connect(analysisService_, &miacode::AnalysisService::snapshotChanged,
             this, [this](int, quint64) {
@@ -259,6 +265,7 @@ DocumentModel::DocumentModel(
         // and derived bookmark list rather than a new chart with old state.
         QMetaObject::invokeMethod(this, [this] {
             adoptBackendDocumentReplacement();
+            scheduleFirstOpenPreparation();
             // A desktop report says the editor keeps showing the outgoing
             // chart after a switch while the timeline and preview media follow
             // the incoming one. Nothing in the log records document identity,
@@ -284,6 +291,7 @@ DocumentModel::~DocumentModel()
         bridge()->setDocumentSaveHandler({});
         bridge()->setChartTextHandler({});
         bridge()->setLeaveDocumentHandler({});
+        bridge()->setLeaveAllSongsHandler({});
     }
 }
 
@@ -818,6 +826,10 @@ bool DocumentModel::hasDocument() const
 {
     return workspace_ != nullptr && workspace_->snapshot().hasDocument;
 }
+miacode::ChartWorkspaceSnapshot DocumentModel::chartWorkspaceSnapshot() const
+{
+    return workspace_ ? workspace_->snapshot() : miacode::ChartWorkspaceSnapshot{};
+}
 QString DocumentModel::currentFilePath() const
 {
     return workspace_ != nullptr ? workspace_->snapshot().filePath : QString();
@@ -1328,7 +1340,7 @@ bool DocumentModel::createEmptyDocumentAt(const QString& targetPath, const QStri
         return false;
     }
     if (bridge() != nullptr) {
-        bridge()->noteRecentDocument(targetPath);
+        bridge()->noteRecentDocument(currentFilePath());
     }
     return true;
 }
@@ -1337,6 +1349,11 @@ void DocumentModel::closeDocument()
 {
     if (!hasDocument() || workspace_ == nullptr) return;
     if (!finishPendingEdits()) return;
+    if (!parkedSongs_.isEmpty()) {
+        activeSongIndex_ = qMin(activeSongIndex_, int(parkedSongs_.size()) - 1);
+        resumeSong(parkedSongs_.takeAt(activeSongIndex_));
+        return;
+    }
     if (!runWorkspaceMutation([&] { return workspace_->closeDocument().accepted; })) return;
     const bool wasUnified = unifiedDesignerEnabled_;
     unifiedDesignerEnabled_ = false;
@@ -1386,8 +1403,7 @@ QVariantMap DocumentModel::fileDialogLocation(bool saveMode) const
     QString directory;
     if (netPreview && miacode::file_dialog_preferences::validDirectory(lastDirectory).isEmpty()) {
         directory = miacode::file_dialog_preferences::validDirectory(
-            QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
-        if (directory.isEmpty()) directory = QDir::homePath();
+            miacode::runtime_paths::exportsDirectory());
     } else {
         directory = miacode::file_dialog_preferences::documentDirectory(
             lastDirectory, netPreview ? QString() : currentFilePath());
@@ -1407,6 +1423,16 @@ QStringList DocumentModel::openFileNameFilters() const
 bool DocumentModel::openChartFile(const QUrl& fileUrl, int preferredDifficultyId)
 {
     return openFileWithOrigin(fileUrl, ChartDocumentOrigin::Local, preferredDifficultyId);
+}
+
+QVariantMap DocumentModel::plainSimaiExportLocation() const
+{
+    const QString directory = miacode::runtime_paths::exportsDirectory();
+    const QString baseName = currentFilePath().isEmpty()
+        ? QStringLiteral("chart") : QFileInfo(currentFilePath()).completeBaseName();
+    const QString path = QDir(directory).filePath(baseName + QStringLiteral("_plain.txt"));
+    return {{QStringLiteral("folder"), QUrl::fromLocalFile(directory)},
+            {QStringLiteral("file"), QUrl::fromLocalFile(path)}};
 }
 
 bool DocumentModel::openFile(const QUrl& fileUrl)
@@ -1465,8 +1491,13 @@ net::NetEnginePort::Cancel DocumentModel::openNetPreview(const QString& path, co
 
 bool DocumentModel::openFileWithOrigin(const QUrl& fileUrl, ChartDocumentOrigin origin, int preferredDifficultyId)
 {
-    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
+    const QString requestedPath = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
+    const QString path = origin == ChartDocumentOrigin::Local
+        ? miacode::sticking::editableChartPath(requestedPath) : requestedPath;
     if (fileService_ == nullptr) return false;
+    const int parked = parkedIndexForPath(path);
+    if (parked >= 0 && origin == ChartDocumentOrigin::Local)
+        return activateSongTab(parked < activeSongIndex_ ? parked : parked + 1, preferredDifficultyId);
     miacode::ChartWorkspaceFileResult result;
     if (!runWorkspaceMutation([&] {
             result = fileService_->open(path, origin, preferredDifficultyId);
@@ -1499,6 +1530,133 @@ bool DocumentModel::openFileWithOrigin(const QUrl& fileUrl, ChartDocumentOrigin 
     publishWorkspaceCommit(
         WorkspaceCommitKind::Open, true, result.usedSystemEncoding);
     return true;
+}
+
+namespace {
+QString songPathKey(const QString& path)
+{
+    if (path.isEmpty()) return {};
+    const QFileInfo file(path);
+    const auto canonical = file.canonicalFilePath();
+    auto key = canonical.isEmpty() ? file.absoluteFilePath() : canonical;
+#ifdef Q_OS_WIN
+    key = key.toCaseFolded();
+#endif
+    return key;
+}
+}
+
+QStringList DocumentModel::openSongPaths() const
+{
+    QStringList paths;
+    for (const auto& song : parkedSongs_) paths.append(song.snapshot.filePath);
+    if (hasDocument()) paths.insert(activeSongIndex_, currentFilePath());
+    paths.removeAll(QString{});
+    return paths;
+}
+
+int DocumentModel::parkedIndexForPath(const QString& path) const
+{
+    const auto key = songPathKey(path);
+    if (!key.isEmpty()) {
+        for (int i = 0; i < parkedSongs_.size(); ++i)
+            if (songPathKey(parkedSongs_[i].snapshot.filePath) == key) return i;
+    }
+    return -1;
+}
+
+void DocumentModel::refreshSongTabs()
+{
+    QVariantList tabs;
+    const auto tab = [](QString title, const QString& path, bool dirty, bool active) {
+        if (title.trimmed().isEmpty())
+            title = path.isEmpty() ? qtTrId("library.untitled") : QFileInfo(path).dir().dirName();
+        return QVariantMap{{"title", title}, {"path", path}, {"dirty", dirty}, {"active", active}};
+    };
+    for (const auto& song : parkedSongs_)
+        tabs.append(tab(song.document.title, song.snapshot.filePath, song.snapshot.dirty, false));
+    if (hasDocument()) tabs.insert(activeSongIndex_, tab(metadataTitle(), currentFilePath(), dirty(), true));
+    if (tabs != songTabs_) { songTabs_ = tabs; emit songTabsChanged(); }
+}
+
+void DocumentModel::resumeSong(const ChartWorkspace::SongState& song)
+{
+    metadataSaveTimer_.stop();
+    // Returning to a tab retains its disk digest and must not rerun first-open normalization.
+    autoPreparationGeneration_ = documentOpenGeneration() + 1;
+    runWorkspaceMutation([&] { workspace_->restoreSong(song); return true; });
+    publishWorkspaceCommit(WorkspaceCommitKind::SourceReplacement, true);
+}
+
+int DocumentModel::songTabForChart(const QString& path) const
+{
+    if (path.isEmpty() || !hasDocument()) return -1;
+    const auto actual = miacode::sticking::editableChartPath(path, false);
+    if (actual.isEmpty()) return -1;
+    if (!workspace_->isNetPreview() && songPathKey(actual) == songPathKey(currentFilePath())) return activeSongIndex_;
+    const int parked = parkedIndexForPath(actual);
+    if (parked < 0 || parkedSongs_[parked].snapshot.origin != ChartDocumentOrigin::Local) return -1;
+    return parked < activeSongIndex_ ? parked : parked + 1;
+}
+
+bool DocumentModel::activateSongTab(int index, int preferredDifficultyId)
+{
+    if (index < 0 || index > parkedSongs_.size() || !hasDocument() || closeDecisionPending_) return false;
+    const bool hasPreference = SimaiDocument::isDifficultyId(preferredDifficultyId);
+    if (index == activeSongIndex_ && (!hasPreference || preferredDifficultyId == currentDifficultyId()))
+        return true;
+    if (!finishPendingEdits()) return false;
+    if (index != activeSongIndex_) {
+        parkedSongs_.insert(activeSongIndex_, workspace_->captureSong());
+        activeSongIndex_ = index;
+        resumeSong(parkedSongs_.takeAt(index));
+    }
+    if (hasPreference && preferredDifficultyId != currentDifficultyId())
+        selectDifficulty(preferredDifficultyId);
+    return true;
+}
+
+bool DocumentModel::openAdditionalSong(const QString& path, int preferredDifficultyId)
+{
+    if (path.isEmpty() || !workspace_ || closeDecisionPending_ || !finishPendingEdits()) return false;
+    const int tab = songTabForChart(path);
+    if (tab >= 0) return activateSongTab(tab, preferredDifficultyId);
+    if (!hasDocument()) return openChartFile(QUrl::fromLocalFile(path), preferredDifficultyId);
+    const int previous = activeSongIndex_;
+    parkedSongs_.insert(previous, workspace_->captureSong());
+    activeSongIndex_ = previous + 1;
+    const bool metadataSavePending = metadataSaveTimer_.isActive();
+    metadataSaveTimer_.stop();
+    if (openChartFile(QUrl::fromLocalFile(path), preferredDifficultyId)) return true;
+    activeSongIndex_ = previous;
+    parkedSongs_.removeAt(previous);
+    if (metadataSavePending) metadataSaveTimer_.start();
+    refreshSongTabs();
+    return false;
+}
+
+void DocumentModel::requestCloseSongTab(int index)
+{
+    if (activateSongTab(index))
+        requestLeaveDocument([this](bool accepted) { if (accepted) closeDocument(); });
+}
+
+void DocumentModel::requestLeaveAllSongs(std::function<void(bool)> decided)
+{
+    requestLeaveDocument([this, decided = std::move(decided)](bool accepted) mutable {
+        if (accepted) {
+            for (int i = 0; i < parkedSongs_.size(); ++i) {
+                if (!parkedSongs_[i].snapshot.dirty) continue;
+                if (activateSongTab(i < activeSongIndex_ ? i : i + 1)) {
+                    requestLeaveAllSongs(std::move(decided));
+                    return;
+                }
+                accepted = false;
+                break;
+            }
+        }
+        if (decided) decided(accepted);
+    });
 }
 
 void DocumentModel::requestLeaveDocument(std::function<void(bool)> onDecided)
@@ -1566,7 +1724,7 @@ void DocumentModel::saveSectionOrAskForPath(
             return;
         }
         // 首次保存遵守请求范围，其他难度的修改保留在工作区。
-        if (!finishPendingEdits()) { finish(false); return; }
+        if (!finishPendingEdits() || !canSaveToSongPath(path)) { finish(false); return; }
         miacode::ChartWorkspaceFileResult saveResult;
         const bool saved = runWorkspaceMutation([&] {
             saveResult = fileService_->saveAs(path, difficultyId);
@@ -1745,6 +1903,51 @@ bool DocumentModel::saveAs(const QUrl& fileUrl)
         writeUnifiedDesignerPreference(currentFilePath(), unifiedDesignerEnabled_);
     }
     return saved;
+}
+
+bool DocumentModel::exportPlainSimai(const QUrl& fileUrl)
+{
+    if (!handOrderFeaturesEnabled_) return false;
+    if (!hasDocument() || workspace_ == nullptr || !fileUrl.isLocalFile()) {
+        return false;
+    }
+    if (!finishPendingEdits()) {
+        return false;
+    }
+    const QString path = fileUrl.toLocalFile();
+    const QFileInfo destination(path);
+    if (!destination.isAbsolute()) {
+        return false;
+    }
+    const QFileInfo source(currentFilePath());
+    const QString destinationIdentity = destination.exists()
+        ? destination.canonicalFilePath() : destination.absoluteFilePath();
+    const QString sourceIdentity = source.exists()
+        ? source.canonicalFilePath() : source.absoluteFilePath();
+#ifdef Q_OS_WIN
+    constexpr Qt::CaseSensitivity pathCase = Qt::CaseInsensitive;
+#else
+    constexpr Qt::CaseSensitivity pathCase = Qt::CaseSensitive;
+#endif
+    if (!currentFilePath().isEmpty()
+        && destinationIdentity.compare(sourceIdentity, pathCase) == 0) {
+        uiRequests_->postNotice(miacode::NoticeSeverity::Error,
+            miacode::localizedText("document.save_failed"),
+            miacode::localizedText("document.plain_export_same_path"));
+        return false;
+    }
+
+    const QByteArray text = miacode::chart_transform::plainSimaiDocumentText(
+        workspace_->document()).toUtf8();
+    QSaveFile output(destination.absoluteFilePath());
+    if (!output.open(QIODevice::WriteOnly) || output.write(text) != text.size()
+        || !output.commit()) {
+        uiRequests_->postNotice(miacode::NoticeSeverity::Error,
+            miacode::localizedText("document.save_failed"),
+            miacode::localizedText("document.cannot_write_chart"));
+        return false;
+    }
+    return true;
 }
 bool DocumentModel::discardChanges()
 {
@@ -1967,6 +2170,8 @@ void DocumentModel::publishWorkspaceCommit(
     if (kind != WorkspaceCommitKind::ChartText) refreshUnifiedDesignerState();
     emitDocumentStateChanged(kind);
     if (replacement) emit documentReplaced();
+    if (kind == WorkspaceCommitKind::Open) scheduleFirstOpenPreparation();
+    if (kind == WorkspaceCommitKind::SavePoint) emit documentSaved(currentFilePath());
 }
 
 void DocumentModel::emitDocumentStateChanged(WorkspaceCommitKind kind)
@@ -1988,6 +2193,7 @@ void DocumentModel::emitDocumentStateChanged(WorkspaceCommitKind kind)
         ++bookmarkGeneration_;
         emit bookmarksChanged();
     }
+    refreshSongTabs();
     emit documentTitleChanged();
     emit currentFilePathChanged();
     emit dirtyChanged();
@@ -2022,9 +2228,17 @@ void DocumentModel::refreshDocumentState()
     presentationState_ = miacode::ui::projectDocumentPresentation(input);
 }
 
+bool DocumentModel::canSaveToSongPath(const QString& path)
+{
+    if (parkedIndexForPath(path) < 0) return true;
+    uiRequests_->postNotice(NoticeSeverity::Warning, localizedText("document.save_failed"),
+        qtTrId("document.song_tab_owns_path").arg(QDir::toNativeSeparators(path)));
+    return false;
+}
+
 bool DocumentModel::saveToPath(const QString& path)
 {
-    if (!hasDocument() || fileService_ == nullptr || path.trimmed().isEmpty()) return false;
+    if (!hasDocument() || fileService_ == nullptr || path.trimmed().isEmpty() || !canSaveToSongPath(path)) return false;
     if (!finishPendingEdits()) return false;
     miacode::ChartWorkspaceFileResult saveResult;
     if (!runWorkspaceMutation([&] {
@@ -2131,9 +2345,40 @@ QVariantList DocumentModel::chartTransformMenu() const
     return rows;
 }
 
+miacode::simai::SimaiTimingMetadata DocumentModel::chartTimingMetadata() const
+{
+    return workspace_ ? miacode::simai::buildTimingMetadata(workspace_->document())
+        : miacode::simai::SimaiTimingMetadata{};
+}
+
+QVariantList DocumentModel::handOrderMenu() const
+{
+    if (!handOrderFeaturesEnabled_) return {};
+    QVariantList rows;
+    for (const auto& spec : handOrderCommandSpecs()) {
+        if (!spec.showInMenu) continue;
+        rows.append(QVariantMap{{QStringLiteral("id"), spec.id}, {QStringLiteral("labelKey"), spec.labelKey},
+            {QStringLiteral("requiresSelection"), spec.requiresSelection}});
+    }
+    return rows;
+}
+
 QString DocumentModel::chartTransformMoreLabel() const
 {
     return qtTrId("action.transform.more");
+}
+
+void DocumentModel::confirmChartTransform(const QString& summary, std::function<void(bool)> onResolved)
+{
+    if (!uiRequests_) { onResolved(false); return; }
+    const QVariantList choices{
+        QVariantMap{{"id", "cancel"}, {"label", qtTrId("action.cancel")}, {"default", true}},
+        QVariantMap{{"id", "apply"}, {"label", qtTrId("editor.transform_review_apply")}, {"role", "accept"}}
+    };
+    uiRequests_->requestChoice(qtTrId("editor.transform_review_title"), summary, choices,
+        QStringLiteral("cancel"), [onResolved = std::move(onResolved)](const QString& choice) {
+            onResolved(choice == QLatin1String("apply"));
+        });
 }
 
 miacode::editor::SimaiTextEditResult DocumentModel::transformChartSelection(
@@ -2261,6 +2506,7 @@ miacode::editor::SimaiTextEditResult DocumentModel::normalizeChartSelection(
         normalizeOptionsFromVariant(options));
     if (!normalized.ok) {
         result.error = normalized.errorMessage;
+        if (uiRequests_) uiRequests_->postNotice(NoticeSeverity::Warning, localizedText("library.normalize_warning"), result.error);
         return result;
     }
 
@@ -2354,3 +2600,24 @@ QVariantList DocumentModel::normalizeSyntaxOptions() const
 }
 
 } // namespace miacode::ui
+
+QString miacode::ui::DocumentModel::takeNormalizationOriginalChart(int difficultyId, const QString& normalized)
+{
+    return workspace_ ? workspace_->takeNormalizationOriginalChart(difficultyId, normalized) : QString();
+}
+
+void miacode::ui::DocumentModel::scheduleFirstOpenPreparation()
+{
+    if (!workspace_ || !fileService_ || !hasDocument() || currentFilePath().isEmpty()) return;
+    const auto generation = documentOpenGeneration();
+    if (autoPreparationGeneration_ == generation) return;
+    autoPreparationGeneration_ = generation;
+    fileService_->observeCurrentDisk();
+    QTimer::singleShot(0, this, [this, generation] {
+        if (documentOpenGeneration() != generation) return;
+        const auto result = miacode::automatic_chart::prepare(*workspace_, *fileService_, miacode::automatic_chart::Trigger::FirstOpen);
+        if (!result.accepted && uiRequests_)
+            uiRequests_->postNotice(miacode::NoticeSeverity::Warning,
+                miacode::localizedText("preferences.auto_normalize"), result.error);
+    });
+}

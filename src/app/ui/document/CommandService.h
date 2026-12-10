@@ -43,6 +43,7 @@ public:
     Q_INVOKABLE bool openCurrentFolder();
     Q_INVOKABLE bool openChartFolder(const QUrl& fileUrl);
     Q_INVOKABLE bool saveDocumentAs(const QUrl& fileUrl);
+    Q_INVOKABLE bool exportPlainSimai(const QUrl& fileUrl);
     Q_INVOKABLE void discardDocumentChanges();
     Q_INVOKABLE void selectDifficulty(int id);
     Q_INVOKABLE bool addDifficulty(int id);

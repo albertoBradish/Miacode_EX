@@ -1,4 +1,5 @@
 #include "preview/runtime/PreviewRuntime.h"
+#include "core/chart/IntroConfig.h"
 #include "core/scene/PreviewFireworkWarmupPolicy.h"
 #include "core/scene/TouchPadAuthoringState.h"
 
@@ -254,6 +255,16 @@ void PreviewRuntime::publishFrameStateSnapshot(bool sceneFrameChanged)
 {
     auto snapshot =
         std::make_shared<miacode::preview::scene::PreviewFrameState>(frameState_);
+    if (introOverlayActive_ && chartIntroPresentation_) {
+        miacode::preview::scene::applyChartIntroPresentation(*snapshot);
+        if (introOutlineVariant_) snapshot->assets = introOutlineAssets_;
+        if (introOverlayFrame_ >= miacode::intro::kPvPreviewHoldFrames) {
+            snapshot->render.backgroundPolicy = frameState_.render.backgroundPolicy;
+        } else {
+            // The underlay owns the intro brightness. The chart keeps its inner mask.
+            snapshot->render.backgroundScaleMode = PreviewBackgroundScaleMode::FillCrop;
+        }
+    }
     miacode::preview::scene::refreshPreviewFrameStateHudStatsSnapshot(*snapshot);
     std::shared_ptr<const miacode::preview::scene::PreviewFrameState> publishedSnapshot =
         std::move(snapshot);
@@ -264,6 +275,37 @@ void PreviewRuntime::publishFrameStateSnapshot(bool sceneFrameChanged)
         &publishedFrameState_,
         std::move(publishedSnapshot),
         std::memory_order_release);
+}
+
+void PreviewRuntime::inheritDisplaySettings(const PreviewRuntime& source,
+    const miacode::preview::scene::PreviewAssetState* outline)
+{
+    const auto& other = source.frameState_;
+    const auto& outlineAssets = outline ? *outline : other.assets;
+    const bool assetsChanged = inheritedAssetRevision_ != source.assetRevision_;
+    const bool outlineChanged = frameState_.assets.outlineImage.cacheKey() != outlineAssets.outlineImage.cacheKey()
+        || frameState_.assets.layoutRingDiameterRatio != outlineAssets.layoutRingDiameterRatio;
+    const bool measuresChanged = visualAidMode_ != source.visualAidMode_
+        || visualAidCustomBeats_ != source.visualAidCustomBeats_;
+    if (!assetsChanged && !outlineChanged && !measuresChanged && frameState_.render == other.render
+        && frameState_.hudFontSettings == other.hudFontSettings
+        && frameState_.muriRenderOptions == other.muriRenderOptions) return;
+
+    if (outlineChanged) frameState_.assets = outlineAssets;
+    if (assetsChanged) {
+        inheritedAssetRevision_ = source.assetRevision_;
+        frameState_.skin = other.skin;
+        frameState_.judgeOverlay = other.judgeOverlay;
+        frameState_.judgeEffect = other.judgeEffect;
+    }
+    frameState_.render = other.render;
+    frameState_.hudFontSettings = other.hudFontSettings;
+    frameState_.muriRenderOptions = other.muriRenderOptions;
+    ++frameState_.sceneContentRevision;
+    if (measuresChanged)
+        setVisualAidSettings(other.render.showMeasureLines, other.render.showJudgementSkeleton,
+                             source.visualAidMode_, source.visualAidCustomBeats_);
+    else update();
 }
 
 void PreviewRuntime::setVisibleHostWindow(QQuickWindow* window)
@@ -562,7 +604,17 @@ void PreviewRuntime::setIntroOverlayData(
     introBackgroundImage_ = backgroundImage;
     introLogoImage_ = logoImage;
     introBannerStyle_ = bannerStyle;
+    chartIntroPresentation_ = bannerStyle.value(QStringLiteral("chartPreviewMode")).toBool();
     emit introOverlayDataChanged();
+}
+
+void PreviewRuntime::setIntroChartOutline(PreviewOutlineVariant variant, const QString& imagePath)
+{
+    variant = chartIntroOutlineVariant(variant);
+    if (introOutlineVariant_ == variant && introOutlineImagePath_ == imagePath) return;
+    introOutlineVariant_ = variant;
+    introOutlineImagePath_ = imagePath;
+    introOutlineAssets_ = miacode::preview::runtime::PreviewSceneAssetLoader::loadAssetState(variant, imagePath);
 }
 
 void PreviewRuntime::setIntroOverlayFrame(int authoringFrame, bool active, bool requestUpdate)
@@ -678,6 +730,58 @@ void PreviewRuntime::setRetainedVideoFallbackFrame(const QImage& frame)
     update();
 }
 
+void PreviewRuntime::setVisualAidChartTiming(const SimaiParseResult& parsed, int clockCount, double firstSeconds)
+{
+    if (visualAidTiming_.beatMarkers.constData() == parsed.beatMarkers.constData()
+        && visualAidTiming_.noteMarkers.constData() == parsed.noteMarkers.constData()
+        && visualAidTiming_.textLineStartSeconds.constData() == parsed.textLineStartSeconds.constData()
+        && visualAidTiming_.timingPoints.constData() == parsed.timingPoints.constData()
+        && visualAidClockCount_ == clockCount && visualAidFirstSeconds_ == firstSeconds) return;
+    visualAidTiming_.timingPoints = parsed.timingPoints;
+    frameState_.timingPoints = parsed.timingPoints;
+    for (auto& point : frameState_.timingPoints) point.second += firstSeconds;
+    visualAidTiming_.beatMarkers = parsed.beatMarkers;
+    visualAidTiming_.noteMarkers = parsed.noteMarkers;
+    visualAidTiming_.textLineStartSeconds = parsed.textLineStartSeconds;
+    visualAidClockCount_ = clockCount;
+    visualAidFirstSeconds_ = firstSeconds;
+    setVisualAidSettings(frameState_.render.showMeasureLines, frameState_.render.showJudgementSkeleton,
+        visualAidMode_, visualAidCustomBeats_);
+}
+
+void PreviewRuntime::setSlideTimingFromLaunchBeat(bool enabled)
+{
+    if (frameState_.render.slideTimingFromLaunchBeat == enabled) return;
+    frameState_.render.slideTimingFromLaunchBeat = enabled;
+    update();
+}
+
+void PreviewRuntime::setSlideTimingEarlyPerfectFromHead(bool enabled)
+{
+    if (frameState_.render.slideTimingEarlyPerfectFromHead == enabled) return;
+    frameState_.render.slideTimingEarlyPerfectFromHead = enabled;
+    update();
+}
+
+void PreviewRuntime::setSlideJudgementTiming(bool enabled)
+{
+    if (frameState_.render.showSlideJudgementTiming == enabled) return;
+    frameState_.render.showSlideJudgementTiming = enabled;
+    update();
+}
+
+void PreviewRuntime::setVisualAidSettings(bool measureLines, bool skeleton, int mode, int customBeats)
+{
+    frameState_.render.showMeasureLines = measureLines;
+    frameState_.render.showJudgementSkeleton = skeleton;
+    visualAidMode_ = static_cast<int>(miacode::preview::scene::normalizedMeasureLineMode(mode));
+    visualAidCustomBeats_ = customBeats > 0 ? customBeats : 4;
+    frameState_.measureLineSeconds = miacode::preview::scene::buildPreviewMeasureLineSeconds(
+        visualAidTiming_, visualAidClockCount_, miacode::preview::scene::normalizedMeasureLineMode(visualAidMode_),
+        visualAidCustomBeats_, visualAidFirstSeconds_);
+    update();
+}
+
 void PreviewRuntime::setNoteMarkers(const QVector<TimelineNoteMarker>& notes)
 {
     frameState_.noteMarkers = notes;
@@ -731,6 +835,8 @@ void PreviewRuntime::setMuriAnalysisReport(const MuriAnalysisReport& report)
 void PreviewRuntime::setMuriRenderOptions(const MuriRenderOptions& options)
 {
     frameState_.muriRenderOptions = options;
+    refreshDebugInfoVisibility();
+    frameState_.render.backgroundPolicy = backgroundPolicyForRenderMode(options.renderMode);
     frameState_.sceneContentRevision += 1;
     update();
 }
@@ -835,6 +941,12 @@ void PreviewRuntime::setTapFlowSpeed(double flowSpeed)
     update();
 }
 
+void PreviewRuntime::setStarFadeTiming(double timing)
+{
+    frameState_.render.starFadeTiming = miacode::preview_gameplay::normalizedStarFadeTiming(timing);
+    update();
+}
+
 void PreviewRuntime::setTouchFlowSpeed(double flowSpeed)
 {
     frameState_.render.touchFlowSpeed = miacode::preview_gameplay::normalizePreviewTimingFlowSpeed(flowSpeed);
@@ -930,10 +1042,16 @@ void PreviewRuntime::setTouchPadAuthoringEnabled(bool enabled)
     update();
 }
 
+void PreviewRuntime::refreshDebugInfoVisibility()
+{
+    frameState_.render.showDebugInfo = requestedShowDebugInfo_
+        && (!suppressDebugInfo_ || frameState_.muriRenderOptions.renderMode == RenderMode::Debug);
+}
+
 void PreviewRuntime::setShowDebugInfo(bool show)
 {
     requestedShowDebugInfo_ = show;
-    frameState_.render.showDebugInfo = requestedShowDebugInfo_ && !suppressDebugInfo_;
+    refreshDebugInfoVisibility();
     update();
 }
 
@@ -944,7 +1062,7 @@ void PreviewRuntime::setSuppressDebugInfo(bool suppress)
     }
     const bool oldEffective = frameState_.render.showDebugInfo;
     suppressDebugInfo_ = suppress;
-    frameState_.render.showDebugInfo = requestedShowDebugInfo_ && !suppressDebugInfo_;
+    refreshDebugInfoVisibility();
     appendHudStateDiagLine(
         QStringLiteral("set_suppress_debug_info"),
         QStringLiteral("runtime=%1 state=%2 suppress=%3 requested=%4 old_effective=%5 new_effective=%6")
@@ -954,6 +1072,13 @@ void PreviewRuntime::setSuppressDebugInfo(bool suppress)
             .arg(requestedShowDebugInfo_ ? 1 : 0)
             .arg(oldEffective ? 1 : 0)
             .arg(frameState_.render.showDebugInfo ? 1 : 0));
+    update();
+}
+
+void PreviewRuntime::setCompletionDisplay(CompletionDisplay display)
+{
+    if (frameState_.render.completionDisplay == display) return;
+    frameState_.render.completionDisplay = display;
     update();
 }
 
@@ -1041,6 +1166,38 @@ bool PreviewRuntime::showObjectStatsHud() const
     return frameState_.render.showObjectStatsHud;
 }
 
+void PreviewRuntime::setShowBpmHud(bool show)
+{
+    if (frameState_.render.showBpmHud == show) return;
+    frameState_.render.showBpmHud = show;
+    update();
+}
+bool PreviewRuntime::showBpmHud() const { return frameState_.render.showBpmHud; }
+
+void PreviewRuntime::setShowCpsHud(bool show)
+{
+    if (frameState_.render.showCpsHud == show) return;
+    frameState_.render.showCpsHud = show;
+    update();
+}
+bool PreviewRuntime::showCpsHud() const { return frameState_.render.showCpsHud; }
+
+void PreviewRuntime::setShowMeterHud(bool show)
+{
+    if (frameState_.render.showMeterHud == show) return;
+    frameState_.render.showMeterHud = show;
+    update();
+}
+bool PreviewRuntime::showMeterHud() const { return frameState_.render.showMeterHud; }
+
+void PreviewRuntime::setShowModsHud(bool show)
+{
+    if (frameState_.render.showModsHud == show) return;
+    frameState_.render.showModsHud = show;
+    update();
+}
+bool PreviewRuntime::showModsHud() const { return frameState_.render.showModsHud; }
+
 void PreviewRuntime::setShowChartInfoHud(bool show)
 {
     if (frameState_.render.showChartInfoHud == show) {
@@ -1108,6 +1265,22 @@ void PreviewRuntime::setUseMineSkin(bool enabled)
     update();
 }
 
+void PreviewRuntime::setShowHandOrderWatermark(bool enabled)
+{
+    if (frameState_.render.showHandOrderWatermark == enabled) return;
+    frameState_.render.showHandOrderWatermark = enabled;
+    update();
+}
+
+void PreviewRuntime::setShowHandOrderAnnotations(bool enabled)
+{
+    if (frameState_.render.showHandOrderAnnotations == enabled) {
+        return;
+    }
+    frameState_.render.showHandOrderAnnotations = enabled;
+    update();
+}
+
 bool PreviewRuntime::useMineSkin() const
 {
     return frameState_.render.useMineSkin;
@@ -1128,13 +1301,18 @@ void PreviewRuntime::reset(bool releaseStorage)
             .arg(pointerHex(frameState_.progressStatsCache.get()))
             .arg(frameState_.chartTitle.size())
             .arg(frameState_.render.showChartInfoHud ? 1 : 0));
+    visualAidTiming_ = SimaiParseResult();
+    frameState_.measureLineSeconds.clear();
+    frameState_.timingPoints.clear();
     const auto presentationMode = frameState_.media.presentationMode;
     if (releaseStorage) {
         frameState_.noteMarkers = QVector<TimelineNoteMarker>();
         ++frameState_.sceneStorageGeneration;
     } else {
         frameState_.noteMarkers.clear();
+        frameState_.timingPoints.clear();
     }
+    frameState_.selectedNoteLocations.clear();
     frameState_.progressStatsCache.reset();
     frameState_.muriAnalysisReport = MuriAnalysisReport();
     frameState_.playheadSeconds = 0.0;
@@ -2108,6 +2286,7 @@ void PreviewRuntime::refreshAssetStateFromRepository()
     if (assets_ == nullptr) {
         return;
     }
+    ++assetRevision_;
     frameState_.assets = assets_->assetState();
     frameState_.skin = assets_->skinAssets();
     frameState_.judgeOverlay = assets_->judgeOverlayAssets();

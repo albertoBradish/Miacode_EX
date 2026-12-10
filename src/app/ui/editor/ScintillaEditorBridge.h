@@ -7,6 +7,8 @@
 #include "app/services/EditorSyncController.h"
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <optional>
+#include <QElapsedTimer>
+#include "editor/SpaceInputGuard.h"
 
 namespace miacode::ui {
 struct ScintillaQuickForeign
@@ -52,7 +54,10 @@ class ScintillaEditorBridge : public ScintillaQuick_item
     Q_PROPERTY(int overviewDisplayLineCount READ overviewDisplayLineCount NOTIFY overviewChanged)
     Q_PROPERTY(int overviewCurrentDisplayLine READ overviewCurrentDisplayLine NOTIFY overviewChanged)
     Q_PROPERTY(bool overviewFollowing READ overviewFollowing NOTIFY overviewChanged)
+    Q_PROPERTY(bool spaceGuardEnabled READ spaceGuardEnabled WRITE setSpaceGuardEnabled NOTIFY spaceGuardChanged)
+    Q_PROPERTY(bool spaceInputUnlocked READ spaceInputUnlocked NOTIFY spaceGuardChanged)
     Q_PROPERTY(bool imeComposing READ imeComposing NOTIFY imeComposingChanged)
+    Q_PROPERTY(bool workspaceMaximizeKeyEnabled MEMBER workspaceMaximizeKeyEnabled_)
 public:
     QColor sceneBackgroundColor() const { return Qt::transparent; }
     explicit ScintillaEditorBridge(QQuickItem* parent = nullptr);
@@ -97,6 +102,10 @@ public:
     int overviewDisplayLineCount() const;
     int overviewCurrentDisplayLine() const { return overviewCurrentDisplayLine_; }
     bool overviewFollowing() const { return overviewFollowing_; }
+    bool spaceGuardEnabled() const { return spaceGuardEnabled_; }
+    bool spaceInputUnlocked() const { return spaceGuard_.unlocked(); }
+    void setSpaceGuardEnabled(bool enabled);
+    void resetSpaceGuard();
     bool imeComposing() const { return imeComposing_; }
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
@@ -122,16 +131,25 @@ public:
     Q_INVOKABLE void exportSelectionGif();
     Q_INVOKABLE bool applyNormalization(const QVariantMap& options);
     Q_INVOKABLE bool applyChartTransform(const QString& operation);
+    Q_INVOKABLE bool applyHandOrderIntervals();
+    Q_INVOKABLE bool prepareNativeSlideSplit();
+    Q_INVOKABLE bool applyNativeSlideSplit();
+    Q_INVOKABLE bool applyBpmImport(const QString& original, const QString& replacement, int difficulty, quint64 revision);
     Q_INVOKABLE bool createBookmarkAtLine(int line, const QString& title);
     Q_INVOKABLE bool renameBookmarkAtLine(int line, const QString& title);
     Q_INVOKABLE bool deleteBookmarkAtLine(int line);
 signals:
+    void spaceGuardChanged();
+    void playbackToggleRequested();
+    void workspaceMaximizeRequested();
     void bindingsChanged();
     void editorColorsChanged();
     void appearanceChanged();
     void layoutChanged();
     void scenePositionChanged();
     void selectionChanged();
+    void noteComponentEditRejected();
+    void transformReviewStale();
     void cursorRectangleChanged();
     void currentLineRectangleChanged();
     void followVisualChanged();
@@ -152,12 +170,18 @@ protected:
     void wheelEvent(QWheelEvent* event) override;
     void inputMethodEvent(QInputMethodEvent* event) override;
 private:
+    NativeSlideSplitContext nativeSlideSplitContext() const;
+    bool spaceGuardEnabled_ = true;
+    miacode::editor::SpaceInputGuard spaceGuard_;
+    QElapsedTimer spaceGuardClock_;
     enum OverviewProjectionPart {
         OverviewMarkersDirty = 0x01,
         OverviewCurrentLineDirty = 0x02,
         OverviewDisplayLineCountDirty = 0x04,
         OverviewAllDirty = OverviewMarkersDirty | OverviewCurrentLineDirty | OverviewDisplayLineCountDirty,
     };
+    bool reviewChartTransform(const miacode::editor::SimaiTextEditResult& result);
+    bool transformReviewPending_ = false;
     bool applyEditorTransaction(const miacode::editor::SimaiTextEditResult& result);
     void publishTouchAnchor(int position);
     void centerCursorInView();
@@ -181,6 +205,13 @@ private:
     void touchAuthoring(const QString& pad, QChar separator, int difficulty, qulonglong revision, int anchor, int position);
     void beginUserInteraction();
     void publishTouchUndoAnchor();
+    miacode::chart_selection::NoteRanges selectionRanges() const;
+    void selectNoteObjects(int difficulty, quint64 revision, const miacode::chart_selection::NoteObjects& objects);
+    void clearNoteSelectionState();
+    bool containsPartialNoteSelection() const;
+    bool deleteNoteSelection(bool review = false);
+    bool copyNoteSelection();
+    miacode::chart_selection::NoteTimingState noteInitialTiming() const;
     ScintillaDocumentAdapter document_;
     ScintillaDslStyler styler_;
     QPointer<DocumentModel> documentSession_;
@@ -197,6 +228,7 @@ private:
     int overviewDisplayLineCount_ = 0;
     int overviewCurrentDisplayLine_ = -1;
     bool overviewFollowing_ = false;
+    bool workspaceMaximizeKeyEnabled_ = false;
     int overviewDirtyParts_ = OverviewAllDirty;
     bool overviewRefreshPending_ = false;
     QFont effectiveFont_;
@@ -235,6 +267,9 @@ private:
     bool navigationVisible_ = false;
     int reportedAnchor_ = -1;
     int reportedCaret_ = -1;
+    miacode::chart_selection::NoteRanges reportedRanges_;
+    bool noteSelection_ = false;
+    miacode::chart_selection::NoteObjects selectedNoteObjects_;
     qreal wheelRemainder_ = 0;
     int blockSpacing_ = 0;
     bool autoWrap_ = true;

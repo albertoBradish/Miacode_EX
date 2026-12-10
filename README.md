@@ -1,271 +1,317 @@
-<p align="center">
-  <img src="resources/icons/app.png" alt="MiaCode avatar" width="128">
-</p>
+# Miacode EX
 
-<h1 align="center">MiaCode</h1>
+基于 [MiaCode](https://github.com/Team-MiaCode/MiaCode) 的谱面编辑器，由 Miacode EX 项目维护。
 
-<p align="center">
-  <a href="https://miacode.net/"><img src="https://img.shields.io/badge/%E5%AE%98%E7%BD%91-miacode.net-3178C6?style=for-the-badge" alt="官网"></a>
-  <a href="https://github.com/Team-MiaCode/MiaCode/releases/latest"><img src="https://img.shields.io/github/v/release/Team-MiaCode/MiaCode?style=for-the-badge&amp;label=Release&amp;logo=github&amp;color=24292F" alt="Latest release"></a>
-  <a href="https://github.com/Team-MiaCode/MiaCode/actions/workflows/package.yml?query=branch%3Adev"><img src="https://img.shields.io/badge/Nightly-CI-2088FF?style=for-the-badge&amp;logo=githubactions&amp;logoColor=white" alt="Nightly CI"></a>
-  <a href="https://github.com/Team-MiaCode/MiaCode/stargazers"><img src="https://img.shields.io/github/stars/Team-MiaCode/MiaCode?style=for-the-badge&amp;label=Stars" alt="GitHub stars"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge" alt="Source code license: GPLv3"></a>
-</p>
+当前公开版：[2.1.0-ex.17](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.17)。
 
-<p align="center">
-  <a href="README.md">中文</a> | <a href="README_EN.md">English</a>
-</p>
+[下载](https://github.com/albertoBradish/Miacode_EX/releases) · [对应源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.17) · [English](README_EN.md) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
 
-MiaCode 是一款基于 Qt 6 / C++ / QML 的 maimai 谱面创作工具，集成编辑、实时预览、语法与无理检测、视频导出和封面创作，支持 Windows、Apple 芯片的 macOS 和 Linux。
+功能快速查阅：
+基于 MiaCode 的独立改进版本，保留原版的谱面编辑、实时预览、语法与无理检测、音视频工具、Net 谱面服务和封面制作等功能，并提供以下改进：
 
-<table align="center" width="100%">
-  <tr>
-    <td align="center" width="50%"><img src="resources/screenshots/main-dark.png" alt="MiaCode 深色主题多标签页" width="640"></td>
-    <td align="center" width="50%"><img src="resources/screenshots/main-light.png" alt="MiaCode 浅色主题、高效侧栏与独立预览" width="640"></td>
-  </tr>
-  <tr>
-    <td align="center">深色主题</td>
-    <td align="center">浅色主题</td>
-  </tr>
-</table>
+1. 点击源码行号快速定位到对应时间，并暂停播放；空行、注释行也可定位。
+2. 支持播放选区片段，保留音符进场和长音符尾部，播放结束后自动暂停。
+3. 预览和时间轴支持 Shift＋左键单击或拖框选择音符，可跨区域选择；再次命中已选音符可取消选择。选择音符时，现在可以将Slide与对应Star分开选择。（Updated）
+4. 源码、时间轴和预览同步音符选择，并高亮对应音符，包括 Hold 身体、Slide 轨迹和移动星星。
+5. 对象选择支持复制、剪切、粘贴、删除、镜像、旋转和属性变换，可直接使用编辑快捷键，并支持撤销、重做。
+6. 复制音符片段时保留 BPM、分音、HS、拍号和中间空拍；粘贴自动对齐完整音符或拍首，并在片段结束后恢复目标谱面的时序设置。
+7. 添加华卡风格的小节对齐参考线，支持按谱面 clock_count、自定义拍数或源码行首显示。
+8. 支持显示 Slide 实际判定区骨骼，包含链式 Slide（FES） 和 WiFi 分路，并随判定进度消退。
+9. 支持显示 Slide 判定时值：沿轨迹逐步恢复亮度，在最早可获得 Perfect 的时刻全亮，帮助观察实际判定窗口。Slide 判定时值支持“有启动拍时从启动拍开始”，并可选择“启动拍前已进入 Perfect 时，从头拍全亮”。（Updated）
+10. 宽屏画面支持分别显示 BPM、CPS、Meter 和 Mods；相关设置也可用于视频导出。
+11. 支持 DX 达成率失分计算，统计各类物件数量、单次判定失分，以及维持 SSS／SSS+ 可容许的判定数量，包含 Break 细分判定和 EX 判定约束。（Updated）
+12. 支持导出 BPM List，提供 BPM 顺序、音频时间和空 maidata 三种格式，可预览、复制或保存。空 maidata 保留 BPM、分音、显式拍号、偏移和源码结束拍位。
+13. 视频导出可同步生成封面，支持选择内置封面模板、用户保存的模板和布局文件；单曲使用触发导出时的预览画面，批量任务使用模板保存的画面时间。允许多选导出。
+14. 封面文字支持描边和阴影，可调整颜色、宽度、透明度、模糊和偏移，并随布局保存、加载和复制。（已合并至官方Dev分支）
+15. 添加“无判定线”选项，可与小节参考线、判定骨骼等辅助显示分别控制。
+16. 视频导出的 HUD、小节线、判定骨骼和 Slide 判定时值选项统一收纳在“更多显示”中，方便按需展开设置。
+17. 支持通过 miacode-ex 命令行查询谱面统计、列出封面模板、导出视频、封面和 BPM；支持 JSON 请求、进度和结果输出，方便批量处理。默认关闭，可在「首选项 → 高级」中开启。
+18. 打开文件时校验谱面格式，支持 .txt、.simai 和包含 maidata.txt 的文件夹，避免把其他类型文件误读为谱面。（已合并至官方Dev分支）
+19. 使用独立的配置、缓存、会话和运行目录，与原版、手序版分别保存数据。可共存。
+20. 在「首选项 → 高级」中开启高级信息编辑后，可编辑更多谱面元数据字段。此选项默认关闭。（Updated）
+21. 允许对时间轴进行更细致的缩放：使用Alt+滚轮时可进行无极缩放。
+22. 添加drop/预览时间支持：可自动或手动选定谱面的Drop Time，此时间会在导出时作为默认的预览时间（可被部分支持的内容自动读取）/时间轴高亮/让🦊跳的更欢。
+23. 于首选项-性能中添加低性能模式，此模式下会优先保证60hz帧率与基础预览，尽可能降低程序占用与刷新。此选项更新后默认关闭。
+24. 于首选项-编辑器-输入中添加防空格误触功能：此功能开启的情况下，默认敲击空格会只保留“播放/暂停”逻辑。需短时间内连按3下空格才可解锁编辑器文本中的空格添加。编辑页面失焦后重新锁定。此选项默认开启。
+25. 于首选项-编辑器中添加可开启功能“自动整理谱面”：开启后，在打包.zip/渲染预览/首次打开一个未被打开过的maidata.txt时自动按照当前默认设置进行谱面整理。同时备份原maidata.txt至文件夹.autosave中，后缀改为.bak。此选项默认关闭。（Updated）
+26. 导出.zip时，若谱面有空难度则进行提示。此选项默认开启。
+27. 时间轴可以被纵向渲染（Visual Maimai Style）。
+28. 允许调整时间轴的行数渲染顺序，在默认的1-2-3-4-5-6-7-8之外添加。允许在首选项-界面-时间轴中选择其他排布：5-6-7-8-1-2-3-4 / 8-7-6-5-4-3-2-1 / 4-3-2-1-8-7-6-5。默认排布不变。
+29. 拓展了布局功能：现在可以自由排布工作区元素，导入、导出并保存模板。（Updated）
+30. 新增一种视频导出-片头-片头样式：谱面预览。允许额外展示谱面预览时间。（New）
+31. 重做了视频导出的文件体积设置：现在除了标准预设外，还有30MB/100MB/200MB/自定义预设，方便控制文件大小。在自定义模式下，可以手动输入期望码率。（已删除，官方dev分支已有更新的控制版本）
+32. 视频导出-批量导出-输出文件夹现在默认为当前谱面的工作文件夹。
+33. 预览中会显示谱面热力图，提示谱面的密度结构。有两种样式可选。（Updated）
+34. 编辑区的谱面整理按钮现在被替换为谱面信息按钮（因添加了自动整理）。谱面信息不再作为标签页显示。（Updated）
+35. 时间轴中的音符大小现在可被调整。
+36. 在常规与DJAUTO渲染的基础上添加了调试渲染：此渲染方式可显示额外谱面信息，同时不会渲染pv与曲绘，节省资源，同时方便按需作后期抠像处理。调试渲染现在也会显示更高级的渲染信息。（Updated）
+37. 添加了放大工作区模块的快捷键"`"。逻辑同Adobe系列软件。(New)
+38. 添加了自动检测并切换判定线与完成率逻辑的选项，可在预览设置中进行调整。(New)
+39. 删除了原生的“关闭侧栏”等按钮，替换为了快捷工作区预设：你可自由设定工作区的排布，并通过按键快捷切换。（New）
+40. 将阿里巴巴普惠体添加为了新的原生字体，原有的默认字体保留为可选项（New）。
+41. 添加了谱库管理功能：类似于MaiChartManager（https://github.com/MuNET-OSS/MaiChartManager）UI的谱面管理功能。你可以自由创建谱库索引，导入/导出曲包，批量对谱面进行修改，或单纯的快捷打开谱面。你可以通过双击谱库中的谱面快捷打开一张谱面，或Ctrl+左键在不关闭当前谱面的基础上打开另一个曲目的谱面。谱库管理文件为.miabundle文件。（New）
+42. 预览设置-游戏设置中：在Tap流速和Touch流速的基础上，添加了和官方游戏逻辑一致的星星淡入时间(允许-1~1之间的滑条调整，0.1一档）。（New）
+43. 现在你可以为多张谱面/多个难度同时开启多个预览画面并随意排列组合。同时添加了实验性的音频渲染设置"混合预览音频" - 开启后，每个预览都会渲染音频，声场随预览在屏幕中的相对位置进行决定。默认关闭，可在高级设置中开启。（New）
+44. 🦊狐狸会跟着谱面节拍摇头、摆尾和轻弹身体，随 BPM、播放速度、暂停和时间跳转同步变化。在Drop Time时，还会有特殊动画。
+45. 手序拆解支持人工标注、预览着色和视频导出，在「首选项 → 高级」开启。(New)
+46. 首选项-高级设置中，添加了水印功能：开启此功能后，导出的视频会按设定的文本与大小添加防盗水印，供特殊需求使用。（New）
+47. 修改了一些设计范式。
+48. 更新了部分文本描述。
+49. 移除了Him，加入了🦊。
 
-## 快速开始
+ *以下是自己的一些开发笔记，不需要看(x*
+#### 研究中/有bug/待优化
+1. 片头-谱面预览-PV位置错误 - 已修复
+2. 谱面信息-高级编辑：提供参考/选项 - 已更新
+3. 自动补全-手序拆解分支：自动切为INS模式 -
+4. 手序拆解：嵌入为渲染模式mod？ - 已更新
+5. 更多工作区布置支持（部分回滚测试版）- 已更新
+6. 失分计算：默认不开启对Mine等EX语法支持 - 已更新
+7. 失分计算：UI优化 - 已更新
+8. 首选项-PV帧率：+等同于PV帧率？
+9. 视频渲染-4k分辨率导出：bug？ - 已更新
+10. 批量更改：提示可能被不小心连带更改的编辑区窗口外内容？
+11. 工作区布置：谱面信息等窗口会影响布局，需剥离 - 已更新
+12. 使用Miacode管理谱面库并作批量类的归纳/整理/格式化？+适配可自由排布的窗口逻辑（性能？） - 已更新
+13. 禁用Alt任务栏热键选项？
+14. 默认化暂停时pv&判定区显示选项？（移动至预览设置而非由Alt管理 - 否则会卡快捷键）
+15. 热力图：回滚+同时保留两种风格 - 已更新
+16. 更多调试信息显示风格（TRG?）
+17. 更大的时间轴缩放
+18. "`"需要有更多可管理的工作区 - 已更新
+20. 归纳当前特殊字段（eg: &miacode_drop_start_5=）至其他兼容字段 - 已更新
 
-### 下载
 
-<p align="center">
-  <a href="https://miacode.net/download.html"><img src="resources/readme/download-website-zh.svg" alt="官网下载" width="264" height="88"></a>
-  <a href="https://github.com/Team-MiaCode/MiaCode/releases"><img src="resources/readme/download-release.svg" alt="GitHub Releases" width="264" height="88"></a>
-  <a href="https://github.com/Team-MiaCode/MiaCode/actions/workflows/package.yml?query=branch%3Adev"><img src="resources/readme/download-nightly.svg" alt="Nightly CI" width="264" height="88"></a>
-</p>
 
-提供 Windows 和 macOS 安装包。
+# Miacode EX 更新日志
 
-Linux 用户可[从源码构建](#构建)。
+## 一、谱面编辑与音符操作
 
-- **Windows**：双击解压目录中的 `MiaCode.exe` 启动。
-- **macOS**：双击 `MiaCode.app` 启动，也可将其拖入“应用程序”文件夹。若系统显示安全提示，可在解压目录打开终端，执行 `xattr -dr com.apple.quarantine "MiaCode.app"` 后启动。
+### 1. 可视化音符选择与编辑
+- 支持在预览和时间轴中使用 **Shift＋左键单击 / 拖框** 选择音符，可跨区域多选，再次命中已选音符可取消选择。
+- **（Updated）** Slide 与对应 Star 现在可以独立选择。
+- 源码、时间轴与预览之间同步音符选择及高亮，包括 Hold 身体、Slide 轨迹和移动星星。
+- 支持对选中对象进行**复制、剪切、粘贴、删除、镜像、旋转及属性变换**，兼容编辑快捷键及撤销、重做。
 
-具体使用方法见[快速开始](https://miacode.net/miacode/quick-start)。
+### 2. 谱面片段复制与时序处理
+- 复制音符片段时，完整保留 BPM、分音、HS、拍号及中间空拍。
+- 粘贴时自动对齐完整音符或拍首，并在片段结束后恢复目标谱面的时序设置。
 
-## 功能介绍
+### 3. 源码与播放联动
+- 点击源码行号即可定位至对应时间并暂停播放。
+- 空行、注释行同样支持时间定位。
+- 支持选区片段播放，自动保留音符进场及长音符尾部，并在播放结束后暂停。
 
-### 特色
+### 4. 自动谱面整理（New）
+- 自动整理谱面默认关闭，可在**首选项 → 编辑器**中开启。
+- 支持在以下操作中自动整理：
+  - 打包 ZIP
+  - 渲染预览
+  - 首次打开尚未处理的 `maidata.txt`
+- 自动按照当前默认设置整理，并将原始文件备份至 `.autosave` 文件夹，以 `.bak` 为后缀保存。
+- 默认开启。
+- 编辑区原有的“谱面整理”按钮调整为“谱面信息”按钮。（New）
 
-- 多组件宽度自由调节，编辑器与预览区面板可左右交换重排。
+### 5. 高级谱面信息编辑（New）
+- 新增高级信息编辑模式，解锁谱面 `&metadata` 的更多编辑功能。
+- 默认关闭，可在**首选项 → 高级**中开启。
 
-- 深、浅色主题与中 / 英 / 日三种语言支持，可跟随系统切换。
+---
 
-- 键入修改实时更新，无需处于播放模式，可随时拖拽进度条查看配置。
+## 二、时间轴与工作区
 
-- 多难度标签页、源码概览标尺与自定义补全候选。
+### 1. 自由工作区布局（New）
+- 扩展布局系统，支持自由排布工作区元素。
+- 支持导入、导出及保存布局模板。
 
-- 预览窗口可独立分离，界面支持缩放。
+### 2. 纵向时间轴（New）
+- 时间轴新增 **Visual Maimai Style 纵向渲染模式**。
 
-### 语法与无理
+### 3. 时间轴音符排列与缩放
+- **（New）** 支持自定义时间轴行数渲染顺序：
+  - `1-2-3-4-5-6-7-8`（默认）
+  - `5-6-7-8-1-2-3-4`
+  - `8-7-6-5-4-3-2-1`
+  - `4-3-2-1-8-7-6-5`
+- **（New）** 支持调整时间轴中的音符大小。
+- **（Updated）** 使用 **Alt＋滚轮** 可进行更细致的无级缩放。
 
-<table align="center" width="100%">
-  <tr>
-    <td align="center" width="50%"><img src="resources/screenshots/syntax.png" alt="语法检查结果" width="640"></td>
-    <td align="center" width="50%"><img src="resources/screenshots/muri.png" alt="无理检测结果" width="640"></td>
-  </tr>
-  <tr>
-    <td align="center">语法检查</td>
-    <td align="center">无理检测</td>
-  </tr>
-</table>
+### 4. 小节参考线
+- 新增华卡风格的小节对齐参考线。
+- 支持根据谱面 `clock_count`、自定义拍数或源码行首显示。
 
-支持谱面语法检查与谱面无理配置检测，可快速跳转到指定行。
+### 5. Drop Time / 预览时间（New）
+- 支持自动或手动设置谱面的 Drop Time。
+- Drop Time 可用于：
+  - 视频导出的默认预览时间
+  - 时间轴高亮
+  - 狐狸的特殊动画
+- 部分支持的内容可自动读取预览时间。
 
-### 视频与封面
+---
 
-#### 导出
+## 三、谱面预览与判定可视化
 
-<p align="center">
-  <img src="resources/screenshots/video-export.png" alt="视频导出界面" width="1280">
-</p>
+### 1. Slide 判定区骨骼
+- 支持显示 Slide 实际判定区骨骼。
+- 兼容链式 Slide（FES）及 WiFi 分路。
+- 判定骨骼会随判定进度逐渐消退。
 
-导出包含片头与全景 PV 的预览视频。
+### 2. Slide 判定时值可视化
+- 支持通过轨迹亮度变化显示 Slide 判定时值。
+- 轨迹逐步恢复亮度，并在**最早可获得 Perfect 的时刻**达到全亮。
+- 支持“有启动拍时从启动拍开始”。
+- 可选择“启动拍前已进入 Perfect 时，从头拍全亮”。
 
-支持自定义导出区间，或直接在编辑器内选择谱面段落区间并套用。
+### 3. 谱面密度热力图（New）
+- 预览中新增谱面热力图，直观展示音符密度及谱面结构。
 
-支持区间试听、MP4 / WAV / MP4 + WAV 输出，以及批量导出视频与预设封面。
+### 4. 判定线与辅助显示
+- 新增“无判定线”选项。
+- 判定线、小节参考线、判定骨骼等辅助显示可分别控制。
 
-#### 封面
+### 5. 宽屏 HUD 信息
+- 宽屏模式支持独立显示：
+  - BPM
+  - CPS
+  - Meter
+  - Mods
+- 相关显示设置同样支持视频导出。
 
-<p align="center">
-  <img src="resources/screenshots/cover-editor.png" alt="封面编辑界面" width="1280">
-</p>
+---
 
-导出用于发布谱面视频的平台封面。
+## 四、谱面统计与分析
 
-支持自定义字体、背景等样式，也可以叠加谱面帧截图，用于展示配置。
+### 1. DX 达成率与失分计算（Updated）
+- 支持统计各类音符物件数量。
+- 计算各类判定的单次失分。
+- 计算维持 **SSS / SSS+** 可容许的判定数量。
+- 支持 Break 细分判定及 EX 判定约束。
 
-支持难度卡、谱面帧、图片与文字图层，以及布局预设。
+### 2. BPM List 导出
+- 支持三种导出格式：
+  - BPM 顺序列表
+  - 音频时间列表
+  - 空 `maidata` 格式
+- 支持预览、复制与保存。
+- 空 `maidata` 可保留 BPM、分音、显式拍号、偏移及源码结束拍位。
 
-### Net 谱面下载与上传
+---
 
-<p align="center">
-  <img src="resources/screenshots/net-download.png" alt="Net 谱面查询结果与在线预览入口" width="1280">
-</p>
+## 五、视频、封面与文件导出
 
-按用户 ID、Tag、歌曲名与上传时间筛选 Majdata Net 谱面，勾选后批量下载到指定目录，支持额外生成 ZIP 压缩包。
+### 1. 视频渲染模式（New）
+- 在常规渲染和 DJAUTO 渲染的基础上，新增**调试渲染模式**。
+- 可显示额外谱面信息。
+- 不渲染 PV 与曲绘，以降低资源占用，同时方便后期抠像处理。
 
-支持在线预览、下载 PV，以及登录 Majdata Net 批量上传本地谱面。
+### 2. 视频封面自动生成（Updated）
+- 视频导出时可同步生成封面。
+- 支持：
+  - 内置封面模板
+  - 用户保存的模板
+  - 自定义布局文件
+- 单曲导出使用触发导出时的预览画面。
+- 批量导出使用模板保存的画面时间。
+- 支持多选导出。
 
-### 更多实用功能
+### 3. 封面文字样式
+- 新增文字描边与阴影效果。
+- 可调整颜色、宽度、透明度、模糊及偏移。
+- 文字样式可随布局保存、加载和复制。
 
-<table align="center" width="100%">
-  <tr>
-    <td align="center" width="50%"><img src="resources/screenshots/completion.png" alt="自动补全时值" width="640"></td>
-    <td align="center" width="50%"><img src="resources/screenshots/normalize.png" alt="谱面整理" width="640"></td>
-  </tr>
-  <tr>
-    <td align="center">时值自动补全</td>
-    <td align="center">谱面整理</td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2"><img src="resources/screenshots/media-tools.png" alt="音视频工具" width="1280"></td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2">音视频工具</td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2"><img src="resources/screenshots/latency.png" alt="BPM 与延迟检测" width="960"></td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2">BPM 与延迟检测</td>
-  </tr>
-</table>
+### 4. 视频片头样式（New）
+- 新增“谱面预览”片头样式。
+- 可在片头额外展示谱面预览时间。
 
-- 自定义背景
+### 5. 视频文件体积控制（New）
+- 重新设计视频导出文件体积设置。
+- 除标准预设外，新增：
+  - 30 MB
+  - 100 MB
+  - 200 MB
+  - 自定义
+- 自定义模式支持手动输入目标码率。
 
-- 输入法禁止与全角字符转换
-- 书签跳转段落
-- 快捷编写 Touch 音符
-- 拖入音频创建谱面
-- 显示选区拍数
-- 重置摆键到 1 号
-- 自动补全时值
-- 一键谱面整理
+### 6. 批量导出与显示设置
+- **（New）** 批量视频导出的输出文件夹默认设为当前谱面的工作文件夹。
+- 视频导出的 HUD、小节线、判定骨骼及 Slide 判定时值选项统一归入**“更多显示”**，可按需展开。
 
-- 音视频工具
-- BPM 与延迟检测
+### 7. ZIP 打包检查（New）
+- 导出 ZIP 时，如谱面存在空难度，将自动显示提示。
+- 默认开启。
+
+---
+
+## 六、性能优化与操作体验
+
+### 1. 低性能模式（New）
+- 在**首选项 → 性能**中新增低性能模式。
+- 优先保证 60 Hz 帧率和基础谱面预览。
+- 尽可能降低程序资源占用与刷新负担。
+- 更新后默认关闭。
+
+### 2. 防空格误触（New）
+- 在**首选项 → 编辑器 → 输入**中新增防空格误触功能。
+- 启用后，单次空格默认仅执行播放 / 暂停。
+- 需在短时间内连续按下三次空格，才可解锁编辑器文本中的空格输入。
+- 编辑页面失焦后自动重新锁定。
+- 默认开启。
+
+### 3. 文件格式校验
+- 打开谱面时自动校验文件格式。
+- 支持 `.txt`、`.simai` 及包含 `maidata.txt` 的文件夹。
+- 避免将其他类型文件误读为谱面。
+- **已合并至官方 Dev 分支。**
+
+### 4. 独立运行环境
+- 使用独立的配置、缓存、会话及运行目录。
+- 与 Miacode 原版、手序版分别存储数据，可同时安装使用。
+
+---
+
+## 七、自动化与命令行支持
+
+### Miacode EX CLI
+- 支持通过 `miacode-ex` 命令行执行：
+  - 查询谱面统计
+  - 列出封面模板
+  - 导出视频
+  - 导出封面
+  - 导出 BPM
+- 支持 JSON 请求、进度信息及结果输出。
+- 适用于批量处理和外部自动化工作流。
+- 默认关闭，可在**首选项 → 高级**中开启。
+
+---
+
+## 八、界面与趣味性更新
+
+### 1. 狐狸动态反馈（Updated）
+- 🦊 狐狸会跟随谱面节拍摇头、摆尾及轻弹身体。
+- 动画随 BPM、播放速度、暂停状态和时间跳转同步变化。
+- 到达 Drop Time 时触发特殊动画。
+
+### 2. 其他界面调整
+- 调整部分界面设计与交互范式，优化整体使用体验。
 
 <details>
-<summary><h2 id="构建">构建</h2></summary>
+<summary>查看完整更新长图</summary>
 
-### 依赖
-
-- CMake 3.21+
-- C++20 编译器
-- Qt 6.10+，包含 Qt Quick、Quick Controls 2、Multimedia、Shader Tools、Linguist Tools，以及 Gui 与 Multimedia 私有开发头文件
-
-更详细的打包说明见 [scripts/README.md](scripts/README.md)。
-
-### Windows
-
-手动安装以下构建工具：
-
-- Visual Studio 2022 或 Build Tools 2022，选择“使用 C++ 的桌面开发”
-- CMake 3.21+
-- Python 3（包含 pip）
-
-使用一键脚本自动安装 Qt、准备依赖、构建并打包：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build\build-win.ps1 -Toolchain msvc -BuildJobs 4
-```
-
-ARM64 主机使用 `-Toolchain msvc-arm64`，并选择独立构建目录；参数见 [scripts/README.md](scripts/README.md)。
-
-### macOS
-
-使用 Apple 芯片 Mac，系统版本为 macOS 13 或以上。在终端安装 Xcode Command Line Tools，并通过 [Homebrew](https://brew.sh/) 安装 CMake 和 Python 3：
-
-```bash
-xcode-select --install
-brew install cmake python
-```
-
-安装 Qt 6.10+（包含 Multimedia 和 Shader Tools），准备预览 SDK 与导出用 FFmpeg，然后构建并打包：
-
-```bash
-python3 -m pip install aqtinstall
-python3 -m aqt install-qt mac desktop 6.11.1 clang_64 --outputdir .qt \
-  --modules qtmultimedia qtshadertools
-bash scripts/ffmpeg/ensure-macos-ffmpeg-dev.sh
-bash scripts/ffmpeg/ensure-macos-ffmpeg.sh
-bash scripts/build/build-macos-local.sh
-```
-
-已有 Qt 时可设置 `QT_ROOT`；本地脚本复用依赖，输出位于 `dist/`。
-
-### Linux（适用于高级用户）
-
-Linux 无打包脚本，需要手动安装 CMake 3.21+、C++20 编译器、pkg-config 和 Qt 6.10+（包含 Qt Quick、Quick Controls 2、Multimedia、Multimedia 的私有开发头文件、Shader Tools 和 Linguist Tools），以及 FFmpeg、VA-API、DRM、OpenGL / EGL 的开发库。FFmpeg 开发库需包含 `libavfilter`、`libavcodec`、`libavformat`、`libavutil`、`libswresample` 和 `libswscale`。
-
-在仓库根目录执行以下命令，将 `[/path/to/Qt/6.x/gcc_64]` 替换为 Qt 安装目录：
-
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH="[/path/to/Qt/6.x/gcc_64]"
-cmake --build build --target MiaCode --parallel 4
-./build/bin/MiaCode
-```
-
-音视频处理与导出使用独立的 `ffmpeg` 程序，可手动安装支持 H.264 / AAC 编码的 FFmpeg。
+![Miacode EX updates](resources/demos/better11/updates-overview.png)
 
 </details>
 
-<details>
-<summary><h2 id="仓库结构">仓库结构</h2></summary>
+## 使用
 
-- [src](src)：应用源码
-- [assets](assets)：运行资源、素材与生成数据
-- [resources](resources)：Qt resource collection
-- [scripts](scripts)：构建与维护脚本
-- [third_party](third_party)：第三方依赖
-- [docs](docs)：文档
-- [samples](samples)：规格测试示例资源
+Windows 包完整解压到可写目录后，从根目录 `MiaCode.exe` 启动。更新时保留 `runtime/`；其他平台以 Release 附件为准。
 
-</details>
+在「首选项 → 高级」启用命令行集成后，可使用 `miacode-ex`，原命令 `better-miacode` 也可使用。自动整理谱面、高级信息编辑和低性能模式默认关闭。空格防误触与空难度提醒默认开启。
 
-<details>
-<summary><h2 id="许可证">许可证</h2></summary>
+预览支持自由比例；视频预设为 1:1、4:3、16:9，命令行导出的视频宽度不能小于高度。压力估算供编排参考，不等同于官方定数。
 
-项目代码采用 [GPLv3](LICENSE)，第三方授权见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+手序拆解默认关闭。在「首选项 → 高级」开启后，可人工设置、拆分和交换手序，在手序拆解模式预览颜色，并按需导出标注画面。
 
-</details>
+## 来源与许可
 
-## 维护与反馈
-
-其他问题可以在 [Issues](https://github.com/Team-MiaCode/MiaCode/issues) 中查看，也可以在那里分享使用过程中的错误与异常。
-
-提交 [Issue](https://github.com/Team-MiaCode/MiaCode/issues) 时，说明错误或异常行为的现场状态、此前操作、复现步骤、MiaCode 版本、运行环境和问题现象，并附上相关信息。
-
-日志和调试信息对我们来说很重要，收集方式见[调试指南](docs/ops/DEBUG_INDEX.md)。
-
-代码和文档改进欢迎通过 Pull Request 分享，较大的功能或架构调整可以先在 Issue 中交流。
-
-## 致谢
-
-感谢 [Minepig/MaiMuriDX](https://github.com/Minepig/MaiMuriDX) 提供的无理检测功能参考。
-
-感谢 [gfdfdxc/maimai-transition](https://github.com/gfdfdxc/maimai-transition) 提供的片头动画参考。
-
-感谢 [Majdata Net](https://majdata.net/) 提供的自制谱面社区。
-
-感谢 [MaiViewer](https://www.maiviewer.net/) 提供官方谱面抄谱下载站。
-
-特别感谢 hitomi 老师无偿提供 MiaCode logo 绘制。
-
-感谢内部测试时期给出建议、复现问题和协助调试的朋友们，名单见 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)。
-
-## 社群
-
-欢迎加入 MiaCode 官方 QQ 交流群：1095435375
-
-<p align="center">
-  <img src="resources/community/qq-group.png" alt="MiaCode QQ 群二维码" width="360">
-</p>
+本项目不是 Team-MiaCode 官方发行版。代码采用 GPLv3，第三方许可与致谢见 `LICENSE`、`THIRD_PARTY_NOTICES.md` 和 `ACKNOWLEDGEMENTS.md`。

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QString>
+#include <memory>
+#include "audio/PreviewOutputRoute.h"
 #include <QVector>
 
 #include "core/scene/PreviewSfxTimeline.h"
@@ -54,6 +56,7 @@ class PreviewAudioBackend
 {
 public:
     virtual ~PreviewAudioBackend() = default;
+    virtual void bindOutputRoute(std::shared_ptr<PreviewOutputRoute>) {}
 
     virtual QString backendId() const = 0;
     virtual bool canBePrimary(QString* reason = nullptr) const = 0;
@@ -97,6 +100,10 @@ public:
         double playbackRate,
         const PreviewTimingSettings& timingSettings) = 0;
     virtual double startPreviewPlaybackTransaction(double startSecond, bool resumeFromPause, double playbackRate) = 0;
+    virtual double startFocusedPreviewPlaybackTransaction(double startSecond, double playbackRate, quint64)
+    {
+        return startPreviewPlaybackTransaction(startSecond, false, playbackRate);
+    }
     virtual PausePreviewResult capturePausedPreviewTransaction() = 0;
     virtual PausePreviewResult pausePreviewPlaybackTransaction() = 0;
     virtual double resumeRetainedPreviewPlaybackTransaction() = 0;

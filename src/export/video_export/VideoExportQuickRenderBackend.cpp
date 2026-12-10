@@ -2,6 +2,7 @@
 
 #include "core/chart/ChartAssetPaths.h"
 #include "core/chart/IntroConfig.h"
+#include "core/chart/SlideJudgementTiming.h"
 #include "core/video/PreviewGameplayConfig.h"
 #include "core/video/PreviewVideoGeometryConfig.h"
 #include "core/scene/PreviewProgressStatsCache.h"
@@ -51,17 +52,29 @@ bool VideoExportQuickRenderBackend::bootstrap(
     QString* errorMessage)
 {
     assets_.setOutlineSelection(task.outlineVariant, task.outlineImagePath);
-    stageMediaPath_ = stageMediaPath;
+    const BackgroundPolicy policy = backgroundPolicyForRenderMode(task.muriRenderOptions.renderMode);
+    stageMediaPath_.clear();
+    const bool hasChartIntro = hasChartPreviewIntro(task.intro, task.fullRangeExport);
+    if (usesBackgroundMedia(policy) || hasChartIntro) {
+        stageMediaPath_ = task.includePv || !miacode::chart_assets::isVideoBackgroundPath(stageMediaPath)
+            ? stageMediaPath
+            : miacode::chart_assets::resolvePreferredBackgroundMediaPath(task.chartPath, stageMediaPath, false);
+    }
     QString mediaError;
-    if (!stageMedia_.open(stageMediaPath, frameSize, &mediaError)) {
+    if (!stageMedia_.open(stageMediaPath_, frameSize, &mediaError)) {
         if (errorMessage) *errorMessage = mediaError;
         return false;
     }
-    const bool stageMediaAvailable = !stageMediaPath.isEmpty();
+    const bool stageMediaAvailable = usesBackgroundMedia(policy) && !stageMediaPath_.isEmpty();
     backgroundFade_ = task.fullRangeExport && task.intro.enabled;
-    introPvPreview_ = backgroundFade_ && task.intro.pvPreview && !stageMedia_.isStaticImage()
-        && stageMediaAvailable;
-    introPvStartSecond_ = task.intro.pvPreviewStartSeconds;
+    intro_ = task.intro;
+    watermark_ = task.videoWatermark;
+    introOutlineAssets_.reset();
+    if (hasChartIntro) {
+        const auto outline = intro_.chartOutline.value_or(ChartIntroOutline{task.outlineVariant, task.outlineImagePath});
+        introOutlineAssets_ = miacode::preview::runtime::PreviewSceneAssetLoader::loadAssetState(
+            chartIntroOutlineVariant(outline.variant), outline.imagePath);
+    }
     assets_.setStageMediaAvailable(stageMediaAvailable);
     if (!assets_.loadSkinDirectorySync(task.skinDirectory)) {
         if (errorMessage != nullptr) {
@@ -71,8 +84,18 @@ bool VideoExportQuickRenderBackend::bootstrap(
     }
 
     frameState_ = miacode::preview::scene::PreviewFrameState();
+    frameState_.render.backgroundPolicy = policy;
     frameState_.hudFontSettings = task.hudFontSettings;
     frameState_.noteMarkers = noteMarkers;
+    if (task.showSlideJudgementTiming)
+        frameState_.slideTimingLaunchBeats=std::make_shared<const miacode::slide_judge::LaunchBeatIndex>(task.noteMarkers);
+    frameState_.timingPoints = task.timingPoints;
+    frameState_.measureLineSeconds = task.measureLineSeconds;
+    frameState_.render.showMeasureLines = task.showMeasureLines;
+    frameState_.render.showJudgementSkeleton = task.showJudgementSkeleton;
+    frameState_.render.showSlideJudgementTiming = task.showSlideJudgementTiming;
+    frameState_.render.slideTimingFromLaunchBeat = task.slideTimingFromLaunchBeat;
+    frameState_.render.slideTimingEarlyPerfectFromHead = task.slideTimingEarlyPerfectFromHead;
     frameState_.progressStatsCache = buildProgressStatsCache(noteMarkers);
     frameState_.muriAnalysisReport = muriAnalysisReport;
     frameState_.muriRenderOptions = task.muriRenderOptions;
@@ -82,18 +105,26 @@ bool VideoExportQuickRenderBackend::bootstrap(
     frameState_.render.backgroundBrightnessInner = task.backgroundBrightnessInner;
     frameState_.render.layoutSquareScale = normalizedLayoutScale(task.layoutSquareScale);
     frameState_.render.fireworkBrightness = task.fireworkBrightness;
+    frameState_.render.completionDisplay = task.completionDisplay;
     frameState_.render.fireworkStyle = task.fireworkStyle;
     frameState_.render.smoothBrightness = task.smoothBrightness;
     frameState_.render.backgroundScaleMode = task.backgroundScaleMode;
     frameState_.render.tapFlowSpeed = normalizedFlowSpeed(task.tapFlowSpeed);
     frameState_.render.touchFlowSpeed = normalizedFlowSpeed(task.touchFlowSpeed);
+    frameState_.render.starFadeTiming = miacode::preview_gameplay::normalizedStarFadeTiming(task.starFadeTiming);
     frameState_.render.slideEarlierSecondAndTextOnTop = task.slideEarlierSecondAndTextOnTop;
     frameState_.render.tapJudgeTextDistance = task.tapJudgeTextDistance;
     frameState_.render.judgeEffectStyle = task.judgeEffectStyle;
     frameState_.render.showDebugInfo = false;
     frameState_.render.showTimestamp = task.showTimestamp;
+    frameState_.render.showHandOrderAnnotations = task.showHandOrderAnnotations;
+    frameState_.render.showHandOrderWatermark = task.showHandOrderWatermark;
     frameState_.render.showObjectStatsHud = task.showObjectStatsHud;
     frameState_.render.showChartInfoHud = task.showChartInfoHud;
+    frameState_.render.showBpmHud = task.showBpmHud;
+    frameState_.render.showCpsHud = task.showCpsHud;
+    frameState_.render.showMeterHud = task.showMeterHud;
+    frameState_.render.showModsHud = task.showModsHud;
     frameState_.chartTitle = task.chartTitle;
     frameState_.chartArtist = task.chartArtist;
     frameState_.chartDifficultyLabel = task.chartDifficultyLabel;
@@ -118,8 +149,10 @@ bool VideoExportQuickRenderBackend::copyRenderStateFrom(const VideoExportQuickRe
     stageMediaPath_ = source.stageMediaPath_;
     if (!stageMedia_.open(stageMediaPath_, source.session_.frameSize(), errorMessage)) return false;
     backgroundFade_ = source.backgroundFade_;
-    introPvPreview_ = source.introPvPreview_;
-    introPvStartSecond_ = source.introPvStartSecond_;
+    intro_ = source.intro_;
+    chartIntroStill_ = source.chartIntroStill_;
+    watermark_ = source.watermark_;
+    introOutlineAssets_ = source.introOutlineAssets_;
     assets_.setOutlineSelection(
         source.assets_.outlineVariant(),
         source.assets_.outlineImagePath(),
@@ -241,6 +274,12 @@ void VideoExportQuickRenderBackend::setTapFlowSpeed(double flowSpeed)
     syncSessionStateIfInitialized();
 }
 
+void VideoExportQuickRenderBackend::setStarFadeTiming(double timing)
+{
+    frameState_.render.starFadeTiming = miacode::preview_gameplay::normalizedStarFadeTiming(timing);
+    syncSessionStateIfInitialized();
+}
+
 void VideoExportQuickRenderBackend::setTouchFlowSpeed(double flowSpeed)
 {
     frameState_.render.touchFlowSpeed = normalizedFlowSpeed(flowSpeed);
@@ -282,6 +321,8 @@ void VideoExportQuickRenderBackend::setShowObjectStatsHud(bool show)
 void VideoExportQuickRenderBackend::setNoteMarkers(const QVector<TimelineNoteMarker>& notes)
 {
     frameState_.noteMarkers = notes;
+    frameState_.slideTimingLaunchBeats = frameState_.render.showSlideJudgementTiming
+        ? std::make_shared<const miacode::slide_judge::LaunchBeatIndex>(notes) : nullptr;
     frameState_.progressStatsCache = buildProgressStatsCache(notes);
     frameState_.sceneContentRevision += 1;
     syncSessionStateIfInitialized();
@@ -318,17 +359,17 @@ bool VideoExportQuickRenderBackend::initializeOffscreenRenderer(
     shareContext_ = shareContext;
     if (sessionBackend_ == ExportQuickRenderSessionBackend::D3D11Qrhi) {
         d3d11Session_.setFrameState(frameState_);
-        if (!d3d11Session_.initialize(errorMessage)) {
+        if (!d3d11Session_.initialize(errorMessage, watermark_)) {
             return false;
         }
-        d3d11Session_.setFrameState(frameState_);
+        syncSessionStateIfInitialized();
         return true;
     }
     session_.setFrameState(frameState_);
-    if (!session_.initialize(requestedFormat_, shareContext_, errorMessage)) {
+    if (!session_.initialize(requestedFormat_, shareContext_, errorMessage, watermark_)) {
         return false;
     }
-    session_.setFrameState(frameState_);
+    syncSessionStateIfInitialized();
     return true;
 }
 
@@ -367,7 +408,9 @@ bool VideoExportQuickRenderBackend::setupIntro(const IntroBannerSpec& intro, boo
         return false;
     }
     const QVariantMap track = introBannerTrackMap(intro);
-    const QUrl jacketUrl = miacode::chart_assets::displayBackgroundImageUrl(intro.jacketPath);
+    const auto policy = intro.chartPreview ? BackgroundPolicy::Normal : frameState_.render.backgroundPolicy;
+    const QUrl jacketUrl = usesBackgroundMedia(policy)
+        ? miacode::chart_assets::displayBackgroundImageUrl(intro.jacketPath) : QUrl();
 
     // Load + parse the banner template here (C++), not via the QML's async
     // XMLHttpRequest: the headless export render loop never pumps the event
@@ -392,7 +435,14 @@ bool VideoExportQuickRenderBackend::setupIntro(const IntroBannerSpec& intro, boo
         templateMap, intro.fontDisplayPath, intro.fontBodyPath);
 
     const QUrl logoUrl(QString::fromLatin1(miacode::intro::kLogoFallbackUrl));
-    const QVariantMap styleMap = introBannerStyleMap(intro, pvVideoUnderlay);
+    const QVariantMap styleMap = introBannerStyleMap(intro, pvVideoUnderlay, policy);
+    chartIntroStill_ = {};
+    if (intro.chartPreview && !pvVideoUnderlay) {
+        QUrl still = styleMap.value(QStringLiteral("backdropImage")).toUrl();
+        if (still.isEmpty()) still = jacketUrl;
+        if (still.isLocalFile()) chartIntroStill_.load(still.toLocalFile());
+        if (chartIntroStill_.isNull()) chartIntroStill_.load(QStringLiteral(":/icons/app-original.png"));
+    }
     if (d3d11Active) {
         d3d11Session_.setIntroBannerData(track, templateMap, jacketUrl, logoUrl, styleMap);
     } else {
@@ -410,19 +460,32 @@ void VideoExportQuickRenderBackend::setChartLayersVisible(bool visible)
     session_.setChartLayersVisible(visible);
 }
 
+bool VideoExportQuickRenderBackend::introSegmentVisible() const
+{
+    return introActive_ && intro_.pvPreview && introAuthoringFrame_ < miacode::intro::kPvPreviewHoldFrames;
+}
+
+bool VideoExportQuickRenderBackend::chartIntroPresentationActive() const
+{
+    return introActive_ && intro_.pvPreview && intro_.chartPreview;
+}
+
 void VideoExportQuickRenderBackend::setIntroFrame(int authoringFrame, bool active, double outputSecond)
 {
+    const bool wasChartIntro = chartIntroPresentationActive();
+    const bool wasSplit = wasChartIntro && introSegmentVisible();
     introAuthoringFrame_ = authoringFrame;
     introOutputSecond_ = outputSecond;
     introActive_ = active;
-    if (introPvPreview_) {
-        setChartLayersVisible(!(active && authoringFrame < miacode::intro::kPvPreviewHoldFrames));
-    }
+    const bool chartIntro = chartIntroPresentationActive();
+    const bool split = chartIntro && introSegmentVisible();
+    setChartLayersVisible(!introSegmentVisible() || chartIntro);
     if (sessionBackend_ == ExportQuickRenderSessionBackend::D3D11Qrhi) {
         d3d11Session_.setIntroFrame(authoringFrame, active);
-        return;
+    } else {
+        session_.setIntroFrame(authoringFrame, active);
     }
-    session_.setIntroFrame(authoringFrame, active);
+    if (wasChartIntro != chartIntro || wasSplit != split) syncSessionStateIfInitialized();
 }
 
 bool VideoExportQuickRenderBackend::renderFrameOffscreenPboStep(
@@ -597,12 +660,23 @@ void VideoExportQuickRenderBackend::refreshAssetState()
 
 void VideoExportQuickRenderBackend::syncSessionStateIfInitialized()
 {
-    if (session_.isInitialized()) {
-        session_.setFrameState(frameState_);
+    const auto publish = [this](const auto& state) {
+        if (session_.isInitialized()) session_.setFrameState(state);
+        if (d3d11Session_.isInitialized()) d3d11Session_.setFrameState(state);
+    };
+    if (!chartIntroPresentationActive()) {
+        publish(frameState_);
+        return;
     }
-    if (d3d11Session_.isInitialized()) {
-        d3d11Session_.setFrameState(frameState_);
+    auto presentation = frameState_;
+    miacode::preview::scene::applyChartIntroPresentation(presentation);
+    if (introOutlineAssets_) presentation.assets = *introOutlineAssets_;
+    if (introSegmentVisible()) {
+        presentation.media.stageMediaAvailable = !stageMediaPath_.isEmpty() || !chartIntroStill_.isNull();
+    } else {
+        presentation.render.backgroundPolicy = frameState_.render.backgroundPolicy;
     }
+    publish(presentation);
 }
 
 void VideoExportQuickRenderBackend::updateFrameStateForRender(
@@ -611,6 +685,14 @@ void VideoExportQuickRenderBackend::updateFrameStateForRender(
     bool showObjectStatsHud,
     double hudPlayheadSecondsOverride)
 {
+    if (chartIntroPresentationActive()) {
+        showTimestamp = false;
+        showObjectStatsHud = false;
+    }
+    if (chartIntroPresentationActive() && introSegmentVisible()) {
+        playheadSeconds = introPreviewMediaSecond(intro_, introOutputSecond_);
+        hudPlayheadSecondsOverride = std::numeric_limits<double>::quiet_NaN();
+    }
     if (sessionBackend_ == ExportQuickRenderSessionBackend::D3D11Qrhi) {
         d3d11Session_.applyExportFrameTick(
             playheadSeconds,
@@ -637,21 +719,25 @@ void VideoExportQuickRenderBackend::updateFrameStateForRender(
 
 bool VideoExportQuickRenderBackend::updateBackgroundForRender(double playheadSeconds, QString* errorMessage)
 {
-    const bool fullFrame = introPvPreview_ && introActive_
-        && introAuthoringFrame_ < miacode::intro::kPvPreviewHoldFrames;
-    const double mediaSecond = fullFrame
-        ? qMax(0.0, introPvStartSecond_) + introOutputSecond_
+    const bool inSegment = introSegmentVisible();
+    const bool fullFrame = inSegment;
+    const double mediaSecond = inSegment
+        ? introPreviewMediaSecond(intro_, introOutputSecond_)
         : playheadSeconds;
     QString mediaError;
-    const QImage image = stageMedia_.frameAt(mediaSecond, &mediaError);
+    const bool showMedia = (inSegment && intro_.chartPreview)
+        || usesBackgroundMedia(frameState_.render.backgroundPolicy);
+    QImage image;
+    if (inSegment && !chartIntroStill_.isNull()) image = chartIntroStill_;
+    else if (showMedia) image = stageMedia_.frameAt(mediaSecond, &mediaError);
     if (!mediaError.isEmpty()) {
         if (errorMessage) *errorMessage = mediaError;
         return false;
     }
-    const qreal brightness = backgroundFade_ && !fullFrame
+    const qreal brightness = backgroundFade_ && !inSegment
         ? qBound(0.0, (playheadSeconds + miacode::intro::kBgFadeDurationSeconds)
                          / miacode::intro::kBgFadeDurationSeconds, 1.0)
-        : 1.0;
+        : (inSegment && intro_.chartPreview ? intro_.pvPreviewBrightness : 1.0);
     frameState_.media.resolvedStageImage = image;
     frameState_.media.resolvedStageImageCacheable = stageMedia_.isStaticImage();
     frameState_.media.stageMediaSerial = image.cacheKey();

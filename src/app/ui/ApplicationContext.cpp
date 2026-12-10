@@ -1,6 +1,7 @@
 #include "app/ui/ApplicationContext.h"
 
 #include "app/services/update/UpdateService.h"
+#include "app/ui/preferences/LocaleService.h"
 
 namespace miacode::ui {
 ApplicationContext::ApplicationContext(miacode::ApplicationServices& services,
@@ -15,6 +16,8 @@ ApplicationContext::ApplicationContext(miacode::ApplicationServices& services,
                 services.previewSurfaceSlot(), this)
     , analysis_(services.workspace(), services.analysis(), this)
     , preview_(services.shellNotifications(), services.previewSurfaceSlot(), services.playbackControlSlot(), this)
+    , comparisons_(services.workspace(), preview_, this)
+    , chartStructure_(services.workspace(), services.files(), this)
     , timeline_(services.shellNotifications(), services.timelineSurfaceSlot(), this)
     , commands_(document_, services.documentBridgeSlot(), services.uiRequests(), this)
     , pages_(services.shellNotifications(), document_, services.editorPageRouterSlot(),
@@ -32,8 +35,30 @@ ApplicationContext::ApplicationContext(miacode::ApplicationServices& services,
     , pet_(this)
     , net_(services.netService(), this)
     , netUpload_(services.netService(), services.uiRequests(), this)
+    , cli_(this)
+    , chartTools_(services.uiRequests(), this)
+    , chartLibrary_(services.uiRequests(), document_, this)
     , lifecycle_(services.editorPageRouterSlot(), this)
 {
+    connect(&miacode::LocaleService::instance(), &miacode::LocaleService::languageChanged,
+            &editor_, &EditorController::retranslate);
+    preview_.setComparisons(&comparisons_);
+    preview_.setStructure(&chartStructure_);
+    const auto syncStructureTransport = [this] {
+        chartStructure_.setPlaying(preview_.playing());
+        chartStructure_.setPlaybackDuration(preview_.durationSeconds());
+    };
+    connect(&preview_, &PreviewModel::playingChanged, this, syncStructureTransport);
+    connect(&preview_, &PreviewModel::transportChanged, this, syncStructureTransport);
+    syncStructureTransport();
+    const auto syncStructurePerformance = [this] {
+        chartStructure_.setLowPerformanceMode(preferences_.lowPerformanceMode());
+    };
+    connect(&preferences_, &WorkbenchSettings::workflowSettingsChanged, this, syncStructurePerformance);
+    syncStructurePerformance();
+    connect(&LocaleService::instance(), &LocaleService::languageChanged,
+            &chartStructure_, &ChartStructureModel::changed);
+
     net_.setHost(&document_, &services.uiRequests());
     if (auto* netService = services.netService()) {
         netService->setDocumentSnapshotHandler([this] { return document_.documentIdentity(); });
@@ -59,7 +84,6 @@ ApplicationContext::ApplicationContext(miacode::ApplicationServices& services,
     syncEditorAppearance();
     connect(&preferencesModel_, &miacode::ui::PreferencesModel::editorChanged,
             this, syncEditorAppearance);
-
     const auto applyEditorSettings = [this] {
         const int inputHandlingMode = preferencesModel_.editorInputHandlingMode();
         editor_.setHalfWidthInputEnabled(
@@ -83,6 +107,15 @@ ApplicationContext::ApplicationContext(miacode::ApplicationServices& services,
             &latency_, &LatencyModel::refreshFromDocument);
     applyEditorSettings();
     editor_.setWholeBpm(document_.wholeBpm());
+    const auto syncHandOrderFeatures = [this] {
+        const bool enabled = preferencesModel_.handOrderFeaturesEnabled();
+        editor_.setHandOrderFeaturesEnabled(enabled);
+        document_.setHandOrderFeaturesEnabled(enabled);
+        chartStructure_.setHandOrderFeaturesEnabled(enabled);
+        preview_.setHandOrderFeaturesEnabled(enabled);
+    };
+    connect(&preferencesModel_, &PreferencesModel::handOrderFeaturesChanged, this, syncHandOrderFeatures);
+    syncHandOrderFeatures();
 }
 
 QObject* ApplicationContext::document() { return &document_; }
@@ -120,6 +153,15 @@ QObject* ApplicationContext::latency() { return &latency_; }
 QObject* ApplicationContext::pet() { return &pet_; }
 QObject* ApplicationContext::update() { return services_.updateService(); }
 QObject* ApplicationContext::net() { return &net_; }
+
+void ApplicationContext::refreshChartTools()
+{
+    const auto& document = services_.workspace().document();
+    const auto snapshot = services_.workspace().snapshot();
+    const auto* difficulty = document.difficulty(snapshot.activeDifficultyId);
+    chartTools_.setChart(difficulty ? difficulty->chart : QString(),
+        miacode::simai::buildTimingMetadata(document), document.first, snapshot.activeDifficultyId, snapshot.revision);
+}
 
 void ApplicationContext::setWindowChrome(QObject* chrome)
 {

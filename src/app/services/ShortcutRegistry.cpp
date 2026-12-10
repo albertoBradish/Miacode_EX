@@ -1,3 +1,4 @@
+#include "common/RuntimePaths.h"
 #include "app/services/ShortcutRegistry.h"
 #include "app/services/PreferenceVersionGuard.h"
 #include "app/services/PreferenceJsonFile.h"
@@ -18,14 +19,14 @@ namespace {
 
 QString userOverridePath()
 {
-    return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("shortcuts.json"));
+    return miacode::runtime_paths::configFile("shortcuts.json");
 }
 
 QString parseShortcutTextValue(const QJsonValue& value)
 {
-    return value.isString()
-        ? miacode::input_shortcut::normalizeGestureText(value.toString())
-        : QString();
+    const QString text = value.isString() ? miacode::input_shortcut::normalizeGestureText(value.toString()) : QString();
+    if (text == QStringLiteral("`") || text == QStringLiteral("Ctrl+`")) return {};
+    return text;
 }
 
 QStringList parseStringList(const QJsonValue& value)
@@ -93,9 +94,10 @@ ShortcutRegistry& ShortcutRegistry::instance()
 }
 
 ShortcutRegistry::ShortcutRegistry()
-    : ShortcutRegistry(userOverridePath(), QDir(QDir::currentPath()).filePath(QStringLiteral("shortcuts.json")))
+    : ShortcutRegistry(userOverridePath(), {})
 {
-    useCurrentCwd_ = true;
+    // A launch directory can belong to another installation. Only explicit
+    // registry hosts may opt into an additional input path.
 }
 
 ShortcutRegistry::ShortcutRegistry(QString overridePath, QString cwdOverridePath)
@@ -216,7 +218,8 @@ bool ShortcutRegistry::setUserShortcut(const QString& id, const QKeySequence& se
 bool ShortcutRegistry::setUserShortcutText(const QString& id, const QString& shortcutText)
 {
     const QString normalized = miacode::input_shortcut::normalizeGestureText(shortcutText);
-    if (!editableShortcutIds_.contains(id) || normalized.isEmpty()) {
+    if (!editableShortcutIds_.contains(id) || normalized.isEmpty()
+        || normalized == QStringLiteral("`") || normalized == QStringLiteral("Ctrl+`")) {
         return false;
     }
     const PendingShortcut change{normalized, false};

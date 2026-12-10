@@ -1,8 +1,12 @@
+#include "app/services/VideoEncodingRequest.h"
+#include "app/services/HandOrderFeaturePreferences.h"
+#include "export/video_export/VideoExportSettings.h"
 #include "app/MainEntrypoints.h"
 #include "app/runtime/settings/PreferenceDocumentProvider.h"
 
 #include "app/runtime/Session.h"
 #include "app/services/ApplicationServices.h"
+#include "app/services/CliIntegration.h"
 #include "export/video_export/VideoExportSnapshot.h"
 #include "common/DebugLog.h"
 #include "common/OperationLog.h"
@@ -15,6 +19,8 @@
 #include <QString>
 #include <QStringList>
 #include <QTextStream>
+#include <QTemporaryDir>
+#include <QSaveFile>
 
 #include <cmath>
 
@@ -68,10 +74,18 @@ int runCliVideoExport(QGuiApplication& app, QString* errorMessage)
     // HUD/render settings come from app-created task snapshots.
     miacode::runtime::installPreferenceDocumentProvider();
     try {
+    if (!miacode::CliIntegration::tasksEnabled()) {
+        if (errorMessage) *errorMessage = QStringLiteral("CLI tasks are disabled. Enable command-line integration in Preferences → Advanced.");
+        return 77;
+    }
     QCommandLineParser parser;
     parser.setApplicationDescription(qtTrId("cli.video_export.description"));
     parser.addHelpOption();
     parser.addVersionOption();
+    parser.addOption({"quality", "Official quality level: high, standard or small.", "level", "standard"});
+    parser.addOption({"rate-mode", "Official export strategy: quality, file_size or bitrate.", "mode"});
+    parser.addOption({"size-limit-mb", "Target file size in decimal MB (5-1000); a target, not a hard guarantee.", "MB"});
+    parser.addOption(QCommandLineOption(QStringLiteral("overwrite"), QStringLiteral("Atomically replace an existing output after successful export.")));
     addSharedCliDebugOption(parser);
     parser.addOption(QCommandLineOption(
         QStringLiteral("export-video"),
@@ -121,6 +135,12 @@ int runCliVideoExport(QGuiApplication& app, QString* errorMessage)
         qtTrId("cli.video_export.hide_timestamp")
     ));
     parser.addOption(QCommandLineOption(
+        QStringLiteral("hand-order"),
+        qtTrId("cli.video_export.hand_order"),
+        QStringLiteral("mode"),
+        QStringLiteral("annotated")
+    ));
+    parser.addOption(QCommandLineOption(
         QStringLiteral("show-object-stats"),
         qtTrId("cli.video_export.object_stats")
     ));
@@ -135,6 +155,10 @@ int runCliVideoExport(QGuiApplication& app, QString* errorMessage)
     parser.addOption(QCommandLineOption(
         QStringLiteral("intro-card-shadow"),
         qtTrId("cli.video_export.intro_card_shadow")
+    ));
+    parser.addOption(QCommandLineOption(
+        QStringLiteral("no-intro-card-shadow"),
+        QStringLiteral("Disable the intro difficulty card shadow.")
     ));
     parser.addOption(QCommandLineOption(
         QStringLiteral("intro-pv-start"),
@@ -187,6 +211,15 @@ int runCliVideoExport(QGuiApplication& app, QString* errorMessage)
         QStringLiteral("milliseconds"),
         QStringLiteral("2000")
     ));
+
+    parser.addOption(QCommandLineOption(QStringLiteral("video-bitrate"),
+        QStringLiteral("Target video bitrate in Mbps (0.1–100); selects the bitrate strategy."), QStringLiteral("Mbps")));
+    parser.addOption(QCommandLineOption(QStringLiteral("no-pv"),
+        QStringLiteral("Use the static background in place of the PV.")));
+    parser.addOption(QCommandLineOption(QStringLiteral("debug-render"),
+        QStringLiteral("Render the chart on opaque black without background media.")));
+    parser.addOption(QCommandLineOption(QStringLiteral("intro-chart-preview"),
+        QStringLiteral("Show a chart preview alongside the intro card.")));
 
     if (!parser.parse(app.arguments())) {
         if (errorMessage != nullptr) {
@@ -337,19 +370,58 @@ int runCliVideoExport(QGuiApplication& app, QString* errorMessage)
     }
 
     Session::CliVideoExportRequest request;
+    QJsonObject encodingOptions;
+    for (const QString& key : {QStringLiteral("rate-mode"), QStringLiteral("quality"),
+                              QStringLiteral("size-limit-mb"), QStringLiteral("video-bitrate")})
+        if (parser.isSet(key)) encodingOptions.insert(key, parser.value(key));
+    if (!miacode::video_export::readVideoEncodingRequest(encodingOptions, &request.encoding, errorMessage)) return 2;
+    const QString handOrderMode = parser.value(QStringLiteral("hand-order")).trimmed().toLower();
+    if (handOrderMode != QLatin1String("annotated")
+        && handOrderMode != QLatin1String("original")) {
+        if (errorMessage != nullptr) {
+            *errorMessage = qtTrId("cli.video_export.hand_order_invalid");
+        }
+        return 2;
+    }
+    request.includePv = !parser.isSet(QStringLiteral("no-pv"));
+    request.debugRendering = parser.isSet(QStringLiteral("debug-render"));
+    request.introChartPreview = parser.isSet(QStringLiteral("intro-chart-preview"));
     request.chartPathOrDirectory = chartInput;
     request.difficulty = parser.value(QStringLiteral("difficulty")).trimmed();
-    request.outputPath = parser.value(QStringLiteral("output")).trimmed();
+    const QString userOutput = parser.value(QStringLiteral("output")).trimmed();
+    if (userOutput.isEmpty()) {
+        if (errorMessage) *errorMessage = QStringLiteral("--output is required.");
+        return 2;
+    }
+    const QString finalOutput = QFileInfo(userOutput).absoluteFilePath();
+    const QFileInfo outputInfo(finalOutput);
+    if (outputInfo.isDir() || outputInfo.isSymLink()
+        || (outputInfo.exists() && !parser.isSet(QStringLiteral("overwrite")))) {
+        if (errorMessage) *errorMessage = QStringLiteral("Output exists or is invalid; use --overwrite for an existing regular file.");
+        return 3;
+    }
+    if (outputInfo.suffix().compare(QStringLiteral("mp4"), Qt::CaseInsensitive) != 0
+        || !QDir().mkpath(outputInfo.absolutePath())) {
+        if (errorMessage) *errorMessage = QStringLiteral("Output must be a writable .mp4 path.");
+        return 2;
+    }
+    QTemporaryDir staging(QDir(outputInfo.absolutePath()).filePath(QStringLiteral(".better-cli-XXXXXX")));
+    if (!staging.isValid()) {
+        if (errorMessage) *errorMessage = QStringLiteral("Cannot create output staging directory.");
+        return 1;
+    }
+    request.outputPath = QDir(staging.path()).filePath(outputInfo.fileName());
     request.outputWidth = outputWidth;
     request.outputHeight = outputHeight;
     request.fps = fps;
     request.exportStartSeconds = startSeconds;
     request.contentDurationSeconds = durationSeconds;
     request.showTimestamp = !parser.isSet(QStringLiteral("hide-timestamp"));
+    request.showHandOrderAnnotations = miacode::hand_order_features::enabled() && handOrderMode == QLatin1String("annotated");
     request.showObjectStatsHud = parser.isSet(QStringLiteral("show-object-stats"));
     request.showChartInfoHud = parser.isSet(QStringLiteral("show-chart-info"));
-    request.addIntro = parser.isSet(QStringLiteral("intro")) || introPvPreview;
-    request.introCardShadow = parser.isSet(QStringLiteral("intro-card-shadow"));
+    request.addIntro = parser.isSet(QStringLiteral("intro")) || introPvPreview || request.introChartPreview;
+    request.introCardShadow = !parser.isSet(QStringLiteral("no-intro-card-shadow"));
     request.introPvPreview = introPvPreview;
     request.introPvStartSeconds = introPvStartSeconds;
     {
@@ -384,6 +456,27 @@ int runCliVideoExport(QGuiApplication& app, QString* errorMessage)
         }
         return 1;
     }
+
+    QFile exported(resolvedOutputPath);
+    QSaveFile finalFile(finalOutput);
+    finalFile.setDirectWriteFallback(false);
+    if ((QFileInfo::exists(finalOutput) && !parser.isSet(QStringLiteral("overwrite")))
+        || !exported.open(QIODevice::ReadOnly) || !finalFile.open(QIODevice::WriteOnly)) {
+        if (errorMessage) *errorMessage = QStringLiteral("Cannot publish completed export at the requested output path.");
+        return 1;
+    }
+    while (!exported.atEnd()) {
+        const QByteArray bytes = exported.read(1024 * 1024);
+        if ((bytes.isEmpty() && exported.error() != QFileDevice::NoError) || finalFile.write(bytes) != bytes.size()) {
+            if (errorMessage) *errorMessage = QStringLiteral("Cannot copy completed export; original output was preserved.");
+            return 1;
+        }
+    }
+    if (!finalFile.commit()) {
+        if (errorMessage) *errorMessage = finalFile.errorString();
+        return 1;
+    }
+    resolvedOutputPath = finalOutput;
 
     QTextStream(stdout) << qtTrId("cli.export_success").arg(QDir::toNativeSeparators(resolvedOutputPath)) << "\n";
     if (!exportDetails.trimmed().isEmpty()) {

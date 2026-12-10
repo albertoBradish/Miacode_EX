@@ -7,12 +7,15 @@ import QtQuick
 QtObject {
     id: root
 
+    property var workspace
     property bool canUndo: false
     property bool canRedo: false
     property bool canCut: false
     property bool canCopy: false
     property bool canPaste: false
     property bool canTransform: false
+    property bool canNormalize: false
+    property bool canPlaySelection: false
     property bool canFind: false
     property bool netUploadEnabled: false
     property bool renderModeMenuAvailable: false
@@ -22,6 +25,7 @@ QtObject {
     signal saveRequested()
     signal saveWholeDocumentRequested()
     signal saveAsRequested()
+    signal exportPlainSimaiRequested()
     signal exitRequested()
     signal undoRequested()
     signal redoRequested()
@@ -33,10 +37,14 @@ QtObject {
     signal selectCurrentLineRequested()
     signal metadataRequested()
     signal latencyCalibrationRequested()
+    signal scoreLossRequested()
+    signal bpmExportRequested()
     signal netRequested()
     signal netUploadRequested()
     signal mediaToolRequested(string toolId)
     signal chartTransformRequested(string opId)
+    signal normalizeChartRequested()
+    signal playSelectionRequested()
     signal aboutRequested()
     signal setupWizardRequested()
     signal preferencesRequested()

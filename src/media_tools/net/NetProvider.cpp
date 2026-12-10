@@ -1,13 +1,14 @@
+#include "common/RuntimePaths.h"
 #include "media_tools/net/NetProvider.h"
 
 #include "media_tools/net/NetClient.h"
+#include "common/RuntimePaths.h"
 
 #include <QJsonDocument>
 #include <QPointer>
 #include <QTimer>
 #include <QUuid>
 #include <QUrlQuery>
-#include <QStandardPaths>
 #include <QDir>
 #include <QSet>
 
@@ -89,7 +90,7 @@ public:
         request_.forceRefresh = values.value(QStringLiteral("forceRefresh")).toBool(false);
         request_.sort = values.value(QStringLiteral("sort")).toString(QStringLiteral("uploaded_desc"));
         const QString zone = values.value(QStringLiteral("timeZone")).toString();
-        if (!zone.isEmpty()) request_.timeZone = QTimeZone(zone.toUtf8());
+        if (!zone.isEmpty() && zone != QLatin1String("system")) request_.timeZone = QTimeZone(zone.toUtf8());
         if (values.contains(QStringLiteral("startDate"))) request_.startDate = QDate::fromString(values.value(QStringLiteral("startDate")).toString(), Qt::ISODate);
         if (values.contains(QStringLiteral("endDate"))) request_.endDate = QDate::fromString(values.value(QStringLiteral("endDate")).toString(), Qt::ISODate);
     }
@@ -236,9 +237,11 @@ NetProvider::NetProvider(NetTransportPort& transport, QObject* parent, QUrl base
     : QObject(parent), transport_(transport), baseUrl_(std::move(baseUrl)), cache_([this] { return clock_.elapsed(); })
 {
     clock_.start();
-    const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
-    QDir().mkpath(cacheRoot);
-    previewRoot_ = std::make_unique<QTemporaryDir>(QDir(cacheRoot).filePath(QStringLiteral("net-preview-XXXXXX")));
+    const QString cacheRoot = miacode::runtime_paths::cacheDirectory();
+    if (!cacheRoot.isEmpty() && QDir().mkpath(cacheRoot)) {
+        previewRoot_ = std::make_unique<QTemporaryDir>(
+            QDir(cacheRoot).filePath(QStringLiteral("net-preview-XXXXXX")));
+    }
 }
 
 NetProvider::~NetProvider()

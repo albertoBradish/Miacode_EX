@@ -2,6 +2,8 @@
 
 #include "core/scene/PreviewSceneConstants.h"
 
+#include <QPainter>
+
 namespace miacode::preview::scene {
 
 const QImage* selectTapNoteGuideImage(const PreviewSkinAssets& skin, const TimelineNoteMarker& marker, bool useMineSkin)
@@ -178,6 +180,70 @@ qreal slideStartupStarInitialScale(const PreviewSkinAssets& skin, const QImage& 
         (!skin.tapImage.isNull() ? skin.tapImage.width() * kSkinAssetScale : starImage.width() * kStarAssetScale)
         * kSlideSpawnStarRelativeScale;
     return qMax<qreal>(0.01, headWidth / qMax(1, starImage.width()));
+}
+
+QImage splitHandOrderArtwork(const QImage& left, const QImage& right)
+{
+    if (left.isNull() || left.size() != right.size()) return {};
+    QImage mixed(left.size(), QImage::Format_ARGB32_Premultiplied);
+    mixed.fill(Qt::transparent);
+    QPainter painter(&mixed);
+    const int middle = mixed.width() / 2;
+    painter.setClipRect(QRect(0, 0, middle, mixed.height()));
+    painter.drawImage(0, 0, left);
+    painter.setClipRect(QRect(middle, 0, mixed.width() - middle, mixed.height()));
+    painter.drawImage(0, 0, right);
+    painter.end();
+    return mixed;
+}
+
+void appendTouchHandOrderSprite(PreviewSpriteDescriptors& sprites, PreviewSpriteDescriptor sprite, const QPointF& noteCenter)
+{
+    if (sprite.handOrderHand != HandOrderHand::Either) {
+        sprites.append(sprite);
+        return;
+    }
+    sprite.handOrderClipOrigin = noteCenter;
+    sprite.handOrderHand = HandOrderHand::Left;
+    sprite.handOrderClipNormal = QPointF(-1.0, 0.0);
+    sprites.append(sprite);
+    sprite.handOrderHand = HandOrderHand::Right;
+    sprite.handOrderClipNormal = QPointF(1.0, 0.0);
+    sprites.append(sprite);
+}
+
+const QImage* selectHandOrderSkinArtwork(const PreviewSkinAssets& skin, const QImage* original, HandOrderHand hand)
+{
+    if (original == nullptr || hand == HandOrderHand::Unspecified) {
+        return original;
+    }
+    const int handIndex = static_cast<int>(hand) - 1;
+    if (handIndex < 0 || handIndex >= 4) {
+        return original;
+    }
+    const auto variants = skin.handOrderVariants.constFind(static_cast<quint64>(original->cacheKey()));
+    if (variants == skin.handOrderVariants.constEnd()) {
+        return original;
+    }
+    const QImage& artwork = variants.value().at(static_cast<size_t>(handIndex));
+    return artwork.isNull() ? original : &artwork;
+}
+
+void applyHandOrderSkinArtwork(const PreviewSkinAssets& skin, PreviewSpriteDescriptors* sprites)
+{
+    if (sprites == nullptr || skin.handOrderVariants.isEmpty()) {
+        return;
+    }
+    for (PreviewSpriteDescriptor& sprite : *sprites) {
+        if (sprite.image == nullptr || sprite.handOrderHand == HandOrderHand::Unspecified) {
+            continue;
+        }
+        const QImage* artwork = selectHandOrderSkinArtwork(skin, sprite.image, sprite.handOrderHand);
+        if (artwork != sprite.image) {
+            sprite.image = artwork;
+            sprite.handOrderHand = HandOrderHand::Unspecified;
+        }
+    }
 }
 
 }  // namespace miacode::preview::scene

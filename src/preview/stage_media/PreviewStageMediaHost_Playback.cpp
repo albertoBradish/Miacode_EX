@@ -262,6 +262,11 @@ void PreviewStageMediaHost::setTimelineOffsetSeconds(double seconds)
 }
 
 
+double PreviewStageMediaHost::videoDurationSeconds() const
+{
+    return mediaKind_ == MediaKind::Video && player_ ? player_->duration() / 1000.0 : 0.0;
+}
+
 void PreviewStageMediaHost::setPlayheadSeconds(double seconds)
 {
     const double clampedSecond = qMax(0.0, seconds);

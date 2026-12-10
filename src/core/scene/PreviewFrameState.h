@@ -1,11 +1,14 @@
 #pragma once
 
 #include <QImage>
+#include <QHash>
+#include <QSet>
 #include <QRectF>
 #include <QVector>
 #include <QtGlobal>
 #include <QtMath>
 
+#include <array>
 #include <limits>
 #include <memory>
 #include <utility>
@@ -19,11 +22,16 @@
 #include "core/video/PreviewRenderSettings.h"
 #include "core/chart/model/TimelineData.h"
 
+namespace miacode::slide_judge { class LaunchBeatIndex; }
+
 namespace miacode::preview::scene {
 
 class PreviewStandardFireworkEffect;
 
 struct PreviewSkinAssets {
+    // Optional pixel-exact hand artwork, indexed by the original QImage's
+    // cache key. A missing set falls back to the sprite shader tint.
+    QHash<quint64, std::array<QImage, 4>> handOrderVariants;
     QImage tapImage;
     QImage tapEachImage;
     QImage tapBreakImage;
@@ -229,6 +237,8 @@ struct PreviewAssetState {
 };
 
 struct PreviewRenderState {
+    bool operator==(const PreviewRenderState&) const = default;
+    BackgroundPolicy backgroundPolicy = BackgroundPolicy::Normal;
     double backgroundBrightnessOuter = miacode::preview_video::kBackgroundBrightnessDefault;
     double backgroundBrightnessInner = miacode::preview_video::kBackgroundBrightnessInnerDefault;
     double layoutSquareScale = miacode::preview_video::kLayoutSquareScaleDefault;
@@ -238,16 +248,29 @@ struct PreviewRenderState {
     PreviewBackgroundScaleMode backgroundScaleMode = PreviewBackgroundScaleMode::FillCrop;
     double tapFlowSpeed = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
     double touchFlowSpeed = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
+    double starFadeTiming = 0.0;
     bool slideEarlierSecondAndTextOnTop = miacode::preview_gameplay::kPreviewSlideEarlierSecondAndTextOnTop;
     PreviewTapJudgeTextDistance tapJudgeTextDistance = PreviewTapJudgeTextDistance::Inner;
     PreviewJudgeEffectStyle judgeEffectStyle = PreviewJudgeEffectStyle::Standard;
     bool showDebugInfo = false;
+    bool showMeasureLines = false;
+    bool showJudgementSkeleton = false;
+    bool showSlideJudgementTiming = false;
+    bool slideTimingFromLaunchBeat = false;
+    bool slideTimingEarlyPerfectFromHead = false;
     bool showTimestamp = true;
+    CompletionDisplay completionDisplay = CompletionDisplay::Both;
     bool showObjectStatsHud = false;
     bool showChartInfoHud = false;
+    bool showBpmHud = false;
+    bool showCpsHud = false;
+    bool showMeterHud = false;
+    bool showModsHud = false;
     // Presentation-only switch exposed to extensions. Mine semantics remain
     // intact while their dedicated sprites/guides are replaced by normal art.
     bool useMineSkin = true;
+    bool showHandOrderAnnotations = false;
+    bool showHandOrderWatermark = false;
     miacode::preview_gameplay::CenterDisplayMode centerDisplayMode =
         miacode::preview_gameplay::kDefaultCenterDisplayMode;
 };
@@ -255,6 +278,13 @@ struct PreviewRenderState {
 struct PreviewFrameState {
     PreviewHudFontSettings hudFontSettings;
     QVector<TimelineNoteMarker> noteMarkers;
+    // Export may crop render markers before a future launch cue. Preserve its
+    // immutable full-chart lookup independently of the visible marker range.
+    std::shared_ptr<const miacode::slide_judge::LaunchBeatIndex> slideTimingLaunchBeats;
+    QVector<TimelineTimingPoint> timingPoints;
+    QVector<double> measureLineSeconds;
+    // Editor-only transient projection; never written into chart/render settings.
+    QSet<quint64> selectedNoteLocations;
     std::shared_ptr<const PreviewProgressStatsCache> progressStatsCache;
     MuriAnalysisReport muriAnalysisReport;
     MuriRenderOptions muriRenderOptions;
@@ -317,6 +347,39 @@ struct PreviewFrameState {
     double hudStatsSnapshotSecond = std::numeric_limits<double>::quiet_NaN();
     bool hudStatsSnapshotValid = false;
 };
+
+// Apply only to the displayed frame. The source preview and export task
+// retain their diagnostic options for the main chart.
+inline void applyChartIntroPresentation(PreviewFrameState& state)
+{
+    auto& render = state.render;
+    render.backgroundPolicy = BackgroundPolicy::Normal;
+    render.showDebugInfo = false;
+    render.showMeasureLines = false;
+    render.showJudgementSkeleton = false;
+    render.showSlideJudgementTiming = false;
+    render.showTimestamp = false;
+    render.showObjectStatsHud = false;
+    render.showChartInfoHud = false;
+    render.showBpmHud = false;
+    render.showCpsHud = false;
+    render.showMeterHud = false;
+    render.showModsHud = false;
+    render.centerDisplayMode = miacode::preview_gameplay::CenterDisplayMode::Off;
+    auto& options = state.muriRenderOptions;
+    if (options.renderMode != RenderMode::EraseByArea) options.renderMode = RenderMode::Native;
+    options.showSlideTracks = true;
+    options.showJudgeMarkers = false;
+    options.showTouchTrail = false;
+    options.showChartReviewSlideJudgeOverlay = false;
+    options.showChartReviewTapJudgeOverlay = false;
+    options.showChartReviewBreakJudgeOverlay = false;
+    options.showChartReviewTouchJudgeOverlay = false;
+    state.selectedNoteLocations.clear();
+    state.touchPadAuthoringEnabled = false;
+    state.hoveredTouchPad.clear();
+    state.pressedTouchPad.clear();
+}
 
 inline double previewFrameStateHudPlayheadSeconds(const PreviewFrameState& state)
 {

@@ -117,6 +117,7 @@ Item {
 
     MainMenuCommands {
         id: menuCommands
+        workspace: splitView.workspace
         netUploadEnabled: root.pages.netUploadEnabled
         commandsEnabled: !root.beginnerGuideActive && root.inputContext
             && !root.inputContext.modalBlocked && !root.shortcutModel.captureActive
@@ -132,6 +133,17 @@ Item {
             ? root.inputContext.canPaste : root.editorCommandsAvailable && splitView.canPaste)
         canTransform: root.editorCommandsAvailable && root.hostWindow.workbenchCommandsAllowed && splitView.canTransform
         canFind: root.editorCommandsAvailable && root.hostWindow.workbenchCommandsAllowed
+        canNormalize: root.editorCommandsAvailable && root.hostWindow.workbenchCommandsAllowed && splitView.normalizationAvailable
+        canPlaySelection: root.chartEditorActive && root.hostWindow.workbenchCommandsAllowed && root.editorSync.canPlaySelection
+        onPlaySelectionRequested: root.editorSync.playSelection()
+        onScoreLossRequested: {
+            root.applicationContext.refreshChartTools()
+            scoreLossWindow.open()
+        }
+        onBpmExportRequested: {
+            root.applicationContext.refreshChartTools()
+            bpmExportWindow.open()
+        }
         renderModeMenuAvailable: splitView.renderModeMenuAvailable
         onExitRequested: root.requestClose()
         onUndoRequested: root.undo()
@@ -161,6 +173,10 @@ Item {
             if (root.documentSession.hasDocument)
                 root.showSaveFileDialog()
         }
+        onExportPlainSimaiRequested: {
+            if (root.documentSession.hasDocument)
+                root.showPlainSimaiExportDialog()
+        }
         onChartTransformRequested: opId => {
             if (root.chartEditorActive)
                 root.applyChartTransform(opId)
@@ -185,27 +201,12 @@ Item {
         }
     }
 
-    function toggleSidebar() {
-        if (root.compact) {
-            compactPanelLayer.toggleCompactDrawer()
-            return
-        }
-        if (compactPanelLayer.peekOpen) {
-            compactPanelLayer.dockFromPeek()
-            return
-        }
-        state.sidebarVisible = !state.sidebarVisible
-        root.preferences.sidebarVisible = state.sidebarVisible
-    }
-
     function showMediaToolsMenu() {
-        if (root.compact)
-            compactPanelLayer.showMediaToolsMenu()
-        else
-            splitView.showMediaToolsMenu()
+        splitView.showMediaToolsMenu()
     }
 
     function runMediaTool(toolId) {
+        if (toolId === "chartLibrary") { splitView.showLibrary(); return }
         if (!root.documentSession.hasDocument)
             return
         switch (toolId) {
@@ -297,6 +298,13 @@ Item {
         saveFileDialog.open()
     }
 
+    function showPlainSimaiExportDialog() {
+        const location = root.documentSession.plainSimaiExportLocation()
+        plainSimaiExportDialog.currentFolder = location.folder
+        plainSimaiExportDialog.selectedFile = location.file
+        plainSimaiExportDialog.open()
+    }
+
     function saveDocument() {
         if (!root.editorActive)
             return
@@ -325,6 +333,12 @@ Item {
         root.commands.openDocument(fileUrl)
     }
 
+    function flushLibrarySessions() {
+        if (splitView.flushLibrary() && root.applicationContext.chartLibrary.checkpoint()) return true
+        splitView.showLibrary()
+        return false
+    }
+
     function requestClose() {
         root.hostWindow.close()
     }
@@ -335,6 +349,12 @@ Item {
         state.resetEditorTabs(root.documentSession.currentDifficultyId)
         if (!root.preferences.setupCompleted)
             Qt.callLater(setupWizard.open)
+    }
+
+    Connections {
+        target: root.preferences
+        function onSidebarVisibleChanged() { state.sidebarVisible = root.preferences.sidebarVisible }
+        function onBottomPanelVisibleChanged() { state.bottomPanelVisible = root.preferences.bottomPanelVisible }
     }
 
     onCompactChanged: state.compactPanel = ""
@@ -403,23 +423,14 @@ Item {
                 integratedInTitleBar: root.platform.nativeMenuBar
                 titleBarLeadingInset: titleBar.leadingInset
                 previewSettingsVisible: !splitView.previewDetached
-                sidebarActive: root.compact
-                               ? compactPanelLayer.peekOpen
-                               : state.sidebarVisible
-                bottomActive: (state.difficultyEditorActive || state.latencyEditorActive)
-                              && state.bottomPanelVisible && root.timelineSession.panelVisible
-                bottomPanelEnabled: state.difficultyEditorActive || state.latencyEditorActive
+                workspaceSlotTitles: splitView.workspace.slotKeys.map(key => splitView.workspace.layoutTitle(key))
                 saveEnabled: root.currentEditorSaveEnabled
                 wholeDocumentSaveEnabled: root.wholeDocumentSaveEnabled && !root.beginnerGuideActive
                 currentFolderAvailable: root.documentSession.hasDocument
                     && root.documentSession.currentFilePath.length > 0 && !root.beginnerGuideActive
                 canUndo: menuCommands.canUndo
                 canRedo: menuCommands.canRedo
-                onToggleSidebarRequested: root.toggleSidebar()
-                onToggleBottomRequested: {
-                    state.bottomPanelVisible = !state.bottomPanelVisible
-                    root.preferences.bottomPanelVisible = state.bottomPanelVisible
-                }
+                onWorkspaceSlotRequested: index => splitView.workspace.applyEntry(splitView.workspace.slotKeys[index])
                 onUndoRequested: root.undo()
                 onRedoRequested: root.redo()
                 onOpenRequested: root.showOpenFileDialog()
@@ -441,18 +452,18 @@ Item {
             MainSplitView {
                 id: splitView
                 anchors.fill: parent
-                compactLibraryHost: compactPanelLayer.libraryHost
-                drawerLibraryActive: compactPanelLayer.drawerActive
+                backgroundSource: root.backgroundSource
+                backgroundOffset: root.mapToItem(root.backgroundSource, mainViewHost.x, mainViewHost.y)
                 peekDismissOnPress: compactPanelLayer.peekOpen && !compactPanelLayer.hasBlockingPopup
                 timelineGuideActive: beginnerGuide.visible
                     && beginnerGuide.selectedSection.id === "timeline-options"
-                backgroundSource: root.backgroundSource
-                backgroundOffset: root.mapToItem(root.backgroundSource,
-                                                 mainViewHost.x, mainViewHost.y)
+                workspaceShortcutsEnabled: !root.beginnerGuideActive && !root.shortcutModel.captureActive
                 viewState: state
+                libraryModel: root.applicationContext.chartLibrary
                 documentSession: root.documentSession
                 analysisSession: root.analysisSession
                 preferences: root.preferences
+                shortcuts: root.shortcutModel
                 previewSession: root.previewSession
                 previewSettings: root.applicationContext.previewSettings
                 commands: root.commands
@@ -464,6 +475,29 @@ Item {
                 latency: root.latency
                 net: root.applicationContext.net
                 netUpload: root.applicationContext.netUpload
+                floatingEditorShortcuts: Component {
+                    DockEditorShortcuts {
+                        menuCommands: root.mainMenuCommands
+                        shortcutModel: root.shortcutModel
+                        commandService: root.commands
+                        previewSession: root.previewSession
+                        nativeMenuBar: root.platform.nativeMenuBar
+                        editorActive: root.editorActive
+                        saveEnabled: root.currentEditorSaveEnabled
+                        documentAvailable: root.documentSession.hasDocument
+                        chartEditorActive: root.chartEditorActive
+                        chartNormalizationEnabled: root.chartNormalizationAvailable
+                        onChartNormalizationRequested: root.normalizeChartWithPreferences()
+                        editorCommandsEnabled: root.editorCommandsAvailable
+                        onCloseEditorRequested: splitView.requestCloseActiveEditor()
+                        onWorkspaceMenuRequested: anchor => {
+                            if (root.platform.nativeMenuBar)
+                                root.hostWindow.nativeSystemMenu.menuDefinitions.toggleWorkspaceMenu(anchor)
+                            else
+                                titleBar.toggleWorkspaceMenuAt(anchor)
+                        }
+                    }
+                }
                 compact: root.compact
                 documentTitle: root.documentTitle
                 onOpenRequested: root.showOpenFileDialog()
@@ -483,20 +517,14 @@ Item {
                 preferences: root.preferences
                 commands: root.commands
                 pages: root.pages
-                compact: root.compact
-                peekEnabled: (root.compact
-                    || (root.preferences.efficientSidebarEnabled
-                        && !state.sidebarVisible
-                        && !splitView.sidebarAnimating))
-                    && !root.beginnerGuideActive
-                canDock: !root.compact
-                    && root.preferences.efficientSidebarEnabled
-                    && !state.sidebarVisible
-                    && !splitView.sidebarAnimating
-                libraryPopupActive: splitView.libraryPopupActive
+                compact: root.compact && !splitView.workspace.isFloating("sidebar")
+                peekEnabled: !splitView.workspace.isFloating("sidebar") && !root.beginnerGuideActive
+                    && (root.compact || (root.preferences.efficientSidebarEnabled && !state.sidebarVisible))
+                canDock: !root.compact && root.preferences.efficientSidebarEnabled && !state.sidebarVisible
                 onSettingsRequested: preferencesDialog.open()
+                onLibraryRequested: splitView.showLibrary()
                 onMediaToolRequested: toolId => root.runMediaTool(toolId)
-                onDockRequested: splitView.dockSidebarWithoutAnimation()
+                onDockRequested: splitView.workspace.setPanelShown("sidebar", true)
             }
         }
 
@@ -538,6 +566,15 @@ Item {
         defaultSuffix: "txt"
         nameFilters: [qsTrId("qml.simai_files_txt_simai"), qsTrId("qml.all_files_2")]
         onAccepted: root.commands.saveDocumentAs(selectedFile)
+    }
+
+    FileDialog {
+        id: plainSimaiExportDialog
+        title: qsTrId("action.export_plain_simai")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "txt"
+        nameFilters: [qsTrId("qml.simai_files_txt_simai"), qsTrId("qml.all_files_2")]
+        onAccepted: root.commands.exportPlainSimai(selectedFile)
     }
 
     // These actions remain discoverable while their dedicated QML pages and
@@ -794,8 +831,8 @@ Item {
                     { icon: Qt.resolvedUrl("icons/audio-settings.svg"), label: qsTrId("action.audio_settings") },
                     { icon: Qt.resolvedUrl("icons/preview-settings.svg"), label: qsTrId("action.video_settings") },
                     {
-                        icons: [Qt.resolvedUrl("icons/panel-left.svg"), Qt.resolvedUrl("icons/panel-bottom.svg")],
-                        label: qsTrId("guide.panel_toggle")
+                        icons: [1, 2, 3].map(i => Qt.resolvedUrl("icons/workspace-" + i + ".svg")),
+                        label: qsTrId("workspace.shortcuts")
                     },
                     {
                         icons: [Qt.resolvedUrl("icons/circle.svg"), Qt.resolvedUrl("icons/important.svg")],
@@ -896,13 +933,51 @@ Item {
     PreviewSettingsDialog {
         id: previewSettingsDialog
         objectName: "shellPreviewSettingsDialog"
+        comparisons: root.previewSession.comparisons
+        structure: root.previewSession.structure
+        workbenchSettings: root.preferences
         parent: splitView.settingsDialogParent
         previewSettings: root.applicationContext.previewSettings
+    }
+
+    DxScoreLossWindow {
+        id: scoreLossWindow
+        chartTools: root.applicationContext.chartTools
+        transientParent: root.Window.window
+    }
+    BpmExportWindow {
+        id: bpmExportWindow
+        chartTools: root.applicationContext.chartTools
+        transientParent: root.Window.window
+    }
+    Connections {
+        target: root.applicationContext.chartTools
+        function onApplyBpmRequested(original, replacement, difficulty, revision) {
+            root.applicationContext.chartTools.completeBpmApply(
+                splitView.sourceEditorItem.applyBpmImport(original, replacement, difficulty, revision))
+            root.applicationContext.refreshChartTools()
+        }
+    }
+    Timer {
+        id: chartToolsRefresh
+        interval: 150
+        onTriggered: {
+            if (scoreLossWindow.visible || bpmExportWindow.visible)
+                root.applicationContext.refreshChartTools()
+        }
+    }
+    Connections {
+        target: root.documentSession
+        function onChartTextChanged() { chartToolsRefresh.restart() }
+        function onCurrentDifficultyChanged() { chartToolsRefresh.restart() }
+        function onMetadataChanged() { chartToolsRefresh.restart() }
+        function onDocumentReplaced() { chartToolsRefresh.restart() }
     }
 
     PreferencesDialog {
         id: preferencesDialog
         objectName: "shellPreferencesDialog"
+        previewSession: root.previewSession
         onCompletionSettingsClosed: splitView.sourceEditorItem.focusEditor()
         preferencesModel: root.preferencesModel
         previewSettings: root.applicationContext.previewSettings
@@ -910,6 +985,7 @@ Item {
         preferences: root.preferences
         appBackground: root.appBackground
         updateService: root.updates
+        cliIntegration: root.applicationContext.cli
         onUpdateRequested: updatePrompt.present()
     }
 

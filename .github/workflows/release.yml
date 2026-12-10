@@ -1,52 +1,16 @@
 name: Release
-run-name: Release ${{ github.ref_name }}
+run-name: Miacode EX 2.1.0-ex.17 ARM64 packages
 
 on:
-  push:
-    # ex.17 is published with the verified local Windows package.
-    tags: ['v*-ex.*', '!v2.1.0-ex.17']
   workflow_dispatch:
-    inputs:
-      expected_version:
-        description: Release version for branches outside release/<version>.
-        type: string
 
 permissions:
   contents: read
   actions: read
-
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   build:
     uses: ./.github/workflows/package.yml
     with:
       channel: release
-      expected_version: ${{ inputs.expected_version }}
-  publish:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          path: release-artifacts
-          merge-multiple: true
-      - name: Verify all platform reports and publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        shell: bash
-        run: |
-          python scripts/build/verify-release.py --verify-reports release-artifacts
-          notes_version="${RELEASE_TAG##*-ex.}"
-          [[ "$notes_version" =~ ^[0-9]+$ ]] || { echo "Invalid Miacode EX release tag: $RELEASE_TAG" >&2; exit 1; }
-          notes_file="docs/releases/ex_${notes_version}.md"
-          test -s "$notes_file"
-          gh release create "$RELEASE_TAG" release-artifacts/*.7z release-artifacts/*.sha256 release-artifacts/*verification.json \
-            --verify-tag --title "Miacode EX ${RELEASE_TAG#v}" --notes-file "$notes_file"
+      expected_version: 2.1.0-ex.17

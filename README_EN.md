@@ -1,12 +1,47 @@
 # Miacode EX
 
-An independent enhancement fork of [MiaCode](https://github.com/Team-MiaCode/MiaCode).
+Miacode EX is a maimai chart editor based on [MiaCode](https://github.com/Team-MiaCode/MiaCode). Edit and preview charts, annotate hand assignments, manage a chart library, and export videos.
 
-Current public build: [2.1.0-ex.18](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.18).
+[中文](README.md) · [Latest release](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [Release source](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.18) · [Issues](https://github.com/albertoBradish/Miacode_EX/issues)
 
-[Download](https://github.com/albertoBradish/Miacode_EX/releases) · [Release source](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.18) · [中文](README.md) · [Issues](https://github.com/albertoBradish/Miacode_EX/issues)
+## Download 2.1.0-ex.18
 
-[Release notes](docs/releases/ex_18.md) · Choose **Miacode EX (automatic version)** under **Skin → Information style** to use the 28 bundled version logos.
+| Platform | Download | Checksum |
+|---|---|---|
+| Windows x64 | [Download 7z (154.3 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_x64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_x64.7z.sha256) |
+| Windows ARM64 | [Download 7z (121.3 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_arm64.7z.sha256) |
+| macOS · Apple silicon | [Download 7z (129.5 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z.sha256) |
+
+On Windows, extract the entire archive to a writable folder and run `MiaCode.exe` from its root. Keep your `runtime/` folder when updating. On macOS, extract the archive and open `MiaCode.app`.
+
+[Release notes](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.18) · [All releases](https://github.com/albertoBradish/Miacode_EX/releases)
+
+## EX information style
+
+In Preview Settings or Video Export, open **Skin Settings → Information style** and choose **Miacode EX (automatic version)**. The editor matches each difficulty to one of 28 built-in version logos from the original maimai through MAGiCAL. All logos work offline. Choose **Default** to restore the original layout.
+
+These sample frames come from the public build. **16:9** places information on either side of the playfield, **4:3** uses the corners, and **1:1** keeps the logo, BPM and timestamp. Select a frame to open it at full resolution.
+
+[![PRiSM PLUS in 16:9 with chart information, BPM and meter on the left and the version logo, achievement and note counts on the right](docs/images/ex18/prism-plus-16x9.png)](docs/images/ex18/prism-plus-16x9.png)
+
+| 4:3 · PiNK PLUS | 1:1 · BUDDiES |
+|:---:|:---:|
+| [![PiNK PLUS in 4:3 with chart details and FiNALE RATE in the upper corners](docs/images/ex18/pink-plus-4x3.png)](docs/images/ex18/pink-plus-4x3.png) | [![BUDDiES in 1:1 with the logo, BPM and timestamp](docs/images/ex18/buddies-1x1.png)](docs/images/ex18/buddies-1x1.png) |
+
+### Choose what appears in the video
+
+| Content | Video Export setting |
+|---|---|
+| Title, difficulty, artist and chart designer | Output → Show chart information |
+| Version logo, achievement and note counts | Output → Show object stats |
+| BPM, meter, CPS and Mods | Output → More Display Options |
+| Timestamp | Visual Settings → Show bottom-left timestamp |
+
+**Missing logo?** Select an EX style and enable **Show object stats**. This switch also controls the logo in square videos, which omit the achievement and count table.
+
+**Unexpected version?** Automatic detection reads the `version` field in `&metadata` first, then `&version`. For example, `&version=maimai PiNK PLUS` selects the logo in the 4:3 example. When neither field identifies a version, the editor infers the earliest version that supports the notes in that difficulty.
+
+You can also pin one of 15 styles from DX through MAGiCAL. The judgment line and **Achievement display** have separate settings. **Auto detect** shows FiNALE RATE through FiNALE and DELUXE RATE from DX onward.
 
 ## Selection & editing
 
@@ -53,7 +88,7 @@ Current public build: [2.1.0-ex.18](https://github.com/albertoBradish/Miacode_EX
 ## Video export enhancements
 
 25. **Video templates.** Save, apply, rename, import, and export .miatemplate files with legacy JSON compatibility.
-26. **Size and bitrate control.** Add 30/100/200 MB targets, custom Mbps, and an independent PV switch.
+26. **Size and bitrate control.** Choose quality, target file size or bitrate and toggle PV independently.
 27. **More resolutions.** Add 360p, 480p, 540p, and 4K across the existing export aspect ratios.
 28. **Chart-preview intro.** Place the information card beside the chart, inherit normal preview backgrounds, and hide editing overlays.
 
@@ -79,15 +114,13 @@ Current public build: [2.1.0-ex.18](https://github.com/albertoBradish/Miacode_EX
 40. **Export and save fixes.** Fix lost final frames and CRLF save checks; preserve existing output on failure or cancellation.
 
 <details>
-<summary>Shareable update image</summary>
+<summary>Earlier feature overview</summary>
 
 ![Miacode EX updates](resources/demos/better11/updates-overview.png)
 
 </details>
 
 ## Use
-
-Extract the complete Windows package to a writable folder and launch the root `MiaCode.exe`. Keep the isolated `runtime/` directory when updating. Available platform packages are listed with each release.
 
 Enable command-line integration in Preferences → Advanced to install `miacode-ex` and its `better-miacode` alias. Automatic chart formatting, advanced metadata, and low-performance mode are off by default. The spacebar guard and empty-difficulty warning are on by default.
 

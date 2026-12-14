@@ -1,15 +1,52 @@
 # Miacode EX
 
-基于 [MiaCode](https://github.com/Team-MiaCode/MiaCode) 的谱面编辑器，由 Miacode EX 项目维护。
+Miacode EX 是基于 [MiaCode](https://github.com/Team-MiaCode/MiaCode) 的舞萌谱面编辑器，支持实时预览、人工手序标注、谱库管理和视频导出。
 
-当前公开版：[2.1.0-ex.18](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.18)。
+[English](README_EN.md) · [最新发布](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [本版源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.18) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
 
-[下载](https://github.com/albertoBradish/Miacode_EX/releases) · [对应源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.18) · [English](README_EN.md) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
+## 下载 2.1.0-ex.18
 
-[本版更新说明](docs/releases/ex_18.md) · 在「皮肤 → 信息样式」选择 Miacode EX（自动版本），使用内置的 28 个版本 Logo。
+| 平台 | 安装包 | 校验文件 |
+|---|---|---|
+| Windows x64 | [下载 7z（154.3 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_x64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_x64.7z.sha256) |
+| Windows ARM64 | [下载 7z（121.3 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_arm64.7z.sha256) |
+| macOS · Apple 芯片 | [下载 7z（129.5 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z.sha256) |
 
-功能快速查阅：
-基于 MiaCode 的独立改进版本，保留原版的谱面编辑、实时预览、语法与无理检测、音视频工具、Net 谱面服务和封面制作等功能，并提供以下改进：
+Windows 用户请将整个压缩包解压到可写目录，启动根目录的 `MiaCode.exe`。更新时保留原来的 `runtime/` 目录。Mac 用户解压后打开 `MiaCode.app`。
+
+[本版更新说明](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.18) · [历史版本](https://github.com/albertoBradish/Miacode_EX/releases)
+
+## EX 信息样式
+
+在「预览设置」或「视频导出」中打开 **皮肤设置 → 信息样式**，选择 **Miacode EX（自动版本）**。程序会按当前难度匹配版本 Logo，内置从初代 maimai 到 MAGiCAL 的 28 个标志，可离线使用。选择「默认」即可恢复原有面板。
+
+下图均为公开版导出的示例谱面。**16:9** 把曲目信息和物量表放在判定圈两侧，**4:3** 将信息排在四角，**1:1** 只保留版本 Logo、BPM 和时间戳等精简信息。点击图片可查看原图。
+
+[![16:9 的 PRiSM PLUS 样式，左栏显示曲名、BPM 和拍号，右栏显示版本 Logo、完成度和物量表](docs/images/ex18/prism-plus-16x9.png)](docs/images/ex18/prism-plus-16x9.png)
+
+| 4:3 · PiNK PLUS | 1:1 · BUDDiES |
+|:---:|:---:|
+| [![4:3 的 PiNK PLUS 样式，曲名和 FiNALE RATE 分列左右上角](docs/images/ex18/pink-plus-4x3.png)](docs/images/ex18/pink-plus-4x3.png) | [![1:1 的 BUDDiES 精简样式，保留版本 Logo、BPM 和时间戳](docs/images/ex18/buddies-1x1.png)](docs/images/ex18/buddies-1x1.png) |
+
+### 导出时选择显示内容
+
+| 想显示的内容 | 在「视频导出」中开启 |
+|---|---|
+| 曲名、难度、曲师和谱师 | 输出 → 显示谱面信息 |
+| 版本 Logo、完成度和物量表 | 输出 → 显示物量统计 |
+| BPM、拍号、CPS 和 Mods | 输出 → 更多显示，分别勾选 |
+| 左下角时间戳 | 画面设置 → 显示左下角时间戳 |
+
+**看不到 Logo？** 先确认已选择 EX 信息样式，再勾选「显示物量统计」。方形画面也用这个开关控制 Logo，但会省略物量表和完成度。
+
+**版本不对？** 自动模式优先读取谱面的 `&metadata` 中的 `version`，再读取 `&version`。例如 `&version=maimai PiNK PLUS` 会匹配上图的旧版标志。没有可识别的版本时，程序根据该难度的音符推断最低适用版本。[查看版本识别规则](docs/specs/preview/CHART_VERSION_DETECTION_ZH.md)
+
+也可以在「信息样式」中固定 DX 至 MAGiCAL 的 15 种样式之一。判定线和「完成度显示」独立设置。完成度选「自动检测」时，FiNALE 及以前显示 FiNALE RATE，DX 起显示 DELUXE RATE。
+
+## 功能速查
+
+<details>
+<summary>展开功能清单</summary>
 
 1. 点击源码行号快速定位到对应时间，并暂停播放；空行、注释行也可定位。
 2. 支持播放选区片段，保留音符进场和长音符尾部，播放结束后自动暂停。
@@ -26,7 +63,7 @@
 13. 视频导出可同步生成封面，支持选择内置封面模板、用户保存的模板和布局文件；单曲使用触发导出时的预览画面，批量任务使用模板保存的画面时间。允许多选导出。
 14. 封面文字支持描边和阴影，可调整颜色、宽度、透明度、模糊和偏移，并随布局保存、加载和复制。（已合并至官方Dev分支）
 15. 添加“无判定线”选项，可与小节参考线、判定骨骼等辅助显示分别控制。
-16. 视频导出的 HUD、小节线、判定骨骼和 Slide 判定时值选项统一收纳在“更多显示”中，方便按需展开设置。
+16. 视频导出可在「输出」中开关谱面信息和物量统计，在「更多显示」中调整 BPM、小节线、判定骨骼和 Slide 判定时值。
 17. 支持通过 miacode-ex 命令行查询谱面统计、列出封面模板、导出视频、封面和 BPM；支持 JSON 请求、进度和结果输出，方便批量处理。默认关闭，可在「首选项 → 高级」中开启。
 18. 打开文件时校验谱面格式，支持 .txt、.simai 和包含 maidata.txt 的文件夹，避免把其他类型文件误读为谱面。（已合并至官方Dev分支）
 19. 使用独立的配置、缓存、会话和运行目录，与原版、手序版分别保存数据。可共存。
@@ -41,7 +78,7 @@
 28. 允许调整时间轴的行数渲染顺序，在默认的1-2-3-4-5-6-7-8之外添加。允许在首选项-界面-时间轴中选择其他排布：5-6-7-8-1-2-3-4 / 8-7-6-5-4-3-2-1 / 4-3-2-1-8-7-6-5。默认排布不变。
 29. 拓展了布局功能：现在可以自由排布工作区元素，导入、导出并保存模板。（Updated）
 30. 新增一种视频导出-片头-片头样式：谱面预览。允许额外展示谱面预览时间。（New）
-31. 重做了视频导出的文件体积设置：现在除了标准预设外，还有30MB/100MB/200MB/自定义预设，方便控制文件大小。在自定义模式下，可以手动输入期望码率。（已删除，官方dev分支已有更新的控制版本）
+31. 视频导出支持画质优先、限制体积和指定码率。
 32. 视频导出-批量导出-输出文件夹现在默认为当前谱面的工作文件夹。
 33. 预览中会显示谱面热力图，提示谱面的密度结构。有两种样式可选。（Updated）
 34. 编辑区的谱面整理按钮现在被替换为谱面信息按钮（因添加了自动整理）。谱面信息不再作为标签页显示。（Updated）
@@ -61,8 +98,11 @@
 48. 更新了部分文本描述。
 49. 移除了Him，加入了🦊。
 
- *以下是自己的一些开发笔记，不需要看(x*
-#### 研究中/有bug/待优化
+</details>
+
+<details>
+<summary>开发笔记与待优化项</summary>
+
 1. 片头-谱面预览-PV位置错误 - 已修复
 2. 谱面信息-高级编辑：提供参考/选项 - 已更新
 3. 自动补全-手序拆解分支：自动切为INS模式 -
@@ -81,11 +121,9 @@
 16. 更多调试信息显示风格（TRG?）
 17. 更大的时间轴缩放
 18. "`"需要有更多可管理的工作区 - 已更新
-20. 归纳当前特殊字段（eg: &miacode_drop_start_5=）至其他兼容字段 - 已更新
+19. 归纳当前特殊字段（eg: &miacode_drop_start_5=）至其他兼容字段 - 已更新
 
-
-
-# Miacode EX 更新日志
+</details>
 
 ## 一、谱面编辑与音符操作
 
@@ -226,18 +264,13 @@
 - 新增“谱面预览”片头样式。
 - 可在片头额外展示谱面预览时间。
 
-### 5. 视频文件体积控制（New）
-- 重新设计视频导出文件体积设置。
-- 除标准预设外，新增：
-  - 30 MB
-  - 100 MB
-  - 200 MB
-  - 自定义
-- 自定义模式支持手动输入目标码率。
+### 5. 视频文件体积控制
+
+可选择画质优先、限制体积或指定码率。限制体积时，设置的大小是目标值，成片大小可能略有差异。
 
 ### 6. 批量导出与显示设置
 - **（New）** 批量视频导出的输出文件夹默认设为当前谱面的工作文件夹。
-- 视频导出的 HUD、小节线、判定骨骼及 Slide 判定时值选项统一归入**“更多显示”**，可按需展开。
+- 在「输出」中勾选「显示谱面信息」和「显示物量统计」。展开「更多显示」可设置 BPM、小节线、判定骨骼和 Slide 判定时值。
 
 ### 7. ZIP 打包检查（New）
 - 导出 ZIP 时，如谱面存在空难度，将自动显示提示。
@@ -298,15 +331,13 @@
 - 调整部分界面设计与交互范式，优化整体使用体验。
 
 <details>
-<summary>查看完整更新长图</summary>
+<summary>查看历史版本功能长图</summary>
 
 ![Miacode EX updates](resources/demos/better11/updates-overview.png)
 
 </details>
 
 ## 使用
-
-Windows 包完整解压到可写目录后，从根目录 `MiaCode.exe` 启动。更新时保留 `runtime/`；其他平台以 Release 附件为准。
 
 在「首选项 → 高级」启用命令行集成后，可使用 `miacode-ex`，原命令 `better-miacode` 也可使用。自动整理谱面、高级信息编辑和低性能模式默认关闭。空格防误触与空难度提醒默认开启。
 

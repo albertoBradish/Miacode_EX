@@ -1,4 +1,6 @@
 #include "preview/runtime/PreviewRuntime.h"
+
+#include "preview/quick_scene/PreviewVideoHud.h"
 #include "core/chart/IntroConfig.h"
 #include "core/scene/PreviewFireworkWarmupPolicy.h"
 #include "core/scene/TouchPadAuthoringState.h"
@@ -278,16 +280,21 @@ void PreviewRuntime::publishFrameStateSnapshot(bool sceneFrameChanged)
 }
 
 void PreviewRuntime::inheritDisplaySettings(const PreviewRuntime& source,
-    const miacode::preview::scene::PreviewAssetState* outline)
+    const miacode::preview::scene::PreviewAssetState* outline,
+    std::optional<miacode::chart_version::Version> hudVersion)
 {
     const auto& other = source.frameState_;
+    auto inheritedRender = other.render;
+    inheritedRender.videoHudVersion = hudVersion;
+    inheritedRender.showChartInfoHud = hudVersion.has_value();
+    inheritedRender.showObjectStatsHud = hudVersion.has_value();
     const auto& outlineAssets = outline ? *outline : other.assets;
     const bool assetsChanged = inheritedAssetRevision_ != source.assetRevision_;
     const bool outlineChanged = frameState_.assets.outlineImage.cacheKey() != outlineAssets.outlineImage.cacheKey()
         || frameState_.assets.layoutRingDiameterRatio != outlineAssets.layoutRingDiameterRatio;
     const bool measuresChanged = visualAidMode_ != source.visualAidMode_
         || visualAidCustomBeats_ != source.visualAidCustomBeats_;
-    if (!assetsChanged && !outlineChanged && !measuresChanged && frameState_.render == other.render
+    if (!assetsChanged && !outlineChanged && !measuresChanged && frameState_.render == inheritedRender
         && frameState_.hudFontSettings == other.hudFontSettings
         && frameState_.muriRenderOptions == other.muriRenderOptions) return;
 
@@ -298,7 +305,9 @@ void PreviewRuntime::inheritDisplaySettings(const PreviewRuntime& source,
         frameState_.judgeOverlay = other.judgeOverlay;
         frameState_.judgeEffect = other.judgeEffect;
     }
-    frameState_.render = other.render;
+    if (frameState_.render.videoHudVersion != hudVersion)
+        frameState_.videoHudLogo = hudVersion ? miacode::preview::hud::loadVideoHudLogo(*hudVersion) : QImage();
+    frameState_.render = inheritedRender;
     frameState_.hudFontSettings = other.hudFontSettings;
     frameState_.muriRenderOptions = other.muriRenderOptions;
     ++frameState_.sceneContentRevision;
@@ -1082,6 +1091,14 @@ void PreviewRuntime::setCompletionDisplay(CompletionDisplay display)
     update();
 }
 
+void PreviewRuntime::setVideoHudVersion(std::optional<miacode::chart_version::Version> version)
+{
+    if (frameState_.render.videoHudVersion == version) return;
+    frameState_.render.videoHudVersion = version;
+    frameState_.videoHudLogo = version ? miacode::preview::hud::loadVideoHudLogo(*version) : QImage();
+    update();
+}
+
 void PreviewRuntime::setHudFontSettings(const miacode::preview::scene::PreviewHudFontSettings& settings)
 {
     if (frameState_.hudFontSettings == settings) return;
@@ -1105,20 +1122,8 @@ void PreviewRuntime::setShowTimestamp(bool show)
 
 void PreviewRuntime::setShowObjectStatsHud(bool show)
 {
-    const bool oldRequested = requestedShowObjectStatsHud_;
-    const bool oldEffective = frameState_.render.showObjectStatsHud;
-    requestedShowObjectStatsHud_ = show;
-    frameState_.render.showObjectStatsHud = requestedShowObjectStatsHud_ && !suppressObjectStatsHud_;
-    appendHudStateDiagLine(
-        QStringLiteral("set_show_object_stats_hud"),
-        QStringLiteral("runtime=%1 state=%2 old_requested=%3 new_requested=%4 suppress=%5 old_effective=%6 new_effective=%7")
-            .arg(pointerHex(this))
-            .arg(pointerHex(&frameState_))
-            .arg(oldRequested ? 1 : 0)
-            .arg(requestedShowObjectStatsHud_ ? 1 : 0)
-            .arg(suppressObjectStatsHud_ ? 1 : 0)
-            .arg(oldEffective ? 1 : 0)
-            .arg(frameState_.render.showObjectStatsHud ? 1 : 0));
+    if (frameState_.render.showObjectStatsHud == show) return;
+    frameState_.render.showObjectStatsHud = show;
     update();
 }
 
@@ -1133,26 +1138,6 @@ void PreviewRuntime::setCenterDisplayMode(miacode::preview_gameplay::CenterDispl
             .arg(pointerHex(&frameState_))
             .arg(static_cast<int>(oldMode))
             .arg(static_cast<int>(frameState_.render.centerDisplayMode)));
-    update();
-}
-
-void PreviewRuntime::setSuppressObjectStatsHud(bool suppress)
-{
-    if (suppressObjectStatsHud_ == suppress) {
-        return;
-    }
-    const bool oldEffective = frameState_.render.showObjectStatsHud;
-    suppressObjectStatsHud_ = suppress;
-    frameState_.render.showObjectStatsHud = requestedShowObjectStatsHud_ && !suppressObjectStatsHud_;
-    appendHudStateDiagLine(
-        QStringLiteral("set_suppress_object_stats_hud"),
-        QStringLiteral("runtime=%1 state=%2 suppress=%3 requested=%4 old_effective=%5 new_effective=%6")
-            .arg(pointerHex(this))
-            .arg(pointerHex(&frameState_))
-            .arg(suppressObjectStatsHud_ ? 1 : 0)
-            .arg(requestedShowObjectStatsHud_ ? 1 : 0)
-            .arg(oldEffective ? 1 : 0)
-            .arg(frameState_.render.showObjectStatsHud ? 1 : 0));
     update();
 }
 

@@ -6866,6 +6866,8 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="document.song_tab_owns_path"><source>Another open song uses this file: %1</source><translation>另一张曲目标签正在使用此文件：%1</translation></message>
 <message id="preview.auto_detect"><source>Auto detect</source><translation>自动检测</translation></message>
 <message id="preview.completion_display"><source>Achievement display</source><translation>完成度显示</translation></message>
+<message id="preview.info_style"><source>Information style</source><translation>信息样式</translation></message>
+<message id="preview.info_style_auto"><source>Miacode EX (automatic version)</source><translation>Miacode EX（自动版本）</translation></message>
 <message id="preview.completion_default"><source>Default</source><translation>默认</translation></message>
 <message id="export.zip.without_pv"><source>Also export a copy without PV</source><translation>同步导出不含 pv.mp4 的版本</translation></message>
 <message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>只导出基础元数据</translation></message>

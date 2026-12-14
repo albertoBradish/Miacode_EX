@@ -206,6 +206,7 @@ QJsonObject videoExportTemplateSettings(const VideoExportTask& task)
     settings.insert(QStringLiteral("measureLineCustomBeats"), task.measureLineCustomBeats);
     settings.insert(QStringLiteral("introSoundFileName"), task.introSoundFileName);
     settings.insert(QStringLiteral("backgroundScaleMode"), static_cast<int>(task.backgroundScaleMode));
+    settings.insert(QStringLiteral("infoStyle"), task.infoStyle);
     settings.insert(QStringLiteral("completionDisplay"), static_cast<int>(task.completionDisplay));
     settings.insert(QStringLiteral("outlineAutomatic"), task.outlineAutomatic);
     if (!task.outlineAutomatic && !task.outlineImagePath.isEmpty())
@@ -269,6 +270,7 @@ bool applyVideoExportTemplateSettings(const QJsonObject& settings, VideoExportTa
     if (settings.contains(QStringLiteral("measureLineCustomBeats"))) { if (!settings.value(QStringLiteral("measureLineCustomBeats")).isDouble()) return false; candidate.measureLineCustomBeats = settings.value(QStringLiteral("measureLineCustomBeats")).toInt(-1); }
     candidate.introSoundFileName = settings.value(QStringLiteral("introSoundFileName")).toString(candidate.introSoundFileName);
     if (settings.contains(QStringLiteral("backgroundScaleMode"))) { const int value = settings.value(QStringLiteral("backgroundScaleMode")).toInt(-1); if (value < 0 || value > 3) return false; candidate.backgroundScaleMode = static_cast<decltype(candidate.backgroundScaleMode)>(value); }
+    candidate.infoStyle = settings.value(QStringLiteral("infoStyle")).toString(candidate.infoStyle);
     if (settings.contains(QStringLiteral("completionDisplay"))) {
         const int choice = settings.value(QStringLiteral("completionDisplay")).toInt(-1);
         if (choice < 0 || choice > static_cast<int>(CompletionDisplay::Both)) return false;
@@ -381,6 +383,7 @@ void copyVideoExportUserSettings(const VideoExportTask& source, VideoExportTask*
     target->layoutSquareScale = source.layoutSquareScale;
     target->fireworkBrightness = source.fireworkBrightness;
     target->fireworkStyle = source.fireworkStyle;
+    target->infoStyle = source.infoStyle;
     target->completionDisplay = source.completionDisplay;
     target->outlineAutomatic = source.outlineAutomatic;
     target->outlineVariant = source.outlineVariant;

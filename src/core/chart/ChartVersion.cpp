@@ -97,6 +97,26 @@ QStringList officialNames()
     return names;
 }
 
+QStringList videoHudStyleNames()
+{
+    QStringList styles;
+    for (int index = static_cast<int>(Family::Dx); index <= static_cast<int>(Family::Magical); ++index) {
+        const Version base{static_cast<Family>(index)};
+        if (!base.officialSortKey()) continue;
+        styles.append(base.name());
+        if (hasOfficialPlus(base.family)) styles.append(Version{base.family, true}.name());
+    }
+    return styles;
+}
+
+std::optional<Version> resolveVideoHudStyle(const QString& style, Version detected)
+{
+    if (style == QLatin1String("auto")) return detected;
+    if (style == QLatin1String("default")) return std::nullopt;
+    static const auto styles = videoHudStyleNames();
+    return styles.contains(style) ? namedVersion(style) : std::nullopt;
+}
+
 Version detect(const SimaiDocument& document, const QVector<TimelineNoteMarker>& markers)
 {
     const QString metadata = miacode::metadata::fieldValue(document, QStringLiteral("metadata"));

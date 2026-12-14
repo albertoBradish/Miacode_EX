@@ -10,6 +10,7 @@
 #include "common/DebugOptions.h"
 #include "export/video_export/VideoExportControllerInternal.h"
 #include "export/video_export/FontLibrary.h"
+#include "preview/quick_scene/PreviewVideoHud.h"
 
 #include <QFile>
 #include <QJsonDocument>
@@ -86,6 +87,10 @@ bool VideoExportQuickRenderBackend::bootstrap(
     frameState_ = miacode::preview::scene::PreviewFrameState();
     frameState_.render.backgroundPolicy = policy;
     frameState_.hudFontSettings = task.hudFontSettings;
+    frameState_.render.videoHudVersion = miacode::chart_version::resolveVideoHudStyle(task.infoStyle, task.chartVersion);
+    if (task.showObjectStatsHud && frameState_.render.videoHudVersion) {
+        frameState_.videoHudLogo = miacode::preview::hud::loadVideoHudLogo(*frameState_.render.videoHudVersion);
+    }
     frameState_.noteMarkers = noteMarkers;
     if (task.showSlideJudgementTiming)
         frameState_.slideTimingLaunchBeats=std::make_shared<const miacode::slide_judge::LaunchBeatIndex>(task.noteMarkers);

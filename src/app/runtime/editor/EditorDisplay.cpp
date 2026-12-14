@@ -201,6 +201,7 @@ void miacode::runtime::EditorHost::resetPortablePreviewSettingsToDefaults()
     state_.previewBackgroundBrightnessInner_ = miacode::preview_video::kBackgroundBrightnessInnerDefault;
     state_.previewLayoutSquareScale_ = miacode::preview_video::kLayoutSquareScaleDefault;
     state_.previewFireworkBrightness_ = miacode::preview_video::kFireworkBrightnessDefault;
+    state_.infoStyle_ = QStringLiteral("default");
     state_.completionDisplay_ = CompletionDisplay::Automatic;
     state_.previewFireworkStyle_ = PreviewFireworkStyle::Standard;
     state_.previewSmoothBrightness_ = miacode::preview_video::kSmoothBrightnessDefault;
@@ -347,6 +348,7 @@ void miacode::runtime::EditorHost::applyPortablePreviewSettings(const QJsonObjec
     }
     state_.previewFireworkBrightness_ = miacode::preview_video::normalizedFireworkBrightness(
         preview.value("firework_brightness").toDouble(state_.previewFireworkBrightness_));
+    state_.infoStyle_ = preview.value("info_style").toString(QStringLiteral("default"));
     state_.completionDisplay_ = completionDisplayFromId(preview.value("completion_display").toInt());
     state_.previewFireworkStyle_ = fireworkStyleFromToken(preview.value("firework_style").toString());
     if (preview.value("smooth_brightness").isBool()) {
@@ -591,6 +593,7 @@ void miacode::runtime::EditorHost::savePortableState() const
     preview.insert("background_brightness_inner", state_.previewBackgroundBrightnessInner_);
     preview.insert("layout_square_scale", state_.previewLayoutSquareScale_);
     preview.insert("firework_brightness", state_.previewFireworkBrightness_);
+    preview.insert("info_style", state_.infoStyle_);
     preview.insert("completion_display", static_cast<int>(state_.completionDisplay_));
     preview.insert("firework_style", QString::fromLatin1(fireworkStyleToken(state_.previewFireworkStyle_)));
     preview.insert("smooth_brightness", state_.previewSmoothBrightness_);

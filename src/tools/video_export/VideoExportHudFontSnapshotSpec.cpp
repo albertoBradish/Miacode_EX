@@ -5,6 +5,7 @@
 #include "export/session/PreviewQuickD3D11ExportSession.h"
 #include "preview/runtime/PreviewRuntime.h"
 #include "preview/quick_scene/PreviewQuickHudLayer.h"
+#include "preview/quick_scene/PreviewVideoHud.h"
 #include "core/scene/PreviewSlideMotionLayerState.h"
 #include "core/scene/PreviewTrackLayerState.h"
 #include "core/scene/PreviewActiveMarkerView.h"
@@ -60,6 +61,157 @@ bool verifyCompletionDisplay(QTextStream& err)
         ok &= require((original != paint(state)) == (mode != CompletionDisplay::Standard),
                       "DELUXE changes rendered pixels only when its rate is visible", err);
     }
+    return ok;
+}
+
+bool verifyVideoHudLayout(QTextStream& err)
+{
+    using miacode::chart_version::Family;
+    using miacode::chart_version::Version;
+    PreviewFrameState state;
+    state.render.videoHudVersion = Version{Family::Prism, true};
+    state.render.layoutSquareScale = 1.0;
+    state.render.completionDisplay = CompletionDisplay::Both;
+    state.render.showChartInfoHud = state.render.showObjectStatsHud = true;
+    state.render.showBpmHud = state.render.showCpsHud = true;
+    state.render.showMeterHud = state.render.showModsHud = true;
+    state.chartTitle = QStringLiteral("《Ж》 A long chart title to trim safely");
+    state.chartArtist = QStringLiteral("LYRi “Cyanblue” WHiTE × NIKANON and additional artists");
+    state.chartDifficultyLabel = QStringLiteral("MAS 14+");
+    state.chartDesigner = QStringLiteral("制作团队");
+    state.hudStatsSnapshot.deluxeRate = 13.3728;
+    state.hudStatsSnapshot.finaleRate = 12.34;
+    state.hudStatsSnapshot.combo = 228;
+    state.hudStatsSnapshot.totalNotes = 1192;
+
+    const auto render = [](const PreviewFrameState& state, QSize size,
+                           PreviewRenderLayerFlags flags = kPreviewAllRenderLayers) {
+        QImage image(size, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        miacode::preview::hud::paintPreviewHudOverlay(painter, state, size, flags);
+        return image;
+    };
+    bool ok = true;
+    for (const QSize size : {QSize(2488, 1166), QSize(1920, 1080), QSize(1440, 1080), QSize(960, 720),
+                            QSize(480, 360), QSize(1080, 1080), QSize(1080, 1920), QSize(480, 270)}) {
+        const QImage frame = render(state, size);
+        bool ringClear = true;
+        int leftPixels = 0;
+        int rightPixels = 0;
+        int countTop = size.height();
+        int countBottom = 0;
+        int chartLeft = size.width();
+        int creditLeft = size.width();
+        const int radius = qMin(size.width(), size.height()) / 2;
+        for (int y = 0; y < size.height(); ++y) {
+            const auto* row = reinterpret_cast<const QRgb*>(frame.constScanLine(y));
+            const int dy = y - size.height() / 2;
+            for (int x = 0; x < size.width(); ++x) {
+                if (qAlpha(row[x]) == 0) continue;
+                const int dx = x - size.width() / 2;
+                if (dx < 0) {
+                    ++leftPixels;
+                    if (qAlpha(row[x]) >= 128) {
+                        if (y < size.height() / 3) chartLeft = qMin(chartLeft, x);
+                        if (y > size.height() * 0.95) creditLeft = qMin(creditLeft, x);
+                    }
+                } else {
+                    ++rightPixels;
+                    if (dy > 0) {
+                        countTop = qMin(countTop, y);
+                        countBottom = qMax(countBottom, y);
+                    }
+                }
+                if (dx * dx + dy * dy < radius * radius) ringClear = false;
+            }
+        }
+        ok &= require(ringClear && leftPixels > 0 && rightPixels > 0,
+            "video HUD shows both sides without covering the playfield in all tested ratios", err);
+        if (size.width() > size.height()) {
+            ok &= require(chartLeft < size.width() && creditLeft < size.width() && qAbs(chartLeft - creditLeft) <= 3,
+                "landscape design credit aligns with the chart information column", err);
+        }
+        if (size.width() * 3 == size.height() * 4) {
+            ok &= require(countBottom - countTop >= size.height() * 0.18,
+                "4:3 note counts use the available corner instead of shrinking to a thumbnail", err);
+        }
+        if (size.width() == size.height()) {
+            auto squareOnly = state;
+            squareOnly.render.showChartInfoHud = false;
+            squareOnly.render.showCpsHud = squareOnly.render.showMeterHud = squareOnly.render.showModsHud = false;
+            squareOnly.hudStatsSnapshot = {};
+            ok &= require(frame == render(squareOnly, size),
+                "square HUD omits chart info, auxiliary timing, completion rates and note counts", err);
+            const int half = size.width() / 2;
+            const auto blank = render(state, size, 0);
+            ok &= require(frame.copy(0, 0, half, half) == blank.copy(0, 0, half, half)
+                && frame.copy(half, size.height() - 60, half, 60) != blank.copy(half, size.height() - 60, half, 60),
+                "square HUD leaves the upper left clear and credits the design at the lower right", err);
+        }
+    }
+
+    const QSize wide(1920, 1080);
+    const QRect badge(1519, 184, 218, 81);
+    const QRect countHeader(1519, 464, 310, 68);
+    const QImage fallback = render(state, wide);
+    state.videoHudLogo = QImage(120, 45, QImage::Format_ARGB32_Premultiplied);
+    state.videoHudLogo.fill(QColor(206, 45, 103));
+    const QImage official = render(state, wide);
+    ok &= require(official.copy(badge) != fallback.copy(badge)
+        && official.pixelColor(1540, 225) == QColor(206, 45, 103),
+        "a local color logo appears directly above the completion labels", err);
+    const QImage narrow = render(state, QSize(1440, 1080));
+    int badgeRight = -1;
+    int scoreRight = -1;
+    for (int y = 24; y < 260; ++y) {
+        for (int x = 1200; x < narrow.width(); ++x) {
+            const auto pixel = narrow.pixelColor(x, y);
+            if (pixel == QColor(206, 45, 103)) badgeRight = qMax(badgeRight, x);
+            else if (pixel.alpha() >= 220) scoreRight = qMax(scoreRight, x);
+        }
+    }
+    ok &= require(badgeRight >= narrow.width() - 25 && qAbs(badgeRight - scoreRight) <= 4,
+        "4:3 aligns the logo and completion block to the same right edge", err);
+    auto compact = state;
+    compact.render.layoutSquareScale = 0.95;
+    compact.render.showTimestamp = true;
+    compact.render.showCpsHud = compact.render.showModsHud = false;
+    compact.chartTitle = QStringLiteral("Manifold Hypothesis");
+    const auto sample = render(compact, narrow.size());
+    const auto blank = render(compact, narrow.size(), 0);
+    const auto hasInk = [&](const QImage& image, QRect area) {
+        return image.copy(area) != blank.copy(area);
+    };
+    ok &= require(!hasInk(sample, {0, 0, 320, 48}) && hasInk(sample, {200, 55, 110, 42}),
+        "4:3 keeps a medium title on one line inside the title slot", err);
+    compact.chartTitle = QStringLiteral("Manifold Hypothesis Extended Mix");
+    const auto wrapped = render(compact, narrow.size());
+    ok &= require(!hasInk(wrapped, {0, 0, 320, 36}) && hasInk(wrapped, {0, 40, 320, 25}),
+        "4:3 wrapped title respects the top margin", err);
+    ok &= require(!hasInk(sample, {0, 760, 260, 70}) && hasInk(sample, {0, 870, 260, 52}),
+        "4:3 does not reserve a missing timing row above the timestamp", err);
+    state.render.videoHudVersion = Version{Family::Prism, false};
+    ok &= require(official.copy(countHeader) != render(state, wide).copy(countHeader),
+        "base and PLUS versions use different accent colors", err);
+    state.render.showObjectStatsHud = false;
+    const QImage withoutStats = render(state, wide);
+    ok &= require(withoutStats.copy(QRect(1500, 180, 390, 700)) == render(state, wide, 0).copy(
+        QRect(1500, 180, 390, 700)), "object-stats switch also hides the logo and note count", err);
+
+    state.chartTitle = QStringLiteral("A Long Song Title With Several Words And A Final Letter W");
+    const QRect titleArea(45, 160, 370, 100);
+    const auto title = render(state, wide).copy(titleArea);
+    state.chartTitle.back() = QChar('X');
+    ok &= require(title != render(state, wide).copy(titleArea),
+        "the end of a long song title is visible", err);
+    state.chartArtist = QStringLiteral("Artist and collaborator names beyond the available space ").repeated(8);
+    state.chartDesigner = QStringLiteral("First Designer");
+    const QRect designerArea(45, 362, 370, 45);
+    const auto designer = render(state, wide).copy(designerArea);
+    state.chartDesigner = QStringLiteral("Second Designer");
+    ok &= require(designer != render(state, wide).copy(designerArea),
+        "long artist text leaves a separate visible line for the chart designer", err);
     return ok;
 }
 
@@ -246,10 +398,10 @@ bool verifyHudSpacing(QTextStream& err)
                 }
                 const int expected = area == 0 ? 4 : area == 1 ? 10 : area == 2 ? 7 : 12;
                 // At 4:3 the designer may wrap onto its permitted second row;
-                // statistics can use their five-row, two-column layout.
+                // compact stats pair six counts below the four rate rows.
                 const bool rowCountOk = bands.size() == expected
                     || (area == 0 && c == 4 && bands.size() == 5)
-                    || (area == 1 && bands.size() == 5);
+                    || (area == 1 && bands.size() == 7);
                 if (!rowCountOk) {
                     err << "font=" << fonts[f] << " canvas=" << c << " area=" << area
                         << " ink bands=" << bands.size() << " expected=" << expected << Qt::endl;
@@ -283,6 +435,7 @@ int main(int argc, char** argv)
     QTextStream err(stderr);
     bool ok = verifyHudSpacing(err);
     ok &= verifyCompletionDisplay(err);
+    ok &= verifyVideoHudLayout(err);
     ok &= require(previewHudDefaultFontForArea(PreviewHudFontArea::Timestamp, 14).family().contains(
         QStringLiteral("PuHuiTi"), Qt::CaseInsensitive), "default HUD resolves the bundled Alibaba font", err);
     PreviewHudFontSettings chosen;
@@ -293,7 +446,24 @@ int main(int argc, char** argv)
     ok &= verifyHudViewportConsistency(err);
     ok &= verifyHudAspectComposition(err);
     VideoExportSnapshot source;
-    source.chartTextUtf8 = QStringLiteral("&title=HUD Spec\n&first=0\n&lv_5=12\n&inote_5=(120){4}1,\n");
+    source.chartTextUtf8 = QStringLiteral("&title=HUD Spec\n&version=PRiSM PLUS\n&first=0\n&lv_5=12\n&inote_5=(120){4}1,\n");
+    using namespace miacode::chart_version;
+    const Version detected{Family::Prism, true};
+    for (const QString& name : officialNames()) {
+        const auto version = namedVersion(name);
+        ok &= require(version && !miacode::preview::hud::loadVideoHudLogo(*version).isNull(),
+            "every official version has a bundled logo", err);
+    }
+    const auto styles = videoHudStyleNames();
+    ok &= require(styles.size() == 15 && !resolveVideoHudStyle(source.infoStyle, detected)
+        && resolveVideoHudStyle(QStringLiteral("auto"), detected) == detected,
+        "default uses the original HUD and auto follows the chart", err);
+    for (const auto& style : styles) {
+        const auto resolved = resolveVideoHudStyle(style, detected);
+        ok &= require(resolved && resolved->name() == style, "manual style overrides chart version", err);
+    }
+    source.infoStyle = QStringLiteral("Splash PLUS");
+    source.completionDisplay = CompletionDisplay::Automatic;
     source.difficultyId = 5;
     source.originalChartPath = QStringLiteral("C:/charts/hud/maidata.txt");
     source.outputPath = QStringLiteral("C:/charts/hud/out.mp4");
@@ -314,6 +484,10 @@ int main(int argc, char** argv)
     const bool taskOk = buildVideoExportTaskFromSnapshot(restored, &task, &error);
     if (!taskOk) err << "worker task error: " << error << Qt::endl;
     ok &= require(taskOk, "worker task reconstructs", err);
+    ok &= require(task.chartVersion == miacode::chart_version::Version{miacode::chart_version::Family::Prism, true}
+        && task.completionDisplay == CompletionDisplay::Modern,
+        "worker derives the exact PLUS version and automatic completion mode from captured chart text", err);
+    ok &= require(task.infoStyle == source.infoStyle, "worker receives the manual HUD choice", err);
     ok &= require(task.hudFontSettings == source.hudFontSettings, "worker receives captured fonts", err);
     ok &= require(!task.showHandOrderAnnotations, "worker receives resolved hand-order mode", err);
 
@@ -350,12 +524,14 @@ int main(int argc, char** argv)
     QJsonObject legacyJson = source.toJson();
     legacyJson.remove(QStringLiteral("hud_fonts"));
     QJsonObject oldRender = legacyJson.value(QStringLiteral("render")).toObject();
+    oldRender.remove(QStringLiteral("info_style"));
     oldRender.remove(QStringLiteral("show_hand_order_annotations"));
     oldRender.insert(QStringLiteral("fix_hud_text_layout"), true);
     legacyJson.insert(QStringLiteral("render"), oldRender);
     VideoExportSnapshot legacy;
     const bool legacyOk = VideoExportSnapshot::fromJson(legacyJson, &legacy, &error);
     if (!legacyOk) err << "old snapshot error: " << error << Qt::endl;
+    ok &= require(legacy.infoStyle == QStringLiteral("default"), "previous public snapshots retain their original HUD", err);
     ok &= require(legacyOk, "old snapshot restores", err);
     ok &= require(legacy.hudFontSettings == PreviewHudFontSettings{}, "old snapshot uses bundled defaults regardless of ambient preferences", err);
     ok &= require(!legacy.showHandOrderAnnotations, "old snapshot defaults manual hand-order display off", err);
@@ -373,16 +549,15 @@ int main(int argc, char** argv)
     const QImage before = paint(gl.frameState());
     const QFont fontBefore = previewHudTimestampFontForArea(frame.hudFontSettings, PreviewHudFontArea::Timestamp, 20);
     PreviewRuntime live;
-    live.setSuppressObjectStatsHud(true);
+    const auto version = miacode::chart_version::Version{miacode::chart_version::Family::Prism, true};
+    live.setVideoHudVersion(version);
     live.setShowObjectStatsHud(true);
-    ok &= require(!live.frameStateSnapshot()->render.showObjectStatsHud,
-        "editor canvas keeps object counts in its footer even when an old HUD flag is true", err);
-    live.setSuppressObjectStatsHud(false);
-    ok &= require(live.frameStateSnapshot()->render.showObjectStatsHud,
-        "export audition can show the independently requested object statistics", err);
-    live.setSuppressObjectStatsHud(true);
-    ok &= require(!live.frameStateSnapshot()->render.showObjectStatsHud,
-        "returning from export hides duplicate editor statistics again", err);
+    const auto ex = live.frameStateSnapshot();
+    ok &= require(ex->render.videoHudVersion == version && ex->render.showObjectStatsHud,
+        "live EX preview publishes the selected palette and count panel", err);
+    live.setShowObjectStatsHud(false);
+    ok &= require(!live.frameStateSnapshot()->render.showObjectStatsHud && ex->render.showObjectStatsHud,
+        "switching HUD contexts preserves earlier frame snapshots", err);
     live.setHudFontSettings(frame.hudFontSettings);
     const auto oldLive = live.frameStateSnapshot();
     frame.hudFontSettings.paths[static_cast<int>(PreviewHudFontArea::Timestamp)] = fontB;

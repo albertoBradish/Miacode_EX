@@ -96,6 +96,7 @@ public:
 
 private:
     miacode::chart_version::Version currentChartVersion() const;
+    void applyEditorChartHud(miacode::chart_version::Version detected);
     mutable QByteArray versionSignature_;
     mutable QString storedVersion_;
     mutable QString storedMetadata_;

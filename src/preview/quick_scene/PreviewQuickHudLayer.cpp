@@ -1,4 +1,5 @@
 #include "preview/quick_scene/PreviewQuickHudLayer.h"
+#include "preview/quick_scene/PreviewVideoHud.h"
 #include "core/chart/model/HandOrderVersion.h"
 
 #include "common/DebugLog.h"
@@ -936,25 +937,6 @@ void paintPreviewHudOverlay(
         qRound(static_cast<qreal>(kHudReferenceStatsFontPointSize) * kHudTimestampToStatsFontScale * hudScale)
     );
     const int debugFontPointSize = qMax(1, qRound(static_cast<qreal>(kHudReferenceDebugFontPointSize) * hudScale));
-    QFont timestampFont = miacode::preview::scene::previewHudTimestampFontForArea(
-        state->hudFontSettings,
-        miacode::preview::scene::PreviewHudFontArea::Timestamp,
-        timeFontPointSize,
-        QFont::DemiBold);
-    timestampFont = hudReferenceFont(timestampFont);
-    // Built on demand, NOT alongside timestampFont: the chart-info HUD is off by
-    // default, and previewHudTimestampFontForArea() is not free — it runs the
-    // per-area custom-family lookup plus a QFontInfo() resolve to validate the
-    // fallback. Eagerly constructing this made every HUD repaint pay for a font
-    // path the default configuration never draws with.
-    const auto chartInfoFont = [&] {
-        return miacode::preview::scene::previewHudTimestampFontForArea(
-            state->hudFontSettings,
-            miacode::preview::scene::PreviewHudFontArea::ChartInfo,
-            timeFontPointSize,
-            QFont::DemiBold);
-    };
-
     if (state->render.showDebugInfo) {
         appendHudPaintDiag(
             QStringLiteral("branch_enter"),
@@ -1099,6 +1081,30 @@ void paintPreviewHudOverlay(
         debugBottom = stageRect.top() + hudPadding + ascent
             + (debugLines.size() - 1) * advance + descent + shadowOffset;
     }
+
+    if (state->render.videoHudVersion) {
+        paintVideoHud(painter, *state, stageRect);
+        return;
+    }
+
+    QFont timestampFont = miacode::preview::scene::previewHudTimestampFontForArea(
+        state->hudFontSettings,
+        miacode::preview::scene::PreviewHudFontArea::Timestamp,
+        timeFontPointSize,
+        QFont::DemiBold);
+    timestampFont = hudReferenceFont(timestampFont);
+    // Built on demand, NOT alongside timestampFont: the chart-info HUD is off by
+    // default, and previewHudTimestampFontForArea() is not free — it runs the
+    // per-area custom-family lookup plus a QFontInfo() resolve to validate the
+    // fallback. Eagerly constructing this made every HUD repaint pay for a font
+    // path the default configuration never draws with.
+    const auto chartInfoFont = [&] {
+        return miacode::preview::scene::previewHudTimestampFontForArea(
+            state->hudFontSettings,
+            miacode::preview::scene::PreviewHudFontArea::ChartInfo,
+            timeFontPointSize,
+            QFont::DemiBold);
+    };
 
     // The HUD honours `hudPlayheadSecondsOverride` when finite so callers
     // can show a timestamp decoupled from the scene time. The full-range

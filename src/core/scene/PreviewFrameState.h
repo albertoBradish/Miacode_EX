@@ -11,6 +11,7 @@
 #include <array>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "core/video/PreviewGameplayConfig.h"
@@ -21,6 +22,7 @@
 #include "core/scene/PreviewHudState.h"
 #include "core/video/PreviewRenderSettings.h"
 #include "core/chart/model/TimelineData.h"
+#include "core/chart/ChartVersion.h"
 
 namespace miacode::slide_judge { class LaunchBeatIndex; }
 
@@ -260,6 +262,8 @@ struct PreviewRenderState {
     bool slideTimingEarlyPerfectFromHead = false;
     bool showTimestamp = true;
     CompletionDisplay completionDisplay = CompletionDisplay::Both;
+    // The original HUD has no version. EX uses a detected or manually selected version.
+    std::optional<miacode::chart_version::Version> videoHudVersion;
     bool showObjectStatsHud = false;
     bool showChartInfoHud = false;
     bool showBpmHud = false;
@@ -277,6 +281,7 @@ struct PreviewRenderState {
 
 struct PreviewFrameState {
     PreviewHudFontSettings hudFontSettings;
+    QImage videoHudLogo;
     QVector<TimelineNoteMarker> noteMarkers;
     // Export may crop render markers before a future launch cue. Preserve its
     // immutable full-chart lookup independently of the visible marker range.

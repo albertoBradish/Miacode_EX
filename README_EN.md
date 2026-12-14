@@ -2,9 +2,11 @@
 
 An independent enhancement fork of [MiaCode](https://github.com/Team-MiaCode/MiaCode).
 
-Current public build: [2.1.0-ex.17](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.17).
+Current public build: [2.1.0-ex.18](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.18).
 
-[Download](https://github.com/albertoBradish/Miacode_EX/releases) · [Release source](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.17) · [中文](README.md) · [Issues](https://github.com/albertoBradish/Miacode_EX/issues)
+[Download](https://github.com/albertoBradish/Miacode_EX/releases) · [Release source](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.18) · [中文](README.md) · [Issues](https://github.com/albertoBradish/Miacode_EX/issues)
+
+[Release notes](docs/releases/ex_18.md) · Choose **Miacode EX (automatic version)** under **Skin → Information style** to use the 28 bundled version logos.
 
 ## Selection & editing
 

@@ -88,6 +88,7 @@ private:
     PreviewSong song_;
     QString title_, chart_;
     SimaiDocument versionMetadata_;
+    chart_version::Version detectedVersion_;
     QString automaticOutlinePath_;
     QString videoOverridePath_;
     QString outlinePath_;
@@ -191,6 +192,7 @@ private:
     bool showMediaWhenPaused_ = true;
     bool forceJudgeAreaWhenPaused_ = false;
     bool automaticOutline_ = false;
+    QString infoStyle_;
     PreviewOutlineVariant outlineVariant_ = PreviewOutlineVariant::Line;
     BackgroundPolicy backgroundPolicy_ = BackgroundPolicy::Normal;
     bool mediaReloadPending_ = false;

@@ -95,7 +95,8 @@ public:
     ~PreviewRuntime() override;
 
     void inheritDisplaySettings(const PreviewRuntime& source,
-        const miacode::preview::scene::PreviewAssetState* outline = nullptr);
+        const miacode::preview::scene::PreviewAssetState* outline = nullptr,
+        std::optional<miacode::chart_version::Version> hudVersion = std::nullopt);
     void setVisibleHostWindow(QQuickWindow* window);
     void clearVisibleHostWindow(QQuickWindow* window);
     void notifyVisibleFramePresented();
@@ -221,9 +222,9 @@ public:
     void setHudFontSettings(const miacode::preview::scene::PreviewHudFontSettings& settings);
     void setShowTimestamp(bool show);
     void setCompletionDisplay(CompletionDisplay display);
+    void setVideoHudVersion(std::optional<miacode::chart_version::Version> version);
     void setShowObjectStatsHud(bool show);
     void setCenterDisplayMode(miacode::preview_gameplay::CenterDisplayMode mode);
-    void setSuppressObjectStatsHud(bool suppress);
     void setShowChartInfoHud(bool show);
     void setUseMineSkin(bool enabled);
     void setShowHandOrderAnnotations(bool enabled);
@@ -377,8 +378,6 @@ private:
     quint64 fireworkWarmupArmDrawSignal_ = 0;
     QElapsedTimer nonFinitePlayheadLogTimer_;
     quint64 nonFinitePlayheadIgnoredCount_ = 0;
-    bool requestedShowObjectStatsHud_ = false;
-    bool suppressObjectStatsHud_ = false;
     bool requestedShowDebugInfo_ = false;
     bool suppressDebugInfo_ = false;
     QElapsedTimer presentTimer_;

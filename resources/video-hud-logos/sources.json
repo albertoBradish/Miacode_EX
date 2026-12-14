@@ -1,0 +1,271 @@
+[
+  {
+    "version": "maimai",
+    "file": "maimai.png",
+    "sourceUrl": "https://maimai.sega.jp/10th/storage/site-titlelogos/splite-titlelogo.png?202206201502",
+    "sourceSha256": "6ee72e757ec7ae585b4931166e539faa64b809257f68fec0c032376038b289fb",
+    "sourceSpriteRect": [
+      500,
+      0,
+      1000,
+      500
+    ],
+    "fileSha256": "cf2a86be44048df834512c3d978fa267a4b5ecf64b4d4a7708f309fc3e893917"
+  },
+  {
+    "version": "maimai PLUS",
+    "file": "maimai PLUS.png",
+    "sourceUrl": "https://static.wikia.nocookie.net/maimai/images/2/23/Maimai_PLUS_logo.png/revision/latest?cb=20250524035120&format=original",
+    "sourceSha256": "f2e3596fe2295713187d5e056ff5ba34de0485c9f9689a9ebe58ca800f8d2d02",
+    "sourceSpriteRect": null,
+    "fileSha256": "f2e3596fe2295713187d5e056ff5ba34de0485c9f9689a9ebe58ca800f8d2d02"
+  },
+  {
+    "version": "GreeN",
+    "file": "GreeN.png",
+    "sourceUrl": "https://maimai.sega.jp/10th/storage/site-titlelogos/splite-titlelogo.png?202206201502",
+    "sourceSha256": "6ee72e757ec7ae585b4931166e539faa64b809257f68fec0c032376038b289fb",
+    "sourceSpriteRect": [
+      1000,
+      0,
+      1500,
+      500
+    ],
+    "fileSha256": "7522c421866a9a12308bb3abc158e891d050a9146c2a5cb3a96bf21e135bb823"
+  },
+  {
+    "version": "GreeN PLUS",
+    "file": "GreeN PLUS.png",
+    "sourceUrl": "https://raw.githubusercontent.com/Matsuk1/JiETNG-maimai-dx-bot/f6eb5ebc6e1f3200b9769060a34325b2ea4e1eb7/assets/versions/green_plus.png",
+    "sourceSha256": "0044b599e7b1cfba72e2642a4915bd7dd6f79ec7819d33ccbfb4b555205678af",
+    "sourceSpriteRect": null,
+    "fileSha256": "0044b599e7b1cfba72e2642a4915bd7dd6f79ec7819d33ccbfb4b555205678af"
+  },
+  {
+    "version": "ORANGE",
+    "file": "ORANGE.png",
+    "sourceUrl": "https://maimai.sega.jp/10th/storage/site-titlelogos/splite-titlelogo.png?202206201502",
+    "sourceSha256": "6ee72e757ec7ae585b4931166e539faa64b809257f68fec0c032376038b289fb",
+    "sourceSpriteRect": [
+      1500,
+      0,
+      2000,
+      500
+    ],
+    "fileSha256": "d5306d84b4d5bbe42fb7f7970f9925aed40d3518b1edc6243079c50f356f2ab8"
+  },
+  {
+    "version": "ORANGE PLUS",
+    "file": "ORANGE PLUS.png",
+    "sourceUrl": "https://raw.githubusercontent.com/Matsuk1/JiETNG-maimai-dx-bot/f6eb5ebc6e1f3200b9769060a34325b2ea4e1eb7/assets/versions/orange_plus.png",
+    "sourceSha256": "2579f2ca47921912409fb29f08ccff404d1882ed2153d91bcdd515dcda22e298",
+    "sourceSpriteRect": null,
+    "fileSha256": "2579f2ca47921912409fb29f08ccff404d1882ed2153d91bcdd515dcda22e298"
+  },
+  {
+    "version": "PiNK",
+    "file": "PiNK.png",
+    "sourceUrl": "https://maimai.sega.jp/10th/storage/site-titlelogos/splite-titlelogo.png?202206201502",
+    "sourceSha256": "6ee72e757ec7ae585b4931166e539faa64b809257f68fec0c032376038b289fb",
+    "sourceSpriteRect": [
+      0,
+      500,
+      500,
+      1000
+    ],
+    "fileSha256": "45a3f1c76ae0f330a5eae44dcb80a2ed914f7bc11f1f36494a3eff673485845b"
+  },
+  {
+    "version": "PiNK PLUS",
+    "file": "PiNK PLUS.png",
+    "sourceUrl": "https://static.wikia.nocookie.net/maimai/images/2/22/Maimai_PiNK_PLUS_logo.png/revision/latest?cb=20250524035119&format=original",
+    "sourceSha256": "ed5c031b291d74d150b238186f8d84cff8bbdcdaf487d6e66d235c5d37705e80",
+    "sourceSpriteRect": null,
+    "fileSha256": "ed5c031b291d74d150b238186f8d84cff8bbdcdaf487d6e66d235c5d37705e80"
+  },
+  {
+    "version": "MURASAKi",
+    "file": "MURASAKi.png",
+    "sourceUrl": "https://maimai.sega.jp/10th/storage/site-titlelogos/splite-titlelogo.png?202206201502",
+    "sourceSha256": "6ee72e757ec7ae585b4931166e539faa64b809257f68fec0c032376038b289fb",
+    "sourceSpriteRect": [
+      500,
+      500,
+      1000,
+      1000
+    ],
+    "fileSha256": "8dd545e3b3ba027504bc1d4f9b6440424a37cb7b76e6ca3daf971c1005f2d92e"
+  },
+  {
+    "version": "MURASAKi PLUS",
+    "file": "MURASAKi PLUS.png",
+    "sourceUrl": "https://static.wikia.nocookie.net/maimai/images/d/d0/Maimai_MURASAKi_PLUS_logo.png/revision/latest?cb=20250524035104&format=original",
+    "sourceSha256": "39b282e5b055b058b4090f9e3de3b12b6db3f72b568ae92aadb905523757c59a",
+    "sourceSpriteRect": null,
+    "fileSha256": "39b282e5b055b058b4090f9e3de3b12b6db3f72b568ae92aadb905523757c59a"
+  },
+  {
+    "version": "MiLK",
+    "file": "MiLK.png",
+    "sourceUrl": "https://maimai.sega.jp/10th/storage/site-titlelogos/splite-titlelogo.png?202206201502",
+    "sourceSha256": "6ee72e757ec7ae585b4931166e539faa64b809257f68fec0c032376038b289fb",
+    "sourceSpriteRect": [
+      1000,
+      500,
+      1500,
+      1000
+    ],
+    "fileSha256": "38e1a32cebc5e107db5b896a3f648015662f032213c8004f291410763453e743"
+  },
+  {
+    "version": "MiLK PLUS",
+    "file": "MiLK PLUS.png",
+    "sourceUrl": "https://maimai.sega.jp/maimai_finale/news/2018-06-12/img1.png",
+    "sourceSha256": "5450cc674e41ee471b9d871372f016a6bcb65bec14a5d3826212363cc54d2d33",
+    "sourceSpriteRect": null,
+    "fileSha256": "5450cc674e41ee471b9d871372f016a6bcb65bec14a5d3826212363cc54d2d33"
+  },
+  {
+    "version": "FiNALE",
+    "file": "FiNALE.png",
+    "sourceUrl": "https://maimai.sega.jp/maimai_finale/root/assets/top/sp/logo.png",
+    "sourceSha256": "8c88b6584fc63015584cf7f0a9bb9ddfce994ebd819b63d4e863890b95230861",
+    "sourceSpriteRect": null,
+    "fileSha256": "8c88b6584fc63015584cf7f0a9bb9ddfce994ebd819b63d4e863890b95230861"
+  },
+  {
+    "version": "DX",
+    "file": "DX.png",
+    "sourceUrl": "https://maimai.sega.jp/10th/storage/site-titlelogos/splite-titlelogo.png?202206201502",
+    "sourceSha256": "6ee72e757ec7ae585b4931166e539faa64b809257f68fec0c032376038b289fb",
+    "sourceSpriteRect": [
+      0,
+      1000,
+      500,
+      1500
+    ],
+    "fileSha256": "91808e7811d39feb406cd0adc8467389d80677b68d7d39c07a6924f27bd60ad5"
+  },
+  {
+    "version": "DX PLUS",
+    "file": "DX PLUS.png",
+    "sourceUrl": "https://static.wikia.nocookie.net/maimai/images/f/fc/Maimai_DX_PLUS_logo.png/revision/latest?cb=20250524035103&format=original",
+    "sourceSha256": "ead92a8d3a85af5b22f435967470b75d778d4a8dbbdbc56926d3c224cb1b06e8",
+    "sourceSpriteRect": null,
+    "fileSha256": "ead92a8d3a85af5b22f435967470b75d778d4a8dbbdbc56926d3c224cb1b06e8"
+  },
+  {
+    "version": "Splash",
+    "file": "Splash.png",
+    "sourceUrl": "https://maimai.sega.jp/10th/storage/site-titlelogos/splite-titlelogo.png?202206201502",
+    "sourceSha256": "6ee72e757ec7ae585b4931166e539faa64b809257f68fec0c032376038b289fb",
+    "sourceSpriteRect": [
+      500,
+      1000,
+      1000,
+      1500
+    ],
+    "fileSha256": "910c8f1123cd303ebb336156627f06424800a8e0ea96a345cc5cd62cc6a4ef73"
+  },
+  {
+    "version": "Splash PLUS",
+    "file": "Splash PLUS.png",
+    "sourceUrl": "https://static.wikia.nocookie.net/maimai/images/8/87/Maimai_DX_Splash_PLUS_logo.png/revision/latest?cb=20250524035102&format=original",
+    "sourceSha256": "1b03c8d1bcec435ba14e02343ede457617d73ad0c963e9e9671296e068993ed7",
+    "sourceSpriteRect": null,
+    "fileSha256": "1b03c8d1bcec435ba14e02343ede457617d73ad0c963e9e9671296e068993ed7"
+  },
+  {
+    "version": "UNiVERSE",
+    "file": "UNiVERSE.png",
+    "sourceUrl": "https://maimai.sega.jp/10th/storage/site-titlelogos/splite-titlelogo.png?202206201502",
+    "sourceSha256": "6ee72e757ec7ae585b4931166e539faa64b809257f68fec0c032376038b289fb",
+    "sourceSpriteRect": [
+      1000,
+      1000,
+      1500,
+      1500
+    ],
+    "fileSha256": "5d1f2be7933fb4127cf61b00b5bb0ba664fd92684cb9c77e6163a538ec729cf3"
+  },
+  {
+    "version": "UNiVERSE PLUS",
+    "file": "UNiVERSE PLUS.png",
+    "sourceUrl": "https://maimai.sega.com/assets/img/universe/common/logo.png",
+    "sourceSha256": "7ce9d7df3d2f6268ae8f71b8317491b2df95ef78fde25a0dddb3483751175250",
+    "sourceSpriteRect": null,
+    "fileSha256": "7ce9d7df3d2f6268ae8f71b8317491b2df95ef78fde25a0dddb3483751175250"
+  },
+  {
+    "version": "FESTiVAL",
+    "file": "FESTiVAL.png",
+    "sourceUrl": "https://static.wikia.nocookie.net/maimai/images/4/4d/Maimai_DX_FESTiVAL_logo.png/revision/latest?cb=20250524042226&format=original",
+    "sourceSha256": "8bab75363bbcdbb73589aae9f8aa560e355367cd90e54fdcb9c4beb849bdc5cd",
+    "sourceSpriteRect": null,
+    "fileSha256": "8bab75363bbcdbb73589aae9f8aa560e355367cd90e54fdcb9c4beb849bdc5cd"
+  },
+  {
+    "version": "FESTiVAL PLUS",
+    "file": "FESTiVAL PLUS.png",
+    "sourceUrl": "https://maimai.sega.com/assets/img/festival/common/logo.png",
+    "sourceSha256": "16291e55267c918f0910c239d643ccf7c6b66e7628bbc4085b3baea527775d29",
+    "sourceSpriteRect": null,
+    "fileSha256": "16291e55267c918f0910c239d643ccf7c6b66e7628bbc4085b3baea527775d29"
+  },
+  {
+    "version": "BUDDiES",
+    "file": "BUDDiES.png",
+    "sourceUrl": "https://static.wikia.nocookie.net/maimai/images/8/83/Maimai_DX_BUDDiES_logo.png/revision/latest?cb=20250524042226&format=original",
+    "sourceSha256": "c0cca678a9992c01df2cd597b7327fe3cde598dff0ca043eac07f99501feb905",
+    "sourceSpriteRect": null,
+    "fileSha256": "c0cca678a9992c01df2cd597b7327fe3cde598dff0ca043eac07f99501feb905"
+  },
+  {
+    "version": "BUDDiES PLUS",
+    "file": "BUDDiES PLUS.png",
+    "sourceUrl": "https://maimai.sega.com/assets/img/buddies/common/logo.png",
+    "sourceSha256": "f1ca5dad42d7251b109a6cf16a55a095cadcde45e39a4e8a1cb72e9950891d7e",
+    "sourceSpriteRect": null,
+    "fileSha256": "f1ca5dad42d7251b109a6cf16a55a095cadcde45e39a4e8a1cb72e9950891d7e"
+  },
+  {
+    "version": "PRiSM",
+    "file": "PRiSM.png",
+    "sourceUrl": "https://raw.githubusercontent.com/shedaniel/tomomai/7608b9c250f4a8778cdfd4768cdecb7628cd5889/apps/render/public/res/logo/10.png",
+    "sourceSha256": "4affe7b324c54312ca8fd287149d83ee5a99efa23cace0afaed557f0b4ce8a3d",
+    "sourceSpriteRect": null,
+    "fileSha256": "4affe7b324c54312ca8fd287149d83ee5a99efa23cace0afaed557f0b4ce8a3d"
+  },
+  {
+    "version": "PRiSM PLUS",
+    "file": "PRiSM PLUS.png",
+    "sourceUrl": "https://maimai.sega.com/assets/img/prism/common/logo.png",
+    "sourceSha256": "23fe0b5f87b2dc7a9039ea6eb1614cd3e1af89f17bc904267c1d68fe5c3204b2",
+    "sourceSpriteRect": null,
+    "fileSha256": "23fe0b5f87b2dc7a9039ea6eb1614cd3e1af89f17bc904267c1d68fe5c3204b2"
+  },
+  {
+    "version": "CiRCLE",
+    "file": "CiRCLE.png",
+    "sourceUrl": "https://raw.githubusercontent.com/shedaniel/tomomai/7608b9c250f4a8778cdfd4768cdecb7628cd5889/apps/render/public/res/logo/12.png",
+    "sourceSha256": "f2f41a0419c9d03b4905c135df18f0e6841beea0f68f91aacf7e1ad203116605",
+    "sourceSpriteRect": null,
+    "fileSha256": "f2f41a0419c9d03b4905c135df18f0e6841beea0f68f91aacf7e1ad203116605"
+  },
+  {
+    "version": "CiRCLE PLUS",
+    "file": "CiRCLE PLUS.png",
+    "sourceUrl": "https://maimai.sega.com/assets/img/circle/common/logo.png",
+    "sourceSha256": "f9d23ffe2b4b71e8767c0f5dc31928e6b5ce6aea8876d6f94ba3244a169f34e8",
+    "sourceSpriteRect": null,
+    "fileSha256": "f9d23ffe2b4b71e8767c0f5dc31928e6b5ce6aea8876d6f94ba3244a169f34e8"
+  },
+  {
+    "version": "MAGiCAL",
+    "file": "MAGiCAL.png",
+    "sourceUrl": "https://maimai.sega.jp/storage/root/logo.png",
+    "sourceSha256": "9f659f914d7d8c7fea2a49331166748ade47dfc0f194e9d8c54e9878878966d7",
+    "sourceSpriteRect": null,
+    "fileSha256": "9f659f914d7d8c7fea2a49331166748ade47dfc0f194e9d8c54e9878878966d7"
+  }
+]

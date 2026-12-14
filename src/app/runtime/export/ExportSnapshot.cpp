@@ -496,7 +496,8 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
     built.smoothBrightness = requestedTask.smoothBrightness;
     built.outlineVariant = requestedTask.outlineVariant;
     const auto version = miacode::chart_version::detect(session_.applicationServices_.workspace().document(), session_.state_.timeline_.latestTimelineNoteMarkers_);
-    built.completionDisplay = resolvedCompletionDisplay(requestedTask.completionDisplay, version.deluxe());
+    built.infoStyle = requestedTask.infoStyle;
+    built.completionDisplay = requestedTask.completionDisplay;
     built.outlineImagePath = requestedTask.outlineAutomatic
         ? miacode::assets::customOutlinePathForFileName(version.outlineFileName()) : requestedTask.outlineImagePath;
     built.backgroundScaleMode = requestedTask.backgroundScaleMode;
@@ -747,7 +748,8 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshotForChartDirector
     built.smoothBrightness = requestedTask.smoothBrightness;
     built.outlineVariant = requestedTask.outlineVariant;
     const auto version = miacode::chart_version::detect(document, shiftedMarkers);
-    built.completionDisplay = resolvedCompletionDisplay(requestedTask.completionDisplay, version.deluxe());
+    built.infoStyle = requestedTask.infoStyle;
+    built.completionDisplay = requestedTask.completionDisplay;
     built.outlineImagePath = requestedTask.outlineAutomatic
         ? miacode::assets::customOutlinePathForFileName(version.outlineFileName()) : requestedTask.outlineImagePath;
     built.backgroundScaleMode = requestedTask.backgroundScaleMode;
@@ -1002,8 +1004,9 @@ bool miacode::runtime::VideoExportHost::exportPreviewVideoFromCli(
     task.fireworkStyle = request.fireworkStyle;
     task.smoothBrightness = request.smoothBrightness;
     task.outlineVariant = request.outlineVariant;
-    const auto cliVersion = miacode::chart_version::detect(services.workspace().document(), task.noteMarkers);
-    task.completionDisplay = resolvedCompletionDisplay(session_.state_.completionDisplay_, cliVersion.deluxe());
+    task.chartVersion = miacode::chart_version::detect(services.workspace().document(), task.noteMarkers);
+    task.infoStyle = session_.state_.infoStyle_;
+    task.completionDisplay = resolvedCompletionDisplay(session_.state_.completionDisplay_, task.chartVersion.deluxe());
     task.outlineAutomatic = session_.previewOutlineVariantUsesAutoSelection_ && request.outlineVariant == PreviewOutlineVariant::Line;
     task.outlineImagePath = task.outlineAutomatic || request.outlineVariant == session_.previewOutlineVariant_
         ? session_.resolvePreviewCustomOutlinePath() : QString();

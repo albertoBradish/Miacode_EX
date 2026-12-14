@@ -324,6 +324,17 @@ AppTabPages {
         }
 
         LabeledCombo {
+            comboObjectName: "previewInfoStyleCombo"
+            label: qsTrId("preview.info_style")
+            options: [
+                {value: "default", label: qsTrId("preview.completion_default")},
+                {value: "auto", label: qsTrId("preview.info_style_auto")}
+            ].concat((root.values.infoStyleVersions || []).map(name => ({value: name, label: "Miacode EX (" + name + ")"})))
+            currentValue: root.values.infoStyle ?? "default"
+            onPicked: value => root.put("infoStyle", value)
+        }
+
+        LabeledCombo {
             objectName: "previewCompletionDisplayCombo"
             label: qsTrId("preview.completion_display")
             options: [

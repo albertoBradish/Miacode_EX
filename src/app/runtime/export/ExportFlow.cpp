@@ -226,6 +226,7 @@ void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const Vide
     session_.previewBackgroundBrightnessInner_ = qBound(0.0, task.backgroundBrightnessInner, 1.0);
     session_.previewLayoutSquareScale_ = miacode::preview_video::normalizedLayoutSquareScale(task.layoutSquareScale);
     session_.previewFireworkBrightness_ = task.fireworkBrightness;
+    session_.state_.infoStyle_ = task.infoStyle;
     session_.state_.completionDisplay_ = task.completionDisplay;
     session_.previewFireworkStyle_ = task.fireworkStyle;
     session_.previewSmoothBrightness_ = task.smoothBrightness;
@@ -257,11 +258,8 @@ void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const Vide
         session_.scene_->setSlideTimingEarlyPerfectFromHead(task.slideTimingEarlyPerfectFromHead);
         session_.scene_->setVisualAidSettings(task.showMeasureLines, task.showJudgementSkeleton,
             task.measureLineMode, task.measureLineCustomBeats);
-        session_.scene_->setShowObjectStatsHud(task.showObjectStatsHud);
-        session_.scene_->setSuppressObjectStatsHud(!session_.exportPreviewActive_);
-        // Chart info stays exclusive to the export audition; editor preview
-        // state is left untouched.
         if (session_.exportPreviewActive_) {
+            session_.scene_->setShowObjectStatsHud(task.showObjectStatsHud);
             session_.scene_->setShowChartInfoHud(task.showChartInfoHud);
             session_.scene_->setShowBpmHud(task.showBpmHud);
             session_.scene_->setShowCpsHud(task.showCpsHud);
@@ -322,6 +320,7 @@ VideoExportTask miacode::runtime::VideoExportHost::buildVideoExportRenderTask() 
     task.fireworkBrightness = session_.previewFireworkBrightness_;
     task.fireworkStyle = session_.previewFireworkStyle_;
     task.smoothBrightness = session_.previewSmoothBrightness_;
+    task.infoStyle = session_.state_.infoStyle_;
     task.completionDisplay = session_.state_.completionDisplay_;
     task.outlineAutomatic = session_.previewOutlineVariantUsesAutoSelection_;
     task.outlineVariant = session_.previewOutlineVariant_;
@@ -486,7 +485,6 @@ void miacode::runtime::VideoExportHost::beginExportPreviewSession(const VideoExp
     // showDebugInfo preference so it returns intact afterwards.
     if (session_.scene_ != nullptr) {
         session_.scene_->setSuppressDebugInfo(true);
-        session_.scene_->setSuppressObjectStatsHud(false);
         session_.scene_->setShowObjectStatsHud(task.showObjectStatsHud);
         applyExportPreviewChartInfo(task);
     }
@@ -515,20 +513,16 @@ void miacode::runtime::VideoExportHost::endExportPreviewSession()
     if (session_.scene_ != nullptr) {
         session_.scene_->setSuppressDebugInfo(false);
         session_.scene_->setShowHandOrderAnnotations(session_.previewShowHandOrderAnnotations_);
-        session_.scene_->setSuppressObjectStatsHud(true);
-        session_.scene_->setShowObjectStatsHud(false);
         session_.scene_->setSlideJudgementTiming(session_.state_.previewShowSlideJudgementTiming_);
         session_.scene_->setSlideTimingFromLaunchBeat(session_.state_.previewSlideTimingFromLaunchBeat_);
         session_.scene_->setSlideTimingEarlyPerfectFromHead(session_.state_.previewSlideTimingEarlyPerfectFromHead_);
         session_.scene_->setVisualAidSettings(session_.state_.previewShowMeasureLines_,
             session_.state_.previewShowJudgementSkeleton_, session_.state_.previewMeasureLineMode_,
             session_.state_.previewMeasureLineCustomBeats_);
-        session_.scene_->setShowChartInfoHud(false);
         session_.scene_->setShowBpmHud(session_.previewShowBpmHud_);
         session_.scene_->setShowCpsHud(session_.previewShowCpsHud_);
         session_.scene_->setShowMeterHud(session_.previewShowMeterHud_);
         session_.scene_->setShowModsHud(session_.previewShowModsHud_);
-        session_.scene_->setChartInfo(QString(), QString(), QString(), QString());
     }
     // Restore normal paused-preview behaviour — the pause-hide option applies again.
     session_.exportPreviewActive_ = false;

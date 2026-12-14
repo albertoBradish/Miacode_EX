@@ -2,6 +2,7 @@
 
 #include "core/chart/IntroConfig.h"
 #include "core/chart/ChartPreviewRegion.h"
+#include "core/chart/ChartVersion.h"
 #include "core/scene/PreviewHudState.h"
 
 #include <functional>
@@ -282,6 +283,7 @@ struct VideoExportTask {
     double layoutSquareScale = miacode::preview_video::kLayoutSquareScaleDefault;
     double fireworkBrightness = miacode::preview_video::kFireworkBrightnessDefault;
     PreviewFireworkStyle fireworkStyle = PreviewFireworkStyle::Standard;
+    QString infoStyle = QStringLiteral("default");
     CompletionDisplay completionDisplay = CompletionDisplay::Automatic;
     bool smoothBrightness = miacode::preview_video::kSmoothBrightnessDefault;
     bool outlineAutomatic = true;
@@ -345,6 +347,7 @@ struct VideoExportTask {
     // re-derives these from the snapshot's chart text + difficulty id
     // when running out of process (see buildVideoExportTaskFromSnapshot).
     // chartDifficultyLabel is pre-formatted as e.g. "MAS 13+".
+    miacode::chart_version::Version chartVersion;
     QString chartTitle;
     QString chartArtist;
     QString chartDifficultyLabel;

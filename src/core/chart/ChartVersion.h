@@ -13,6 +13,7 @@ enum class Family { Original = 1, Green, Orange, Pink, Murasaki, Milk, Finale, D
 struct Version {
     Family family = Family::Original;
     bool plus = false;
+    bool operator==(const Version&) const = default;
     bool deluxe() const { return family >= Family::Dx; }
     QString outlineFileName() const;
     QString name() const;
@@ -21,6 +22,8 @@ struct Version {
 
 std::optional<Version> namedVersion(QString token);
 QStringList officialNames();
+QStringList videoHudStyleNames();
+std::optional<Version> resolveVideoHudStyle(const QString& style, Version detected);
 Version detect(const SimaiDocument& document, const QVector<TimelineNoteMarker>& markers);
 
 } // namespace miacode::chart_version

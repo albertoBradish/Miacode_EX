@@ -895,6 +895,7 @@ void ExportSession::adoptPreviewRenderSettings()
         values.value(QStringLiteral("scaleMode"), static_cast<int>(task_.backgroundScaleMode)).toInt());
     task_.fireworkBrightness = miacode::preview_video::normalizedFireworkBrightness(fromPercent("fireworkBrightness", task_.fireworkBrightness));
     task_.fireworkStyle = static_cast<PreviewFireworkStyle>(values.value(QStringLiteral("fireworkStyle"), static_cast<int>(task_.fireworkStyle)).toInt());
+    task_.infoStyle = values.value(QStringLiteral("infoStyle"), task_.infoStyle).toString();
     task_.completionDisplay = completionDisplayFromId(values.value(QStringLiteral("completionDisplay"), static_cast<int>(task_.completionDisplay)).toInt());
     task_.smoothBrightness = values.value(QStringLiteral("smoothBrightness"), task_.smoothBrightness).toBool();
     task_.showTimestamp = values.value(QStringLiteral("showTimestamp"), task_.showTimestamp).toBool();
@@ -944,6 +945,7 @@ void ExportSession::applyOwnerLiveFields(VideoExportTask* task) const
         return;
     }
     const auto renderSettings = preview()->renderSettings();
+    task->infoStyle = renderSettings.value(QStringLiteral("infoStyle"), task->infoStyle).toString();
     task->completionDisplay = completionDisplayFromId(renderSettings.value(
         QStringLiteral("completionDisplay"), static_cast<int>(task->completionDisplay)).toInt());
     task->outlineAutomatic = renderSettings.value(QStringLiteral("outlineAutomatic"), task->outlineAutomatic).toBool();

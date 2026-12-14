@@ -445,6 +445,8 @@ miacode_add_module(miacode_preview_quick
         src/preview/quick_scene/PreviewQuickHeadLayer.h
         src/preview/quick_scene/PreviewQuickHudLayer.cpp
         src/preview/quick_scene/PreviewQuickHudLayer.h
+        src/preview/quick_scene/PreviewVideoHud.cpp
+        src/preview/quick_scene/PreviewVideoHud.h
         src/preview/quick_scene/PreviewQuickJudgeEffectLayer.cpp
         src/preview/quick_scene/PreviewQuickJudgeEffectLayer.h
         src/preview/quick_scene/PreviewModernFireworkPostProcess.cpp
@@ -492,7 +494,7 @@ miacode_add_module(miacode_preview_quick
         src/preview/runtime/PreviewSceneAssetRepository.cpp
         src/preview/runtime/PreviewSceneAssetRepository.h
     PUBLIC miacode_scene Qt6::Quick Qt6::Qml
-    QRC resources/preview_judge_effects.qrc
+    QRC resources/preview_judge_effects.qrc resources/video_hud_logos.qrc
 )
 if(MIACODE_PREVIEW_MULTIMEDIA)
     target_link_libraries(miacode_preview_quick PUBLIC Qt6::Multimedia)

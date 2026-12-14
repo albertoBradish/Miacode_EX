@@ -1,0 +1,32 @@
+<RCC>
+    <qresource prefix="/video-hud-logos">
+        <file alias="maimai.png">video-hud-logos/maimai.png</file>
+        <file alias="maimai PLUS.png">video-hud-logos/maimai PLUS.png</file>
+        <file alias="GreeN.png">video-hud-logos/GreeN.png</file>
+        <file alias="GreeN PLUS.png">video-hud-logos/GreeN PLUS.png</file>
+        <file alias="ORANGE.png">video-hud-logos/ORANGE.png</file>
+        <file alias="ORANGE PLUS.png">video-hud-logos/ORANGE PLUS.png</file>
+        <file alias="PiNK.png">video-hud-logos/PiNK.png</file>
+        <file alias="PiNK PLUS.png">video-hud-logos/PiNK PLUS.png</file>
+        <file alias="MURASAKi.png">video-hud-logos/MURASAKi.png</file>
+        <file alias="MURASAKi PLUS.png">video-hud-logos/MURASAKi PLUS.png</file>
+        <file alias="MiLK.png">video-hud-logos/MiLK.png</file>
+        <file alias="MiLK PLUS.png">video-hud-logos/MiLK PLUS.png</file>
+        <file alias="FiNALE.png">video-hud-logos/FiNALE.png</file>
+        <file alias="DX.png">video-hud-logos/DX.png</file>
+        <file alias="DX PLUS.png">video-hud-logos/DX PLUS.png</file>
+        <file alias="Splash.png">video-hud-logos/Splash.png</file>
+        <file alias="Splash PLUS.png">video-hud-logos/Splash PLUS.png</file>
+        <file alias="UNiVERSE.png">video-hud-logos/UNiVERSE.png</file>
+        <file alias="UNiVERSE PLUS.png">video-hud-logos/UNiVERSE PLUS.png</file>
+        <file alias="FESTiVAL.png">video-hud-logos/FESTiVAL.png</file>
+        <file alias="FESTiVAL PLUS.png">video-hud-logos/FESTiVAL PLUS.png</file>
+        <file alias="BUDDiES.png">video-hud-logos/BUDDiES.png</file>
+        <file alias="BUDDiES PLUS.png">video-hud-logos/BUDDiES PLUS.png</file>
+        <file alias="PRiSM.png">video-hud-logos/PRiSM.png</file>
+        <file alias="PRiSM PLUS.png">video-hud-logos/PRiSM PLUS.png</file>
+        <file alias="CiRCLE.png">video-hud-logos/CiRCLE.png</file>
+        <file alias="CiRCLE PLUS.png">video-hud-logos/CiRCLE PLUS.png</file>
+        <file alias="MAGiCAL.png">video-hud-logos/MAGiCAL.png</file>
+    </qresource>
+</RCC>

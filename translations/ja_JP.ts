@@ -6866,6 +6866,8 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="document.song_tab_owns_path"><source>Another open song uses this file: %1</source><translation>別の楽曲タブで使用中のファイルです：%1</translation></message>
 <message id="preview.auto_detect"><source>Auto detect</source><translation>自動検出</translation></message>
 <message id="preview.completion_display"><source>Achievement display</source><translation>達成率表示</translation></message>
+<message id="preview.info_style"><source>Information style</source><translation>情報スタイル</translation></message>
+<message id="preview.info_style_auto"><source>Miacode EX (automatic version)</source><translation>Miacode EX（バージョン自動判定）</translation></message>
 <message id="preview.completion_default"><source>Default</source><translation>デフォルト</translation></message>
 <message id="export.zip.without_pv"><source>Also export a copy without PV</source><translation>PV なしの ZIP も出力</translation></message>
 <message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>基本メタデータのみ出力</translation></message>

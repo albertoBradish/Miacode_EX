@@ -2,9 +2,11 @@
 
 基于 [MiaCode](https://github.com/Team-MiaCode/MiaCode) 的谱面编辑器，由 Miacode EX 项目维护。
 
-当前公开版：[2.1.0-ex.17](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.17)。
+当前公开版：[2.1.0-ex.18](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.18)。
 
-[下载](https://github.com/albertoBradish/Miacode_EX/releases) · [对应源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.17) · [English](README_EN.md) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
+[下载](https://github.com/albertoBradish/Miacode_EX/releases) · [对应源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.18) · [English](README_EN.md) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
+
+[本版更新说明](docs/releases/ex_18.md) · 在「皮肤 → 信息样式」选择 Miacode EX（自动版本），使用内置的 28 个版本 Logo。
 
 功能快速查阅：
 基于 MiaCode 的独立改进版本，保留原版的谱面编辑、实时预览、语法与无理检测、音视频工具、Net 谱面服务和封面制作等功能，并提供以下改进：

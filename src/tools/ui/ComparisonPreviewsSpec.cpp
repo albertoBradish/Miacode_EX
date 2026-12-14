@@ -85,6 +85,7 @@ int main(int argc, char** argv)
     shared.runtime = &live;
     shared.mediaHost = &primaryMedia;
     shared.renderSettings.insert(QStringLiteral("outlineAutomatic"), true);
+    shared.renderSettings.insert(QStringLiteral("infoStyle"), QStringLiteral("auto"));
     test::FakeSurface surface(shared);
     test::FakeControl control(shared);
     PreviewSurface* surfaceSlot = &surface;
@@ -272,6 +273,9 @@ Window {
     check(aScene && bScene && aScene != bScene && bScene != &live, "each difficulty owns its own render state");
     check(a->linked() && b->linked() && settled([&] { return aScene->frameState().noteMarkers.size() == 4
         && bScene->frameState().noteMarkers.size() == 2; }), "pins keep distinct difficulty data");
+    check(aScene->frameState().render.videoHudVersion == chart_version::Version{chart_version::Family::Original}
+        && bScene->frameState().render.videoHudVersion == chart_version::Version{chart_version::Family::Dx},
+        "automatic EX styles follow each comparison chart independently");
     check(settled([&] {
         const auto& firstOutline = aScene->frameState().assets.outlineImage;
         const auto& secondOutline = bScene->frameState().assets.outlineImage;

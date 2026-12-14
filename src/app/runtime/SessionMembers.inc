@@ -376,6 +376,7 @@
         double previewBackgroundBrightnessInner_ = miacode::preview_video::kBackgroundBrightnessInnerDefault;
         double previewLayoutSquareScale_ = miacode::preview_video::kLayoutSquareScaleDefault;
         double previewFireworkBrightness_ = miacode::preview_video::kFireworkBrightnessDefault;
+        QString infoStyle_ = QStringLiteral("default");
         CompletionDisplay completionDisplay_ = CompletionDisplay::Automatic;
         PreviewFireworkStyle previewFireworkStyle_ = PreviewFireworkStyle::Standard;
         bool previewSmoothBrightness_ = miacode::preview_video::kSmoothBrightnessDefault;

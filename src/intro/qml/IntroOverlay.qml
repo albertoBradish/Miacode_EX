@@ -353,7 +353,12 @@ Item {
 
     MaimaiTransition {
         id: transition
-        anchors.fill: parent
+        // The split layout follows the viewport, but all wipe layers share one native canvas.
+        width: layerW
+        height: layerH
+        anchors.centerIn: parent
+        anchors.alignWhenCentered: false
+        scale: Math.max(root.width / width, root.height / height)
         assetsRoot: "qrc:/intro/assets"
         frame: root.frame
         cycleStartFrame: root.currentCycleStart()

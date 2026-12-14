@@ -344,6 +344,7 @@ void ComparisonPreviews::refreshMediaPreference()
     const auto settings = main_.canvasSettings();
     showMediaWhenPaused_ = settings.value(QStringLiteral("showStageMediaWhenPaused"), true).toBool();
     forceJudgeAreaWhenPaused_ = settings.value(QStringLiteral("forceLabeledJudgeLineWhenPaused")).toBool();
+    infoStyle_ = settings.value(QStringLiteral("infoStyle")).toString();
     automaticOutline_ = settings.value(QStringLiteral("outlineAutomatic")).toBool();
     outlineVariant_ = static_cast<PreviewOutlineVariant>(settings.value(QStringLiteral("outlineVariant"),
         static_cast<int>(PreviewOutlineVariant::Line)).toInt());
@@ -619,8 +620,8 @@ void ComparisonPreview::readChart(const SimaiDocument& document)
     };
     if (versionMetadata_.extraFields != versionFields) {
         versionMetadata_.extraFields = versionFields;
-        automaticOutlinePath_ = assets::customOutlinePathForFileName(
-            chart_version::detect(versionMetadata_, scene_.frameState().noteMarkers).outlineFileName());
+        detectedVersion_ = chart_version::detect(versionMetadata_, scene_.frameState().noteMarkers);
+        automaticOutlinePath_ = assets::customOutlinePathForFileName(detectedVersion_.outlineFileName());
         inheritAppearance();
     }
     const auto timing = simai::buildTimingMetadata(document);
@@ -654,8 +655,8 @@ void ComparisonPreview::startBuild()
         result.report.revision = revision;
         builtRevision_ = revision;
         scene_.setNoteMarkers(result.markers);
-        automaticOutlinePath_ = assets::customOutlinePathForFileName(
-            chart_version::detect(versionMetadata_, result.markers).outlineFileName());
+        detectedVersion_ = chart_version::detect(versionMetadata_, result.markers);
+        automaticOutlinePath_ = assets::customOutlinePathForFileName(detectedVersion_.outlineFileName());
         inheritAppearance();
         scene_.setVisualAidChartTiming(result.parsed, clockCount_, first_);
         auto stats = std::make_shared<preview::scene::PreviewProgressStatsCache>();
@@ -697,7 +698,8 @@ void ComparisonPreview::inheritAppearance()
         }
         ownOutline = &*outlineAssets_;
     }
-    scene_.inheritDisplaySettings(*owner_.mainScene_, ownOutline);
+    scene_.inheritDisplaySettings(*owner_.mainScene_, ownOutline,
+        chart_version::resolveVideoHudStyle(owner_.infoStyle_, detectedVersion_));
     const auto& state = scene_.frameState();
     if (options_ != state.muriRenderOptions || thresholdMs_ != owner_.main_.muriTapOnSlideThresholdMs()) {
         options_ = state.muriRenderOptions;

@@ -139,6 +139,7 @@ QJsonObject VideoExportSnapshot::toJson() const
     render.insert(QStringLiteral("background_brightness_inner"), backgroundBrightnessInner);
     render.insert(QStringLiteral("layout_square_scale"), layoutSquareScale);
     render.insert(QStringLiteral("firework_brightness"), fireworkBrightness);
+    render.insert(QStringLiteral("info_style"), infoStyle);
     render.insert(QStringLiteral("completion_display"), static_cast<int>(completionDisplay));
     render.insert(QStringLiteral("firework_style"), QString::fromLatin1(fireworkStyleToken(fireworkStyle)));
     render.insert(QStringLiteral("smooth_brightness"), smoothBrightness);
@@ -311,6 +312,7 @@ bool VideoExportSnapshot::fromJson(
         render.value(QStringLiteral("layout_square_scale")).toDouble(parsed.layoutSquareScale);
     parsed.fireworkBrightness = miacode::preview_video::normalizedFireworkBrightness(
         render.value(QStringLiteral("firework_brightness")).toDouble(parsed.fireworkBrightness));
+    parsed.infoStyle = render.value(QStringLiteral("info_style")).toString(parsed.infoStyle);
     parsed.completionDisplay = completionDisplayFromId(render.value(QStringLiteral("completion_display")).toInt(static_cast<int>(CompletionDisplay::Both)));
     parsed.fireworkStyle = fireworkStyleFromToken(render.value(QStringLiteral("firework_style")).toString());
     parsed.smoothBrightness =
@@ -569,7 +571,9 @@ bool buildVideoExportTaskFromSnapshot(
     built.backgroundBrightnessInner = snapshot.backgroundBrightnessInner;
     built.layoutSquareScale = snapshot.layoutSquareScale;
     built.fireworkBrightness = snapshot.fireworkBrightness;
-    built.completionDisplay = snapshot.completionDisplay;
+    built.chartVersion = miacode::chart_version::detect(document, nativeResult.noteMarkers);
+    built.infoStyle = snapshot.infoStyle;
+    built.completionDisplay = resolvedCompletionDisplay(snapshot.completionDisplay, built.chartVersion.deluxe());
     built.outlineAutomatic = false;
     built.fireworkStyle = snapshot.fireworkStyle;
     built.smoothBrightness = snapshot.smoothBrightness;

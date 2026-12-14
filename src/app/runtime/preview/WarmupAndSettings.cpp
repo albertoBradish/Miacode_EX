@@ -469,6 +469,8 @@ QVariantMap Session::previewRenderSettings() const
         {QStringLiteral("layoutSquareScaleStep"), percentOf(kLayoutSquareScaleStep)},
         {QStringLiteral("scaleMode"), static_cast<int>(state_.previewBackgroundScaleMode_)},
         {QStringLiteral("fireworkBrightness"), percentOf(state_.previewFireworkBrightness_)},
+        {QStringLiteral("infoStyle"), state_.infoStyle_},
+        {QStringLiteral("infoStyleVersions"), miacode::chart_version::videoHudStyleNames()},
         {QStringLiteral("completionDisplay"), static_cast<int>(state_.completionDisplay_)},
         {QStringLiteral("outlineVariant"), static_cast<int>(previewAppearanceValues_.outlineVariant)},
         {QStringLiteral("outlineAutomatic"), state_.previewOutlineVariantUsesAutoSelection_},
@@ -595,6 +597,9 @@ void Session::setPreviewRenderSetting(const QString& key, const QVariant& value)
         if (canvas != nullptr) {
             canvas->setBackgroundScaleMode(mode);
         }
+    } else if (key == QLatin1String("infoStyle")) {
+        state_.infoStyle_ = value.toString();
+        applyEffectivePreviewOutlineVariantToCanvas();
     } else if (key == QLatin1String("completionDisplay")) {
         state_.completionDisplay_ = completionDisplayFromId(value.toInt());
         applyEffectivePreviewOutlineVariantToCanvas();
@@ -625,13 +630,6 @@ void Session::setPreviewRenderSetting(const QString& key, const QVariant& value)
     } else if (key == QLatin1String("showModsHud")) {
         state_.previewShowModsHud_ = state_.exportShowModsHud_ = value.toBool();
         if (canvas != nullptr) canvas->setShowModsHud(value.toBool());
-    } else if (key == QLatin1String("showObjectStatsHud")) {
-        // Editor statistics live below the canvas. The export task owns its HUD.
-        state_.previewShowObjectStatsHud_ = false;
-        if (canvas != nullptr && !state_.exportPreviewActive_) canvas->setSuppressObjectStatsHud(true);
-    } else if (key == QLatin1String("showChartInfoHud")) {
-        state_.previewShowChartInfoHud_ = false;
-        if (canvas != nullptr && !state_.exportPreviewActive_) canvas->setShowChartInfoHud(false);
     } else if (key == QLatin1String("showTimestamp")) {
         state_.previewShowTimestamp_ = value.toBool();
         if (canvas != nullptr) {
@@ -789,8 +787,12 @@ void miacode::runtime::StageMediaHost::applyEffectivePreviewOutlineVariantToCanv
             forceJudgeAreaWhenPaused
             && !state_.playing_
             && !state_.exportPreviewActive_;
-        state_.scene_->setCompletionDisplay(resolvedCompletionDisplay(
-            state_.completionDisplay_, currentChartVersion().deluxe()));
+        const auto version = currentChartVersion();
+        state_.scene_->setCompletionDisplay(resolvedCompletionDisplay(state_.completionDisplay_, version.deluxe()));
+        if (state_.exportPreviewActive_)
+            state_.scene_->setVideoHudVersion(miacode::chart_version::resolveVideoHudStyle(state_.infoStyle_, version));
+        else
+            applyEditorChartHud(version);
         const QString customOutlinePath = effectivePreviewCustomOutlinePath();
         const auto outlineImageMode =
             pausedJudgeAreaView && !customOutlinePath.isEmpty()
@@ -832,12 +834,34 @@ QString miacode::runtime::StageMediaHost::resolvePreviewCustomOutlinePath() cons
         ? currentChartVersion().outlineFileName() : state_.previewCustomOutlineFileName_);
 }
 
+void miacode::runtime::StageMediaHost::applyEditorChartHud(miacode::chart_version::Version detected)
+{
+    auto* canvas = state_.scene_;
+    if (!canvas) return;
+    const auto& document = session_.applicationServices_.workspace().document();
+    const int slot = state_.activeDifficultyId_;
+    const auto* difficulty = document.difficulty(slot);
+    const auto style = difficulty && !state_.latencySandboxAuditionActive_
+        ? miacode::chart_version::resolveVideoHudStyle(state_.infoStyle_, detected) : std::nullopt;
+    canvas->setVideoHudVersion(style);
+    canvas->setShowObjectStatsHud(style.has_value());
+    canvas->setShowChartInfoHud(style.has_value());
+    if (style) {
+        const QString label = (SimaiDocument::difficultyShortName(slot) + " " + difficulty->level).trimmed();
+        canvas->setChartInfo(document.title, document.artist, label, document.effectiveDesignerForSlot(slot));
+    } else {
+        canvas->setChartInfo({}, {}, {}, {});
+    }
+}
+
 void miacode::runtime::StageMediaHost::refreshChartVersion()
 {
     const auto before = cachedVersion_;
     const auto after = currentChartVersion();
-    if (!before || before->family != after.family || before->plus != after.plus)
+    if (before != after)
         applyEffectivePreviewOutlineVariantToCanvas();
+    else if (!state_.exportPreviewActive_)
+        applyEditorChartHud(after);
 }
 
 QString miacode::runtime::StageMediaHost::effectivePreviewCustomOutlinePath() const

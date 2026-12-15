@@ -111,7 +111,7 @@ void fitShortSlide(ContactAction& path, const TimelineNoteMarker& marker,
     const auto end = path.points.last();
     const double distance = viaCenter ? 2.0 : QLineF(start, end).length();
     const double duration = path.end - path.start;
-    if (!marker.slideTrackKey.contains('-') && !viaCenter) {
+    const auto allowFollowThrough = [&]() {
         if (duration <= 0.0 || duration > 0.10 || marker.handOrderTrackStops.size() != 1) return;
         double length = 0.0;
         for (int i = 1; i < path.points.size(); ++i)
@@ -119,14 +119,17 @@ void fitShortSlide(ContactAction& path, const TimelineNoteMarker& marker,
         if (length <= traceSpeed * duration) return;
         const auto timing = slide_judge::timingForMarker(marker, &launches);
         if (!timing.valid) return;
-        // A curve cannot be shortened through its inner pads. Stay on the
-        // authored arc and use only the spare time in its Perfect window.
+        // A player can finish the motion inside the remaining Perfect
+        // window. Keep the start, direction and every intermediate pad.
         const double finish = qMin(timing.perfectEndSecond - 2.0 / FullReplayProfile::ticksPerSecond,
             path.start + length / (0.91 * traceSpeed));
         if (finish <= path.end) return;
         for (auto& time : path.times)
             time = path.start + (time - path.start) * (finish - path.start) / duration;
         path.end = finish;
+    };
+    if (!marker.slideTrackKey.contains('-') && !viaCenter) {
+        allowFollowThrough();
         return;
     }
     if (duration <= 0.0 || distance <= traceSpeed * duration) return;
@@ -139,13 +142,17 @@ void fitShortSlide(ContactAction& path, const TimelineNoteMarker& marker,
     const double pad = muri::kPadRadiusA / playFieldRadius;
     const double ring = muri::kPadDistanceA / playFieldRadius;
     if (QLineF(start + from, buttonPosition(marker.lane) * ring).length() >= pad
-        || QLineF(end + to, buttonPosition(marker.endLane) * ring).length() >= pad) return;
+        || QLineF(end + to, buttonPosition(marker.endLane) * ring).length() >= pad) {
+        allowFollowThrough();
+        return;
+    }
     for (int i = 0; i < path.points.size(); ++i) {
         const double progress = (path.times.at(i) - path.start) / duration;
         // Keep the actual crossing or the central turn at its original time.
         path.points[i] += progress < pivot ? from * (1.0 - progress / pivot)
             : to * ((progress - pivot) / (1.0 - pivot));
     }
+    allowFollowThrough();
 }
 
 ContactAction wifiCenterPath(const TimelineNoteMarker& marker)
@@ -528,6 +535,60 @@ bool touchSharingCenter(const QVector<const PlayContact*>& contacts, double radi
     return largest == contacts.size();
 }
 
+// Plan, approach and press the same point. A compact touch chord may
+// require spreading the fingers. Never increase a fixed-size palm or
+// merge a second strike arriving at a different time.
+bool touchChordCenter(const QVector<const PlayContact*>& contacts, bool held, bool adaptive,
+    QPointF* center, double* radius)
+{
+    if (contacts.size() < 2) return false;
+    if (held) return heldTouchCenter(contacts,
+        adaptive ? FullReplayProfile::maximumPalmRadius : *radius, center, radius);
+    QPointF candidate = *center;
+    if (touchSharingCenter(contacts, *radius, &candidate)) {
+        *center = candidate;
+        return true;
+    }
+    if (!adaptive || std::any_of(contacts.cbegin(), contacts.cend(), [&](const auto* contact) {
+        return std::abs(contact->nominal - contacts.first()->nominal) > epsilon;
+    })) return false;
+    return heldTouchCenter(contacts, FullReplayProfile::maximumPalmRadius, center, radius);
+}
+
+// A moving hand can open over neighbouring Touch pads while a finger
+// stays on the slide. Keep the trace inside the real palm footprint;
+// incomplete clusters still go through the normal sensor replay.
+bool brushTouchPads(const QVector<const PlayContact*>& contacts, QPointF* center, double* radius)
+{
+    if (contacts.size() < 2 || contacts.size() > maxMergedContacts) return false;
+    const QPointF trace = *center;
+    constexpr double limit = FullReplayProfile::maximumPalmRadius;
+    QPointF mean;
+    int pads = 0;
+    for (const auto* hit : contacts) {
+        if (hit == contacts.first()) continue;
+        if (hit->kind != PlayContactKind::Strike || hit->touchPad.isEmpty()) return false;
+        const auto point = touchPadPoint(hit->touchPad);
+        if (QLineF(trace, point).length() > 2 * limit + muri::padRadius(hit->touchPad) / playFieldRadius) continue;
+        mean += point;
+        ++pads;
+    }
+    if (!pads) return false;
+    const auto delta = mean / pads - trace;
+    const double distance = std::hypot(delta.x(), delta.y());
+    if (distance > epsilon) *center += delta * qMin(0.5, limit / distance);
+    *radius = qMax(*radius, QLineF(*center, trace).length());
+    for (const auto* hit : contacts) {
+        if (hit == contacts.first()) continue;
+        const double needed = QLineF(*center, touchPadPoint(hit->touchPad)).length()
+            - muri::padRadius(hit->touchPad) / playFieldRadius;
+        *radius = qMax(*radius, qMin(limit, needed + 0.012));
+    }
+    return std::all_of(contacts.cbegin() + 1, contacts.cend(), [&](const auto* hit) {
+        return coversTouchPad(*hit, *center, *radius);
+    });
+}
+
 bool sharingCenter(const QVector<const PlayContact*>& active, double second, double radius, QPointF* center)
 {
     if (active.size() > maxMergedContacts) return false;
@@ -823,6 +884,9 @@ void HandPlayContacts::rebuild(const QVector<TimelineNoteMarker>& markers, doubl
         std::array<int, 8> lastButton;
         lastButton.fill(-1);
         std::array<QVector<const PlayContact*>, 2> touchBatches;
+        std::array<int, 2> touchCount{};
+        std::array<QPointF, 2> touchLanding;
+        qsizetype groupEnd = 0;
         std::array<QVector<int>, 2> heldPads;
         QSet<int> releasedHolds;
         const double press = 0.011 + 0.07 * ability.repeatSeconds;
@@ -856,6 +920,16 @@ void HandPlayContacts::rebuild(const QVector<TimelineNoteMarker>& markers, doubl
             auto& contact = contacts_[i];
             const int hand = handIndex(contact.assignment);
             if (hand < 0) continue;
+            if (i >= groupEnd) {
+                touchCount.fill(0);
+                groupEnd = i;
+                while (groupEnd < contacts_.size() && contacts_.at(groupEnd).path.start <= contact.path.start + epsilon) {
+                    const auto& member = contacts_.at(groupEnd++);
+                    const int side = handIndex(member.assignment);
+                    if (side >= 0 && member.kind == PlayContactKind::Strike && !member.touchPad.isEmpty())
+                        ++touchCount[side];
+                }
+            }
             auto* prior = previous[hand] >= 0 ? &contacts_[previous[hand]] : nullptr;
             const auto* strike = lastStrike[hand] >= 0 ? &contacts_.at(lastStrike[hand]) : nullptr;
             if (contact.strikes) {
@@ -876,9 +950,7 @@ void HandPlayContacts::rebuild(const QVector<TimelineNoteMarker>& markers, doubl
                         return member->kind == PlayContactKind::Hold;
                     });
                     double radius = palmRadius_;
-                    shareTouch = holding ? heldTouchCenter(batch,
-                        adaptivePalm_ ? FullReplayProfile::maximumPalmRadius : palmRadius_, &target, &radius)
-                        : touchSharingCenter(batch, palmRadius_, &target);
+                    shareTouch = touchChordCenter(batch, holding, adaptivePalm_, &target, &radius);
                     if (!shareTouch) {
                         batch.clear();
                         target = contact.path.points.first();
@@ -890,7 +962,21 @@ void HandPlayContacts::rebuild(const QVector<TimelineNoteMarker>& markers, doubl
                 const double motion = std::clamp(travel / (ability.sustainedSpeed * qMax(gap, 0.08)), 0.0, 1.5);
                 const double spread = ability.timingSpreadSeconds * (0.52 + 0.62 * density + 0.33 * motion);
                 double hit = contact.nominal + spread * playTimingVariation(contact.source, contact.channel);
+                // A large fan takes several palm positions. Begin the
+                // sweep inside the early Touch window so the far side
+                // can be reached without increasing movement speed.
+                const bool wideSweep = touch && contact.kind == PlayContactKind::Strike && touchCount[hand] > 4
+                    && (!prior || prior->path.end < contact.nominal || (simultaneous && prior == simultaneous));
+                if (wideSweep)
+                    hit -= qMin(0.11, 0.022 * (touchCount[hand] - 4));
                 if (shareTouch && simultaneous) hit = simultaneous->path.start;
+                else if (wideSweep && simultaneous && simultaneous->kind == PlayContactKind::Strike) {
+                    // Leave from the shared centre of the preceding
+                    // cluster. Its last pad may lie on the leading edge.
+                    const double travelBetween = QLineF(touchLanding[hand], target).length();
+                    hit = qMax(hit, simultaneous->path.end
+                        + travelBetween / qMin(transferSpeed, ability.burstSpeed) + 1.0 / FullReplayProfile::ticksPerSecond);
+                }
                 hit = qMax(hit, contact.ready);
 
                 const bool sweeping = prior && continuesSweep(*prior, contact);
@@ -901,7 +987,12 @@ void HandPlayContacts::rebuild(const QVector<TimelineNoteMarker>& markers, doubl
                 }
                 const double speed = sweeping ? qMin(sweepSpeed, ability.burstSpeed * sweepSpeedFactor)
                     : qMin(transferSpeed, ability.burstSpeed);
-                if (!shareTouch && prior && (prior->nominal < contact.nominal - epsilon || touch)) {
+                const bool brush = touch && contact.kind == PlayContactKind::Strike && adaptivePalm_ && prior
+                    && prior->kind == PlayContactKind::Trace && !prior->fingertip
+                    && prior->path.start <= hit && hit < prior->path.end
+                    && QLineF(contactPosition(prior->path, hit), contact.path.points.first()).length()
+                        <= 2 * FullReplayProfile::maximumPalmRadius + muri::padRadius(contact.touchPad) / playFieldRadius;
+                if (!shareTouch && !brush && prior && (prior->nominal < contact.nominal - epsilon || touch)) {
                     const double window = touch ? TouchJudgeProfile::lateAvailableSeconds : FullReplayProfile::tapAvailableSeconds;
                     double departure = hit - travel / speed;
                     if (heldPads[hand].size() > 1 && heldPads[hand].contains(previous[hand])) {
@@ -947,7 +1038,10 @@ void HandPlayContacts::rebuild(const QVector<TimelineNoteMarker>& markers, doubl
                     ? qMax(contact.path.end, contact.path.start + press)
                     : contact.path.start + (contact.sweep ? minimumSweepPress : press);
                 if (!shareTouch || !simultaneous) lastStrike[hand] = i;
-                if (touch && batch.isEmpty()) batch.append(&contact);
+                if (touch) {
+                    touchLanding[hand] = target;
+                    if (batch.isEmpty()) batch.append(&contact);
+                }
                 if (touch && contact.kind == PlayContactKind::Hold) {
                     auto& held = heldPads[hand];
                     if (!shareTouch) held.clear();
@@ -1149,8 +1243,7 @@ QPointF HandPlayContacts::plannedPositionAt(int hand, double second, PlayHandMot
                 simultaneous.append(&item);
                 held |= item.kind == PlayContactKind::Hold;
             }
-            if (held) sharedLanding = heldTouchCenter(simultaneous,
-                adaptivePalm_ ? FullReplayProfile::maximumPalmRadius : palmRadius_, &landing, &landingRadius);
+            sharedLanding = touchChordCenter(simultaneous, held, adaptivePalm_, &landing, &landingRadius);
         }
     }
     if (next && motion && second >= next->ready - epsilon) {
@@ -1219,11 +1312,13 @@ QPointF HandPlayContacts::plannedPositionAt(int hand, double second, PlayHandMot
                     }
                 }
             }
-        } else if (touchChord && anchor.kind == PlayContactKind::Hold) {
-            shares = heldTouchCenter(contacts, adaptivePalm_ ? FullReplayProfile::maximumPalmRadius : palmRadius_,
-                &centre, &radius);
+        } else if (adaptivePalm_ && !twoTraces && !anchor.fingertip
+            && anchor.kind == PlayContactKind::Trace && contacts.size() > 1
+            && std::all_of(contacts.cbegin() + 1, contacts.cend(), [](const auto* hit) { return !hit->touchPad.isEmpty(); })) {
+            shares = brushTouchPads(contacts, &centre, &radius);
         } else if (touchChord) {
-            shares = touchSharingCenter(contacts, radius, &centre);
+            shares = touchChordCenter(contacts, anchor.kind == PlayContactKind::Hold,
+                adaptivePalm_, &centre, &radius);
         } else {
             shares = sharingCenter(contacts, second, radius, &centre);
         }
@@ -1272,7 +1367,7 @@ QPointF HandPlayContacts::plannedPositionAt(int hand, double second, PlayHandMot
             if (second >= demand.path.end) continue;
             if (late) cue.block = PlayBlock::TooFast;
             else if (!shares && &demand != &anchor
-                && (!touchChord || !coversTouchPad(demand, centre, radius))) cue.block = PlayBlock::Occupied;
+                && (demand.touchPad.isEmpty() || !coversTouchPad(demand, centre, radius))) cue.block = PlayBlock::Occupied;
         }
         return centre;
     }

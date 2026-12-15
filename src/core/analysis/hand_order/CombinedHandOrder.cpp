@@ -266,18 +266,54 @@ QVector<Stroke> makeStrokes(const QVector<TimelineNoteMarker>& notes, const Layo
 void planCrossing(Stroke& a, Stroke& b)
 {
     if (a.note->type != "slide" || b.note->type != "slide" || !a.editable || !b.editable
-        || std::abs(a.end - b.end) > timingTolerance || a.entry.x() * b.entry.x() >= 0.0
-        || a.entry.x() * a.exit.x() >= 0.0 || b.entry.x() * b.exit.x() >= 0.0) return;
+        || std::abs(a.end - b.end) > timingTolerance) return;
+    // Crossings are relative to the other path. Two neighboring starts
+    // can reverse order entirely on one side of the vertical centreline.
+    const double startGap = a.entry.x() - b.entry.x();
+    const double endGap = a.exit.x() - b.exit.x();
+    if (startGap * endGap >= -timingTolerance || a.note->lane == b.note->lane) return;
     ContactAction first, second;
     if (!buildSlideContactPath(*a.note, first) || !buildSlideContactPath(*b.note, second)) return;
     const auto crossing = slideCrossingProgress(first, second);
     if (!crossing || std::abs(crossing->first - crossing->second) * (a.end - a.start) > 0.075) return;
-    a.crossover = crossing->first;
-    b.crossover = crossing->second;
+    // Allow time for a contact on both sides of the exchange. Near an
+    // endpoint of a very short slide a handoff would skip a sensor.
+    const double shortest = qMin(qMin(crossing->first, 1 - crossing->first),
+        qMin(crossing->second, 1 - crossing->second));
+    if ((a.end - a.start) * shortest < 1.0 / 30.0 - timingTolerance) return;
+    // Symmetric intersections should not acquire chart-time rounding
+    // noise when converted to normalized progress.
+    const auto progress = [](double p) { return std::abs(p - 0.5) <= 1e-9 ? 0.5 : p; };
+    a.crossover = progress(crossing->first);
+    b.crossover = progress(crossing->second);
     std::swap(a.exit, b.exit);
-    a.preferred = a.entry.x() < 0 ? 0 : 1;
+    a.preferred = startGap < 0 ? 0 : 1;
     b.preferred = 1 - a.preferred;
     a.preference = b.preference = 12.0;
+}
+
+// Two branches may start together but fan out in opposite directions.
+// Estimate their relative order along the playable part of each path,
+// rather than tying both assignments to the shared star's location.
+void planFork(Stroke& a, Stroke& b)
+{
+    if (a.note->type != "slide" || b.note->type != "slide" || !a.editable || !b.editable
+        || a.note->lane != b.note->lane || a.note->endLane == b.note->endLane
+        || a.note->slideSegmentKeys.size() != 1 || b.note->slideSegmentKeys.size() != 1
+        || std::abs(a.end - b.end) > timingTolerance) return;
+    ContactAction first, second;
+    if (!buildSlideContactPath(*a.note, first) || !buildSlideContactPath(*b.note, second)) return;
+    double side = 0.0;
+    for (double fraction : {0.25, 0.5, 0.75, 1.0}) {
+        const double time = std::lerp(a.start, a.end, fraction);
+        const double dx = contactPosition(first, time).x() - contactPosition(second, time).x();
+        if (side * dx < -0.01) return;
+        side += dx;
+    }
+    if (std::abs(side) < 1.0) return;
+    a.preferred = int(side > 0);
+    b.preferred = 1 - a.preferred;
+    a.preference = b.preference = 10.0;
 }
 
 void connectStrokes(QVector<Stroke>& strokes, const Layout& layout, int noteCount, int sweepThreshold)
@@ -330,8 +366,71 @@ void connectStrokes(QVector<Stroke>& strokes, const Layout& layout, int noteCoun
         if (end - firstTrace == 2 && holdUntil + timingTolerance < strokes.at(i).start) {
             nextHold = qMax(nextHold, end);
             while (nextHold < strokes.size() && !strokes.at(nextHold).hold) ++nextHold;
-            if (nextHold == strokes.size() || strokes.at(nextHold).start > strokes.at(firstTrace).end + timingTolerance)
-                planCrossing(strokes[firstTrace], strokes[firstTrace + 1]);
+            auto& a = strokes[firstTrace];
+            auto& b = strokes[firstTrace + 1];
+            if (nextHold == strokes.size() || strokes.at(nextHold).start > a.end + timingTolerance) {
+                if (a.note->lane == b.note->lane) planFork(a, b);
+                else planCrossing(a, b);
+            }
+            // Side-by-side horizontal tracks have equal x at both ends.
+            // The outside hand takes the upper rail, even when both hands
+            // have to cross the ring to start the return stroke.
+            if (a.note->type == "slide" && b.note->type == "slide" && !a.crossover && !b.crossover
+                && std::abs(a.entry.x() - b.entry.x()) < 0.01 && std::abs(a.exit.x() - b.exit.x()) < 0.01
+                && std::abs(a.entry.y() - b.entry.y()) > 0.3 && a.entry.x() * a.exit.x() < 0
+                && (a.entry.y() - b.entry.y()) * (a.exit.y() - b.exit.y()) > 0) {
+                a.preferred = int((a.entry.y() < b.entry.y()) == (a.entry.x() > 0));
+                b.preferred = 1 - a.preferred;
+                a.preference = b.preference = 14.0;
+                for (const auto* stroke : {&a, &b}) {
+                    const int h = heads.at(stroke->note->parseOrder);
+                    if (h < 0 || strokes.at(h).sweep) continue;
+                    strokes[h].preferred = stroke->preferred;
+                    strokes[h].preference = 12.0;
+                }
+            }
+        }
+        // A compact sensor cluster is one palm movement. When an outside
+        // key is also present, reserve the other hand for the whole cluster.
+        int touchStart = firstTrace;
+        while (touchStart > i && strokes.at(touchStart - 1).touch) --touchStart;
+        const int sensors = firstTrace - touchStart;
+        if (sensors > 8 && touchStart == i && firstTrace == end) {
+            // Start a large simultaneous fan on both sides of the ring.
+            // Keep each palm on its side while moving between clusters.
+            for (int j = touchStart; j < firstTrace; ++j) {
+                auto& hit = strokes[j];
+                if (hit.hold || hit.note->onSlide || std::abs(hit.entry.x()) < 0.10) continue;
+                hit.preferred = int(hit.entry.x() > 0);
+                hit.preference = 14.0;
+            }
+        }
+        if (sensors >= 2 && sensors <= 8 && touchStart - i <= 1 && firstTrace == end) {
+            QPointF center;
+            bool compact = true;
+            for (int j = touchStart; j < firstTrace; ++j) {
+                const auto& hit = strokes.at(j);
+                center += hit.entry;
+                compact &= !hit.hold && !hit.note->onSlide;
+            }
+            center /= sensors;
+            int covered = 0;
+            for (int j = touchStart; j < firstTrace; ++j) {
+                const auto& hit = strokes.at(j);
+                const double reach = FullReplayProfile::maximumPalmRadius
+                    + muri::padRadius(hit.note->touchPad) / playFieldRadius;
+                covered += QLineF(hit.entry, center).length() <= reach + timingTolerance;
+            }
+            const bool withKey = touchStart > i;
+            // A button can leave only one hand for a short rolling touch
+            // group. Widely separated pads still need a separate approach.
+            const bool reachable = withKey ? covered * 2 > sensors : covered == sensors && sensors <= 4;
+            if (compact && reachable) {
+                for (int j = touchStart; j < firstTrace; ++j) {
+                    if (j > touchStart) strokes[j].links.append({touchStart, false, 22.0});
+                    if (withKey) strokes[j].links.append({i, true, 25.0});
+                }
+            }
         }
         for (int j = i; j < end; ++j) {
             auto& current = strokes[j];
@@ -380,15 +479,18 @@ void connectStrokes(QVector<Stroke>& strokes, const Layout& layout, int noteCoun
         if (direction == 0 || direction != step(b.note->lane, c.note->lane)
             || b.start - a.start > sweepGap + timingTolerance || c.start - b.start > sweepGap + timingTolerance) continue;
         a.sweep = b.sweep = c.sweep = true;
-        const auto sweepEdge = [](Stroke& target, int from) {
+        const auto sweepEdge = [&](Stroke& target, int from) {
             target.links.removeIf([&](const auto& link) { return link.previous == from; });
-            target.links.append({from, false, 17.0});
+            // During a tight sweep a new hand cannot approach between
+            // successive adjacent strikes. Keep the full motion together.
+            const bool tight = target.start - strokes.at(from).start < 0.060;
+            target.links.append({from, false, tight ? 42.0 : 17.0});
         };
         sweepEdge(b, i);
         sweepEdge(c, i + 1);
         if (i > 0 && single(strokes.at(i - 1)) && samePad(strokes.at(i - 1), a)
             && a.start - strokes.at(i - 1).start < 0.13)
-            a.links.append({i - 1, true, 12.0});
+            a.links.append({i - 1, true, 46.0});
     }
 
     // A pair of single hits crossing the seam between two chords is reached
@@ -449,6 +551,13 @@ double travelCost(const Stroke& previous, const Stroke& next)
         && (distance < 0.48 || touchPadsAdjacent(previous.note->touchPad, next.note->touchPad));
     if (touchGroup) return 0.05;
     if (strikePair && gap < 0.024 && !samePad(previous, next)) return 70.0;
+    if (strikePair && !previous.touch && !next.touch && previous.sweep && gap < 0.085) {
+        // A change of direction or a jump to a new page requires lifting.
+        // The other hand can already be in position while this one sweeps.
+        const double travel = qMax(0.0, distance - 0.24);
+        if (travel > 20.0 * gap && distance > 1.25)
+            return 45.0 + 18.0 * qMin(1.0, travel - 20.0 * gap);
+    }
     if (previous.trace && next.trace && previous.note == next.note && next.sector == 1)
         return 21.0; // Single-hand Wifi if the other hand is busy.
     if (previous.trace && next.trace && std::abs(previous.start - next.start) < timingTolerance)
@@ -459,6 +568,12 @@ double travelCost(const Stroke& previous, const Stroke& next)
     }
     if (next.trace && !previous.touch && !previous.trace && previous.note->lane == next.note->lane
         && gap < 0.055) return 0.0;
+    // A simultaneous outer strike away from the launch pad blocks the
+    // tracing hand, even on two adjacent keys. The head and the start of
+    // a slide are different contacts, priced at their real timestamps.
+    if (next.trace && !previous.touch && !previous.trace && !previous.hold && !previous.sweep
+        && previous.note->lane != next.note->lane && std::abs(gap) <= timingTolerance
+        && distance > 0.50) return 28.0;
     // Radius units. At a tail the previous stroke already decelerates, and
     // at a launch the first zone tolerates a small delay.
     const double available = gap + (previous.trace || next.trace ? 0.048 : 0.012);
@@ -522,9 +637,32 @@ bool advance(Route& route, int i, int hand, const QVector<Stroke>& strokes)
         const auto& other = strokes.at(opposite);
         if (std::abs(other.start - action.start) < timingTolerance && !action.trace && !other.trace) {
             const double crossed = hand == 0 ? action.entry.x() - other.entry.x() : other.entry.x() - action.entry.x();
-            if (crossed > timingTolerance && !action.rail && !other.rail) cost += 2.0 + 6.0 * crossed;
+            if (!action.rail && !other.rail && !action.sweep && !other.sweep) {
+                if (crossed > timingTolerance) cost += 3.5 + 7.0 * crossed;
+                // For aligned keys on one side, put the outside arm above
+                // the inside arm. Both mirror images get the same penalty.
+                if (!action.touch && !other.touch && !samePad(action, other) && std::abs(crossed) <= timingTolerance
+                    && (action.entry.y() > other.entry.y()) == (across < 0.0)) cost += 3.0;
+            }
             if (action.touch && other.touch && touchPadsAdjacent(action.note->touchPad, other.note->touchPad))
                 cost += 1.0;
+        }
+        // When a new star is struck on a previous slide's launch beat,
+        // the outside key and the inside starting pad form a physical pair.
+        if (action.trace && action.sector < 0 && !action.crossover && !other.touch && !other.trace
+            && !other.chord && !other.sweep && !other.rail && !other.hold && other.note->type == "slide"
+            && std::abs(other.start - action.start) < timingTolerance && action.note->lane != other.note->lane
+            && action.end - action.start < action.start - action.note->second - timingTolerance) {
+            const double crossed = hand == 0 ? action.entry.x() - other.entry.x() : other.entry.x() - action.entry.x();
+            if (crossed > 0.12) cost += 5.0 + 5.0 * crossed;
+        }
+        // A player usually leaves the held button on its natural side.
+        // Charge a sustained crossover by its actual overlap, not just
+        // when the two buttons happen to start on the same tick.
+        if (other.hold && !action.trace && !action.touch && !other.touch
+            && other.start + timingTolerance < action.start && other.end >= action.start - timingTolerance) {
+            const double crossed = hand == 0 ? action.entry.x() - other.entry.x() : other.entry.x() - action.entry.x();
+            if (crossed > 0.0) cost += 2.5 * crossed;
         }
         if (samePad(other, action) && other.start < action.start && !other.hold
             && chart::handOrderSameKeyRebound(*other.note, *action.note) && !action.chord && !action.sweep
@@ -548,6 +686,21 @@ QVector<int> solveRoute(const QVector<Stroke>& strokes, int width, BasicResult& 
 {
     struct Decision { int parent, hand; };
     QVector<Decision> tree;
+    // Two paths with the same hands at rest can still owe different
+    // launch or rebound assignments. Keep them distinct until the last
+    // live link is evaluated, then merge them immediately.
+    QVector<quint64> live(strokes.size(), 0);
+    quint64 pending = 0;
+    for (int i = int(strokes.size()) - 1; i >= 0; --i) {
+        live[i] = pending;
+        pending >>= 1;
+        if (i > 0 && std::abs(strokes.at(i).start - strokes.at(i - 1).start) < timingTolerance)
+            pending |= 1;
+        for (const auto& link : strokes.at(i).links) {
+            const int delta = i - link.previous;
+            if (delta >= 1 && delta <= 64) pending |= quint64(1) << (delta - 1);
+        }
+    }
     QVector<Route> current(1), next;
     const int count = int(strokes.size());
     current.reserve(width);
@@ -591,7 +744,7 @@ QVector<int> solveRoute(const QVector<Stroke>& strokes, int width, BasicResult& 
             route.assigned = (route.assigned << 1) | quint64(route.hand >= 0);
             const bool duplicate = std::any_of(current.cbegin(), current.cend(), [&](const Route& kept) {
                 return kept.last == route.last && kept.held == route.held && kept.tracing == route.tracing
-                    && ((kept.right ^ route.right) & 7) == 0;
+                    && (((kept.right ^ route.right) | (kept.assigned ^ route.assigned)) & live.at(i)) == 0;
             });
             if (duplicate) continue;
             tree.append(Decision{route.parent, route.hand});
@@ -919,9 +1072,26 @@ void tryRecovery(BasicResult& output, const QVector<Outcome>& original, const QS
     }
     if (failures.isEmpty()) return;
 
+    // A geometric crossing can still be too fast for two contacts at
+    // the exchange point. Retry just the failed pair without the handoff,
+    // preserving both starting hands. Only solver-created splits qualify.
+    bool changedCrossing = false;
+    if (!sharing) {
+        for (int i = 1; i < strokes.size(); ++i) {
+            auto& a = strokes[i - 1];
+            auto& b = strokes[i];
+            if (!a.crossover || !b.crossover || !a.editable || !b.editable
+                || std::abs(a.start - b.start) > timingTolerance) continue;
+            if (original.at(outcomeIndex(a)).grade < PlayGrade::Great
+                && original.at(outcomeIndex(b)).grade < PlayGrade::Great) continue;
+            a.crossover = b.crossover = 0;
+            changedCrossing = true;
+        }
+    }
     int first = 0;
+    bool verifySharing = sharing;
     const double radius = sharing ? timingTolerance : 0.22;
-    for (int i = 0; i < strokes.size(); ++i) {
+    for (int i = 0; !changedCrossing && i < strokes.size(); ++i) {
         auto& s = strokes[i];
         while (first < failures.size() && failures.at(first) < s.start - radius) ++first;
         const double until = sharing && s.hold ? s.end : s.start;
@@ -933,15 +1103,20 @@ void tryRecovery(BasicResult& output, const QVector<Outcome>& original, const QS
             // co-located Touch Hold may move to free its partner's hand.
             s.allowSharing = true;
             if (!s.touch || !s.hold) s.pinned = hands.at(i);
-        } else if (s.sweep || s.hold) {
-            s.pinned = hands.at(i);
-        } else if (original.at(outcomeIndex(s)).grade >= PlayGrade::Great) {
-            s.preferred = 1 - hands.at(i);
-            s.preference = 6.0;
+        } else {
+            // A marked Touch can still have missed because the other
+            // hand held a neighboring pad. Permit a shared retry only
+            // with simultaneous physical coverage verified on replay.
+            if (s.touch) verifySharing = s.allowSharing = true;
+            if (s.sweep || s.hold) s.pinned = hands.at(i);
+            else if (original.at(outcomeIndex(s)).grade >= PlayGrade::Great) {
+                s.preferred = 1 - hands.at(i);
+                s.preference = 6.0;
+            }
         }
     }
-    const auto trial = solveRoute(strokes, width, output, budget);
-    if (trial.size() != hands.size() || trial == hands) return;
+    const auto trial = changedCrossing ? hands : solveRoute(strokes, width, output, budget);
+    if (trial.size() != hands.size() || (!changedCrossing && trial == hands)) return;
     for (int i = 0; i < strokes.size(); ++i) {
         if (hands.at(i) < 0) continue;
         if (trial.at(i) < 0) return;
@@ -955,7 +1130,7 @@ void tryRecovery(BasicResult& output, const QVector<Outcome>& original, const QS
     BasicResult proposed;
     serialize(proposed, parsed, sources, notes, strokes, trial);
     if (proposed.patches.size() < output.patches.size() + int(sharing)) return;
-    const auto replay = audit(proposed, text, parsed, metadata, sharing);
+    const auto replay = audit(proposed, text, parsed, metadata, verifySharing);
     if (replay.size() != original.size()) return;
     bool improved = false;
     for (int i = 0; i < original.size(); ++i) {

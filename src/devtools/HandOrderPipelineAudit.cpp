@@ -317,23 +317,67 @@ HandOrderHand trackHandAt(const QVector<HandOrderTrackStop>& stops, double progr
     return hand;
 }
 QJsonObject referenceAgreement(const QVector<TimelineNoteMarker>& actual,
-    const QVector<TimelineNoteMarker>& reference)
+    const QVector<TimelineNoteMarker>& reference, bool diagnostics = false)
 {
     QHash<int, TimelineNoteMarker> byOrder;
     for (const auto& marker : reference) byOrder.insert(marker.parseOrder, marker);
     int heads = 0, headsMatched = 0, headsMissing = 0, tracks = 0, tracksMatched = 0;
     int samples = 0, samplesMatched = 0, relations = 0, relationsMatched = 0;
-    QJsonObject headMismatches;
+    QJsonObject headMismatches, groups;
+    const auto observe = [&](const QString& group, bool correct) {
+        if (!diagnostics) return;
+        auto counts = groups.value(group).toObject();
+        counts["compared"] = counts.value("compared").toInt() + 1;
+        counts["matched"] = counts.value("matched").toInt() + int(correct);
+        groups.insert(group, counts);
+    };
+    QHash<qint64, int> hits, launches;
+    QHash<qint64, QSet<int>> keys;
+    const auto tick = [](double seconds) { return qRound64(seconds * 100000.0); };
+    if (diagnostics) {
+        for (const auto& m : actual) {
+            const auto t = tick(m.second);
+            const bool track = m.type == "slide" || m.type == "wifi";
+            if (track) ++launches[tick(m.slideTraceSecond)];
+            if (track && (!m.hasHeadStar || m.slideBranchIndex)) continue;
+            ++hits[t];
+            if (!m.type.startsWith("touch")) keys[t].insert(m.lane);
+        }
+    }
     auto ordered = actual;
     std::stable_sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) {
         return a.second != b.second ? a.second < b.second : a.parseOrder < b.parseOrder;
     });
+    double previousTime = -1e6;
     HandOrderHand previousActual = HandOrderHand::Unspecified, previousReference = HandOrderHand::Unspecified;
     for (const auto& marker : ordered) {
         if (!byOrder.contains(marker.parseOrder)) continue;
         const auto expected = byOrder.value(marker.parseOrder);
         const bool slide = marker.type == "slide" || marker.type == "wifi";
         if ((!slide || marker.hasHeadStar) && concrete(expected.handOrderHead)) {
+            if (diagnostics) {
+                const auto time = tick(marker.second);
+                const bool chord = hits.value(time) > 1;
+                const bool correct = marker.handOrderHead == expected.handOrderHead;
+                const QString role = marker.type + (chord ? "/chord" : "/single")
+                    + (launches.contains(time) ? "/launch" : "/ordinary");
+                observe("head/" + role, correct);
+                const auto side = chart_transform::basicLayoutHeadHand(marker);
+                if (concrete(side) && !chord && !launches.contains(time)) {
+                    const double gap = marker.second - previousTime;
+                    const QString pace = gap < 0.121 ? "rapid" : gap < 0.235 ? "medium" : "slow";
+                    observe("solo/" + marker.type + "/" + pace
+                        + (marker.handOrderHead == side ? "/near" : "/across"), correct);
+                }
+                previousTime = marker.second;
+                if (marker.type.startsWith("touch"))
+                    observe("sensor/" + marker.touchPad.left(1), correct);
+                else if (chord && keys.value(time).size() == 2) {
+                    const auto pair = keys.value(time).values();
+                    const int delta = std::abs(pair.first() - pair.last());
+                    observe("pair/gap_" + QString::number(qMin(delta, 8 - delta)), correct);
+                }
+            }
             ++heads;
             headsMatched += marker.handOrderHead == expected.handOrderHead;
             headsMissing += !concrete(marker.handOrderHead);
@@ -351,6 +395,29 @@ QJsonObject referenceAgreement(const QVector<TimelineNoteMarker>& actual,
         if (!slide) continue;
         const auto compareStops = [&](const auto& predicted, const auto& wanted) {
             if (wanted.isEmpty()) return;
+            if (diagnostics) {
+                const bool correct = stops(predicted) == stops(wanted);
+                const auto time = tick(marker.slideTraceSecond);
+                const QString type = marker.type == "wifi" ? "wifi" : marker.slideBranchIndex ? "branch"
+                    : launches.value(time) > 1 ? "each" : "single";
+                const QString launch = keys.value(time).contains(marker.lane) ? "same_key"
+                    : hits.contains(time) ? "companion" : "free";
+                observe("track/" + type + "/" + launch, correct);
+                observe("parts/" + QString::number(wanted.size()), correct);
+                if (wanted.size() > 1) {
+                    const auto middle = [](const auto& stops) {
+                        return stops.size() == 2 && std::abs(stops.last().progress - 0.5) < 1e-6;
+                    };
+                    const QString split = middle(wanted) ? "midpoint" : "custom";
+                    observe("handoff/" + type + "/" + split, correct);
+                    if (middle(wanted) && middle(predicted))
+                        observe("midpoint_hands", predicted.first().hand == wanted.first().hand
+                            && predicted.last().hand == wanted.last().hand);
+                }
+                observe("path/" + type + "/" + QString::number(predicted.size()), correct);
+                observe("track_head/" + QString(concrete(expected.handOrderHead)
+                    ? expected.handOrderHead == wanted.first().hand ? "same" : "different" : "none"), correct);
+            }
             ++tracks;
             tracksMatched += stops(predicted) == stops(wanted);
             for (double progress : {0.0, 0.25, 0.5, 0.75, 1.0}) {
@@ -366,11 +433,13 @@ QJsonObject referenceAgreement(const QVector<TimelineNoteMarker>& actual,
                     expected.handOrderWifiSectorStops[sector]);
         } else compareStops(marker.handOrderTrackStops, expected.handOrderTrackStops);
     }
-    return {{"heads_compared", heads}, {"heads_matched", headsMatched}, {"heads_unassigned", headsMissing},
+    QJsonObject output{{"heads_compared", heads}, {"heads_matched", headsMatched}, {"heads_unassigned", headsMissing},
         {"track_sequences_compared", tracks}, {"track_sequences_matched", tracksMatched},
         {"track_samples_compared", samples}, {"track_samples_matched", samplesMatched},
         {"head_relations_compared", relations}, {"head_relations_matched", relationsMatched},
         {"head_mismatch_categories", headMismatches}};
+    if (diagnostics) output.insert("groups", groups);
+    return output;
 }
 
 int referenceRulesAudit(const QString& inputPath, const QByteArray& sourceBytes,
@@ -585,10 +654,35 @@ int main(int argc, char** argv)
         report["non_critical"] = result.confirmedConflictNotes;
         report["audited"] = result.auditedObjects;
         report["output_sha256"] = sha256(difficulty->chart.toUtf8());
+        if (cli.isSet("diagnostics") && !compare) {
+            QJsonArray events;
+            QHash<int, QString> grades;
+            for (const auto& row : result.rows) {
+                if (row.dependencyUnit < 0 || row.dependencyUnit >= parsed.sourceTokens.size()) continue;
+                const auto& token = parsed.sourceTokens.at(row.dependencyUnit);
+                for (int j = 0; j < token.markerCount; ++j)
+                    grades.insert(token.firstParseOrder + j, row.judgementQuality);
+            }
+            for (const auto& marker : verified.noteMarkers) {
+                auto event = annotation(marker);
+                event["order"] = marker.parseOrder;
+                event["token_grade"] = grades.value(marker.parseOrder);
+                event["time"] = marker.second;
+                event["type"] = marker.type;
+                event["lane"] = marker.lane;
+                event["end_lane"] = marker.endLane;
+                event["pad"] = marker.touchPad;
+                event["launch"] = marker.slideTraceSecond;
+                event["end"] = marker.endSecond;
+                event["strike"] = marker.hasHeadStar || (marker.type != "slide" && marker.type != "wifi");
+                events.append(event);
+            }
+            report["events"] = events;
+        }
         if (cli.isSet("check-only")) {
             const auto again = optimizeHandOrder(difficulty->chart, verified, 0, difficulty->chart.size(), parameters, metadata);
             report["idempotent"] = again.error.isEmpty() && again.patches.isEmpty();
-        } else if (compare) report["agreement"] = referenceAgreement(verified.noteMarkers, reference.noteMarkers);
+        } else if (compare) report["agreement"] = referenceAgreement(verified.noteMarkers, reference.noteMarkers, cli.isSet("diagnostics"));
         else if (changed && !writeFile(outputDir + "/maidata_sticking.txt", doc.toText().toUtf8()))
             return fail("Cannot write output.");
         return writeFile(outputDir + "/report.json", QJsonDocument(report).toJson()) ? 0 : 2;

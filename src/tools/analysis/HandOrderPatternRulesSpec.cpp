@@ -62,6 +62,105 @@ int main(int argc, char** argv) {
         if (actual != expected) QTextStream(stderr) << label << ": " << actual << Qt::endl;
         expect(result.error.isEmpty() && actual == expected && oneClick(actual).patches.isEmpty(), label);
     };
+    phrase("(180){16}3~r,4~l,3~r,2~l,3~r,,5~l,4~r,5~l,6~r,5~l,,",
+        "a returning axis stays with one hand through both directions of a turn");
+    phrase("(150){4}4~r/8-2[8:1]~[head=l;track=0:l],4~r/8-6[8:1]~[head=l;track=0:l],"
+        "4~r/8-2[8:1]~[head=l;track=0:l],4~r/8-6[8:1]~[head=l;track=0:l],4~r/8~l,",
+        "unchanged companion chords keep the same tracing hand across alternating exits");
+    phrase("(150){4}5~l/1-7[8:1]~[head=r;track=0:r],5~l/1-3[8:1]~[head=r;track=0:r],"
+        "5~l/1-7[8:1]~[head=r;track=0:r],5~l/1-3[8:1]~[head=r;track=0:r],5~l/1~r,",
+        "mirroring a fixed chord mirrors its tracing hand");
+    phrase("(108){8}2>5[8:1]~[head=r;track=0:r],2~r,2<7[8:1]~[head=l;track=0:l],2~l,"
+        "6>3[8:1]~[head=r;track=0:r],6~r,6<1[8:1]~[head=l;track=0:l],6~l,",
+        "paired arcs keep the rebound separate from the outgoing trace");
+    phrase("(169){4}6-3[8:1]~[head=r;track=0:r]/7-2[8:1]~[head=l;track=0:l],6~r/7~l,,,"
+        "2-7[8:1]~[head=r;track=0:r]/3-6[8:1]~[head=l;track=0:l],2~r/3~l,",
+        "the outside arm reaches the upper of two parallel rails in either direction");
+    phrase("(157){4}4-8[8:1]~[head=r;track=0:r|0.5:l]/5-1[8:1]~[head=l;track=0:l|0.5:r],4~r/5~l,",
+        "simultaneous symmetric crossings use the exact half-way boundary");
+    phrase("(150){4}1-4[8:1]*-6[8:1]~[head=r;branch0=0:r;branch1=0:l],",
+        "two branches at a common star fan out to their respective sides");
+    {
+        const QString tiny = "(180){4}4-8[32:1]/5-1[32:1],4/5,";
+        const auto result = oneClick(tiny);
+        const auto notes = SimaiParser::validateSyntax(apply(tiny, result.patches)).noteMarkers;
+        expect(result.error.isEmpty() && notes.size() == 4 && notes.first().handOrderTrackStops.size() == 1
+            && notes.at(1).handOrderTrackStops.size() == 1,
+            "a crossing too short to cover both sides does not invent a handoff");
+    }
+    {
+        for (const auto& text : {QString("(150){4}B1/E1/A1,"), QString("(150){4}B1/E1/A1/B2/E2/B8/5bx,")}) {
+            const auto result = oneClick(text);
+            const auto output = apply(text, result.patches);
+            const auto notes = SimaiParser::validateSyntax(output).noteMarkers;
+            const auto touch = std::find_if(notes.cbegin(), notes.cend(), [](const auto& n) {
+                return n.type == "touch";
+            });
+            const bool complete = touch != notes.cend() && result.error.isEmpty()
+                && result.patches.size() == notes.size() && result.auditedObjects == notes.size()
+                && !result.confirmedConflictNotes && oneClick(output).patches.isEmpty()
+                && std::all_of(notes.cbegin(), notes.cend(), [&](const auto& n) {
+                    return (n.handOrderHead == touch->handOrderHead) == (n.type == "touch");
+                });
+            if (!complete) QTextStream(stderr) << "touch cluster: " << output
+                << " conflicts=" << result.confirmedConflictNotes << Qt::endl;
+            expect(complete, "a compact Touch chord leaves the other hand free for an outside button");
+        }
+    }
+    phrase("(110){16}8-4[8:1]~[head=l;track=0:l],8~l,8-5[8:1]~[head=l;track=0:r],,,,,,"
+        "1-5[8:1]~[head=l;track=0:r],1~l,1-4[8:1]~[head=l;track=0:l],",
+        "the hand free at slide release plays the next same-key burst");
+    phrase("(110){4}1-5[8:1]~[head=r;track=0:r],7-3[8:1]~[head=l;track=0:l],"
+        "8-4[8:1]~[head=r;track=0:l],2-6[8:1]~[head=r;track=0:r],",
+        "a neighboring star and a simultaneous slide departure use separate hands");
+    {
+        const QString outer = "(216){8}4b/8b,4v6[16:1]/8v2[16:1],,,,4/8,";
+        const auto result = oneClick(outer);
+        const auto output = apply(outer, result.patches);
+        const auto notes = SimaiParser::validateSyntax(output).noteMarkers;
+        const bool verified = result.error.isEmpty() && notes.size() == 6 && result.auditedObjects == 6
+            && !result.confirmedConflictNotes && oneClick(output).patches.isEmpty();
+        if (!verified) QTextStream(stderr) << "short V pair: " << output << Qt::endl;
+        expect(verified, "replay checks the center contacts of a very short pair of V slides");
+        const QString locked = "(216){8}4v6[16:1]~[head=r;track=0:r|0.5:l]/8v2[16:1]~[head=l;track=0:l|0.5:r],";
+        expect(oneClick(locked).patches.isEmpty(), "a failed replay cannot remove a hand-authored exchange");
+    }
+    {
+        const QString source = "(180){4}5<4[4:14]~[head=l;track=0:l],,,,,,,,"
+            "B1/E1/A1/C1h[2:1]~r/B8/A8,";
+        const auto result = oneClick(source);
+        const auto output = apply(source, result.patches);
+        const bool complete = result.error.isEmpty() && result.auditedObjects == 7
+            && result.patches.size() == 5 && !result.confirmedConflictNotes
+            && output.endsWith("B1~l/E1~l/A1~l/C1h[2:1]~r/B8~l/A8~l,");
+        if (!complete) QTextStream(stderr) << "moving touch group: " << output
+            << " audited=" << result.auditedObjects << " conflicts=" << result.confirmedConflictNotes << Qt::endl;
+        expect(complete, "a tracing palm brushes a nearby Touch cluster while the other hand holds C");
+    }
+    {
+        const QString source = "(190){2}2xh[4:1]/6xh[4:1],B1/C1f/E1/A1/E2/A2/E3/A3/B4/E4/A4/B5/E5/A5/E6/A6/E7/A7/B8/E8/A8,";
+        const auto result = oneClick(source);
+        const auto output = apply(source, result.patches);
+        const auto notes = SimaiParser::validateSyntax(output).noteMarkers;
+        expect(result.error.isEmpty() && notes.size() == 23 && result.auditedObjects == 23
+            && !result.confirmedConflictNotes && oneClick(output).patches.isEmpty(),
+            "a large Touch group can be swept by two moving palms");
+    }
+    {
+        const QString source = "(210){4}B7/3,B7/3,C1fh[8:3]/B7/3,B7/3,B7/3,B7/3,";
+        const auto result = oneClick(source);
+        const auto output = apply(source, result.patches);
+        const bool good = result.error.isEmpty() && result.auditedObjects == 13 && !result.confirmedConflictNotes
+            && output.count("B7~l/3~r") == 6 && output.contains("C1fh[8:3]~l/");
+        if (!good) QTextStream(stderr) << "combined touch hold: " << output << Qt::endl;
+        expect(good, "a nearby Touch shares a held palm only after physical verification");
+    }
+    {
+        const QString source = "(200){16}1-5[32:1],,,,8-4[32:1],,,2-5[32:1],,,7-4[32:1],,,";
+        const auto result = oneClick(source);
+        expect(result.error.isEmpty() && result.auditedObjects == 4 && !result.confirmedConflictNotes,
+            "a very short line is finished in its original Perfect window at a reachable speed");
+    }
     phrase("(175){16}2~r,2~r,4~l,,7~l,7~l,5~r,,3~r,3~r,4~l,,6~l,6~l,5~r,,",
         "isolated two-hit jacks prepare their third strike on the free hand");
     phrase("(180){16}2~r,2~r,6~l,6~l,4~r,4~r,8~l,8~l,2~r,1~l,3~r,7~l,",

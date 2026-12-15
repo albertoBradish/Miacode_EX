@@ -50,11 +50,15 @@ int normalizedVideoExportFps(int requested);
 
 VideoEncodingSettings encodingFromPreferences(const QJsonObject& settings, VideoEncodingSettings encoding = {});
 
+QString videoExportIntroStyleToken(const IntroBannerSpec& intro);
+void applyVideoExportIntroStyle(const QString& token, IntroBannerSpec& intro);
+
 void applyVideoExportPreferences(const QJsonObject& settings, VideoExportTask* task);
 void appendVideoExportPreferences(QJsonObject* settings, const VideoExportTask& task);
 
 QJsonObject videoExportTemplateSettings(const VideoExportTask& task);
 bool applyVideoExportTemplateSettings(const QJsonObject& settings, VideoExportTask* task);
+bool hasHandOrderAnnotations(const QVector<TimelineNoteMarker>& markers);
 
 QString sanitizeVideoExportTimestamp(QString text);
 QString formatVideoExportTimestamp(double seconds);

@@ -47,7 +47,7 @@ Item {
     property bool ownHandOrderShortcuts: !menuOwnsChartTransformShortcuts
     property bool menuOwnsPreviewRateShortcuts: false
     property bool handOrderCommandsEnabled: false
-    property bool handOrderCaretCommandEnabled: false
+    property bool handOrderAnalyzeEnabled: false
 
     // A transform acts on the editor's selection, which only the editor knows.
     // Routing it through the backend meant reading a hidden widget's cursor
@@ -94,8 +94,8 @@ Item {
                 : ""
             enabled: root.ownsKeyboard && root.commandsEnabled && !root.shortcuts.captureActive
                      && (!modelData.startsWith("hand_order.")
-                         || (modelData === "hand_order.bisect_annotation"
-                             ? root.handOrderCaretCommandEnabled : root.handOrderCommandsEnabled))
+                         || ((modelData === "hand_order.analyze" || modelData === "hand_order.bisect_annotation")
+                             ? root.handOrderAnalyzeEnabled : root.handOrderCommandsEnabled))
                      && root.chartCommandsEnabled
                      && (modelData.startsWith("hand_order.")
                          ? root.ownHandOrderShortcuts : !root.menuOwnsChartTransformShortcuts)

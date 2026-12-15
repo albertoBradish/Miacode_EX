@@ -36,12 +36,12 @@ bool timing()
     bool ok = true;
     const auto parsed = SimaiParser::parseForTimeline(QStringLiteral(
         "(120){8}1,1,1,\n(240){8}1,1,1,1,1,1,1,1,1,1,\nE"));
-    const auto defaults = buildPreviewMeasureLineSeconds(parsed, 0, PreviewMeasureLineMode::ChartClockCount, 4, 1.25);
+    const auto defaults = buildPreviewMeasureLineSeconds(parsed, 0, PreviewMeasureLineMode::ChartMeter, 4, 1.25);
     ok &= require(defaults.size() == 2 && near(defaults[0], 1.25) && near(defaults[1], 2.625),
         "quarter-note grid survives an off-grid BPM change and applies &first once");
-    const auto negative = buildPreviewMeasureLineSeconds(parsed, -4, PreviewMeasureLineMode::ChartClockCount, 4, -0.5);
+    const auto negative = buildPreviewMeasureLineSeconds(parsed, -4, PreviewMeasureLineMode::ChartMeter, 4, -0.5);
     ok &= require(negative.size() == defaults.size() && near(negative[1], 0.875), "invalid chart clock_count falls back to four");
-    const auto three = buildPreviewMeasureLineSeconds(parsed, 3, PreviewMeasureLineMode::ChartClockCount, 9, 0.0);
+    const auto three = buildPreviewMeasureLineSeconds(parsed, 3, PreviewMeasureLineMode::ChartMeter, 9, 0.0);
     ok &= require(three.size() == 3 && near(three[1], 1.125) && near(three[2], 1.875),
         "positive chart clock_count determines measure length independently of custom X");
     const auto custom = buildPreviewMeasureLineSeconds(parsed, 3, PreviewMeasureLineMode::CustomBeats, 2, 0.0);
@@ -51,15 +51,32 @@ bool timing()
     ok &= require(badCustom.size() == 2 && near(badCustom[1], 1.375), "invalid custom X safely defaults to four");
     const auto lines = SimaiParser::parseForTimeline(QStringLiteral("|| comment\n(120)\n{4}\n1,\n\n|| another\n2,\n|| trailing\n\nE\n"));
     const auto lineTimes = buildPreviewMeasureLineSeconds(lines, 7, PreviewMeasureLineMode::TextLines, 5, -0.25);
-    ok &= require(lineTimes.size() == 2 && near(lineTimes[0], -0.25) && near(lineTimes[1], 0.25),
-        "text-line mode uses all row entry times, deduplicates equal times and stops at the final note");
+    ok &= require(lineTimes == QVector<double>({-0.25, 0.25}),
+        "text-line mode uses all row entry times, deduplicates equal times and excludes terminal rows");
     const auto unchanged = SimaiParser::parseForTimeline(QStringLiteral("(120){8}1,1,1,(120){8}1,1,1,1,1,1,\nE"));
-    const auto unchangedTimes = buildPreviewMeasureLineSeconds(unchanged, 0, PreviewMeasureLineMode::ChartClockCount, 4, 0.0);
+    const auto unchangedTimes = buildPreviewMeasureLineSeconds(unchanged, 0, PreviewMeasureLineMode::ChartMeter, 4, 0.0);
     ok &= require(unchangedTimes.size() == 2 && near(unchangedTimes[1], 2.0), "repeated BPM directive does not restart the aid grid");
-    const auto trailing = SimaiParser::parseForTimeline(QStringLiteral("(120){4}1,2h[4:3],,,,,,,,,,,,E"));
-    const auto trailingTimes = buildPreviewMeasureLineSeconds(trailing, 0, PreviewMeasureLineMode::ChartClockCount, 4, 0.0);
-    ok &= require(trailingTimes.size() == 2 && near(trailingTimes.last(), 2.0),
-        "measure rings include a final Hold tail and ignore subsequent empty measures");
+    const auto meter = miacode::simai::buildTimingMetadataFromRawText(QStringLiteral("&whole_time_signature=3/4"), true);
+    const auto mixed = SimaiParser::parseForTimeline(QStringLiteral(
+        "(120){4},(240){4},,,|| 5/8\n{8},,,,,|| 4/4\n{4},,,,1,\nE"), meter);
+    const auto bars = buildPreviewMeasureLineSeconds(mixed, 4, PreviewMeasureLineMode::ChartMeter, 4, 0.5);
+    // A mid-bar BPM change keeps the 3/4 phase. Each meter directive starts a bar.
+    ok &= require(bars == QVector<double>({0.5, 1.5, 1.75, 2.375, 3.375}),
+        "automatic rings follow global 3/4, inline 5/8 and inline 4/4 across tempo and media offsets");
+    const auto repeat = SimaiParser::parseForTimeline(QStringLiteral(
+        "(120){4},|| 3/4\n,,|| 3/4\n,,,1,\nE"));
+    ok &= require(buildPreviewMeasureLineSeconds(repeat, 4, PreviewMeasureLineMode::ChartMeter, 9, 0.0)
+                      == QVector<double>({0.0, 0.5, 1.5, 3.0}),
+        "first and repeated inline meter declarations start measures immediately");
+    ok &= require(buildPreviewMeasureLineSeconds(repeat, 4, PreviewMeasureLineMode::CustomBeats, 2, 0.0)
+                      == QVector<double>({0.0, 1.0, 2.0, 3.0}),
+        "custom cadence stays on its own grid across signature changes");
+    const auto trailing = SimaiParser::parseForTimeline(QStringLiteral("(120){4}1h[1:2],2,\n,,,,,,,,,,,,,,,,\nE"));
+    const auto tail = buildPreviewMeasureLineSeconds(trailing, 4, PreviewMeasureLineMode::ChartMeter, 4, 0.25);
+    ok &= require(tail == QVector<double>({0.25, 2.25, 4.25}), "stop at the hold release even when its head precedes the last tap");
+    const auto empty = SimaiParser::parseForTimeline(QStringLiteral("(120){4},,,,,,,,\nE"));
+    ok &= require(buildPreviewMeasureLineSeconds(empty, 4, PreviewMeasureLineMode::ChartMeter, 4, 0).isEmpty(),
+        "empty measures without notes do not produce rings");
     return ok;
 }
 bool rings()

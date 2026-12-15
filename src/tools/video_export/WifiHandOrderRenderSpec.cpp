@@ -1,3 +1,4 @@
+#include "tools/RenderSpecPlatform.h"
 #include "core/chart/parser/HandOrderAnnotationSyntax.h"
 #include "core/chart/parser/SimaiParser.h"
 #include "core/scene/PreviewHandOrderRendering.h"
@@ -18,6 +19,7 @@ using namespace miacode::preview::scene;
 
 int main(int argc, char** argv)
 {
+    if (!miacode::testing::prepareRenderPlatform()) return 2;
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     QGuiApplication app(argc, argv);
     bool ok = true;

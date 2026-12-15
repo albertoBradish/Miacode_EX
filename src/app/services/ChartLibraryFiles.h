@@ -13,6 +13,7 @@ struct Change {
     QByteArray before;
     QByteArray after;
     QString backup;
+    bool currentChart = false;
 };
 QByteArray digest(const QByteArray& bytes);
 bool withinRoot(const QString& root, const QString& path);

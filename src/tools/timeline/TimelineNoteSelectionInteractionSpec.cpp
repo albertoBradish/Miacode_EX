@@ -50,6 +50,8 @@ int main(int argc, char** argv)
     press(from,Qt::ShiftModifier); QTest::mouseMove(&window,to); release(to);
     expect(selections.size() == 1 && selections.last()[0].value<QSet<quint64>>().contains(hit.locationId)
         && selections.last()[1].toBool(), "Shift rectangle selects timeline notes with toggle semantics");
+    expect(selections.size() == 1 && selections.last()[2].toMap() == item.chartViewport()
+        && item.chartViewport().value("panel") == "timeline", "timeline selection retains its viewport");
     press(to,Qt::ShiftModifier); QTest::mouseMove(&window,from); release(from);
     expect(selections.size() == 2 && selections.last()[0].value<QSet<quint64>>().contains(hit.locationId),
         "reversed rectangle uses the same geometry");
@@ -100,6 +102,12 @@ int main(int argc, char** argv)
         bridge.setAxisMode(mode);
         bridge.setPlayheadSeconds(0.1, true);
         const auto anchoredScene = buildState();
+        const auto viewport = item.chartViewport();
+        expect(qAbs(viewport.value("start").toDouble() - TimelineSceneStateBuilder::sceneXToSecond(
+                    anchoredScene, anchoredScene.timelineLeft)) < 1e-6
+            && qAbs(viewport.value("end").toDouble() - TimelineSceneStateBuilder::sceneXToSecond(
+                    anchoredScene, anchoredScene.viewportSize.width())) < 1e-6,
+            "review uses the actual scroll and time axis in all three orientations");
         // The overlay removes time scroll from scene coordinates before projecting to the screen.
         const auto viewportPosition = anchoredScene.playheadLine.start - QPointF(anchoredScene.horizontalScrollValue, 0);
         const auto screenPosition = anchoredScene.axisProjection().toScreenTransform().map(viewportPosition);

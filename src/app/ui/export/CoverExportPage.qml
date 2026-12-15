@@ -805,13 +805,20 @@ Rectangle {
                                         visible: root.activeLayerKind === "chartFrame"
                                         title: qsTrId("cover.chart_frame_options")
 
+                                        AppSwitch {
+                                            objectName: "coverFrameTimeAutomaticSwitch"
+                                            text: qsTrId("cover.frame_time_automatic")
+                                            enabled: root.chartFrameInteractive
+                                            checked: root.activeLayerKind === "chartFrame" && root.activeLayer.frameTimeAutomatic
+                                            onToggled: root.session.setActiveLayerFrameTimeAutomatic(checked)
+                                        }
                                         FocusScope {
                                             id: frameTimeControls
                                             Layout.fillWidth: true
                                             implicitHeight: frameTimeRow.implicitHeight
-                                            activeFocusOnTab: true
+                                            activeFocusOnTab: inputEnabled
                                             property bool reservesPlainSpace: true
-                                            readonly property bool inputEnabled: root.chartFrameInteractive
+                                            readonly property bool inputEnabled: root.chartFrameInteractive && !root.activeLayer.frameTimeAutomatic
 
                                             function focusTransport() {
                                                 if (inputEnabled && visible)

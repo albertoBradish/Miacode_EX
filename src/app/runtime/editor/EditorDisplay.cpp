@@ -225,7 +225,7 @@ void miacode::runtime::EditorHost::resetPortablePreviewSettingsToDefaults()
     state_.previewTouchPadAuthoringShortcutEnabled_ = true;
     state_.previewModeProfiles_ = QJsonObject{};
     state_.previewShowDebugInfo_ = false;
-    state_.previewShowTimestamp_ = true;
+    state_.previewShowTimestamp_ = state_.exportShowTimestamp_ = true;
     state_.previewShowHandOrderAnnotations_ = false;
     state_.previewShowMeasureLines_ = false;
     state_.previewShowJudgementSkeleton_ = false;
@@ -283,6 +283,8 @@ void miacode::runtime::EditorHost::applyPortablePreviewSettings(const QJsonObjec
     state_.muriRenderOptions_.renderMode = muriRenderModeFromToken(muriRenderMode);
     if (!miacode::hand_order_features::enabled() && renderModeShowsHandOrder(state_.muriRenderOptions_.renderMode))
         state_.muriRenderOptions_.renderMode = RenderMode::Native;
+    state_.muriRenderOptions_.playProfile = miacode::hand_order::PlayProfile::fromJson(
+        preview.value(QStringLiteral("simulated_play_profile")).toObject());
     if (preview.value("show_chart_review_slide_judge_overlay").isBool()) {
         state_.muriRenderOptions_.showChartReviewSlideJudgeOverlay =
             preview.value("show_chart_review_slide_judge_overlay")
@@ -480,6 +482,7 @@ void miacode::runtime::EditorHost::applyPortablePreviewSettings(const QJsonObjec
     // Rendering mode owns annotation visibility; legacy global flags cannot
     // leak hand colors into normal, debug or Muri presentation.
     state_.previewShowHandOrderAnnotations_ = renderModeShowsHandOrder(state_.muriRenderOptions_.renderMode);
+    state_.exportShowTimestamp_ = preview.value("show_timestamp_export").toBool(state_.previewShowTimestamp_);
     state_.previewShowObjectStatsHud_ = false;
     if (preview.value("show_object_stats_export").isBool()) {
         state_.exportShowObjectStatsHud_ = preview.value("show_object_stats_export").toBool(false);
@@ -491,10 +494,14 @@ void miacode::runtime::EditorHost::applyPortablePreviewSettings(const QJsonObjec
     if (preview.value("show_chart_info_export").isBool()) {
         state_.exportShowChartInfoHud_ = preview.value("show_chart_info_export").toBool(false);
     }
-    state_.previewShowBpmHud_ = state_.exportShowBpmHud_ = preview.value("show_bpm_hud").toBool(false);
-    state_.previewShowCpsHud_ = state_.exportShowCpsHud_ = preview.value("show_cps_hud").toBool(false);
-    state_.previewShowMeterHud_ = state_.exportShowMeterHud_ = preview.value("show_meter_hud").toBool(false);
-    state_.previewShowModsHud_ = state_.exportShowModsHud_ = preview.value("show_mods_hud").toBool(false);
+    state_.previewShowBpmHud_ = preview.value("show_bpm_hud").toBool(false);
+    state_.exportShowBpmHud_ = preview.value("show_bpm_hud_export").toBool(state_.previewShowBpmHud_);
+    state_.previewShowCpsHud_ = preview.value("show_cps_hud").toBool(false);
+    state_.exportShowCpsHud_ = preview.value("show_cps_hud_export").toBool(state_.previewShowCpsHud_);
+    state_.previewShowMeterHud_ = preview.value("show_meter_hud").toBool(false);
+    state_.exportShowMeterHud_ = preview.value("show_meter_hud_export").toBool(state_.previewShowMeterHud_);
+    state_.previewShowModsHud_ = preview.value("show_mods_hud").toBool(false);
+    state_.exportShowModsHud_ = preview.value("show_mods_hud_export").toBool(state_.previewShowModsHud_);
     if (preview.value("show_validation_summary").isBool()) {
         state_.previewShowValidationSummary_ = preview.value("show_validation_summary").toBool(true);
     }
@@ -580,6 +587,7 @@ void miacode::runtime::EditorHost::savePortableState() const
     preview.insert("show_touch_trail", state_.showTouchTrail_);
     preview.insert("static_tap_on_slide_threshold_ms", state_.staticTapOnSlideThresholdMs_);
     preview.insert("muri_render_mode", muriRenderModeToken(state_.muriRenderOptions_.renderMode));
+    preview.insert(QStringLiteral("simulated_play_profile"), state_.muriRenderOptions_.playProfile.toJson());
     preview.insert(QStringLiteral("render_mode_profiles"), miacode::preview_mode_preferences::withCurrent(
         state_.previewModeProfiles_, state_.muriRenderOptions_.renderMode, session_.capturePreviewModeSettings()));
     preview.insert("show_chart_review_slide_judge_overlay", state_.muriRenderOptions_.showChartReviewSlideJudgeOverlay);
@@ -651,6 +659,7 @@ void miacode::runtime::EditorHost::savePortableState() const
     );
     preview.insert("show_debug_info", state_.previewShowDebugInfo_);
     preview.insert("show_timestamp", state_.previewShowTimestamp_);
+    preview.insert("show_timestamp_export", state_.exportShowTimestamp_);
     preview.insert("show_hand_order_annotations", state_.previewShowHandOrderAnnotations_);
     preview.insert("show_measure_lines", state_.previewShowMeasureLines_);
     preview.insert("show_judgement_skeleton", state_.previewShowJudgementSkeleton_);
@@ -664,9 +673,13 @@ void miacode::runtime::EditorHost::savePortableState() const
     preview.insert("show_chart_info_preview", state_.previewShowChartInfoHud_);
     preview.insert("show_chart_info_export", state_.exportShowChartInfoHud_);
     preview.insert("show_bpm_hud", state_.previewShowBpmHud_);
+    preview.insert("show_bpm_hud_export", state_.exportShowBpmHud_);
     preview.insert("show_cps_hud", state_.previewShowCpsHud_);
+    preview.insert("show_cps_hud_export", state_.exportShowCpsHud_);
     preview.insert("show_meter_hud", state_.previewShowMeterHud_);
+    preview.insert("show_meter_hud_export", state_.exportShowMeterHud_);
     preview.insert("show_mods_hud", state_.previewShowModsHud_);
+    preview.insert("show_mods_hud_export", state_.exportShowModsHud_);
 
     preview.insert(
         "center_display_mode",

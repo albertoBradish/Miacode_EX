@@ -1,11 +1,13 @@
-#include "app/services/HandOrderFeaturePreferences.h"
 #include "app/ui/document/DocumentModel.h"
 #include "app/services/PreferenceDocument.h"
 #include "common/RuntimePaths.h"
+#include "app/services/StickingPublicationMetadata.h"
 #include <QDir>
 
 #include <QCoreApplication>
+#include <QEventLoop>
 #include <QFile>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTextStream>
@@ -150,7 +152,7 @@ bool verifyUnsupportedOpenShowsError()
     return ok;
 }
 
-bool verifyStickingCopyOnOpen()
+bool verifyStickingCopyOnSave()
 {
     QTemporaryDir directory;
     if (!directory.isValid()) return false;
@@ -171,22 +173,127 @@ bool verifyStickingCopyOnOpen()
     miacode::PreviewSurface* preview = nullptr;
     miacode::ui::DocumentModel model(notifications, workspace, files, analysis, requests, bridge, preview);
     model.setHandOrderFeaturesEnabled(true);
-    bool ok = expect(model.openFile(QUrl::fromLocalFile(original))
-        && workspace.snapshot().filePath == sticking && read(sticking) == initial,
-        "opening maidata creates and selects the Sticking copy");
-    model.setChartText(QStringLiteral("(150){16}2~r,1~l,2~r,1~l,E"));
-    ok &= expect(model.saveWholeDocument() && read(original) == initial
-        && read(sticking).contains("2~r,1~l,2~r,1~l"),
-        "saving edits the Sticking copy and preserves original bytes");
+    QString prompt, picker;
+    QObject::connect(&requests, &miacode::UiRequestService::choiceRequested, &model,
+        [&](const QString& id) { prompt = id; });
+    QObject::connect(&requests, &miacode::UiRequestService::fileRequested, &model,
+        [&](const QString& id) { picker = id; });
+    const auto answer = [&](const QString& choice) {
+        const QString id = prompt;
+        prompt.clear();
+        requests.submitChoiceResult(id, choice);
+    };
+
+    bool ok = expect(model.openFile(QUrl::fromLocalFile(original)) && model.beginHandOrderEdit()
+        && model.currentFilePath() == original && !QFile::exists(sticking) && prompt.isEmpty(),
+        "opening a chart and beginning an edit do not create a copy");
+    const auto plain = model.chartText();
+    const QString annotated = QStringLiteral("(150){16}2~r,1~l,2~r,1~l,E");
+    model.setChartText(plain + QStringLiteral("\n|| ~r"));
+    ok &= expect(!files.hasHandOrderEdits(), "a comment is not a hand-order edit");
+    model.setChartText(QStringLiteral("(150){16}2~,1,2,1,E"));
+    ok &= expect(!files.hasHandOrderEdits(), "a partial suffix does not create a hand-order copy");
+    model.setChartText(annotated);
+    model.setChartText(plain);
+    ok &= expect(!files.hasHandOrderEdits() && !QFile::exists(sticking) && !model.dirty(),
+        "undo before saving removes the need for a copy");
+
+    model.setChartText(annotated);
+    ok &= expect(model.dirty() && !QFile::exists(sticking) && read(original) == initial
+        && !files.save(5).accepted && !files.saveAs(original, 0).accepted,
+        "inline and pasted annotations are protected even at the file-service boundary");
+    ok &= expect(!model.save() && !prompt.isEmpty() && !model.saveWholeDocument()
+        && requests.pendingChoiceCount() == 1 && !QFile::exists(sticking),
+        "repeated Save waits for a single confirmation before creating anything");
+    answer("cancel");
+    ok &= expect(model.dirty() && model.chartText() == annotated && model.currentFilePath() == original
+        && !QFile::exists(sticking) && read(original) == initial, "cancel retains annotations only in memory");
+
+    model.saveDifficultySection(5);
+    model.setChartText(QStringLiteral("(150){16}2~l,1,2,1,E"));
+    answer("save");
+    ok &= expect(!QFile::exists(sticking) && read(original) == initial && model.dirty(),
+        "a stale confirmation cannot save a subsequent revision");
+    model.setChartText(annotated);
+    model.setMetadataTitle("Marked");
+    QCoreApplication::processEvents();
+    ok &= expect(!QFile::exists(sticking) && read(original) == initial,
+        "automatic metadata saving does not publish the draft to the original");
+
+    bool mayLeave = false;
+    int decisions = 0;
+    model.requestLeaveDocument([&](bool accepted) { mayLeave = accepted; ++decisions; });
+    answer("save");
+    ok &= expect(decisions == 0 && !prompt.isEmpty() && !QFile::exists(sticking),
+        "saving before close waits for hand-order confirmation");
+    answer("cancel");
+    ok &= expect(decisions == 1 && !mayLeave && model.dirty() && !QFile::exists(sticking),
+        "canceling the copy also cancels close");
+    model.saveWholeDocument();
+    answer("save");
+    ok &= expect(model.currentFilePath() == sticking && !model.dirty() && read(original) == initial
+        && read(sticking).contains("&title=Marked") && read(sticking).contains("2~r,1~l,2~r,1~l"),
+        "confirmation saves the annotated draft once and selects its copy");
+    model.setChartText(QStringLiteral("(150){16}2~l,1,2,1,E"));
+    ok &= expect(model.save() && prompt.isEmpty() && read(sticking).contains("2~l,1,2,1")
+        && read(original) == initial, "later saves update the active hand-order copy without prompting");
     const QByteArray saved = read(sticking);
-    ok &= expect(model.openFile(QUrl::fromLocalFile(original))
-        && workspace.snapshot().filePath == sticking && read(sticking) == saved
-        && model.chartText().contains("2~r,1~l,2~r,1~l"),
-        "reopening maidata resumes the existing Sticking copy without replacing it");
     ok &= expect(model.openFile(QUrl::fromLocalFile(directory.path()))
-        && workspace.snapshot().filePath == sticking && read(original) == initial,
-        "opening the project folder also selects its existing Sticking copy");
+        && model.currentFilePath() == original && model.chartText().contains("2,1,2,1"),
+        "opening the folder still selects the original");
+    model.setChartText(annotated);
+    ok &= expect(!model.saveAs(QUrl::fromLocalFile(original)) && !prompt.isEmpty() && read(sticking) == saved,
+        "Save As cannot silently replace an existing copy or put annotations in the original");
+    answer("saveAs");
+    const QString alternative = directory.filePath(QStringLiteral("alternate.txt"));
+    ok &= expect(!picker.isEmpty() && !QFile::exists(alternative), "the user chooses another destination");
+    requests.submitFileResult(picker, QUrl::fromLocalFile(alternative));
+    ok &= expect(!model.dirty() && model.currentFilePath() == alternative && read(sticking) == saved
+        && read(original) == initial && read(alternative).contains("2~r,1~l,2~r,1~l"),
+        "saving another version preserves the original and the existing hand-order copy");
+
+    ok &= expect(model.openFile(QUrl::fromLocalFile(original)), "reopen the original for ordinary editing");
+    model.setChartText(QStringLiteral("(150){16}2,1,2,1,4,E"));
+    ok &= expect(model.save() && prompt.isEmpty() && read(original).contains("2,1,2,1,4")
+        && !read(original).contains('~') && read(sticking) == saved,
+        "ordinary edits keep saving to the original");
+
+    QTemporaryDir racing;
+    if (!racing.isValid()) return false;
+    const auto otherChart = racing.filePath("maidata.txt");
+    const auto otherCopy = racing.filePath("maidata_sticking.txt");
+    ok &= expect(QFile::copy(original, otherChart) && model.openFile(QUrl::fromLocalFile(otherChart)),
+        "the next song opens in a separate directory");
+    model.setChartText(annotated);
+    model.save();
+    ok &= expect(!prompt.isEmpty() && QFile::copy(sticking, otherCopy),
+        "another writer publishes a hand-order chart while the prompt is open");
+    answer("save");
+    ok &= expect(!prompt.isEmpty() && read(otherCopy) == saved && model.dirty()
+        && model.currentFilePath() == otherChart && read(otherChart) == read(original),
+        "a late destination conflict prompts for another name and preserves both files");
+    answer("cancel");
     analysis.shutdown();
+    return ok;
+}
+
+bool verifyStickingPublicationMetadata()
+{
+    const auto document = SimaiDocument::fromText(QStringLiteral(
+        "&title=曲名😀/A:B?\n&first=1.25\n&artist=曲师\n&des=默认谱师\n"
+        "&lv_6=14+\n&des_6=难度谱师\n&inote_6=|| (888)\n(150){4}1,// (999)\n"
+        "(75)2,|| (777)\n(75)3,(87.5)4,(150)5,E\n"));
+    bool ok = expect(miacode::sticking::publicationVideoName(document, 6)
+        == QStringLiteral("【舞萌DX手序拆解／读谱辅助】曲名😀／A：B？ REMAS 14+.mp4"),
+        "publication video names retain Unicode, use REMAS, and replace illegal filename characters");
+    const QString text = miacode::sticking::publicationInfoText(document, 6);
+    ok &= expect(text.contains(QStringLiteral("曲名：曲名😀/A:B?\n曲师：曲师\n谱师：难度谱师\n"))
+        && text.contains(QStringLiteral("BPM：00:01:250/150.00 - 00:01:650/75.00"))
+        && text.contains(QStringLiteral("蓝色为左手，红色为右手"))
+        && text.contains(QStringLiteral("星星自暗变为全亮时"))
+        && !text.contains(QStringLiteral("999")) && !text.contains(QStringLiteral("888"))
+        && !text.contains(QStringLiteral("777")),
+        "publication information uses raw metadata and ordered BPM changes, excluding comments and repeated BPM");
     return ok;
 }
 
@@ -426,14 +533,81 @@ bool verifyFirstOpenAutomaticPreparation()
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
     const QString copy = directory.filePath("maidata_sticking.txt");
-    ok &= expect(read(path) == source && read(copy) == source && workspace.snapshot().filePath == copy
-        && !workspace.snapshot().dirty, "first open preserves source bytes and selects an unchanged Sticking copy");
-    ok &= expect(!QDir(directory.filePath(".autosave")).exists(),
-        "copy-on-open does not normalize the original or create a misleading backup");
+    const QByteArray prepared = read(path);
+    ok &= expect(!prepared.isEmpty() && !QFile::exists(copy) && workspace.snapshot().filePath == path
+        && !workspace.snapshot().dirty, "first-open preparation acts on the ordinary chart");
     ok &= expect(model.openChartFile(QUrl::fromLocalFile(path)), "already-opened chart reopens");
     QCoreApplication::processEvents();
-    ok &= expect(read(path) == source && read(copy) == source && workspace.snapshot().filePath == copy,
-        "reopen retains both the original and existing Sticking copy");
+    ok &= expect(read(path) == prepared && !QFile::exists(copy) && workspace.snapshot().filePath == path,
+        "reopen leaves the prepared chart and creates no Sticking files");
+    analysis.shutdown();
+    return ok;
+}
+
+bool verifyExternalChartReload()
+{
+    QTemporaryDir directory;
+    const QString path = directory.filePath("maidata.txt");
+    const QByteArray chart = "\n&inote_4=(120){4}1,E\n&inote_5=(120){4}2,E\n";
+    const auto replace = [&](const QByteArray& title) {
+        const QByteArray source = "&title=" + title + chart;
+        QSaveFile file(path);
+        return file.open(QIODevice::WriteOnly) && file.write(source) == source.size() && file.commit();
+    };
+    if (!replace("Opened")) return false;
+    miacode::ChartWorkspace workspace;
+    miacode::ChartWorkspaceFileService files(workspace);
+    miacode::AnalysisService analysis(workspace);
+    analysis.setDiagnosticsDeferred(true);
+    miacode::ShellNotifications notifications;
+    miacode::UiRequestService requests;
+    FakeBridge fake;
+    miacode::DocumentBridge* bridge = &fake;
+    miacode::PreviewSurface* preview = nullptr;
+    miacode::ui::DocumentModel model(notifications, workspace, files, analysis, requests, bridge, preview);
+    if (!model.openChartFile(QUrl::fromLocalFile(path), 4)) return false;
+    model.checkForExternalChartChange();
+
+    QString requestId;
+    QEventLoop loop;
+    QObject::connect(&requests, &miacode::UiRequestService::choiceRequested, &loop,
+                     [&](const QString& id) { requestId = id; loop.quit(); });
+    const auto waitForChoice = [&] {
+        if (!requestId.isEmpty()) return true;
+        QTimer timeout;
+        timeout.setSingleShot(true);
+        QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+        timeout.start(3000);
+        loop.exec();
+        return !requestId.isEmpty();
+    };
+    const auto answer = [&](const QString& choice) {
+        const QString id = requestId;
+        requestId.clear();
+        requests.submitChoiceResult(id, choice);
+    };
+
+    model.setChartText("(120){4}3,E");
+    const auto songIdentity = workspace.songIdentity();
+    bool ok = expect(replace("External 1") && waitForChoice(), "atomic disk replacement offers reload");
+    answer("keep");
+    model.checkForExternalChartChange();
+    ok &= expect(requestId.isEmpty() && model.dirty() && model.chartText().contains("3,E")
+        && model.metadataTitle() == "Opened", "keep retains memory and acknowledges only the observed change");
+    ok &= expect(!model.save() && read(path).contains("External 1"), "keep does not overwrite the external edit");
+
+    ok &= expect(replace("External 2") && waitForChoice(), "a new disk version asks again");
+    ok &= expect(replace("External 3"), "replacement while reload is pending succeeds");
+    answer("reload");
+    ok &= expect(model.metadataTitle() == "Opened" && waitForChoice(), "reload choice only covers the observed bytes");
+    answer("reload");
+    ok &= expect(model.metadataTitle() == "External 3" && !model.dirty() && model.currentDifficultyId() == 4
+        && workspace.songIdentity() == songIdentity, "reload adopts disk as the save point in the current song and difficulty");
+
+    model.setChartText("(120){4}4,E");
+    ok &= expect(model.save(), "editor can save after reload");
+    model.checkForExternalChartChange();
+    ok &= expect(requestId.isEmpty(), "an in-app save does not offer external reload");
     analysis.shutdown();
     return ok;
 }
@@ -452,19 +626,15 @@ int main(int argc, char** argv)
         QFile file(profile.filePath(name)); return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
     };
     if (!fixtureFile("baseline.json", "{}") || !fixtureFile("source/AGENTS.md", "synthetic fixture")
-        || !fixtureFile("runtime/spec/.better-miacode-runtime", "BetterMiacode.runtime.v1\n")) return 1;
-    qputenv("BETTER_MIACODE_RUNTIME_ROOT", profile.filePath("runtime/spec").toUtf8());
+        || !fixtureFile("runtime/spec/.sticking-runtime", "MiaCodeSticking.runtime.v1\n")) return 1;
+    qputenv("MIACODE_HAND_ORDER_RUNTIME_ROOT", profile.filePath("runtime/spec").toUtf8());
     QString runtimeError;
     if (!miacode::runtime_paths::initializeFromEnvironment(&runtimeError)) {
         QTextStream(stderr) << runtimeError << Qt::endl;
         return 1;
     }
-    auto preferences = PreferenceDocument::loadPreferencesObject();
-    auto appSettings = preferences.value("app").toObject();
-    appSettings.insert("public_manual_hand_order_enabled", true);
-    preferences.insert("app", appSettings);
-    if (!PreferenceDocument::savePreferencesObject(preferences)) return 1;
-    return verifyFirstOpenAutomaticPreparation() && verifyDifficultyCardProjection() && verifyUnsupportedOpenShowsError()
-        && verifyStickingCopyOnOpen()
+    return verifyExternalChartReload() && verifyFirstOpenAutomaticPreparation()
+        && verifyDifficultyCardProjection() && verifyUnsupportedOpenShowsError()
+        && verifyStickingCopyOnSave() && verifyStickingPublicationMetadata()
         && verifyRejectedDraftBlocksPersistenceAndLeave() && verifyPickerDirectories() && verifyPlainSimaiExport() ? 0 : 1;
 }

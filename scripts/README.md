@@ -143,3 +143,7 @@ Git 工作区的 CMake 配置会校验固定提交，提交号偏离时终止配
 container styling、marker 和 indicator 表达语法、书签、诊断及播放位置。
 `ScintillaEditorBridge` 对接 DocumentModel、EditorSyncController 与 AnalysisModel，
 在 IME 预编辑期间保留服务层的已提交正文，导航携带难度、revision 与 sequence。
+
+## 手序回归检查
+
+在 Windows 上，使用同一套 Qt SDK 的 Core 库与平台插件。开发工具将 qwindows 和 qoffscreen 部署到测试目录。请用 CTest 运行测试，勿将整组进程强制设为 offscreen。渲染测试使用 Windows 原生上下文，缺失插件时在创建窗口前报告路径。参阅 [自动拆解验证](../docs/specs/preview/BETTER_HANDORDER_UNIFIED_ZH.md)。

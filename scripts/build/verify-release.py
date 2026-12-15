@@ -51,11 +51,15 @@ def verify_archive(archive: Path):
             executables = list(temporary.glob('*/MiaCode.app/Contents/MacOS/MiaCode'))
         assert len(executables) == 1, 'Exactly one packaged entry point is required'
         executable = executables[0]
-        runtime = temporary / 'synthetic-runtime'
-        (runtime / 'config').mkdir(parents=True)
-        (runtime / '.better-miacode-runtime').write_text('BetterMiacode.runtime.v1\n')
+        package = executable.parent if os.name == 'nt' else executable.parents[3]
+        runtime = package / 'runtime'
+        (runtime / 'config').mkdir(parents=True, exist_ok=True)
+        if os.name != 'nt':
+            (package / 'StickingPackage.marker').write_text('MiaCodeSticking.package.v1\n')
         environment = os.environ.copy()
-        environment['BETTER_MIACODE_RUNTIME_ROOT'] = str(runtime)
+        for key in ('QT_PLUGIN_PATH', 'QT_QPA_PLATFORM_PLUGIN_PATH', 'QML_IMPORT_PATH', 'QML2_IMPORT_PATH'):
+            environment.pop(key, None)
+        environment['MIACODE_HAND_ORDER_RUNTIME_ROOT'] = str(runtime)
         # Exercise plugins shipped in the actual package, without borrowing SDK
         # plugins. The renderer uses hidden capture surfaces on the native QPA.
         environment['QT_QPA_PLATFORM'] = 'windows' if os.name == 'nt' else 'cocoa'
@@ -85,22 +89,15 @@ def verify_archive(archive: Path):
         invoke('--help')
         version = json.loads(invoke('--version', '--json'))['data']['version']
         assert archive.name.startswith(f'Miacode_EX_{version}_'), (version, archive.name)
-        notes = executable.parents[3] if executable.suffix != '.exe' else executable.parent
-        release_number = version.split('-ex.', 1)[1]
-        assert (notes / 'docs' / 'releases' / f'ex_{release_number}.md').is_file()
+        assert (package / 'README_STICKING_ZH.md').is_file()
         invoke('capabilities', '--json')
         invoke('stats', '--chart', chart, '--difficulty', 4, '--json', expected=77)
         preferences = runtime / 'config' / 'preferences_v2.json'
-        preferences.write_text(json.dumps({'command_line': {'enabled': True},
-                                           'app': {'hand_order_features_enabled': True}}), encoding='utf-8')
+        preferences.write_text(json.dumps({'command_line': {'enabled': True}}), encoding='utf-8')
         stats = json.loads(invoke('stats', '--chart', chart, '--difficulty', 4,
                                   '--hand-order', 'annotated', '--json'))
-        assert stats['handOrderExportMode'] == 'original', 'A legacy setting unlocked hand-order export'
-        preferences.write_text(json.dumps({'command_line': {'enabled': True},
-                                           'app': {'public_manual_hand_order_enabled': True}}), encoding='utf-8')
-        stats = json.loads(invoke('stats', '--chart', chart, '--difficulty', 4,
-                                  '--hand-order', 'annotated', '--json'))
-        assert stats['handOrderExportMode'] == 'annotated', 'Explicit manual hand-order setting was ignored'
+        assert stats['handOrderExportMode'] == 'annotated', 'Annotated export requires no grant'
+        assert not (fixture / 'maidata_sticking.txt').exists(), 'Reading a chart created a copy'
         invoke('presets', 'list', '--json')
         bpm = fixture / 'bpm.txt'
         invoke('export', 'bpm', '--chart', chart, '--difficulty', 4, '--output', bpm, '--json')

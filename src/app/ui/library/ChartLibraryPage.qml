@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls
@@ -14,9 +16,14 @@ Item {
     property bool viewingSource: false
     readonly property bool editing: viewingSource && !!editingSession
     readonly property Item cornerSourceItem: songs.cornerSourceItem
-    signal editorRequested()
+    signal editorRequested(bool wholeSong)
     signal renderRequested(var charts)
     clip: true
+    function openCurrentBatch() {
+        if (!flush()) return
+        viewingSource = false
+        songs.openCurrentBatch()
+    }
     function flush() { return flushRaw() && songs.stage() }
     function flushRaw() {
         editTimer.stop()
@@ -45,7 +52,7 @@ Item {
     Connections {
         target: root.library
         function onChanged() { root.syncSession() }
-        function onEditorOpened() { root.editorRequested() }
+        function onEditorOpened(wholeSong) { root.editorRequested(wholeSong) }
         function onRenderQueuePrepared(charts) { root.renderRequested(charts) }
     }
     Connections { target: root.editingSession; function onChanged() { if (!editTimer.running) root.syncSession() } }
@@ -76,6 +83,12 @@ Item {
                 visible: !root.editing
                 library: root.library
                 batchMenu: batchActionsMenu
+                currentMenu: currentActionsMenu
+                onCurrentBatchRequested: (anchor, path) => {
+                    currentActionsMenu.chartTitle = root.library.currentChartTitle || path.split(/[/\\]/).slice(-2).join("/")
+                    currentActionsMenu.chartPath = path
+                    currentActionsMenu.openAt(anchor)
+                }
                 onReviewRequested: review.open()
                 onEditSourceRequested: path => {
                     if (!root.flush()) return
@@ -156,32 +169,53 @@ Item {
             }
         }
     }
-    AppMenu {
-        id: batchActionsMenu
+    component BatchMenu: AppMenu {
+        id: menu
+        property string chartPath: ""
+        property string chartTitle: ""
         AppMenuItem {
-            action: Action {
-                text: qsTrId("library.batch_normalize")
-                onTriggered: if (root.flush()) root.library.prepareNormalization()
+            id: targetRow
+            objectName: "currentBatchTarget"
+            visible: menu.chartPath.length > 0
+            enabled: false
+            implicitHeight: visible ? Theme.menuRowHeight : 0
+            text: visible ? qsTrId("library.current_batch_target").arg(menu.chartTitle) : ""
+            contentItem: Label {
+                text: targetRow.text
+                color: Theme.colors.text.heading
+                elide: Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
             }
         }
         AppMenuItem {
             action: Action {
+                text: qsTrId("library.batch_normalize")
+                onTriggered: if (root.flush()) root.library.prepareNormalization(menu.chartPath)
+            }
+        }
+        AppMenuItem {
+            objectName: menu.chartPath ? "currentChartCleanup" : "selectedChartsCleanup"
+            action: Action {
                 text: qsTrId("library.batch_cleanup_metadata")
-                onTriggered: if (root.flush()) root.library.prepareMetadataCleanup()
+                onTriggered: if (root.flush()) root.library.prepareMetadataCleanup(menu.chartPath)
             }
         }
         AppMenuItem {
             action: Action {
                 text: qsTrId("library.batch_zip")
-                onTriggered: if (root.flush()) zipOptions.open()
+                onTriggered: if (root.flush()) { zipOptions.chartPath = menu.chartPath; zipOptions.open() }
             }
         }
         AppMenuItem {
             action: Action {
                 text: qsTrId("library.batch_queue")
-                onTriggered: if (root.flush()) render.open()
+                onTriggered: if (root.flush()) { render.chartPath = menu.chartPath; render.open() }
             }
         }
+    }
+    BatchMenu { id: currentActionsMenu }
+    BatchMenu {
+        id: batchActionsMenu
         AppMenuItem {
             action: Action {
                 text: qsTrId("library.batch_unlink")
@@ -191,13 +225,15 @@ Item {
     }
     ChartZipOptionsDialog {
         id: zipOptions
+        property string chartPath: ""
         parent: Overlay.overlay
         normalizeDefault: root.normalizeZipDefault
         title: qsTrId("library.batch_zip")
-        onExportRequested: options => root.library.chooseSelectedZipOutput(options)
+        onExportRequested: options => root.library.chooseSelectedZipOutput(options, zipOptions.chartPath)
     }
     AppDialog {
         id: render
+        property string chartPath: ""
         parent: Overlay.overlay
         title: qsTrId("library.batch_queue")
         preferredWidth: 430
@@ -234,7 +270,7 @@ Item {
             acceptText: qsTrId("library.batch_queue")
             acceptEnabled: render.difficulties.length > 0 && !root.library.busy
             onRejected: render.close()
-            onAccepted: { render.close(); root.library.queueSelectedForRender(render.difficulties) }
+            onAccepted: { render.close(); root.library.queueSelectedForRender(render.difficulties, render.chartPath) }
         }
     }
     AppDialog {
@@ -260,13 +296,20 @@ Item {
         parent: Overlay.overlay
         title: qsTrId("library.review_title")
         preferredWidth: 1000; preferredHeight: 650
+        fillBody: true
         body: ColumnLayout {
             Label { Layout.fillWidth: true; text: qsTrId("library.review_help"); wrapMode: Text.Wrap; color: Theme.colors.text.secondary }
-            Repeater {
-                model: root.library.proposals
+            ListView {
+                id: proposalList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: Theme.settingsRowSpacing
+                ScrollBar.vertical: AppScrollBar {}
+                model: review.visible ? root.library.proposals : []
                 delegate: ColumnLayout {
                     required property var modelData
-                    Layout.fillWidth: true
+                    width: proposalList.width
                     Label { Layout.fillWidth: true; text: modelData.path; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.colors.text.primary }
                     RowLayout {
                         Layout.fillWidth: true

@@ -1153,7 +1153,8 @@ void miacode::runtime::PlaybackCoordinator::beginPreviewNoteSelection()
     previewSelectionRevision_ = identity_.documentRevision();
 }
 
-void miacode::runtime::PlaybackCoordinator::finishPreviewNoteSelection(const QSet<quint64>& locations, bool additive)
+void miacode::runtime::PlaybackCoordinator::finishPreviewNoteSelection(
+    const QSet<quint64>& locations, bool additive, const QVariantMap& viewport)
 {
     const int difficulty = previewSelectionDifficulty_;
     previewSelectionDifficulty_ = -1;
@@ -1162,7 +1163,7 @@ void miacode::runtime::PlaybackCoordinator::finishPreviewNoteSelection(const QSe
         || !state_.timeline_.timelineQuickModel_.matchesSource(activeChartText(), parsedFirstSeconds(), currentTimingMetadata())) return;
     refreshEditorNoteSelection();
     services_.editorSync().requestNoteObjects(difficulty, previewSelectionRevision_,
-        state_.timeline_.timelineQuickModel_.noteObjects(&locations), additive);
+        state_.timeline_.timelineQuickModel_.noteObjects(&locations), additive, viewport);
 }
 
 void miacode::runtime::PlaybackCoordinator::cancelSelectionPlayback()

@@ -11,6 +11,7 @@ inline QString profileKey(RenderMode mode)
 {
     if (mode == RenderMode::Debug) return QStringLiteral("debug");
     if (mode == RenderMode::MaimuriDxStyle) return QStringLiteral("muri");
+    if (mode == RenderMode::SimulatedPlay) return QStringLiteral("simulated_play");
     if (mode == RenderMode::HandOrderBreakdown) return QStringLiteral("hand_order_breakdown");
     return QStringLiteral("regular");
 }

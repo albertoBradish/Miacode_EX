@@ -165,9 +165,17 @@ AppDialog {
 
     function refreshShortcuts() {
         const keepY = shortcutList.contentY
-        root.shortcutRows = root.shortcuts.editableShortcuts().filter(row => root.preferencesModel.handOrderFeaturesEnabled
-            || (!row.id.startsWith("hand_order.") && !row.id.endsWith("_swap_hands"))).map(row =>
-            Object.assign({group: root.shortcutGroup(row.id)}, row))
+        const standard = []
+        const handOrder = []
+        for (const row of root.shortcuts.editableShortcuts()) {
+            if (row.id.startsWith("hand_order.") || row.id.endsWith("_swap_hands")) {
+                if (root.preferencesModel.handOrderFeaturesEnabled)
+                    handOrder.push(Object.assign({group: qsTrId("dialog.preferences.group.hand_order")}, row))
+            } else {
+                standard.push(Object.assign({group: root.shortcutGroup(row.id)}, row))
+            }
+        }
+        root.shortcutRows = standard.concat(handOrder)
         shortcutList.contentY = Math.max(
             0, Math.min(keepY, Math.max(0, shortcutList.contentHeight - shortcutList.height)))
     }
@@ -610,13 +618,6 @@ AppDialog {
                             }
 
                             PreferenceSwitch {
-                                objectName: "preferencesAutoNormalizeSwitch"
-                                text: qsTrId("preferences.auto_normalize")
-                                checked: root.preferences.autoNormalizeEnabled
-                                onToggled: root.preferences.autoNormalizeEnabled = checked
-                            }
-
-                            PreferenceSwitch {
                                 objectName: "preferencesAutoWrapSwitch"
                                 text: qsTrId("preferences.editor_auto_wrap")
                                 checked: root.preferencesModel.editorAutoWrap
@@ -641,19 +642,6 @@ AppDialog {
                                 text: root.previewSettings.labels.touchPadAuthoringShortcut || ""
                                 checked: root.previewSettings.values.touchPadAuthoringShortcut === true
                                 onToggled: root.previewSettings.setValue("touchPadAuthoringShortcut", checked)
-                            }
-
-                            PreferenceSwitch {
-                            objectName: "disableAltMenuActivationSwitch"
-                            text: qsTrId("preferences.disable_alt_menu")
-                            checked: root.preferences.disableAltMenuActivation
-                            onToggled: root.preferences.disableAltMenuActivation = checked
-                        }
-                        PreferenceSwitch {
-                                objectName: "preferencesSpaceGuardSwitch"
-                                text: qsTrId("preferences.space_guard")
-                                checked: root.preferences.spaceGuardEnabled
-                                onToggled: root.preferences.spaceGuardEnabled = checked
                             }
 
                             PreferenceSwitch {
@@ -684,13 +672,6 @@ AppDialog {
                             title: qsTrId("dialog.preferences.group.editing_aids")
 
                             PreferenceSwitch {
-                                objectName: "preferencesWarnEmptyDifficultySwitch"
-                                text: qsTrId("preferences.warn_empty_difficulty")
-                                checked: root.preferences.warnEmptyDifficulty
-                                onToggled: root.preferences.warnEmptyDifficulty = checked
-                            }
-
-                            PreferenceSwitch {
                                 objectName: "preferencesScrollPastEndSwitch"
                                 text: qsTrId("preferences.editor_scroll_past_end")
                                 checked: root.preferencesModel.editorScrollPastEnd
@@ -712,6 +693,37 @@ AppDialog {
                             }
                         }
 
+                        PreferenceGroup {
+                            title: "Miacode EX"
+
+                            PreferenceSwitch {
+                                objectName: "preferencesAutoNormalizeSwitch"
+                                text: qsTrId("preferences.auto_normalize")
+                                checked: root.preferences.autoNormalizeEnabled
+                                onToggled: root.preferences.autoNormalizeEnabled = checked
+                            }
+
+                            PreferenceSwitch {
+                                objectName: "disableAltMenuActivationSwitch"
+                                text: qsTrId("preferences.disable_alt_menu")
+                                checked: root.preferences.disableAltMenuActivation
+                                onToggled: root.preferences.disableAltMenuActivation = checked
+                            }
+
+                            PreferenceSwitch {
+                                objectName: "preferencesSpaceGuardSwitch"
+                                text: qsTrId("preferences.space_guard")
+                                checked: root.preferences.spaceGuardEnabled
+                                onToggled: root.preferences.spaceGuardEnabled = checked
+                            }
+
+                            PreferenceSwitch {
+                                objectName: "preferencesWarnEmptyDifficultySwitch"
+                                text: qsTrId("preferences.warn_empty_difficulty")
+                                checked: root.preferences.warnEmptyDifficulty
+                                onToggled: root.preferences.warnEmptyDifficulty = checked
+                            }
+                        }
                     }
                 }
 
@@ -825,17 +837,6 @@ AppDialog {
 
                 PreferencePage {
                     PreferenceGroup {
-                        title: qsTrId("dialog.preferences.performance_group")
-                        first: true
-                            PreferenceSwitch {
-                                objectName: "preferencesLowPerformanceSwitch"
-                                text: qsTrId("preferences.low_performance")
-                                checked: root.preferences.lowPerformanceMode
-                                onToggled: root.preferences.lowPerformanceMode = checked
-                            }
-
-                    }
-                    PreferenceGroup {
                         title: qsTrId("dialog.preferences.group.video")
                         first: true
 
@@ -890,6 +891,17 @@ AppDialog {
                             options: root.preferencesModel.appFrameRateOptions
                             currentValue: root.preferencesModel.timelineFrameRateMode
                             onPicked: function(value) { root.preferencesModel.timelineFrameRateMode = value }
+                        }
+                    }
+
+                    PreferenceGroup {
+                        title: "Miacode EX"
+
+                        PreferenceSwitch {
+                            objectName: "preferencesLowPerformanceSwitch"
+                            text: qsTrId("preferences.low_performance")
+                            checked: root.preferences.lowPerformanceMode
+                            onToggled: root.preferences.lowPerformanceMode = checked
                         }
                     }
                 }
@@ -1066,26 +1078,28 @@ AppDialog {
                     }
                     PreferenceGroup {
                         title: qsTrId("hand_order.features.title")
-                        PreferenceSwitch {
-                            objectName: "preferencesHandOrderFeaturesEnabled"
-                            text: qsTrId("hand_order.features.enable")
-                            checked: root.preferencesModel.handOrderFeaturesEnabled
-                            onToggled: {
-                                root.preferencesModel.handOrderFeaturesEnabled = checked
-                                checked = Qt.binding(() => root.preferencesModel.handOrderFeaturesEnabled)
-                            }
-                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumHeight: root.settingsRowHeight
 
-                        PreferenceSwitch {
-                            objectName: "preferencesHandOrderWatermarkEnabled"
-                            text: qsTrId("hand_order.features.watermark")
-                            visible: root.preferencesModel.handOrderFeaturesEnabled
-                            checked: root.preferencesModel.handOrderWatermarkEnabled
-                            onToggled: root.preferencesModel.handOrderWatermarkEnabled = checked
+                            Text {
+                                Layout.preferredWidth: root.settingsLabelWidth
+                                text: qsTrId("hand_order.features.designer")
+                                color: Theme.colors.text.secondary
+                                font.family: Theme.uiFont
+                                font.pixelSize: Theme.uiFontSize
+                                wrapMode: Text.WordWrap
+                            }
+                            AppTextField {
+                                objectName: "preferencesHandOrderDesigner"
+                                Layout.fillWidth: true
+                                Accessible.name: qsTrId("hand_order.features.designer")
+                                text: root.preferencesModel.handOrderDesigner
+                                onEditingFinished: root.preferencesModel.handOrderDesigner = text
+                            }
                         }
                         Text {
                             Layout.fillWidth: true
-                            visible: root.preferencesModel.handOrderFeaturesEnabled
                             text: qsTrId("hand_order.features.help")
                             color: Theme.colors.text.secondary
                             font.family: Theme.uiFont
@@ -1096,6 +1110,12 @@ AppDialog {
 
                     PreferenceGroup {
                         title: qsTrId("video_watermark.settings.title")
+                        PreferenceSwitch {
+                            objectName: "preferencesHandOrderWatermarkEnabled"
+                            text: qsTrId("hand_order.features.watermark")
+                            checked: root.preferencesModel.handOrderWatermarkEnabled
+                            onToggled: root.preferencesModel.handOrderWatermarkEnabled = checked
+                        }
 
                         PreferenceSwitch {
                             objectName: "preferencesVideoWatermarkEnabled"
@@ -1151,7 +1171,8 @@ AppDialog {
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: root.cliIntegration ? (root.cliIntegration.status || root.cliIntegration.commandPath) : ""
+                            visible: text.length > 0
+                            text: root.cliIntegration ? (root.cliIntegration.status || (root.cliIntegration.enabled ? root.cliIntegration.commandPath : "")) : ""
                             color: Theme.colors.text.secondary
                             font.family: Theme.uiFont
                             font.pixelSize: Theme.secondaryFontSize

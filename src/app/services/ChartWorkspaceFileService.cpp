@@ -2,6 +2,7 @@
 #include <QCryptographicHash>
 #include "app/services/ChartFileSafety.h"
 #include "app/services/ChartWorkspaceFileService.h"
+#include "app/services/StickingChartCopy.h"
 
 #include <QDir>
 #include <QFile>
@@ -9,6 +10,8 @@
 #include <QSaveFile>
 #include <QTemporaryDir>
 #include "core/chart/ChartAssetPaths.h"
+#include "core/chart/document/SimaiTimingMetadata.h"
+#include "core/chart/parser/SimaiParser.h"
 #include "common/AtomicFileCopy.h"
 #include "common/DebugLog.h"
 #include <QStringConverter>
@@ -17,6 +20,20 @@
 
 namespace miacode {
 namespace {
+
+bool hasHandOrder(const SimaiDocument& document, const QVector<int>& ids, int section)
+{
+    for (int id : ids) {
+        if (section != 0 && section != id) continue;
+        const auto* difficulty = document.difficulty(id);
+        if (!difficulty || !difficulty->chart.contains(QLatin1Char('~'))) continue;
+        const auto parsed = SimaiParser::parseForTimeline(difficulty->chart, simai::buildTimingMetadata(document));
+        for (const auto& marker : parsed.noteMarkers) {
+            if (marker.handOrderAnnotationCol > 0) return true;
+        }
+    }
+    return false;
+}
 
 class ProjectSaveTransaction
 {
@@ -155,11 +172,25 @@ void ChartWorkspaceFileService::observeCurrentDisk() const
     const auto text = decodeDocumentText(bytes);
     if (file.error() == QFileDevice::NoError && text
         && SimaiDocument::fromText(*text).toText() == SimaiDocument::fromText(workspace_->savedSourceText()).toText())
-        diskDigests_.insert(QFileInfo(path).absoluteFilePath(), QCryptographicHash::hash(bytes, QCryptographicHash::Sha256));
+        recordWrittenBytes(path, bytes);
+}
+
+void ChartWorkspaceFileService::recordWrittenBytes(const QString& path, const QByteArray& bytes) const
+{
+    diskDigests_.insert(QFileInfo(path).absoluteFilePath(), QCryptographicHash::hash(bytes, QCryptographicHash::Sha256));
+}
+
+QByteArray ChartWorkspaceFileService::changedDiskDigest(const QString& path) const
+{
+    const auto baseline = diskDigests_.constFind(QFileInfo(path).absoluteFilePath());
+    if (baseline == diskDigests_.cend() || baseline->isEmpty()) return {};
+    const QByteArray digest = chart_file_safety::fileDigest(path);
+    return digest == *baseline ? QByteArray{} : digest;
 }
 
 ChartWorkspaceFileResult ChartWorkspaceFileService::open(
-    const QString& path, ChartDocumentOrigin origin, int preferredDifficultyId) const
+    const QString& path, ChartDocumentOrigin origin, int preferredDifficultyId,
+    const QByteArray& expectedDiskDigest) const
 {
     if (workspace_ == nullptr) return {false, 0, QStringLiteral("workspace_unavailable"), {}};
     QString normalizedPath = path.isEmpty() ? QString() : QDir::cleanPath(path);
@@ -179,14 +210,19 @@ ChartWorkspaceFileResult ChartWorkspaceFileService::open(
     if (!file.open(QIODevice::ReadOnly)) {
         return {false, workspace_->snapshot().revision, QStringLiteral("open_failed"), {}};
     }
-    bool usedSystemEncoding = false;
     const QByteArray openedBytes = file.readAll();
-    const auto text = decodeDocumentText(openedBytes, &usedSystemEncoding);
-    if (!text || file.error() != QFileDevice::NoError) {
+    if (file.error() != QFileDevice::NoError) {
         return {false, workspace_->snapshot().revision, QStringLiteral("decode_failed"), {}};
     }
+    if (!expectedDiskDigest.isEmpty()
+        && QCryptographicHash::hash(openedBytes, QCryptographicHash::Sha256) != expectedDiskDigest) {
+        return {false, workspace_->snapshot().revision, QStringLiteral("file_changed_externally"), {}};
+    }
+    bool usedSystemEncoding = false;
+    const auto text = decodeDocumentText(openedBytes, &usedSystemEncoding);
+    if (!text) return {false, workspace_->snapshot().revision, QStringLiteral("decode_failed"), {}};
     const ChartWorkspaceResult result = workspace_->openSource(*text, normalizedPath, preferredDifficultyId, origin);
-    if (result.accepted) diskDigests_.insert(QFileInfo(normalizedPath).absoluteFilePath(), QCryptographicHash::hash(openedBytes, QCryptographicHash::Sha256));
+    if (result.accepted) recordWrittenBytes(normalizedPath, openedBytes);
     return {result.accepted, result.revision,
             result.accepted ? QString() : QStringLiteral("open_failed"), result.issues,
             usedSystemEncoding};
@@ -218,6 +254,11 @@ ChartWorkspaceFileResult ChartWorkspaceFileService::createEmptyDocument(
     }
     if (!file.commit()) return {false, 0, QStringLiteral("commit_failed"), {}};
     return {true, 0, QString(), {}};
+}
+
+bool ChartWorkspaceFileService::hasHandOrderEdits(int difficultyId) const
+{
+    return hasHandOrder(workspace_->document(), workspace_->snapshot().dirtyDifficultyIds, difficultyId);
 }
 
 ChartWorkspaceFileResult ChartWorkspaceFileService::save(int difficultyId) const
@@ -272,7 +313,28 @@ ChartWorkspaceFileResult ChartWorkspaceFileService::writeToPath(
             return {false, before.revision, QStringLiteral("save_as_required"), {}};
     }
 
-    const QString diskKey = QFileInfo(normalizedPath).absoluteFilePath();
+    const QFileInfo target(normalizedPath);
+    const bool sameFile = !before.filePath.isEmpty() && target == QFileInfo(before.filePath);
+    QString copyPath = sticking::chartCopyPath(normalizedPath);
+    if (copyPath.isEmpty() && target.isSymLink()) copyPath = sticking::chartCopyPath(target.symLinkTarget());
+    SimaiDocument savedDocument = workspace_->documentForSectionSave(difficultyId);
+    const bool needsCopy = !copyPath.isEmpty()
+        && (sameFile ? hasHandOrderEdits(difficultyId) : hasHandOrder(savedDocument, savedDocument.difficultyIds(), 0));
+    if (needsCopy) {
+        ChartWorkspaceFileResult result{false, before.revision, QStringLiteral("hand_order_copy_required"), {}};
+        result.failedPath = copyPath;
+        return result;
+    }
+
+    // Saving to a sibling for the first time must not replace another editor's work.
+    const bool newCopy = !sameFile
+        && target.fileName().compare(QLatin1String(sticking::chartFileName), Qt::CaseInsensitive) == 0;
+    if (newCopy && (target.exists() || target.isSymLink())) {
+        ChartWorkspaceFileResult result{false, before.revision, QStringLiteral("hand_order_copy_required"), {}};
+        result.failedPath = target.absoluteFilePath();
+        return result;
+    }
+    const QString diskKey = target.absoluteFilePath();
     const QByteArray originalDiskDigest = chart_file_safety::fileDigest(normalizedPath);
     if (diskDigests_.contains(diskKey) && diskDigests_.value(diskKey) != originalDiskDigest)
         return {false, before.revision, QStringLiteral("file_changed_externally"), {}};
@@ -290,7 +352,6 @@ ChartWorkspaceFileResult ChartWorkspaceFileService::writeToPath(
         }
     }
 
-    SimaiDocument savedDocument = workspace_->documentForSectionSave(difficultyId);
     QString currentVideoPath = workspace_->document().videoPath;
     const QDir sourceDirectory = QFileInfo(before.filePath).absoluteDir();
     const QDir targetDirectory = QFileInfo(normalizedPath).absoluteDir();
@@ -307,7 +368,7 @@ ChartWorkspaceFileResult ChartWorkspaceFileService::writeToPath(
         result.systemError = file.errorString();
         return result;
     };
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+    if (!newCopy && !file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         return fileFailure(QStringLiteral("open_failed"));
     }
     std::unique_ptr<ProjectSaveTransaction> transaction;
@@ -321,16 +382,19 @@ ChartWorkspaceFileResult ChartWorkspaceFileService::writeToPath(
         }
     }
     const QByteArray payload = QStringEncoder(QStringConverter::Utf8).encode(savedDocument.toText());
-    if (file.write(payload) != payload.size()) {
+    if (newCopy) {
+        if (!sticking::createChartCopy(normalizedPath, payload))
+            return {false, before.revision, QStringLiteral("write_failed"), {}};
+    } else if (file.write(payload) != payload.size()) {
         ChartWorkspaceFileResult result = fileFailure(QStringLiteral("write_failed"));
         file.cancelWriting();
         return result;
     }
-    if (chart_file_safety::fileDigest(normalizedPath) != originalDiskDigest) {
+    if (!newCopy && chart_file_safety::fileDigest(normalizedPath) != originalDiskDigest) {
         file.cancelWriting();
         return {false, before.revision, QStringLiteral("file_changed_externally"), {}};
     }
-    if (!file.commit()) return fileFailure(QStringLiteral("commit_failed"));
+    if (!newCopy && !file.commit()) return fileFailure(QStringLiteral("commit_failed"));
     diskDigests_.insert(diskKey, chart_file_safety::fileDigest(normalizedPath));
 
     if (transaction) transaction->commit();

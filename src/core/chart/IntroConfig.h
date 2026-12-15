@@ -1,14 +1,11 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+
 namespace miacode::intro {
 
-// IntroOverlay.qml authors its whole timeline in 60-fps frames. The overlay
-// window == durationFrames == cycle2End == 349 (the cycle-2 wipe starts at 195
-// = 3.25 s and spans 154 frames = 2.567 s, retracting fully at 349 = 5.817 s,
-// which is also where the chart hands off / audio starts). The chart-background
-// fade-from-black (5.6 s → 6.6 s) is a GPU background layer that deliberately
-// extends PAST this hand-off. KEEP IN SYNC with src/intro/qml/IntroOverlay.qml —
-// if the QML timeline length changes, update kDurationFrames here too.
+// The QML intro timeline is authored at 60 fps.
 inline constexpr int kAuthoringFps = 60;
 inline constexpr int kDurationFrames = 349;
 inline constexpr double kDurationSeconds =
@@ -23,19 +20,43 @@ inline constexpr int kCycle2SpanFrames = 154;
 inline constexpr int kCycle2MergeOffsetFrames = 75;
 
 // PV-preview intro: no cycle-1 wipe and no opening SFX. The card holds over a
-// fixed-length PV + music segment from a chosen chart second (fading in from
-// black), then the classic cycle-2 wipe hard-cuts in and hands off.
+// PV + music excerpt. The closing wipe sweeps over the playing excerpt.
 inline constexpr int kPvPreviewHoldFrames = 510;  // 8.5 s
 inline constexpr double kPvPreviewHoldSeconds =
     static_cast<double>(kPvPreviewHoldFrames) / static_cast<double>(kAuthoringFps);
+inline constexpr int kPvPreviewCoveredFrame = kPvPreviewHoldFrames + kCycle2MergeOffsetFrames;
 inline constexpr int kPvPreviewDurationFrames = kPvPreviewHoldFrames + kCycle2SpanFrames;  // 664
-// Music envelope: the segment's music keeps playing past the hard cut until the
-// wipe fully covers the screen, so the fade-out straddles the cut instead of
-// ending on it. Both ramps are smooth S-curves (BassExportAudioBackend).
+// Full excerpts keep playing underneath the sweep until it closes.
 inline constexpr double kPvPreviewAudioTailSeconds =
     static_cast<double>(kCycle2MergeOffsetFrames) / static_cast<double>(kAuthoringFps);  // 1.25 s
 inline constexpr double kPvPreviewAudioFadeInSeconds = 0.8;
 inline constexpr double kPvPreviewAudioFadeOutSeconds = 3.0;
+
+// Short selections stop at their explicit endpoint; a full selection plays
+// through the closing sweep in the preview, export and cover capture.
+inline double previewSegmentSeconds(double start, double end, double mediaDuration = 0.0)
+{
+    const double selected = end - start;
+    const double duration = selected > 0.0 && selected < kPvPreviewHoldSeconds - 1e-6
+        ? selected : kPvPreviewHoldSeconds + kPvPreviewAudioTailSeconds;
+    return mediaDuration > 0.0 ? std::clamp(mediaDuration - start, 0.0, duration) : duration;
+}
+
+// Express the wipe in its original animation frames. Only a selection shorter
+// than the closing sweep speeds up the closing motion; the reveal keeps its pace.
+struct PreviewWipeTiming {
+    explicit PreviewWipeTiming(double playableSeconds)
+        : coveredFrame(static_cast<int>(std::round(playableSeconds * kAuthoringFps))) {}
+
+    int coveredFrame;
+    int holdFrames() const { return std::max(0, coveredFrame - kCycle2MergeOffsetFrames); }
+    int durationFrames() const { return coveredFrame + kCycle2SpanFrames - kCycle2MergeOffsetFrames; }
+    int overlayFrame(int elapsedFrame) const {
+        if (coveredFrame >= kCycle2MergeOffsetFrames) return elapsedFrame;
+        if (elapsedFrame >= coveredFrame) return elapsedFrame + kCycle2MergeOffsetFrames - coveredFrame;
+        return elapsedFrame * kCycle2MergeOffsetFrames / coveredFrame;
+    }
+};
 
 // Authoring-frame length of the whole intro window for either style.
 inline constexpr int introDurationFrames(bool pvPreview)
@@ -48,22 +69,9 @@ inline constexpr double introDurationSeconds(bool pvPreview)
     return static_cast<double>(introDurationFrames(pvPreview)) / static_cast<double>(kAuthoringFps);
 }
 
-// Chart-background ("曲绘") fade-from-black. Applied to the GPU background layer
-// (so the playfield outline + HUD, which live in the QSG overlay, are unaffected)
-// — NOT in the QML overlay. The bg is held black through the covered intro and the
-// early part of the full-range lead-in preview, then fades from pure black to full
-// brightness, COMPLETING exactly at chart 0 (so the 曲绘 is full when the song +
-// clock_count start). Only the DURATION is fixed here; the start is computed in the
-// controller as (chart-0 output second − duration), i.e. anchored to the lead-in,
-// not a fixed frame. See VideoExportQuickRenderBackend::updateBackgroundForRender.
-inline constexpr int kBgFadeDurationFrames = 60;  // 1.00 s fade, ending AT chart 0
-inline constexpr double kBgFadeDurationSeconds =
-    static_cast<double>(kBgFadeDurationFrames) / static_cast<double>(kAuthoringFps); // ~1.00 s
-
-// The maimai overlay covers the chart until its cycle-2 wipe fully retracts; the
-// HUD / timestamp are suppressed until this authoring frame, then shown over the
-// black/fading background (so they read as "unaffected" by the bg fade).
-inline constexpr int kHudRevealFrame = 349;       // == cycle2End (wipe fully retracted)
+// IntroOverlay.revealStart: the wipe starts uncovering the gameplay layers.
+inline constexpr int kCycle2RevealOffsetFrames = 131;
+inline constexpr int kChartPreviewHudRevealFrame = kPvPreviewHoldFrames + kCycle2RevealOffsetFrames;
 
 // qrc locations (bundled via resources/intro.qrc + resources/app_icons.qrc).
 inline constexpr char kOverlayQmlUrl[] = "qrc:/intro/qml/IntroOverlay.qml";

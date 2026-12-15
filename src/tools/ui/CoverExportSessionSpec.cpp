@@ -5,6 +5,7 @@
 #include "common/RuntimePaths.h"
 #include "export/cover_export/SceneFrameRenderer.h"
 #include "export/cover_export/CoverLayoutModel.h"
+#include "export/cover_export/CoverFrameSelection.h"
 #include "core/scene/PreviewPreparedSceneCache.h"
 
 #include <QDir>
@@ -22,7 +23,7 @@ class Engine final : public miacode::ExportEngine {
 public:
     VideoExportTask task;
     int seeds = 0;
-    VideoExportTask buildSeedTask(int) override { ++seeds; return task; }
+    VideoExportTask buildSeedTask(int, bool) override { ++seeds; return task; }
     QList<int> difficultyIds() const override { return {4, 5}; }
     QString difficultyChartText(int) const override { return {}; }
     int lastOpenedDifficultyId() const override { return 5; }
@@ -125,11 +126,11 @@ int main(int argc, char** argv)
     }
     const QDir runtime(fixtureRoot.filePath(QStringLiteral("runtime/sticking_cover_spec")));
     if (!QDir().mkpath(runtime.path())) return 1;
-    QFile runtimeMarker(runtime.filePath(QStringLiteral(".better-miacode-runtime")));
-    const QByteArray identity = QByteArrayLiteral("BetterMiacode.runtime.v1\n");
+    QFile runtimeMarker(runtime.filePath(QStringLiteral(".sticking-runtime")));
+    const QByteArray identity = QByteArrayLiteral("MiaCodeSticking.runtime.v1\n");
     if (!runtimeMarker.open(QIODevice::WriteOnly) || runtimeMarker.write(identity) != identity.size()) return 1;
     runtimeMarker.close();
-    qputenv("BETTER_MIACODE_RUNTIME_ROOT", runtime.path().toUtf8());
+    qputenv("MIACODE_HAND_ORDER_RUNTIME_ROOT", runtime.path().toUtf8());
     QString runtimeError;
     if (!miacode::runtime_paths::initializeFromEnvironment(&runtimeError)) {
         QTextStream(stderr) << runtimeError << Qt::endl;
@@ -254,6 +255,52 @@ int main(int argc, char** argv)
     expect(renderer.bootstrap(task) && renderer.frameState()->sceneContentRevision > revision
                && cache.sync(*renderer.frameState()) && cache.headLayer().entries.size() == 2,
            "rebootstrap replaces the previous chart's prepared notes");
+
+    {
+        engine.task.skinDirectory = task.skinDirectory;
+        engine.task.contentDurationSeconds = 30.0;
+        TimelineNoteMarker early = marker;
+        early.second = 2.0;
+        TimelineNoteMarker secondLane = marker;
+        secondLane.lane = 2;
+        engine.task.noteMarkers = {early, marker, secondLane};
+        miacode::ui::CoverExportSession session(engine, requests, playback);
+        session.enter(5);
+        session.addChartFrameLayer();
+        session.setActiveLayerFrameSeconds(3.0);
+        session.toggleActiveLayerPlayback();
+        session.setActiveLayerFrameTimeAutomatic(true);
+        const double peak = session.activeChartFrameSeconds();
+        expect(peak > 6.0 && peak < 8.0 && !session.chartFramePlaying(),
+               "automatic selection stops playback and picks the visible chord");
+        session.previewActiveLayerFrameSeconds(1.0);
+        session.beginActiveLayerKeySeek(1);
+        session.toggleActiveLayerPlayback();
+        expect(session.activeChartFrameSeconds() == peak && !session.chartFramePlaying(),
+               "automatic frame rejects scrubbing, key seek and playback");
+        session.savePreset("Automatic");
+        session.setActiveLayerFrameTimeAutomatic(false);
+        expect(session.activeChartFrameSeconds() == 3.0, "switching back restores manual time");
+
+        marker.second += 10.0;
+        secondLane.second += 10.0;
+        engine.task.noteMarkers = {early, marker, secondLane};
+        session.selectDifficulty(4);
+        session.applyPreset("Automatic");
+        expect(qAbs(session.activeChartFrameSeconds() - peak - 10.0) < 1e-6,
+               "user preset resolves against the selected difficulty");
+        engine.task.noteMarkers = {early};
+        session.refreshDocument(4);
+        expect(session.activeChartFrameSeconds() > 0.0 && session.activeChartFrameSeconds() < 2.0,
+               "editing the same difficulty invalidates the cached peak");
+        session.leave();
+    }
+
+    const auto clipped = miacode::cover_export::densestCoverFrame(*renderer.frameState(), -7.9, 0.05);
+    expect(clipped.visibleObjects == 2 && clipped.seconds > 0.0 && clipped.seconds < 0.05,
+           "density search clips visibility to the available media interval");
+    const auto empty = miacode::cover_export::densestCoverFrame(*renderer.frameState(), -20.0);
+    expect(empty.visibleObjects == 0 && empty.seconds == 0.0, "empty visibility falls back to zero");
     miacode::debug_log::shutdownAsyncLogWriter();
     return ok ? 0 : 1;
 }

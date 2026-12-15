@@ -421,6 +421,7 @@ int main(int argc, char** argv)
     }
     const QStringList boundIds = miacode::ui::shortcutCommandIds();
     const QString nativeSplitId = QStringLiteral("hand_order.split_native_slide");
+    const QString basicLayoutId = QStringLiteral("hand_order.basic_layout");
     bool bisectionSupportsCaret = false;
     for (const auto& spec : miacode::ui::handOrderCommandSpecs())
         if (spec.id == QStringLiteral("hand_order.bisect_annotation")) bisectionSupportsCaret = !spec.requiresSelection;
@@ -430,6 +431,15 @@ int main(int argc, char** argv)
         && boundIds.contains(QStringLiteral("hand_order.swap_hands"))
         && miacode::ui::ShortcutRegistry::instance().defaultShortcutText(QStringLiteral("hand_order.swap_hands")) == QStringLiteral("Alt+Q"),
         QStringLiteral("direct bisection and hand swap have dedicated configurable shortcuts"), out, &failed);
+    expect(!boundIds.contains(basicLayoutId) && boundIds.contains(QStringLiteral("hand_order.analyze"))
+        && miacode::ui::ShortcutRegistry::instance().defaultShortcutText(QStringLiteral("hand_order.analyze")) == QStringLiteral("Ctrl+Alt+H"),
+        QStringLiteral("automatic hand assignment has one configurable shortcut"), out, &failed);
+    const QString alternateId = QStringLiteral("hand_order.alternate");
+    const QString screenSplitId = QStringLiteral("hand_order.screen_split");
+    expect(boundIds.contains(alternateId) && boundIds.contains(screenSplitId)
+        && miacode::ui::ShortcutRegistry::instance().defaultShortcutText(alternateId) == QStringLiteral("Alt+G")
+        && miacode::ui::ShortcutRegistry::instance().defaultShortcutText(screenSplitId) == QStringLiteral("Alt+B"),
+        QStringLiteral("interaction alternation and symmetric splitting have separate configurable shortcuts"), out, &failed);
     expect(boundIds.contains(nativeSplitId)
         && miacode::ui::ShortcutRegistry::instance().defaultShortcutText(nativeSplitId) == QStringLiteral("Ctrl+Alt+5")
         && miacode::ui::ShortcutRegistry::instance().defaultShortcutText(QStringLiteral("hand_order.split_annotation")) == QStringLiteral("Alt+T"),
@@ -594,6 +604,8 @@ import "file:MIACODE_CHROME_DIR" as Chrome
 Window {
     width: 320; height: 200; visible: true
     id: shortcutWindow
+    property int autoStarts: 0
+    property bool autoAllowed: true
     property int hands: 0
     property int nativeSplits: 0
     property bool handAllowed: true
@@ -622,6 +634,7 @@ Window {
         objectName: "shortcutFixture"
         property int revision: 1
         property bool captureActive: false
+        property string autoKey: "Ctrl+Alt+H"
         property string handKey: "Alt+W"
         property string nativeKey: "Ctrl+Alt+5"
         property string bisectKey: "Alt+C"
@@ -629,6 +642,7 @@ Window {
         property string cKey: "Ctrl+Shift+C"
         property string xKey: "Ctrl+Shift+X"
         function sequence(id, fallback) {
+            if (id === "hand_order.analyze") return autoKey
             if (id === "hand_order.set_left") return handKey
             if (id === "hand_order.split_native_slide") return nativeKey
             if (id === "hand_order.bisect_annotation") return bisectKey
@@ -638,16 +652,17 @@ Window {
             return ""
         }
     }
-    QtObject { id: commandSource; function shortcutCommandIds() { return ["hand_order.set_left", "hand_order.split_native_slide", "hand_order.bisect_annotation", "hand_order.swap_hands"] } }
+    QtObject { id: commandSource; function shortcutCommandIds() { return ["hand_order.set_left", "hand_order.analyze", "hand_order.split_native_slide", "hand_order.bisect_annotation", "hand_order.swap_hands"] } }
     TextInput { anchors.fill: parent; focus: true }
     Chrome.ShortcutBindings {
         shortcuts: bindings; commands: commandSource; previewSession: preview
         chartCommandsEnabled: true
         handOrderCommandsEnabled: shortcutWindow.handAllowed
-        onChartTransformRequested: id => { if (id === "hand_order.split_native_slide") shortcutWindow.nativeSplits++; else shortcutWindow.hands++ }
+        handOrderAnalyzeEnabled: shortcutWindow.autoAllowed
+        onChartTransformRequested: id => { if (id === "hand_order.analyze") shortcutWindow.autoStarts++; else if (id === "hand_order.split_native_slide") shortcutWindow.nativeSplits++; else shortcutWindow.hands++ }
         playbackCommandsEnabled: playbackAllowed
     }
-    function rebind() { bindings.handKey = "Ctrl+Alt+4"; bindings.nativeKey = "Ctrl+Alt+6"; bindings.cKey = "Ctrl+Alt+J"; bindings.xKey = "Ctrl+Alt+K"; bindings.revision++ }
+    function rebind() { bindings.autoKey = "Ctrl+Alt+Y"; bindings.handKey = "Ctrl+Alt+4"; bindings.nativeKey = "Ctrl+Alt+6"; bindings.cKey = "Ctrl+Alt+J"; bindings.xKey = "Ctrl+Alt+K"; bindings.revision++ }
 }
 )QML").replace("MIACODE_CHROME_DIR", MIACODE_SOURCE_ROOT "/src/app/ui/chrome"), QUrl());
         QScopedPointer<QObject> object(component.create());
@@ -720,9 +735,14 @@ Window {
             expect(window->property("hands").toInt() == 2,
                    QStringLiteral("caret bisection stays enabled without selection while hand swap stays disabled"), out, &failed);
             window->setProperty("hands", 1);
+            press(Qt::Key_B, Qt::ControlModifier | Qt::AltModifier);
+            expect(window->property("hands").toInt() == 1,
+                QStringLiteral("retired basic-layout shortcut cannot edit a chart"), out, &failed);
             window->setProperty("handAllowed", true);
             QMetaObject::invokeMethod(window, "rebind");
             QCoreApplication::processEvents();
+            press(Qt::Key_B, Qt::ControlModifier | Qt::AltModifier);
+            press(Qt::Key_G, Qt::ControlModifier | Qt::AltModifier);
             press(Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
             press(Qt::Key_X, Qt::ControlModifier | Qt::ShiftModifier);
             press(Qt::Key_J, Qt::ControlModifier | Qt::AltModifier);
@@ -748,9 +768,21 @@ Window {
             press(Qt::Key_Q, Qt::AltModifier);
             press(Qt::Key_4, Qt::ControlModifier | Qt::AltModifier);
             press(Qt::Key_6, Qt::ControlModifier | Qt::AltModifier);
+            press(Qt::Key_G, Qt::ControlModifier | Qt::AltModifier);
             expect(window->property("hands").toInt() == 2 && window->property("nativeSplits").toInt() == 2,
                    QStringLiteral("shortcut preference capture cannot trigger either chart-editing command"), out, &failed);
             window->findChild<QObject*>("shortcutFixture")->setProperty("captureActive", false);
+            window->setProperty("handAllowed", false);
+            press(Qt::Key_H, Qt::ControlModifier | Qt::AltModifier);
+            press(Qt::Key_Y, Qt::ControlModifier | Qt::AltModifier);
+            press(Qt::Key_4, Qt::ControlModifier | Qt::AltModifier);
+            expect(window->property("autoStarts").toInt() == 1 && window->property("hands").toInt() == 2,
+                   QStringLiteral("rebound automatic analysis works without selection while manual editing stays disabled"), out, &failed);
+            window->setProperty("autoAllowed", false);
+            press(Qt::Key_Y, Qt::ControlModifier | Qt::AltModifier);
+            press(Qt::Key_G, Qt::ControlModifier | Qt::AltModifier);
+            expect(window->property("autoStarts").toInt() == 1,
+                   QStringLiteral("automatic shortcut respects non-editor focus eligibility"), out, &failed);
         }
     }
 

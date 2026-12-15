@@ -542,15 +542,7 @@ bool convertTrackTo44100Hz(
     double trackDurationSeconds = 0.0;
     probeMediaDurationSeconds(ffmpegPath, backupPath, &trackDurationSeconds, nullptr);
 
-    QStringList args;
-    args << QStringLiteral("-hide_banner")
-         << QStringLiteral("-y")
-         << QStringLiteral("-i") << backupPath
-         << QStringLiteral("-vn")
-         << QStringLiteral("-ar") << QStringLiteral("44100")
-         << QStringLiteral("-c:a") << QStringLiteral("libmp3lame")
-         << QStringLiteral("-q:a") << QStringLiteral("2")
-         << tempPath;
+    const auto args = miacode::media::sampleRateConversionArguments(backupPath, tempPath, QStringLiteral("mp3"));
     if (!runFfmpegBlocking(
             ffmpegPath,
             args,

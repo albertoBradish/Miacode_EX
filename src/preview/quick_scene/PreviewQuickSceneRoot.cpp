@@ -6,6 +6,7 @@
 #include "common/PixelGeometry.h"
 #include "preview/runtime/PreviewRuntime.h"
 #include "preview/quick_scene/PreviewQuickHudLayer.h"
+#include "preview/quick_scene/PreviewQuickSimulatedPlayLayer.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewHudState.h"
 #include "core/scene/PreviewNoteLayerAnomaly.h"
@@ -32,12 +33,13 @@
 #include <QSGNode>
 #include <rhi/qrhi.h>
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
 namespace {
 
-constexpr int kPreviewQuickSceneLayerSlotCount = 23;
+constexpr int kPreviewQuickSceneLayerSlotCount = 24;
 constexpr qint64 kNoteLayersEmptyAnomalyLogIntervalMs = 2000;
 
 class PreviewQuickRootNode final : public QSGNode
@@ -486,6 +488,42 @@ void PreviewQuickSceneRoot::hoverLeaveEvent(QHoverEvent* event)
     QQuickItem::hoverLeaveEvent(event);
 }
 
+namespace {
+QVariantMap previewChartViewport(const miacode::preview::scene::PreviewFrameState& state,
+    const QVector<miacode::preview::selection::NoteHitShape>& shapes)
+{
+    using namespace miacode::preview::selection;
+    QSet<quint64> visible;
+    for (const auto& shape : shapes) visible.insert(shape.location);
+    auto sortedLocations = visible.values();
+    std::sort(sortedLocations.begin(), sortedLocations.end());
+    QVariantList locations;
+    for (quint64 location : sortedLocations) locations.append(QString::number(location));
+    double start = state.playheadSeconds;
+    double end = start;
+    for (const auto& marker : state.noteMarkers) {
+        if (!visible.contains(noteHeadLocation(marker))
+            && !(isSlideMarker(marker) && visible.contains(noteTrackLocation(marker)))) continue;
+        // A lingering Hold or Slide is visible without exposing unrelated notes
+        // between its head and its current sprite.
+        if (marker.endSecond <= marker.second) start = qMin(start, marker.second);
+        end = qMax(end, marker.second);
+    }
+    return {{QStringLiteral("panel"), QStringLiteral("preview")},
+            {QStringLiteral("start"), start}, {QStringLiteral("end"), end},
+            {QStringLiteral("noteLocations"), locations}};
+}
+} // namespace
+
+QVariantMap PreviewQuickSceneRoot::chartViewport() const
+{
+    const auto state = runtime_ ? runtime_->frameStateSnapshot() : nullptr;
+    if (!state || !isVisible() || opacity() <= 0.0 || boundingRect().isEmpty())
+        return {{QStringLiteral("panel"), QStringLiteral("preview")}};
+    return previewChartViewport(*state, miacode::preview::selection::visibleNoteHitShapes(*state,
+        miacode::pixel_geometry::coveringSize(boundingRect().size())));
+}
+
 void PreviewQuickSceneRoot::mousePressEvent(QMouseEvent* event)
 {
     if (event && runtime_ && event->button() == Qt::LeftButton) {
@@ -502,6 +540,7 @@ void PreviewQuickSceneRoot::mousePressEvent(QMouseEvent* event)
                 selectionDragStart_ = selectionDragEnd_ = event->position();
                 selectionContentRevision_ = state->sceneContentRevision;
                 selectionStorageGeneration_ = state->sceneStorageGeneration;
+                selectionChartViewport_ = previewChartViewport(*state, shapes);
                 selectionHitShapes_ = std::move(shapes);
                 forceActiveFocus(Qt::MouseFocusReason);
                 setKeepMouseGrab(true);
@@ -555,7 +594,8 @@ void PreviewQuickSceneRoot::mouseReleaseEvent(QMouseEvent* event)
             area = area.normalized();
             if (area.width() < 2 && area.height() < 2)
                 area = QRectF(selectionDragEnd_ - QPointF(1, 1), QSizeF(2, 2));
-            emit runtime_->noteSelectionFinished(miacode::preview::selection::notesIntersecting(selectionHitShapes_, area), selectionAdditive_);
+            emit runtime_->noteSelectionFinished(miacode::preview::selection::notesIntersecting(selectionHitShapes_, area),
+                                                 selectionAdditive_, selectionChartViewport_);
         }
         selectionHitShapes_.clear(); update(); event->accept(); return;
     }
@@ -1084,6 +1124,19 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
 
     const bool releaseStorage = preparedCache_.key().storageGeneration != state->sceneStorageGeneration;
     const bool cacheRebuilt = preparedCache_.sync(*state);
+    // The same Maimuri renderer consumes the player's resolved area times.
+    // Keep the original report intact for the ordinary Muri mode.
+    std::optional<miacode::preview::scene::PreviewFrameState> playState;
+    if (const auto* play = preparedCache_.playSimulation()) {
+        playState = *state;
+        playState->muriAnalysisReport = play->report();
+        using miacode::preview_gameplay::CenterDisplayMode;
+        playState->render.centerDisplayMode = play->replayVerified() && !play->judgements().isEmpty()
+            ? CenterDisplayMode::AchievementDxPlus : CenterDisplayMode::Off;
+        if (playState->render.centerDisplayMode != CenterDisplayMode::Off)
+            playState->hudStatsSnapshot.deluxeRate = play->achievementAt(state->playheadSeconds);
+        state = &*playState;
+    }
     if (cacheRebuilt) {
         cachedNoteMarkerSpan_.reset();
         muriPadCursor_.reset(releaseStorage);
@@ -1134,6 +1187,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
             layerStat.activeCount = activeCount;
         };
 
+    const bool showChartReview = !preparedCache_.key().showSimulatedPlay;
     int slotIndex = 0;
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
@@ -1294,7 +1348,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     // slots). Matches MajdataPlay, where Slide-OK sprites sit under the notes.
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
-        miacode::preview::scene::previewRenderLayerEnabled(
+        showChartReview && miacode::preview::scene::previewRenderLayerEnabled(
             layerFlags_, miacode::preview::scene::ChartReviewLayer),
         "slide_shape_native",
         layerStatsForFrame,
@@ -1421,7 +1475,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     );
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
-        miacode::preview::scene::previewRenderLayerEnabled(
+        showChartReview && miacode::preview::scene::previewRenderLayerEnabled(
             layerFlags_, miacode::preview::scene::ChartReviewLayer),
         "chart_review",
         layerStatsForFrame,
@@ -1441,6 +1495,14 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         preparedCache_.chartReviewLayer().entries.size(),
         chartReviewCursor_.activePreparedIndices.size()
     );
+    updateLayerSlotProfiled(layerSlotAt(root, slotIndex++),
+        preparedCache_.key().showSimulatedPlay
+            && miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::SimulatedPlayLayer),
+        "simulated_play", layerStatsForFrame, [&](QSGNode* oldChild) {
+            using namespace miacode::preview::scene;
+            return updatePreviewSimulatedPlayLayer(oldChild, *preparedCache_.playSimulation(), playheadSeconds,
+                playfieldRectForStage(stageRectForSize(renderSize), state->render.layoutSquareScale));
+        });
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::MaimuriDxJudgeLayer),

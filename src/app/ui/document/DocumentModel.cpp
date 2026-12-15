@@ -31,10 +31,12 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
@@ -57,20 +59,19 @@ void writeUnifiedDesignerPreference(const QString& chartPath, bool enabled)
     miacode::project_preferences::save(chartPath, preferences);
 }
 
-// 保存 / 放弃 / 取消, in button order. Ids match what the prompts branch on.
+QVariantMap saveChoice(const char* id, const char* labelKey, const char* role)
+{
+    return {{QStringLiteral("id"), QLatin1String(id)},
+            {QStringLiteral("label"), localizedText(labelKey).variant()},
+            {QStringLiteral("role"), QLatin1String(role)}};
+}
+
 QVariantList unsavedSectionChoices()
 {
-    const auto choice = [](const char* id, const char* labelKey, const char* role) {
-        return QVariantMap{
-            {QStringLiteral("id"), QLatin1String(id)},
-            {QStringLiteral("label"), miacode::localizedText(labelKey).variant()},
-            {QStringLiteral("role"), QLatin1String(role)},
-        };
-    };
-    return QVariantList{
-        choice("save", "action.save", "accept"),
-        choice("discard", "action.discard", "destructive"),
-        choice("cancel", "action.cancel", "reject"),
+    return {
+        saveChoice("save", "action.save", "accept"),
+        saveChoice("discard", "action.discard", "destructive"),
+        saveChoice("cancel", "action.cancel", "reject"),
     };
 }
 
@@ -228,6 +229,16 @@ DocumentModel::DocumentModel(
     connect(&metadataSaveTimer_, &QTimer::timeout, this, [this] {
         saveMetadataImmediately();
     });
+    chartFileCheckTimer_.setSingleShot(true);
+    chartFileCheckTimer_.setInterval(150);
+    connect(&chartFileCheckTimer_, &QTimer::timeout, this, [this] { checkForExternalChartChange(); });
+    connect(&chartFileWatcher_, &QFileSystemWatcher::fileChanged, this, [this] { chartFileCheckTimer_.start(); });
+    connect(&chartFileWatcher_, &QFileSystemWatcher::directoryChanged, this, [this] { chartFileCheckTimer_.start(); });
+    if (auto* application = qobject_cast<QGuiApplication*>(QCoreApplication::instance())) {
+        connect(application, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+            if (state == Qt::ApplicationActive && !watchedChartPath_.isEmpty()) chartFileCheckTimer_.start();
+        });
+    }
     bridge()->setDocumentSaveHandler([this](const QString& path) {
         return saveToPath(path);
     });
@@ -1349,12 +1360,16 @@ void DocumentModel::closeDocument()
 {
     if (!hasDocument() || workspace_ == nullptr) return;
     if (!finishPendingEdits()) return;
+    acknowledgedChartChanges_.remove(watchedChartPath_);
+    const auto closedSong = workspace_->songIdentity();
     if (!parkedSongs_.isEmpty()) {
         activeSongIndex_ = qMin(activeSongIndex_, int(parkedSongs_.size()) - 1);
         resumeSong(parkedSongs_.takeAt(activeSongIndex_));
+        emit songTabClosed(closedSong);
         return;
     }
     if (!runWorkspaceMutation([&] { return workspace_->closeDocument().accepted; })) return;
+    emit songTabClosed(closedSong);
     const bool wasUnified = unifiedDesignerEnabled_;
     unifiedDesignerEnabled_ = false;
     publishWorkspaceCommit(WorkspaceCommitKind::Open, true);
@@ -1365,17 +1380,11 @@ bool DocumentModel::saveDifficultySection(int difficultyId)
 {
     if (!hasDocument() || fileService_ == nullptr) return false;
     if (!finishPendingEdits()) return false;
-    if (workspace_->isNetPreview()) { saveSectionOrAskForPath(0, {}); return true; }
-    miacode::ChartWorkspaceFileResult saveResult;
-    if (!runWorkspaceMutation([&] {
-            saveResult = fileService_->save(difficultyId);
-            return saveResult.accepted;
-        })) {
-        noticeChartSaveFailed(saveResult);
+    if (workspace_->isNetPreview() || currentFilePath().isEmpty()) {
+        saveSectionOrAskForPath(workspace_->isNetPreview() ? 0 : difficultyId, {});
         return false;
     }
-    publishWorkspaceCommit(WorkspaceCommitKind::SavePoint);
-    return true;
+    return saveSectionToPath(currentFilePath(), difficultyId);
 }
 
 bool DocumentModel::revertDifficultyChart(int difficultyId)
@@ -1489,20 +1498,23 @@ net::NetEnginePort::Cancel DocumentModel::openNetPreview(const QString& path, co
     return [finish, failure] { finish({{}, failure("job.cancelled")}); };
 }
 
-bool DocumentModel::openFileWithOrigin(const QUrl& fileUrl, ChartDocumentOrigin origin, int preferredDifficultyId)
+bool DocumentModel::openFileWithOrigin(const QUrl& fileUrl, ChartDocumentOrigin origin, int preferredDifficultyId,
+                                       const QByteArray& expectedDiskDigest)
 {
     const QString requestedPath = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
     const QString path = origin == ChartDocumentOrigin::Local
-        ? miacode::sticking::editableChartPath(requestedPath) : requestedPath;
+        ? miacode::sticking::chartPathForOpen(requestedPath) : requestedPath;
     if (fileService_ == nullptr) return false;
     const int parked = parkedIndexForPath(path);
     if (parked >= 0 && origin == ChartDocumentOrigin::Local)
         return activateSongTab(parked < activeSongIndex_ ? parked : parked + 1, preferredDifficultyId);
     miacode::ChartWorkspaceFileResult result;
     if (!runWorkspaceMutation([&] {
-            result = fileService_->open(path, origin, preferredDifficultyId);
+            result = fileService_->open(path, origin, preferredDifficultyId, expectedDiskDigest);
             return result.accepted;
         })) {
+        // A newer write gets its own reload choice.
+        if (result.error == QLatin1String("file_changed_externally")) return false;
         uiRequests_->postNotice(miacode::NoticeSeverity::Error,
             miacode::localizedText("document.open_failed"),
             result.error == QLatin1String("unsupported_file_type")
@@ -1527,9 +1539,77 @@ bool DocumentModel::openFileWithOrigin(const QUrl& fileUrl, ChartDocumentOrigin 
         });
     }
     refreshUnifiedDesignerState();
+    if (!expectedDiskDigest.isEmpty()) autoPreparationGeneration_ = documentOpenGeneration();
     publishWorkspaceCommit(
         WorkspaceCommitKind::Open, true, result.usedSystemEncoding);
     return true;
+}
+
+void DocumentModel::updateChartFileWatch()
+{
+    const QString path = currentFilePath();
+    const QString watchPath = path.isEmpty() || workspace_->isNetPreview()
+        ? QString() : QFileInfo(path).absoluteFilePath();
+    if (watchPath == watchedChartPath_) return;
+    for (const auto& watched : chartFileWatcher_.files()) chartFileWatcher_.removePath(watched);
+    for (const auto& watched : chartFileWatcher_.directories()) chartFileWatcher_.removePath(watched);
+    watchedChartPath_ = watchPath;
+    if (!watchPath.isEmpty()) chartFileCheckTimer_.start();
+}
+
+void DocumentModel::checkForExternalChartChange(bool reopen)
+{
+    if (watchedChartPath_.isEmpty() || externalChartChoicePending_) return;
+    const QString watchPath = watchedChartPath_;
+    const QFileInfo info(watchPath);
+    // Atomic replacement removes the file watch. The directory watch sees the new entry.
+    if (!chartFileWatcher_.directories().contains(info.absolutePath()) && info.absoluteDir().exists())
+        chartFileWatcher_.addPath(info.absolutePath());
+    if (!chartFileWatcher_.files().contains(watchPath) && info.isFile())
+        chartFileWatcher_.addPath(watchPath);
+
+    const QByteArray digest = fileService_->changedDiskDigest(watchPath);
+    if (digest.isEmpty()) {
+        acknowledgedChartChanges_.remove(watchPath);
+        return;
+    }
+    if (!reopen && acknowledgedChartChanges_.value(watchPath) == digest) return;
+    if (closeDecisionPending_ || uiRequests_->pendingChoiceCount() > 0
+        || uiRequests_->pendingFileRequestCount() > 0) {
+        chartFileCheckTimer_.start();
+        return;
+    }
+
+    const auto choice = [](const char* id, const char* labelKey, const char* role, bool defaultChoice) {
+        return QVariantMap{{QStringLiteral("id"), QLatin1String(id)},
+                           {QStringLiteral("label"), localizedText(labelKey).variant()},
+                           {QStringLiteral("role"), QLatin1String(role)},
+                           {QStringLiteral("default"), defaultChoice}};
+    };
+    const auto snapshot = workspace_->snapshot();
+    externalChartChoicePending_ = true;
+    uiRequests_->requestChoice(localizedText("document.external_change.title"),
+        localizedText(dirty() ? "document.external_change.dirty" : "document.external_change.message")
+            .arg(info.fileName()),
+        {choice("keep", "document.external_change.keep", "reject", true),
+         choice("reload", "document.external_change.reload", "accept", false)},
+        QStringLiteral("keep"),
+        [guard = QPointer<DocumentModel>(this), snapshot, watchPath, digest](const QString& decision) {
+            if (!guard) return;
+            guard->externalChartChoicePending_ = false;
+            const auto current = guard->workspace_->snapshot();
+            if (guard->watchedChartPath_ == watchPath && current.documentOpenGeneration == snapshot.documentOpenGeneration) {
+                if (decision == QLatin1String("keep")) {
+                    guard->acknowledgedChartChanges_.insert(watchPath, digest);
+                } else if (current.revision == snapshot.revision) {
+                    if (!guard->openFileWithOrigin(QUrl::fromLocalFile(current.filePath), current.origin,
+                                                   current.activeDifficultyId, digest)) {
+                        guard->acknowledgedChartChanges_.insert(watchPath, digest);
+                    }
+                }
+            }
+            guard->chartFileCheckTimer_.start();
+        });
 }
 
 namespace {
@@ -1565,6 +1645,33 @@ int DocumentModel::parkedIndexForPath(const QString& path) const
     return -1;
 }
 
+bool DocumentModel::canUpdateSongFile(const QString& path)
+{
+    if (hasDocument() && songPathKey(path) == songPathKey(currentFilePath()))
+        return !workspace_->isNetPreview() && !closeDecisionPending_ && finishPendingEdits() && !dirty();
+    const int index = parkedIndexForPath(path);
+    return index < 0 || (!parkedSongs_[index].snapshot.dirty && parkedSongs_[index].snapshot.origin == ChartDocumentOrigin::Local);
+}
+
+void DocumentModel::acceptSongFileUpdate(const QString& path, const QByteArray& bytes)
+{
+    const bool active = hasDocument() && songPathKey(path) == songPathKey(currentFilePath());
+    const int parked = active ? -1 : parkedIndexForPath(path);
+    if (!active && parked < 0) return;
+    auto state = active ? workspace_->captureSong() : parkedSongs_[parked];
+    const auto text = ChartWorkspaceFileService::decodeDocumentText(bytes);
+    if (!text) return;
+    state.savedDocument = state.document = SimaiDocument::fromText(*text);
+    state.savedSource = state.snapshot.sourceText = state.document.toText();
+    state.normalizationOriginals.clear();
+    fileService_->recordWrittenBytes(state.snapshot.filePath, bytes);
+    if (active) resumeSong(state);
+    else {
+        parkedSongs_[parked] = std::move(state);
+        refreshSongTabs();
+    }
+}
+
 void DocumentModel::refreshSongTabs()
 {
     QVariantList tabs;
@@ -1591,8 +1698,7 @@ void DocumentModel::resumeSong(const ChartWorkspace::SongState& song)
 int DocumentModel::songTabForChart(const QString& path) const
 {
     if (path.isEmpty() || !hasDocument()) return -1;
-    const auto actual = miacode::sticking::editableChartPath(path, false);
-    if (actual.isEmpty()) return -1;
+    const auto actual = miacode::sticking::chartPathForOpen(path);
     if (!workspace_->isNetPreview() && songPathKey(actual) == songPathKey(currentFilePath())) return activeSongIndex_;
     const int parked = parkedIndexForPath(actual);
     if (parked < 0 || parkedSongs_[parked].snapshot.origin != ChartDocumentOrigin::Local) return -1;
@@ -1635,6 +1741,12 @@ bool DocumentModel::openAdditionalSong(const QString& path, int preferredDifficu
     return false;
 }
 
+bool DocumentModel::beginHandOrderEdit()
+{
+    return handOrderFeaturesEnabled_ && hasDocument() && !workspace_->isNetPreview()
+        && !closeDecisionPending_ && !handOrderSavePending_ && finishPendingEdits();
+}
+
 void DocumentModel::requestCloseSongTab(int index)
 {
     if (activateSongTab(index))
@@ -1671,73 +1783,103 @@ void DocumentModel::requestLeaveCurrentField(std::function<void(bool)> onDecided
     if (onDecided) onDecided(accepted);
 }
 
+bool DocumentModel::saveSectionToPath(
+    const QString& path, int difficultyId, std::function<void(bool)> onSaved)
+{
+    if (!fileService_ || handOrderSavePending_ || !canSaveToSongPath(path)) {
+        if (onSaved) onSaved(false);
+        return false;
+    }
+
+    ChartWorkspaceFileResult result;
+    const bool saved = runWorkspaceMutation([&] {
+        result = fileService_->saveAs(path, difficultyId);
+        return result.accepted;
+    });
+    if (saved) {
+        writeUnifiedDesignerPreference(currentFilePath(), unifiedDesignerEnabled_);
+        publishWorkspaceCommit(WorkspaceCommitKind::SavePoint);
+    } else if (result.error == QLatin1String("hand_order_copy_required")) {
+        // A queued confirmation is not a successful save for synchronous callers.
+        confirmHandOrderCopy(result.failedPath, difficultyId, std::move(onSaved));
+        return false;
+    } else {
+        noticeChartSaveFailed(result);
+    }
+    if (onSaved) onSaved(saved);
+    return saved;
+}
+
+void DocumentModel::confirmHandOrderCopy(
+    const QString& path, int difficultyId, std::function<void(bool)> onSaved)
+{
+    const QFileInfo target(path);
+    const bool exists = target.exists() || target.isSymLink();
+    const QVariantList choices{
+        exists ? saveChoice("saveAs", "action.save_as", "accept") : saveChoice("save", "action.save", "accept"),
+        saveChoice("cancel", "action.cancel", "reject"),
+    };
+    metadataSaveTimer_.stop();
+    handOrderSavePending_ = true;
+    const auto snapshot = workspace_->snapshot();
+    uiRequests_->requestChoice(localizedText("document.sticking_save.title"),
+        localizedText(exists ? "document.sticking_save.exists" : "document.sticking_save.message"),
+        choices, QStringLiteral("cancel"),
+        [guard = QPointer<DocumentModel>(this), snapshot, path, difficultyId,
+         onSaved = std::move(onSaved)](const QString& choice) mutable {
+            if (!guard) return;
+            guard->handOrderSavePending_ = false;
+            const auto current = guard->workspace_->snapshot();
+            if (choice == QLatin1String("cancel") || current.revision != snapshot.revision
+                || current.documentOpenGeneration != snapshot.documentOpenGeneration) {
+                if (onSaved) onSaved(false);
+                return;
+            }
+            if (choice == QLatin1String("saveAs")) {
+                const QString alternate = QFileInfo(path).dir().filePath(QStringLiteral("maidata_sticking_2.txt"));
+                guard->requestSavePath(alternate, difficultyId, std::move(onSaved));
+                return;
+            }
+            guard->saveSectionToPath(path, difficultyId, std::move(onSaved));
+        });
+}
+
+void DocumentModel::requestSavePath(
+    const QString& startPath, int difficultyId, std::function<void(bool)> onSaved)
+{
+    FileRequest request;
+    request.title = localizedText("action.save_as");
+    request.saveMode = true;
+    request.startPath = startPath;
+    request.nameFilters = {localizedText("qml.simai_files_txt_simai"), localizedText("qml.all_files_2")};
+    const auto snapshot = workspace_->snapshot();
+    uiRequests_->requestFile(request,
+        [guard = QPointer<DocumentModel>(this), snapshot, difficultyId,
+         onSaved = std::move(onSaved)](const QString& path) mutable {
+            if (!guard) return;
+            const auto current = guard->workspace_->snapshot();
+            if (path.trimmed().isEmpty() || snapshot.documentOpenGeneration != current.documentOpenGeneration
+                || !guard->finishPendingEdits() || snapshot.revision != guard->workspace_->snapshot().revision) {
+                if (onSaved) onSaved(false);
+                return;
+            }
+            guard->saveSectionToPath(path, difficultyId, std::move(onSaved));
+        });
+}
+
 void DocumentModel::saveSectionOrAskForPath(
     int difficultyId, std::function<void(bool)> onSaved)
 {
-    if (!hasDocument()) {
+    if (!hasDocument() || !finishPendingEdits() || !fileService_ || !uiRequests_) {
         if (onSaved) onSaved(false);
         return;
     }
-    if (!finishPendingEdits()) {
-        if (onSaved) onSaved(false);
+    if (!currentFilePath().isEmpty() && !workspace_->isNetPreview()) {
+        saveSectionToPath(currentFilePath(), difficultyId, std::move(onSaved));
         return;
     }
-    const auto finish = [onSaved = std::move(onSaved)](bool saved) {
-        if (onSaved) onSaved(saved);
-    };
-    if (fileService_ == nullptr || workspace_ == nullptr) {
-        finish(false);
-        return;
-    }
-    if (!workspace_->snapshot().filePath.isEmpty() && !workspace_->isNetPreview()) {
-        miacode::ChartWorkspaceFileResult saveResult;
-        const bool saved = runWorkspaceMutation([&] {
-            saveResult = fileService_->save(difficultyId);
-            return saveResult.accepted;
-        });
-        if (saved) {
-            writeUnifiedDesignerPreference(currentFilePath(), unifiedDesignerEnabled_);
-            publishWorkspaceCommit(WorkspaceCommitKind::SavePoint);
-        } else {
-            noticeChartSaveFailed(saveResult);
-        }
-        finish(saved);
-        return;
-    }
-
-    miacode::UiRequestService* const requests = uiRequests_;
-    if (requests == nullptr) {
-        finish(false);
-        return;
-    }
-    miacode::FileRequest request;
-    request.title = miacode::localizedText("action.save_as");
-    request.saveMode = true;
-    request.startPath = fileDialogLocation(true).value(QStringLiteral("file")).toUrl().toLocalFile();
-    request.nameFilters = {miacode::localizedText("qml.simai_files_txt_simai"), miacode::localizedText("qml.all_files_2")};
-    const qulonglong generation = documentGeneration_;
-    requests->requestFile(request, [this, difficultyId, generation, finish](const QString& path) {
-        if (generation != documentGeneration_ || path.trimmed().isEmpty()) {
-            // Cancelling the pick cancels the save, which cancels whatever the
-            // save was a step of. Nothing was written.
-            finish(false);
-            return;
-        }
-        // 首次保存遵守请求范围，其他难度的修改保留在工作区。
-        if (!finishPendingEdits() || !canSaveToSongPath(path)) { finish(false); return; }
-        miacode::ChartWorkspaceFileResult saveResult;
-        const bool saved = runWorkspaceMutation([&] {
-            saveResult = fileService_->saveAs(path, difficultyId);
-            return saveResult.accepted;
-        });
-        if (saved) {
-            writeUnifiedDesignerPreference(currentFilePath(), unifiedDesignerEnabled_);
-            publishWorkspaceCommit(WorkspaceCommitKind::SavePoint);
-        } else {
-            noticeChartSaveFailed(saveResult);
-        }
-        finish(saved);
-    });
+    requestSavePath(fileDialogLocation(true).value(QStringLiteral("file")).toUrl().toLocalFile(),
+                    difficultyId, std::move(onSaved));
 }
 
 bool DocumentModel::saveMetadataImmediately()
@@ -1745,9 +1887,12 @@ bool DocumentModel::saveMetadataImmediately()
     metadataSaveTimer_.stop();
     if (!metadataExtraDraft_.isNull()) return false;
     if (workspace_ && workspace_->isNetPreview()) return true;
-    if (closeDecisionPending_) return true;
+    if (closeDecisionPending_ || externalChartChoicePending_ || handOrderSavePending_) return true;
     if (workspace_ == nullptr || !workspace_->metadataDirty()
         || currentFilePath().isEmpty()) return true;
+    // Metadata belongs to the draft until its destination has been confirmed.
+    if (!sticking::chartCopyPath(currentFilePath()).isEmpty() && fileService_
+        && fileService_->hasHandOrderEdits()) return true;
     miacode::ChartWorkspaceFileResult saveResult;
     if (fileService_ == nullptr || !runWorkspaceMutation([&] {
             saveResult = fileService_->save(miacode::ChartWorkspace::MetadataSection);
@@ -1858,51 +2003,17 @@ int DocumentModel::saveSectionDifficultyId() const
 
 bool DocumentModel::save()
 {
-    if (!hasDocument()) return false;
-    if (!finishPendingEdits()) return false;
-    if (workspace_->isNetPreview()) { saveSectionOrAskForPath(0, {}); return true; }
-    if (fileService_ == nullptr) return false;
-    const int sectionId = saveSectionDifficultyId();
-    miacode::ChartWorkspaceFileResult saveResult;
-    if (!runWorkspaceMutation([&] {
-            saveResult = fileService_->save(sectionId);
-            return saveResult.accepted;
-        })) {
-        noticeChartSaveFailed(saveResult);
-        return false;
-    }
-    writeUnifiedDesignerPreference(currentFilePath(), unifiedDesignerEnabled_);
-    publishWorkspaceCommit(WorkspaceCommitKind::SavePoint);
-    return true;
+    return saveDifficultySection(saveSectionDifficultyId());
 }
 
 bool DocumentModel::saveWholeDocument()
 {
-    if (!hasDocument()) return false;
-    if (!finishPendingEdits()) return false;
-    if (workspace_->isNetPreview()) { saveSectionOrAskForPath(0, {}); return true; }
-    if (fileService_ == nullptr) return false;
-    miacode::ChartWorkspaceFileResult saveResult;
-    if (!runWorkspaceMutation([&] {
-            saveResult = fileService_->save(0);
-            return saveResult.accepted;
-        })) {
-        noticeChartSaveFailed(saveResult);
-        return false;
-    }
-    writeUnifiedDesignerPreference(currentFilePath(), unifiedDesignerEnabled_);
-    publishWorkspaceCommit(WorkspaceCommitKind::SavePoint);
-    return true;
+    return saveDifficultySection(0);
 }
+
 bool DocumentModel::saveAs(const QUrl& fileUrl)
 {
-    if (!hasDocument()) return false;
-    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
-    const bool saved = saveToPath(path);
-    if (saved) {
-        writeUnifiedDesignerPreference(currentFilePath(), unifiedDesignerEnabled_);
-    }
-    return saved;
+    return saveToPath(fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString());
 }
 
 bool DocumentModel::exportPlainSimai(const QUrl& fileUrl)
@@ -2177,6 +2288,7 @@ void DocumentModel::publishWorkspaceCommit(
 void DocumentModel::emitDocumentStateChanged(WorkspaceCommitKind kind)
 {
     refreshDocumentState();
+    updateChartFileWatch();
     if (kind == WorkspaceCommitKind::ChartText) emit chartTextChanged();
     if (kind != WorkspaceCommitKind::ChartText) {
         refreshMetadataMedia(kind == WorkspaceCommitKind::Open
@@ -2238,18 +2350,8 @@ bool DocumentModel::canSaveToSongPath(const QString& path)
 
 bool DocumentModel::saveToPath(const QString& path)
 {
-    if (!hasDocument() || fileService_ == nullptr || path.trimmed().isEmpty() || !canSaveToSongPath(path)) return false;
-    if (!finishPendingEdits()) return false;
-    miacode::ChartWorkspaceFileResult saveResult;
-    if (!runWorkspaceMutation([&] {
-            saveResult = fileService_->saveAs(path, 0);
-            return saveResult.accepted;
-        })) {
-        noticeChartSaveFailed(saveResult);
-        return false;
-    }
-    publishWorkspaceCommit(WorkspaceCommitKind::SavePoint);
-    return true;
+    if (!hasDocument() || path.trimmed().isEmpty() || !finishPendingEdits()) return false;
+    return saveSectionToPath(path, 0);
 }
 
 void DocumentModel::adoptBackendDocumentReplacement()
@@ -2614,7 +2716,8 @@ void miacode::ui::DocumentModel::scheduleFirstOpenPreparation()
     autoPreparationGeneration_ = generation;
     fileService_->observeCurrentDisk();
     QTimer::singleShot(0, this, [this, generation] {
-        if (documentOpenGeneration() != generation) return;
+        // A first-open task must never reformat an edit made before the next event loop turn.
+        if (documentOpenGeneration() != generation || dirty() || handOrderSavePending_) return;
         const auto result = miacode::automatic_chart::prepare(*workspace_, *fileService_, miacode::automatic_chart::Trigger::FirstOpen);
         if (!result.accepted && uiRequests_)
             uiRequests_->postNotice(miacode::NoticeSeverity::Warning,

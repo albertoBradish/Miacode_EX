@@ -19,10 +19,13 @@ int main(int argc, char** argv)
     auto write = [](const QString& path, const QByteArray& bytes) {
         QFile file(path); return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
     };
-    const QDir runtime(directory.filePath(QStringLiteral("runtime")));
+    expect(QDir().mkpath(directory.filePath(QStringLiteral("source"))), "synthetic Sticking workspace");
+    expect(write(directory.filePath(QStringLiteral("baseline.json")), "{}")
+        && write(directory.filePath(QStringLiteral("source/AGENTS.md")), "synthetic fixture\n"), "workspace owner markers");
+    const QDir runtime(directory.filePath(QStringLiteral("runtime/sticking_cli_spec")));
     expect(QDir().mkpath(runtime.path())
-        && write(runtime.filePath(QStringLiteral(".better-miacode-runtime")), "BetterMiacode.runtime.v1\n"), "runtime owner marker");
-    qputenv("BETTER_MIACODE_RUNTIME_ROOT", runtime.path().toUtf8());
+        && write(runtime.filePath(QStringLiteral(".sticking-runtime")), "MiaCodeSticking.runtime.v1\n"), "runtime owner marker");
+    qputenv("MIACODE_HAND_ORDER_RUNTIME_ROOT", runtime.path().toUtf8());
     QString error;
     expect(miacode::runtime_paths::initializeFromEnvironment(&error)
         && miacode::runtime_paths::configureProcessEnvironment(&error), "isolated runtime");

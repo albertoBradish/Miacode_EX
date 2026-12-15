@@ -126,7 +126,7 @@ Enable command-line integration in Preferences → Advanced to install `miacode-
 
 Preview supports arbitrary aspect ratios. Video presets remain 1:1, 4:3, and 16:9; command-line video width must be at least its height. Pressure is an estimate, not an official level constant.
 
-Hand-order tools are off by default. Enable them under Preferences → Advanced to edit sticking annotations manually, preview hand colors, and export annotated video.
+The development branch includes Auto Assign Hands (Ctrl+Alt+H) and simulated play. The command preserves existing annotations and works on the selection or the current difficulty. Confirm the first save to create maidata_sticking.txt alongside the original chart. The built-in watermark is optional. These changes are pending release.
 
 ## License
 

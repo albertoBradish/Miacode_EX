@@ -34,7 +34,7 @@ int main(int argc, char** argv)
     }
     {
         const auto metadata = miacode::simai::buildTimingMetadataFromRawText(QStringLiteral("&whole_time_signature=3/4"));
-        const auto parsed = SimaiParser::parseForTimeline(QStringLiteral("(123.45678912345678){7},,,(180){16},|| 7/8\n,,(180){3},,\nE"), metadata);
+        const auto parsed = SimaiParser::parseForTimeline(QStringLiteral("(123.45678912345678){7},,,(180){16},|| 7/8\n,,(180){3},|| 7/8\n,\nE"), metadata);
         const auto text = exportChartBpm(parsed, -3.125, BpmExportFormat::EmptyMaidata);
         const auto document = SimaiDocument::fromText(text);
         const auto* difficulty = document.difficulty(1);
@@ -48,7 +48,8 @@ int main(int argc, char** argv)
             for (int index = 0; equal && index < parsed.timingPoints.size(); ++index) {
                 const auto a = parsed.timingPoints[index], b = again.timingPoints[index];
                 equal = close(a.second, b.second) && a.bpm == b.bpm && a.meterExplicit == b.meterExplicit
-                    && a.meterNumerator == b.meterNumerator && a.meterDenominator == b.meterDenominator;
+                    && a.meterNumerator == b.meterNumerator && a.meterDenominator == b.meterDenominator
+                    && close(a.meterStartQuarterBeat, b.meterStartQuarterBeat);
             }
             expect(equal, "round-trip timing preserves BPM precision and explicit meters");
             expect(document.first.toDouble() == -3.125, "empty maidata retains first");
@@ -228,13 +229,14 @@ int main(int argc, char** argv)
             && !validateField("whole_time_signature", "7/0").isEmpty(), "metadata meter references use parser validation");
         expect(validateField("clock_count", "0").isEmpty() && !validateField("clock_count", "2.5").isEmpty(),
             "count-in reference accepts zero and rejects noninteger values");
-        bool registeredDrop = false, openCabinet = false;
-        for (const auto& field : advancedFields(5)) {
-            if (field.key == QLatin1String("miacode_drop_start_5")) registeredDrop = field.readOnly && field.unit == QLatin1String("s");
-            if (field.key == QLatin1String("cabinet")) openCabinet = !field.suggestions.isEmpty() && !field.readOnly;
+        const auto fields = advancedFields(5);
+        bool hasConstant = false, hasCabinet = false;
+        for (const auto& field : fields) {
+            if (field.key == "level_constant_5") hasConstant = true;
+            if (field.key == "cabinet") hasCabinet = field.suggestions.contains("DX");
         }
-        expect(registeredDrop && openCabinet && validateField("cabinet", "Custom cabinet").isEmpty(),
-            "managed drop fields are read-only and catalog suggestions do not reject custom values");
+        expect(fields.size() == 7 && hasConstant && hasCabinet && validateField("cabinet", "Custom cabinet").isEmpty(),
+            "advanced form exposes editable song, timing and difficulty fields");
         const auto doc = SimaiDocument::fromText(QStringLiteral("&title=Field fixture\n&demo_seek=5\n&demo_len=10\n&miacode_drop_start_5=20\n&miacode_drop_end_5=30\n&vendor_unknown=keep-me\n&lv_5=1\n&inote_5=(120){4}1,E\n"));
         const auto again = SimaiDocument::fromText(doc.toText());
         expect(fieldValue(again, "vendor_unknown") == QLatin1String("keep-me")

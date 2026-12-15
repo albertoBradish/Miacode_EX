@@ -6,18 +6,44 @@
 #include <QHash>
 
 namespace {
+using namespace miacode::preview::scene;
 
-bool hasAnyMaimuriDxJudgeAssets(const miacode::preview::scene::PreviewJudgeOverlayAssets& assets)
+const PreviewJudgeTextSprite& simulatedJudgeText(
+    const PreviewJudgeSimpleTextAssets& assets, MuriSimpleJudgeEffect effect, bool isBreak)
 {
-    return !assets.simpleText.good.image.isNull()
-        || !assets.simpleText.normal.image.isNull()
-        || !assets.simpleText.breakText.image.isNull()
-        || !assets.fastGood.straightLeftImage.isNull()
-        || !assets.fastGood.straightRightImage.isNull()
-        || !assets.fastGood.circleLeftImage.isNull()
-        || !assets.fastGood.circleRightImage.isNull()
-        || !assets.fastGood.wifiUpImage.isNull()
-        || !assets.fastGood.wifiDownImage.isNull();
+    switch (effect) {
+    case MuriSimpleJudgeEffect::Critical:
+        if (isBreak && !assets.breakText.image.isNull()) return assets.breakText;
+        return assets.cPerfect.image.isNull() ? assets.normal : assets.cPerfect;
+    case MuriSimpleJudgeEffect::Perfect:
+        return assets.perfect.image.isNull() ? assets.normal : assets.perfect;
+    case MuriSimpleJudgeEffect::Great:
+        return assets.great;
+    case MuriSimpleJudgeEffect::Good:
+        return assets.good;
+    case MuriSimpleJudgeEffect::Miss:
+        return assets.miss;
+    }
+    Q_UNREACHABLE_RETURN(assets.normal);
+}
+
+const PreviewJudgeDirectionalSpriteSet& slideJudgeSprites(
+    const PreviewJudgeOverlayAssets& assets, const MuriJudgeSpriteEvent& event, bool simulated)
+{
+    if (!simulated) return assets.fastGood;
+    const bool late = event.timing == MuriJudgeTiming::Late;
+    switch (event.simpleEffect) {
+    case MuriSimpleJudgeEffect::Critical:
+    case MuriSimpleJudgeEffect::Perfect:
+        return assets.neutral;
+    case MuriSimpleJudgeEffect::Great:
+        return late ? assets.lateGreat : assets.fastGreat;
+    case MuriSimpleJudgeEffect::Good:
+        return late ? assets.lateGood : assets.fastGood;
+    case MuriSimpleJudgeEffect::Miss:
+        return assets.miss;
+    }
+    Q_UNREACHABLE_RETURN(assets.neutral);
 }
 
 }  // namespace
@@ -33,9 +59,7 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
 )
 {
     PreviewSpriteDescriptors sprites;
-    if (!renderModeUsesMaimuri(state.muriRenderOptions.renderMode)
-        || activeEvents.isEmpty()
-        || !hasAnyMaimuriDxJudgeAssets(state.judgeOverlay)) {
+    if (!renderModeUsesMaimuri(state.muriRenderOptions.renderMode) || activeEvents.isEmpty()) {
         return sprites;
     }
 
@@ -56,6 +80,8 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
     }
 
     sprites.reserve(activeEvents.size());
+    const bool simulated = state.muriRenderOptions.renderMode == RenderMode::SimulatedPlay
+        && state.render.showHandOrderAnnotations;
     for (const MuriJudgeSpriteEvent& event : activeEvents) {
         const bool isJudgeText = event.kind == MuriJudgeSpriteKind::Simple;
         if ((group == SlideJudgeRenderGroup::JudgeTextOnly && !isJudgeText)
@@ -79,10 +105,16 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
 
         switch (event.kind) {
         case MuriJudgeSpriteKind::Simple: {
-            if (!buildJudgeOverlaySimplePlacement(event.pad, PreviewTapJudgeTextDistance::Outer, &placement)) {
+            const auto distance = simulated ? state.render.tapJudgeTextDistance : PreviewTapJudgeTextDistance::Outer;
+            if (!buildJudgeOverlaySimplePlacement(event.pad, distance, &placement)) {
                 continue;
             }
-            if (event.simpleEffect == MuriSimpleJudgeEffect::Perfect) {
+            if (simulated) {
+                const auto& text = simulatedJudgeText(state.judgeOverlay.simpleText, event.simpleEffect, event.isBreak);
+                // All grades share a skin canvas. Its transparent margins preserve
+                // the intended dimensions of short labels such as MISS.
+                image = &text.image;
+            } else if (event.simpleEffect == MuriSimpleJudgeEffect::Perfect) {
                 const bool isBreak = simpleBreakByKey.value(event.markerKey, false);
                 image = (isBreak && !state.judgeOverlay.simpleText.breakText.image.isNull())
                     ? &state.judgeOverlay.simpleText.breakText.image
@@ -98,9 +130,9 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
                     ? &state.judgeOverlay.simpleText.good.image
                     : &state.judgeOverlay.simpleText.normal.image;
             }
-            const bool usesBreakText =
-                event.simpleEffect == MuriSimpleJudgeEffect::Perfect
-                && simpleBreakByKey.value(event.markerKey, false);
+            const bool usesBreakText = simulated
+                ? event.isBreak && event.simpleEffect == MuriSimpleJudgeEffect::Critical
+                : event.simpleEffect == MuriSimpleJudgeEffect::Perfect && simpleBreakByKey.value(event.markerKey, false);
             alpha = maimuriDxSimpleJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxJudgeLifetimeSeconds,
@@ -122,6 +154,18 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
                     kMaimuriDxSimpleJudgeBreakFlashFloor
                 );
             }
+            if (simulated && event.timing != MuriJudgeTiming::OnTime
+                && event.simpleEffect != MuriSimpleJudgeEffect::Miss) {
+                const auto& timingText = event.timing == MuriJudgeTiming::Fast
+                    ? state.judgeOverlay.simpleText.fast : state.judgeOverlay.simpleText.late;
+                auto timingPlacement = placement;
+                const QPointF direction = event.pad == QLatin1String("C")
+                    ? QPointF(0.0, 1.0) : padUnitVectorForToken(event.pad);
+                timingPlacement.logicalCenter -= direction * placement.logicalWidth * 0.34;
+                const auto timingSprite = buildJudgeOverlaySpriteDescriptor(
+                    &timingText.image, QRectF(), timingPlacement, alpha, playfieldRect, simpleScale);
+                if (timingSprite.image != nullptr) sprites.append(timingSprite);
+            }
             break;
         }
         case MuriJudgeSpriteKind::SlideStraight: {
@@ -130,54 +174,30 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
             if (marker == nullptr || !buildJudgeOverlayStraightPlacement(*marker, &placement, &useRightImage)) {
                 continue;
             }
+            const auto& slide = slideJudgeSprites(state.judgeOverlay, event, simulated);
             image = useRightImage
-                ? &state.judgeOverlay.fastGood.straightRightImage
-                : &state.judgeOverlay.fastGood.straightLeftImage;
-            alpha = maimuriDxSlideJudgeAlpha(
-                elapsedSeconds,
-                kMaimuriDxSlideJudgeLifetimeSeconds,
-                kMaimuriDxSlideJudgeFadeInEndSeconds,
-                kMaimuriDxSlideJudgeFadeOutStartSeconds,
-                kMaimuriDxSlideJudgeFadeOutEndSeconds
-            );
+                ? &slide.straightRightImage
+                : &slide.straightLeftImage;
             break;
         }
         case MuriJudgeSpriteKind::SlideCircleCcw:
             placement = buildJudgeOverlayCircleCcwPlacement(event.lane);
-            image = &state.judgeOverlay.fastGood.circleLeftImage;
-            alpha = maimuriDxSlideJudgeAlpha(
-                elapsedSeconds,
-                kMaimuriDxSlideJudgeLifetimeSeconds,
-                kMaimuriDxSlideJudgeFadeInEndSeconds,
-                kMaimuriDxSlideJudgeFadeOutStartSeconds,
-                kMaimuriDxSlideJudgeFadeOutEndSeconds
-            );
+            image = &slideJudgeSprites(state.judgeOverlay, event, simulated).circleLeftImage;
             break;
         case MuriJudgeSpriteKind::SlideCircleCw:
             placement = buildJudgeOverlayCircleCwPlacement(event.lane);
-            image = &state.judgeOverlay.fastGood.circleRightImage;
-            alpha = maimuriDxSlideJudgeAlpha(
-                elapsedSeconds,
-                kMaimuriDxSlideJudgeLifetimeSeconds,
-                kMaimuriDxSlideJudgeFadeInEndSeconds,
-                kMaimuriDxSlideJudgeFadeOutStartSeconds,
-                kMaimuriDxSlideJudgeFadeOutEndSeconds
-            );
+            image = &slideJudgeSprites(state.judgeOverlay, event, simulated).circleRightImage;
             break;
         case MuriJudgeSpriteKind::WifiUp:
             placement = buildJudgeOverlayWifiPlacement(event.lane, true);
-            image = &state.judgeOverlay.fastGood.wifiUpImage;
-            alpha = maimuriDxSlideJudgeAlpha(
-                elapsedSeconds,
-                kMaimuriDxSlideJudgeLifetimeSeconds,
-                kMaimuriDxSlideJudgeFadeInEndSeconds,
-                kMaimuriDxSlideJudgeFadeOutStartSeconds,
-                kMaimuriDxSlideJudgeFadeOutEndSeconds
-            );
+            image = &slideJudgeSprites(state.judgeOverlay, event, simulated).wifiUpImage;
             break;
         case MuriJudgeSpriteKind::WifiDown:
             placement = buildJudgeOverlayWifiPlacement(event.lane, false);
-            image = &state.judgeOverlay.fastGood.wifiDownImage;
+            image = &slideJudgeSprites(state.judgeOverlay, event, simulated).wifiDownImage;
+            break;
+        }
+        if (!isJudgeText) {
             alpha = maimuriDxSlideJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxSlideJudgeLifetimeSeconds,
@@ -185,7 +205,6 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
                 kMaimuriDxSlideJudgeFadeOutStartSeconds,
                 kMaimuriDxSlideJudgeFadeOutEndSeconds
             );
-            break;
         }
 
         const PreviewSpriteDescriptor sprite =

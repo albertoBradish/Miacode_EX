@@ -539,6 +539,14 @@ void ComparisonPreviews::updateClocks(ComparisonPreview* seekLeader, bool seek)
     if (!needTimer) tick_.stop();
 }
 
+void ComparisonPreviews::closeForSong(quint64 songIdentity, int difficultyId)
+{
+    for (auto* item : QList(items_)) {
+        if (item->song_.generation == songIdentity && (difficultyId == 0 || item->difficulty_ == difficultyId))
+            remove(item);
+    }
+}
+
 void ComparisonPreviews::remove(ComparisonPreview* item)
 {
     const int row = items_.indexOf(item);

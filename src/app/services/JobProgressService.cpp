@@ -1,4 +1,5 @@
 #include "app/services/JobProgressService.h"
+#include <iterator>
 
 #include <algorithm>
 
@@ -23,6 +24,7 @@ quint64 JobProgressService::begin(const LocalizedText& title,
     active_ = true;
     ++token_;
     indeterminate_ = false;
+    pausable_ = paused_ = false;
     cancellable_ = cancellable;
     taskType_ = taskType;
     presentation_ = presentation;
@@ -30,6 +32,8 @@ quint64 JobProgressService::begin(const LocalizedText& title,
     // would abort this one at its first checkpoint.
     cancelRequested_ = false;
     percent_ = 0;
+    stages_.clear();
+    remainingSeconds_ = -1;
     title_ = title;
     label_ = label;
     emit changed();
@@ -64,10 +68,53 @@ void JobProgressService::reportIndeterminate(const LocalizedText& label)
     emit changed();
 }
 
+QVariantList JobProgressService::stages() const
+{
+    static constexpr const char* names[]{
+        "hand_order.workflow.stage_normalize", "hand_order.workflow.stage_patterns",
+        "hand_order.workflow.stage_context", "hand_order.workflow.stage_verify", "hand_order.workflow.stage_conflicts",
+    };
+    QVariantList result;
+    for (int i = 0; i < stages_.size() && i < int(std::size(names)); ++i)
+        result.append(QVariantMap{{"name", qtTrId(names[i])}, {"percent", stages_.at(i)}});
+    return result;
+}
+
+void JobProgressService::reportStages(int overall, const QVector<int>& percentages, qint64 remainingSeconds,
+    const LocalizedText& label)
+{
+    if (!active_) return;
+    stages_ = percentages;
+    remainingSeconds_ = remainingSeconds;
+    percent_ = std::clamp(overall, 0, 100);
+    indeterminate_ = false;
+    label_ = label;
+    emit changed();
+}
+
 void JobProgressService::retranslate()
 {
     if (active_) emit changed();
 }
+void JobProgressService::setPausable(bool enabled)
+{
+    if (!active_ || pausable_ == enabled) return;
+    pausable_ = enabled; if (!enabled) paused_ = false; emit changed();
+}
+void JobProgressService::setPaused(bool paused)
+{
+    if (!active_ || !pausable_ || paused_ == paused) return;
+    paused_ = paused; emit changed();
+}
+void JobProgressService::requestPauseToggle()
+{
+    if (!active_ || !pausable_ || cancelRequested_) return;
+    const auto owner = token_;
+    const bool paused = !paused_;
+    setPaused(paused);
+    if (active_ && token_ == owner) emit pauseRequested(owner, paused);
+}
+
 void JobProgressService::end(const LocalizedText& completionMessage)
 {
     if (!active_) {
@@ -80,7 +127,10 @@ void JobProgressService::end(const LocalizedText& completionMessage)
     cancelRequested_ = false;
     indeterminate_ = false;
     percent_ = 0;
+    stages_.clear();
+    remainingSeconds_ = -1;
     taskType_ = TaskType::Generic;
+    pausable_ = paused_ = false;
     presentation_ = Presentation::Dialog;
     title_.clear();
     label_.clear();

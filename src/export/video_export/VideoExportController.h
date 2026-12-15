@@ -80,6 +80,7 @@ struct IntroBannerSpec {
     double pvPreviewStartSeconds = 0.0;
     // Zero means the legacy fixed-length window.
     double pvPreviewEndSeconds = 0.0;
+    double pvPreviewMediaDuration = 0.0;
     miacode::chart_preview::IntroWindowMode previewWindowMode = miacode::chart_preview::IntroWindowMode::Automatic;
     miacode::chart_preview::IntroWindowSource previewWindowSource = miacode::chart_preview::IntroWindowSource::Default;
     // Background-only gain, independent of the chart's normal PV brightness.
@@ -93,34 +94,37 @@ inline bool hasChartPreviewIntro(const IntroBannerSpec& intro, bool fullRangeExp
 
 inline double introPreviewMediaSecond(const IntroBannerSpec& intro, double elapsedSeconds)
 {
-    const double second = qMax(0.0, intro.pvPreviewStartSeconds) + qMax(0.0, elapsedSeconds);
-    return intro.pvPreviewEndSeconds > intro.pvPreviewStartSeconds
-        ? qMin(second, intro.pvPreviewEndSeconds) : second;
+    const double duration = miacode::intro::previewSegmentSeconds(intro.pvPreviewStartSeconds, intro.pvPreviewEndSeconds, intro.pvPreviewMediaDuration);
+    return qMax(0.0, intro.pvPreviewStartSeconds) + qBound(0.0, elapsedSeconds, duration);
 }
 
 inline double introPreviewMusicSeconds(const IntroBannerSpec& intro)
 {
-    using namespace miacode::intro;
-    const double windowSeconds = intro.pvPreviewEndSeconds - intro.pvPreviewStartSeconds;
-    return windowSeconds > 0.0 && windowSeconds < kPvPreviewHoldSeconds - 1e-6
-        ? windowSeconds : kPvPreviewHoldSeconds + kPvPreviewAudioTailSeconds;
+    return miacode::intro::previewSegmentSeconds(intro.pvPreviewStartSeconds, intro.pvPreviewEndSeconds, intro.pvPreviewMediaDuration);
 }
 
-inline void freezeIntroPreviewWindow(IntroBannerSpec& intro, const miacode::chart_preview::IntroWindow& window)
+inline miacode::intro::PreviewWipeTiming introWipeTiming(const IntroBannerSpec& intro)
+{
+    return miacode::intro::PreviewWipeTiming(introPreviewMusicSeconds(intro));
+}
+
+inline void freezeIntroPreviewWindow(IntroBannerSpec& intro, const miacode::chart_preview::IntroWindow& window,
+    double mediaDuration)
 {
     intro.pvPreviewStartSeconds = window.range.startSeconds;
     intro.pvPreviewEndSeconds = window.range.endSeconds;
     intro.previewWindowSource = window.source;
+    intro.pvPreviewMediaDuration = mediaDuration;
 }
 
 inline int introDurationFrames(const IntroBannerSpec& intro)
 {
-    return miacode::intro::introDurationFrames(intro.pvPreview);
+    return intro.pvPreview ? introWipeTiming(intro).durationFrames() : miacode::intro::kDurationFrames;
 }
 
 inline double introDurationSeconds(const IntroBannerSpec& intro)
 {
-    return miacode::intro::introDurationSeconds(intro.pvPreview);
+    return static_cast<double>(introDurationFrames(intro)) / miacode::intro::kAuthoringFps;
 }
 
 inline bool isAutoIntroBannerMode(const QString& mode)
@@ -249,7 +253,9 @@ inline QVariantMap introBannerStyleMap(const IntroBannerSpec& intro, bool pvVide
     style.insert(QStringLiteral("pvPreviewMode"), intro.pvPreview);
     style.insert(QStringLiteral("chartPreviewMode"), intro.pvPreview && intro.chartPreview);
     style.insert(QStringLiteral("backgroundSuppressed"), !usesBackgroundMedia(policy));
-    style.insert(QStringLiteral("pvPreviewHoldFrames"), miacode::intro::kPvPreviewHoldFrames);
+    style.insert(QStringLiteral("wipeMergeOffsetFrames"), miacode::intro::kCycle2MergeOffsetFrames);
+    style.insert(QStringLiteral("wipeRevealOffsetFrames"), miacode::intro::kCycle2RevealOffsetFrames);
+    style.insert(QStringLiteral("pvPreviewHoldFrames"), introWipeTiming(intro).holdFrames());
     style.insert(QStringLiteral("pvPreviewVideoUnderlay"), intro.pvPreview && pvVideoUnderlay);
     style.insert(QStringLiteral("pvPreviewBrightness"), intro.pvPreviewBrightness);
     return style;
@@ -260,6 +266,15 @@ enum class HandOrderExportMode {
     Original = 1,
     Annotated = 2,
 };
+
+inline MuriRenderOptions videoExportMuriOptions(bool analysisEnabled, const MuriRenderOptions& options)
+{
+    if (analysisEnabled) return options;
+    MuriRenderOptions plain;
+    plain.showChartReviewSlideJudgeOverlay = false;
+    plain.playAnalysisEnabled = false;
+    return plain;
+}
 
 struct VideoExportTask {
     miacode::preview::scene::PreviewHudFontSettings hudFontSettings;
@@ -273,6 +288,7 @@ struct VideoExportTask {
     QVector<TimelineTimingPoint> timingPoints;
     QVector<double> measureLineSeconds;
     MuriAnalysisReport muriAnalysisReport;
+    bool muriAnalysisEnabled = true;
     MuriRenderOptions muriRenderOptions;
     double staticTapOnSlideThresholdSeconds =
         static_cast<double>(miacode::muri::kStaticTapOnSlideThresholdDefaultMs) / 1000.0;
@@ -320,8 +336,9 @@ struct VideoExportTask {
     bool showTimestamp = true;
     HandOrderExportMode handOrderExportMode = HandOrderExportMode::FollowPreview;
     // Resolved at export start and frozen into the worker snapshot.
-    bool showHandOrderAnnotations = false;
+    bool showHandOrderAnnotations = true;
     bool showHandOrderWatermark = false;
+    bool allowHandOrderWatermark = true;
     miacode::video_export::VideoWatermarkSettings videoWatermark;
     bool showMeasureLines = false;
     bool showJudgementSkeleton = false;

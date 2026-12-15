@@ -5,7 +5,7 @@
     "Users may copy this file next to MiaCode.exe as shortcuts.json and override action/shortcut sequences without rebuilding."
   ],
   "editable": [
-    "hand_order.set_left", "hand_order.set_right", "hand_order.set_either", "hand_order.split_annotation", "hand_order.bisect_annotation", "hand_order.swap_hands", "hand_order.split_native_slide",
+    "hand_order.analyze", "hand_order.set_left", "hand_order.set_right", "hand_order.set_either", "hand_order.split_annotation", "hand_order.bisect_annotation", "hand_order.swap_hands", "hand_order.screen_split", "hand_order.alternate", "hand_order.split_native_slide",
     "transform.mirror_lr", "transform.mirror_lr_swap_hands", "transform.mirror_ud",
     "transform.mirror_ud_swap_hands", "transform.rotate_180",
     "transform.rotate_ccw_45", "transform.rotate_cw_45", "transform.subdivision_up",
@@ -19,6 +19,11 @@
     "ui.zoom_out", "ui.zoom_in", "ui.zoom_reset", "editor.overwrite_mode"
   ],
   "actions": {
+    "hand_order.analyze": {
+      "label_key": "hand_order.analyze", "label_zh": "自动拆解",
+      "label_en": "Auto Assign Hands", "default": "Ctrl+Alt+H",
+      "context": "window", "owner": "HandOrderAnalysisService"
+    },
     "hand_order.set_left": {
           "label_key": "hand_order.set_left",
           "label_zh": "选中内容设为左手",
@@ -64,6 +69,22 @@
       "label_zh": "交换选中内容左右手",
       "label_en": "Swap Left and Right Hands in Selection",
       "default": "Alt+Q",
+      "context": "window",
+      "owner": "EditorController"
+    },
+    "hand_order.alternate": {
+      "label_key": "hand_order.alternate",
+      "label_zh": "按逗号顺序一键拆解交互",
+      "label_en": "Alternate Sticking by Beat Slots",
+      "default": "Alt+G",
+      "context": "window",
+      "owner": "EditorController"
+    },
+    "hand_order.screen_split": {
+      "label_key": "hand_order.screen_split",
+      "label_zh": "按共同对称轴一键分屏（实验性）",
+      "label_en": "Split Sticking by Common Screen Axis (Experimental)",
+      "default": "Alt+B",
       "context": "window",
       "owner": "EditorController"
     },

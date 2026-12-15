@@ -68,6 +68,8 @@ public:
         Timeline,
         Validation,
         Muri,
+        Patterns,
+        PlayChecks,
         Unknown,
     };
 

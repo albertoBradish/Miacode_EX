@@ -42,10 +42,11 @@ int main(int argc, char** argv)
     const QString handPath = temporary.filePath(QStringLiteral("hand-order-shortcuts.json"));
     const QStringList handIds{QStringLiteral("hand_order.set_left"), QStringLiteral("hand_order.set_right"),
         QStringLiteral("hand_order.set_either"), QStringLiteral("hand_order.split_annotation"), QStringLiteral("hand_order.split_native_slide"),
-        QStringLiteral("hand_order.bisect_annotation"), QStringLiteral("hand_order.swap_hands")};
+        QStringLiteral("hand_order.bisect_annotation"), QStringLiteral("hand_order.swap_hands"),
+        QStringLiteral("hand_order.screen_split"), QStringLiteral("hand_order.alternate")};
     const QStringList handDefaults{QStringLiteral("Alt+W"), QStringLiteral("Alt+E"),
         QStringLiteral("Alt+Y"), QStringLiteral("Alt+T"), QStringLiteral("Ctrl+Alt+5"), QStringLiteral("Alt+C"),
-        QStringLiteral("Alt+Q")};
+        QStringLiteral("Alt+Q"), QStringLiteral("Alt+B"), QStringLiteral("Alt+G")};
     ShortcutRegistry handRegistry(handPath);
     ShortcutModel handModel(handRegistry);
     for (int index = 0; index < handIds.size(); ++index) {
@@ -60,17 +61,24 @@ int main(int argc, char** argv)
                        == QKeySequence(custom).toString(QKeySequence::PortableText),
                "hand-order binding persists canonically and survives registry restart");
     }
+    const QString solveId = QStringLiteral("hand_order.analyze");
+    expect(handRegistry.defaultShortcutText(solveId) == QStringLiteral("Ctrl+Alt+H")
+        && handModel.setShortcutText(solveId, QStringLiteral("Ctrl+Shift+Alt+B")),
+        "auto assignment has its own editable default shortcut");
+    ShortcutRegistry layoutRestart(handPath);
+    expect(layoutRestart.shortcutText(solveId) == QKeySequence(QStringLiteral("Ctrl+Shift+Alt+B")).toString(QKeySequence::PortableText),
+        "auto assignment shortcut survives an independent registry restart");
     const QString cwdFixture = temporary.filePath(QStringLiteral("external-launch"));
     expect(QDir().mkpath(cwdFixture), "create synthetic external launch directory");
     const QString externalShortcuts = QDir(cwdFixture).filePath(QStringLiteral("shortcuts.json"));
-    expect(put(externalShortcuts, R"({"actions":{"hand_order.set_left":{"shortcut":"Ctrl+Alt+F12"}}})"),
+    expect(put(externalShortcuts, R"({"actions":{"hand_order.analyze":{"shortcut":"Ctrl+Alt+F12"}}})"),
            "write synthetic external shortcut override");
     const QString priorCwd = QDir::currentPath();
     expect(QDir::setCurrent(cwdFixture), "enter synthetic external launch directory");
-    expect(ShortcutRegistry::instance().shortcutText(QStringLiteral("hand_order.set_left"))
+    expect(ShortcutRegistry::instance().shortcutText(QStringLiteral("hand_order.analyze"))
                != QStringLiteral("Ctrl+Alt+F12"), "default registry ignores external launch directory");
     ShortcutRegistry explicitInput(temporary.filePath(QStringLiteral("owned.json")), externalShortcuts);
-    expect(explicitInput.shortcutText(QStringLiteral("hand_order.set_left")) == QStringLiteral("Ctrl+Alt+F12"),
+    expect(explicitInput.shortcutText(QStringLiteral("hand_order.analyze")) == QStringLiteral("Ctrl+Alt+F12"),
            "explicit hosts retain additional-input support");
     expect(QDir::setCurrent(priorCwd), "restore isolated working directory");
     const QString id = QStringLiteral("transform.mirror_lr");

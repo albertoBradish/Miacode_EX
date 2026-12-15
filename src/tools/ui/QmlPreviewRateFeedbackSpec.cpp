@@ -77,9 +77,12 @@ int main(int argc, char** argv)
     model.setHandOrderFeaturesEnabled(true);
     QSignalSpy modeSpy(&model, &miacode::ui::PreviewModel::renderModeChanged);
     model.setHandOrderBreakdown();
-    expect(model.handOrderBreakdown() && !model.debugRendering()
+    expect(model.handOrderBreakdown() && !model.simulatedPlay() && !model.debugRendering()
            && model.renderMode() == QStringLiteral("hand_order_breakdown") && modeSpy.count() == 1,
            QStringLiteral("breakdown command and notification reach QML while paused"), out, &failed);
+    model.setSimulatedPlay();
+    expect(!model.handOrderBreakdown() && model.simulatedPlay(),
+           QStringLiteral("simulated play hides breakdown steps"), out, &failed);
     model.setDebugRendering();
     expect(!model.handOrderBreakdown() && model.debugRendering(),
            QStringLiteral("debug rendering hides breakdown steps"), out, &failed);

@@ -53,6 +53,44 @@ bool testAudioStructure()
     const auto quiet = recommendDrops(analyzeAudio(audio.sliced(0, sampleRate * 7), sampleRate), intense);
     ok &= expect(std::none_of(quiet.begin(), quiet.end(), [](const auto& candidate) { return candidate.confident; }),
         "high chart pressure does not make steady audio a confident drop");
+    AudioFeatures compressed;
+    compressed.durationSeconds = 32.0;
+    compressed.frames.resize(64);
+    for (int i = 0; i < compressed.frames.size(); ++i) {
+        auto& frame = compressed.frames[i];
+        frame.energy = i >= 32 && i < 48 ? 0.55 : 0.5;
+        frame.lowBand = i == 8 || i >= 24 ? 0.35 : 0.02;
+        frame.highBand = i >= 16 && i < 24 ? 0.4 : 0.2;
+    }
+    const auto bassReturn = recommendDrops(compressed, {});
+    ok &= expect(!bassReturn.isEmpty()
+        && bassReturn.first().range.startSeconds == 12.0,
+        "compressed track starts at sustained bass return after buildup, before the loudest passage");
+    AudioFeatures reprises;
+    reprises.durationSeconds = 96.0;
+    reprises.frames.fill({0.04, 0.01, 0.01, 0.01}, 192);
+    for (const int entry : {48, 60, 72, 84}) {
+        for (int i = entry * 2; i < entry * 2 + 16; ++i)
+            reprises.frames[i] = {entry == 84 ? 0.58 : 0.60, 0.2, 0.3, 0.15};
+    }
+    const auto later = recommendDrops(reprises, {});
+    ok &= expect(later.size() == 3 && later.first().range.startSeconds == 84.0,
+        "a comparable fourth drop outranks earlier slightly louder reprises");
+    for (int i = 168; i < 184; ++i) reprises.frames[i] = {0.12, 0.03, 0.05, 0.03};
+    const auto weakOutro = recommendDrops(reprises, {});
+    ok &= expect(!weakOutro.isEmpty() && weakOutro.first().range.startSeconds == 72.0,
+        "a weak outro does not displace the last full drop");
+    QVector<float> repeatedAudio(sampleRate * 96);
+    for (int second = 0; second < 96; ++second) {
+        const bool loud = second >= 48 && (second - 48) % 12 < 8;
+        const int slice = loud ? 8 + second % 8 : 0;
+        const float gain = second >= 84 ? 0.96f : 1.0f;
+        for (int i = 0; i < sampleRate; ++i)
+            repeatedAudio[second * sampleRate + i] = audio[slice * sampleRate + i] * gain;
+    }
+    const auto repeatedPcm = recommendDrops(analyzeAudio(repeatedAudio, sampleRate), {});
+    ok &= expect(!repeatedPcm.isEmpty() && repeatedPcm.first().range.startSeconds == 84.0,
+        "a slightly quieter final reprise wins after PCM feature extraction");
     const std::atomic_bool cancelled{true};
     ok &= expect(analyzeAudio(audio, sampleRate, &cancelled).frames.isEmpty(), "audio DSP honors cancellation");
     return ok;

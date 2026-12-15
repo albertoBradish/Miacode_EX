@@ -467,25 +467,29 @@ void PreferencesModel::setEditorOverviewRulerEnabled(bool enabled)
 
 bool PreferencesModel::handOrderFeaturesEnabled() const { return miacode::hand_order_features::enabled(); }
 bool PreferencesModel::handOrderWatermarkEnabled() const { return miacode::hand_order_features::watermark(); }
-
-void PreferencesModel::setHandOrderFeaturesEnabled(bool enabled)
-{
-    if (enabled == handOrderFeaturesEnabled()) return;
-    auto root = PreferenceDocument::loadPreferencesObject();
-    auto app = root.value("app").toObject();
-    app.insert("public_manual_hand_order_enabled", enabled);
-    root.insert("app", app);
-    if (PreferenceDocument::savePreferencesObject(root)) emit handOrderFeaturesChanged();
-}
+QString PreferencesModel::handOrderDesigner() const { return miacode::hand_order_features::designer(); }
 
 void PreferencesModel::setHandOrderWatermarkEnabled(bool enabled)
 {
     if (handOrderWatermarkEnabled() == enabled) return;
     auto root = PreferenceDocument::loadPreferencesObject();
     auto app = root.value("app").toObject();
-    app.insert("public_manual_hand_order_watermark_enabled", enabled);
+    app.insert("hand_order_watermark_enabled", enabled);
     root.insert("app", app);
-    if (PreferenceDocument::savePreferencesObject(root)) emit handOrderFeaturesChanged();
+    PreferenceDocument::savePreferencesObject(root);
+    emit handOrderFeaturesChanged();
+}
+
+void PreferencesModel::setHandOrderDesigner(const QString& name)
+{
+    auto root = PreferenceDocument::loadPreferencesObject();
+    const QString designer = name.simplified();
+    if (designer == miacode::hand_order_features::designer(root)) return;
+    auto app = root.value("app").toObject();
+    app.insert("sticking_designer", designer);
+    root.insert("app", app);
+    PreferenceDocument::savePreferencesObject(root);
+    emit handOrderDesignerChanged();
 }
 
 bool PreferencesModel::videoWatermarkEnabled() const

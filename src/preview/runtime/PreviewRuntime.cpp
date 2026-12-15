@@ -257,10 +257,11 @@ void PreviewRuntime::publishFrameStateSnapshot(bool sceneFrameChanged)
 {
     auto snapshot =
         std::make_shared<miacode::preview::scene::PreviewFrameState>(frameState_);
-    if (introOverlayActive_ && chartIntroPresentation_) {
+    if (introOverlayActive_ && chartIntroPresentation_
+        && introOverlayFrame_ < introHoldFrames_ + miacode::intro::kCycle2RevealOffsetFrames) {
         miacode::preview::scene::applyChartIntroPresentation(*snapshot);
         if (introOutlineVariant_) snapshot->assets = introOutlineAssets_;
-        if (introOverlayFrame_ >= miacode::intro::kPvPreviewHoldFrames) {
+        if (introOverlayFrame_ >= introHoldFrames_ + miacode::intro::kCycle2MergeOffsetFrames) {
             snapshot->render.backgroundPolicy = frameState_.render.backgroundPolicy;
         } else {
             // The underlay owns the intro brightness. The chart keeps its inner mask.
@@ -613,6 +614,7 @@ void PreviewRuntime::setIntroOverlayData(
     introBackgroundImage_ = backgroundImage;
     introLogoImage_ = logoImage;
     introBannerStyle_ = bannerStyle;
+    introHoldFrames_ = bannerStyle.value(QStringLiteral("pvPreviewHoldFrames"), miacode::intro::kPvPreviewHoldFrames).toInt();
     chartIntroPresentation_ = bannerStyle.value(QStringLiteral("chartPreviewMode")).toBool();
     emit introOverlayDataChanged();
 }
@@ -741,7 +743,7 @@ void PreviewRuntime::setRetainedVideoFallbackFrame(const QImage& frame)
 
 void PreviewRuntime::setVisualAidChartTiming(const SimaiParseResult& parsed, int clockCount, double firstSeconds)
 {
-    if (visualAidTiming_.beatMarkers.constData() == parsed.beatMarkers.constData()
+    if (visualAidTiming_.endQuarterBeat == parsed.endQuarterBeat
         && visualAidTiming_.noteMarkers.constData() == parsed.noteMarkers.constData()
         && visualAidTiming_.textLineStartSeconds.constData() == parsed.textLineStartSeconds.constData()
         && visualAidTiming_.timingPoints.constData() == parsed.timingPoints.constData()
@@ -749,7 +751,7 @@ void PreviewRuntime::setVisualAidChartTiming(const SimaiParseResult& parsed, int
     visualAidTiming_.timingPoints = parsed.timingPoints;
     frameState_.timingPoints = parsed.timingPoints;
     for (auto& point : frameState_.timingPoints) point.second += firstSeconds;
-    visualAidTiming_.beatMarkers = parsed.beatMarkers;
+    visualAidTiming_.endQuarterBeat = parsed.endQuarterBeat;
     visualAidTiming_.noteMarkers = parsed.noteMarkers;
     visualAidTiming_.textLineStartSeconds = parsed.textLineStartSeconds;
     visualAidClockCount_ = clockCount;

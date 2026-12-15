@@ -1,4 +1,5 @@
 #include "core/chart/transform/ChartNormalization.h"
+#include <QCoreApplication>
 
 #include <algorithm>
 #include <limits>
@@ -1822,8 +1823,7 @@ ChartNormalizationResult normalizeChartFragment(
         if (!measure.lengthWhole.isZero() || !measure.moments.isEmpty()) {
             const QString renderedLine = renderMeasureLine(measure, options);
             if (tExactSubdivisionExceeded) {
-                result.errorMessage = QStringLiteral(
-                    "A measure needs a subdivision finer than {%1}; normalization skipped.")
+                result.errorMessage = qtTrId("library.fine_subdivision")
                                           .arg(kMaximumExactSubdivisionBeats);
                 return result;
             }

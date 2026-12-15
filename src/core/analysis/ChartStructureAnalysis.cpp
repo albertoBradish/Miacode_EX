@@ -503,15 +503,17 @@ QVector<DropCandidate> recommendDrops(const AudioFeatures& audio, const Pressure
     const double fluxScale = std::max(0.015, percentile(flux, 0.90));
     const double lowScale = std::max(0.001, percentile(low, 0.90));
     const double highScale = std::max(0.001, percentile(high, 0.90));
-    QVector<double> activity, contrast;
+    QVector<double> activity, bassLevels, contrast;
     for (int i = 0; i < count; ++i) {
         const double level = normalized(energy.at(i), peak);
         const double bass = normalized(low.at(i), lowScale);
         const double treble = normalized(high.at(i), highScale);
         const double onset = normalized(flux.at(i), fluxScale);
+        bassLevels.append(bass);
         activity.append(0.60 * level + 0.18 * onset + 0.14 * bass + 0.08 * treble);
         contrast.append(normalized(energy.at(i) - baseline, std::max(peak - baseline, peak * 0.25)));
     }
+    const auto bassSum = prefix(bassLevels);
     const auto activitySum = prefix(activity);
     const auto contrastSum = prefix(contrast);
     QVector<double> pressureValues;
@@ -520,6 +522,17 @@ QVector<DropCandidate> recommendDrops(const AudioFeatures& audio, const Pressure
     QVector<DropCandidate> ranked;
     const int window = std::max(minimum, static_cast<int>(std::ceil(8.0 / audio.secondsPerFrame)));
     const int lead = std::max(1, static_cast<int>(std::ceil(3.0 / audio.secondsPerFrame)));
+    const int attack = std::max(1, static_cast<int>(std::ceil(1.0 / audio.secondsPerFrame)));
+    QVector<double> boundaries(count, 0.0);
+    for (int i = lead; i + minimum <= count; ++i) {
+        if (mean(activitySum, 0, i) <= 0.04) continue;
+        const auto rise = [&](const QVector<double>& sums) {
+            const double immediate = mean(sums, i, i + attack) - mean(sums, i - attack, i);
+            const double sustained = mean(sums, i, i + lead) - mean(sums, i - lead, i);
+            return std::max(0.0, std::min(immediate, sustained));
+        };
+        boundaries[i] = 0.55 * rise(activitySum) + 0.45 * rise(bassSum);
+    }
     for (int start = 0; start + minimum <= count; ++start) {
         task::CancellationScope::checkpoint();
         const int end = std::min(start + window, count);
@@ -549,24 +562,54 @@ QVector<DropCandidate> recommendDrops(const AudioFeatures& audio, const Pressure
         const double endSeconds = std::min(audio.durationSeconds, end * audio.secondsPerFrame);
         const double chartActivity = pressure.frames.isEmpty() ? 0.0 : mean(pressureSum,
             static_cast<int>(startSeconds / pressure.secondsPerFrame), static_cast<int>(std::ceil(endSeconds / pressure.secondsPerFrame)));
+        // Score the sustained section, then locate the musical entrance near it.
+        // Moving a few frames back can recover the downbeat before the section peaks.
+        int entrance = start;
+        const int first = std::max(0, start - lead);
+        const int last = std::min(count - minimum, start + attack);
+        for (int i = first; i <= last; ++i) {
+            if (boundaries.at(i) > std::max(0.06, boundaries.at(entrance))) entrance = i;
+        }
+        const double boundary = boundaries.at(entrance);
         const double audioScore = 0.31 * level + 0.30 * dynamic + 0.18 * lift + 0.08 * repetition;
-        const double score = audioScore + 0.13 * chartActivity;
-        const bool confident = dynamic >= 0.45 && lift >= 0.12 && level >= 0.44
+        // Later reprises often carry the fully developed arrangement. Use position
+        // only as a modest tie-breaker between comparably strong passages.
+        const double development = std::min(1.0, 2.0 * startSeconds / audio.durationSeconds);
+        const double score = audioScore + 0.13 * chartActivity + 0.06 * boundary + 0.08 * development;
+        const bool confident = level >= 0.44 && dynamic >= 0.45 && lift >= 0.12
             && (peak - baseline) / peak >= 0.24 && audioScore >= 0.42;
-        ranked.append({{startSeconds, endSeconds}, score, confident});
+        const double entranceSeconds = entrance * audio.secondsPerFrame;
+        ranked.append({{entranceSeconds, std::min(audio.durationSeconds,
+            entranceSeconds + window * audio.secondsPerFrame)}, score, confident});
     }
     std::stable_sort(ranked.begin(), ranked.end(), [](const DropCandidate& a, const DropCandidate& b) {
         if (a.confident != b.confident) return a.confident;
         return a.score > b.score;
     });
+    if (ranked.isEmpty()) return {};
+    const auto& best = ranked.first();
     QVector<DropCandidate> selected;
+    // With no confident drop, use timing only to break near-ties between estimates.
+    const double comparableScore = best.score * (best.confident ? 0.90 : 0.99);
+    qsizetype preferred = 0;
     for (const auto& candidate : ranked) {
+        const bool comparable = candidate.confident == best.confident && candidate.score >= comparableScore;
+        if (!comparable && selected.size() >= 3) break;
         const auto overlaps = [&](const DropCandidate& other) {
             return candidate.range.startSeconds < other.range.endSeconds && candidate.range.endSeconds > other.range.startSeconds;
         };
-        if (std::none_of(selected.cbegin(), selected.cend(), overlaps)) selected.append(candidate);
-        if (selected.size() == 3) break;
+        if (std::any_of(selected.cbegin(), selected.cend(), overlaps)) continue;
+        selected.append(candidate);
+        const int frame = qRound(candidate.range.startSeconds / audio.secondsPerFrame);
+        // Prefer a later independent entrance, even when earlier sections fill the shortlist.
+        // Flat extensions of a sustained section have no entrance of their own.
+        if (comparable && boundaries.at(frame) >= 0.04
+            && candidate.range.startSeconds > selected.at(preferred).range.startSeconds) {
+            preferred = selected.size() - 1;
+        }
     }
+    selected.move(preferred, 0);
+    if (selected.size() > 3) selected.resize(3);
     return selected;
 }
 

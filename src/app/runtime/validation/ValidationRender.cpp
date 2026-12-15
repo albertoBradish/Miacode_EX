@@ -105,7 +105,7 @@ void miacode::runtime::ValidationHost::applyMuriRenderOptions()
 {
     state_.previewShowHandOrderAnnotations_ = miacode::hand_order_features::enabled() && renderModeShowsHandOrder(state_.muriRenderOptions_.renderMode);
     if (state_.scene_ != nullptr) state_.scene_->setShowHandOrderWatermark(
-        miacode::hand_order_features::enabled() && miacode::hand_order_features::watermark());
+        miacode::hand_order_features::watermark());
     if (!state_.exportPreviewActive_) {
         if (state_.scene_ != nullptr)
             state_.scene_->setShowHandOrderAnnotations(state_.previewShowHandOrderAnnotations_);
@@ -115,6 +115,9 @@ void miacode::runtime::ValidationHost::applyMuriRenderOptions()
     state_.muriRenderOptions_.showSlideTracks = state_.showSlideTracks_;
     state_.muriRenderOptions_.showJudgeMarkers = state_.showJudgeMarkers_;
     state_.muriRenderOptions_.showTouchTrail = state_.showTouchTrail_;
+    state_.muriRenderOptions_.playAnalysisEnabled = state_.previewShowHandOrderAnnotations_;
+    state_.muriRenderOptions_.playTapFlowSpeed = state_.previewTapFlowSpeed_;
+    state_.muriRenderOptions_.playTouchFlowSpeed = state_.previewTouchFlowSpeed_;
 
     if (state_.timeline_.timelineQuickStateBridge_ != nullptr) {
         state_.timeline_.timelineQuickStateBridge_->setShowSlideTracks(state_.muriRenderOptions_.showSlideTracks);

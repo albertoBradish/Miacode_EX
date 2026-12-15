@@ -175,13 +175,18 @@ bool writeDropSelection(SimaiDocument& document, int difficultyId, std::optional
     return true;
 }
 
+bool hasDemoMetadata(const SimaiDocument& document)
+{
+    return !extraValue(document, QStringLiteral("demo_seek")).isEmpty()
+        || !extraValue(document, QStringLiteral("demo_len")).isEmpty()
+        || extraValue(document, QStringLiteral("miacode_demo_source")) == QLatin1String("manual");
+}
+
 bool seedDemoWindow(SimaiDocument& document, MediaRange range, double mediaDuration)
 {
     if (demoWindow(document, mediaDuration).isValid() || !range.isValid()) return false;
     const QString source = extraValue(document, QStringLiteral("miacode_demo_source"));
-    if (source != QLatin1String("auto") && (source == QLatin1String("manual")
-        || !extraValue(document, QStringLiteral("demo_seek")).isEmpty()
-        || !extraValue(document, QStringLiteral("demo_len")).isEmpty())) return false;
+    if (source != QLatin1String("auto") && hasDemoMetadata(document)) return false;
     const auto window = previewWindow(range, mediaDuration);
     if (!window.isValid()) return false;
     document.extraFields.removeIf([](const SimaiRawField& field) {

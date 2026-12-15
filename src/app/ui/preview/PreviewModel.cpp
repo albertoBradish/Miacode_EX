@@ -80,6 +80,39 @@ bool PreviewModel::handOrderOverlayEnabled() const
     return canvasSettings().value(QStringLiteral("showHandOrderAnnotations"), true).toBool();
 }
 
+QVariantMap PreviewModel::playProfile() const
+{
+    using namespace miacode::hand_order;
+    const auto settings = canvasSettings().value(QStringLiteral("playProfile")).toMap();
+    return PlayProfile::fromJson(QJsonObject::fromVariantMap(settings)).toJson().toVariantMap();
+}
+
+QStringList PreviewModel::playRatingLabels() const
+{
+    const auto& ratings = miacode::hand_order::playRatingValues;
+    QStringList labels{QStringLiteral("LOW-")};
+    for (auto value = ratings.begin() + 1; value != ratings.end() - 1; ++value)
+        labels.append(QString::number(*value));
+    labels.append(QStringLiteral("MAX+"));
+    return labels;
+}
+
+void PreviewModel::setPlayRatingTier(int tier)
+{
+    auto profile = playProfile();
+    profile.insert(QStringLiteral("ratingTier"), tier);
+    setCanvasSetting(QStringLiteral("playProfile"), profile);
+}
+
+QVariantMap PreviewModel::playStartingHeights(const QVariantMap& settings) const
+{
+    using namespace miacode::hand_order;
+    const auto profile = PlayProfile::fromJson(QJsonObject::fromVariantMap(settings));
+    return {{QStringLiteral("shoulder"), profile.shoulderHeightCm()},
+        {QStringLiteral("hand"), profile.readyHandHeightCm()},
+        {QStringLiteral("center"), playCabinetCenterCm}};
+}
+
 void PreviewModel::setHandOrderOverlayEnabled(bool enabled)
 {
     // This is a presentation layer over existing annotations, never a solver command.
@@ -200,6 +233,7 @@ void PreviewModel::refreshFromBackend(bool force)
     switch (nextRenderModeValue) {
     case RenderMode::MaimuriDxStyle: nextRenderModeLabel = qtTrId("qml.muri_analysis"); break;
     case RenderMode::Debug: nextRenderModeLabel = qtTrId("qml.debug_rendering"); break;
+    case RenderMode::SimulatedPlay: nextRenderModeLabel = qtTrId("preview.simulated_play"); break;
     case RenderMode::HandOrderBreakdown: nextRenderModeLabel = qtTrId("preview.hand_order_breakdown"); break;
     default: nextRenderModeLabel = qtTrId("qml.normal_rendering"); break;
     }
@@ -388,6 +422,15 @@ void PreviewModel::setDebugRendering()
 {
     if (surface() != nullptr && surface()->muriRenderMode() != RenderMode::Debug) {
         surface()->setMuriRenderMode(RenderMode::Debug);
+        refreshFromBackend();
+    }
+}
+
+void PreviewModel::setSimulatedPlay()
+{
+    if (!handOrderFeaturesEnabled_) return;
+    if (surface() != nullptr && surface()->muriRenderMode() != RenderMode::SimulatedPlay) {
+        surface()->setMuriRenderMode(RenderMode::SimulatedPlay);
         refreshFromBackend();
     }
 }

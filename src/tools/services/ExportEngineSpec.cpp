@@ -21,7 +21,7 @@ bool require(bool condition, const QString& message, QTextStream& err)
 class FakeExportEngine final : public miacode::ExportEngine
 {
 public:
-    VideoExportTask buildSeedTask(int difficultyId) override
+    VideoExportTask buildSeedTask(int difficultyId, bool) override
     {
         seededDifficultyId = difficultyId;
         VideoExportTask task;

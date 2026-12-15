@@ -166,18 +166,32 @@ void miacode::runtime::PlaybackCoordinator::renderExportIntroFrame(double positi
     IntroBannerSpec spec;
     const bool pvPreview = currentExportIntroLeadInSpec(&spec) && spec.pvPreview;
     // position in [-duration, 0] maps to authoring frame 0..durationFrames.
-    const double into = positionSeconds + miacode::intro::introDurationSeconds(pvPreview);
-    const int frame = qBound(
+    const double into = positionSeconds + introDurationSeconds(spec);
+    const int elapsedFrame = qBound(
         0, qRound(into * static_cast<double>(miacode::intro::kAuthoringFps)),
-        miacode::intro::introDurationFrames(pvPreview));
+        introDurationFrames(spec));
+    const auto wipeTiming = introWipeTiming(spec);
+    const int frame = pvPreview ? wipeTiming.overlayFrame(elapsedFrame) : elapsedFrame;
+    const bool chartPreview = pvPreview && spec.chartPreview;
+    const bool inPreviewSegment = elapsedFrame < wipeTiming.coveredFrame;
     if (state_.previewStageMediaHost_ != nullptr) {
         state_.previewStageMediaHost_->setChartIntroBackgroundActive(
-            pvPreview && spec.chartPreview && frame < miacode::intro::kPvPreviewHoldFrames);
+            chartPreview && inPreviewSegment);
+    }
+    if (pvPreview && !inPreviewSegment && !state_.exportIntroPvSegmentActive_
+        && state_.exportIntroParkedChartSecond_ != 0.0) {
+        requestPausedPreviewSeek(0.0, false, true);
+        state_.exportIntroParkedChartSecond_ = 0.0;
+    }
+    if (chartPreview) {
+        // Set the chart before publishing the overlay frame that can reveal it.
+        // The preview audio may still be fading out, or may have failed to start.
+        state_.scene_->setPlayheadSeconds(inPreviewSegment ? introPreviewMediaSecond(spec, into) : 0.0, false);
     }
     state_.scene_->setIntroStillFrame(
         !state_.exportIntroPvSegmentActive_ && !state_.exportIntroLeadInActive_);
     state_.scene_->setIntroOverlayFrame(frame, true);
-    state_.scene_->setIntroHidesChart(pvPreview && !spec.chartPreview && frame < miacode::intro::kPvPreviewHoldFrames);
+    state_.scene_->setIntroHidesChart(pvPreview && !chartPreview && inPreviewSegment);
 }
 
 void miacode::runtime::PlaybackCoordinator::enterExportIntroRegion(double positionSeconds)
@@ -202,10 +216,11 @@ void miacode::runtime::PlaybackCoordinator::enterExportIntroRegion(double positi
     const double elapsedSeconds = state_.exportIntroPlayheadSeconds_ + durationSeconds;
     if (state_.previewStageMediaHost_ != nullptr) {
         state_.previewStageMediaHost_->setChartIntroBackgroundActive(spec.pvPreview && spec.chartPreview
-            && qRound(elapsedSeconds * miacode::intro::kAuthoringFps) < miacode::intro::kPvPreviewHoldFrames);
+            && qRound(elapsedSeconds * miacode::intro::kAuthoringFps) < introWipeTiming(spec).coveredFrame);
     }
     if (firstEntry) setupExportIntroOverlayData();
-    const double parkSecond = spec.pvPreview && elapsedSeconds < miacode::intro::kPvPreviewHoldSeconds
+    const double parkSecond = spec.pvPreview
+        && qRound(elapsedSeconds * miacode::intro::kAuthoringFps) < introWipeTiming(spec).coveredFrame
         ? introPreviewMediaSecond(spec, elapsedSeconds)
         : 0.0;
     if (firstEntry || qAbs(parkSecond - state_.exportIntroParkedChartSecond_) > 1e-4) {
@@ -335,6 +350,7 @@ void miacode::runtime::PlaybackCoordinator::tickExportIntroLeadIn()
     }
     if (position >= 0.0) {
         // Crossed 0 -> hand off to the normal chart audition from the chart head.
+        renderExportIntroFrame(0.0);
         exitExportIntroRegion();
         startQtPreviewPlayback(0.0, true);
         return;
@@ -383,9 +399,6 @@ void miacode::runtime::PlaybackCoordinator::tickExportIntroPvSegment(double char
     const double elapsedSeconds = chartSecond - state_.exportIntroPvSegmentStartSeconds_;
     const double musicSeconds = introPreviewMusicSeconds(spec);
     state_.exportIntroPlayheadSeconds_ = qBound(-durationSeconds, elapsedSeconds - durationSeconds, 0.0);
-    if (spec.chartPreview && state_.scene_ && elapsedSeconds < miacode::intro::kPvPreviewHoldSeconds) {
-        state_.scene_->setPlayheadSeconds(introPreviewMediaSecond(spec, elapsedSeconds), false);
-    }
     renderExportIntroFrame(state_.exportIntroPlayheadSeconds_);
     // Quantised so the level dispatch only runs when the envelope moves audibly.
     const double gain = std::round(pvSegmentTrackGain(elapsedSeconds, musicSeconds) * kPvSegmentGainSteps) / kPvSegmentGainSteps;
@@ -456,8 +469,7 @@ void miacode::runtime::PlaybackCoordinator::setExportIntroAuditionPlaying(bool p
     const double elapsedSeconds = state_.exportIntroRegionActive_
         ? state_.exportIntroPlayheadSeconds_ + durationSeconds
         : -1.0;
-    const bool pausedInSegment =
-        elapsedSeconds >= 0.0 && elapsedSeconds < miacode::intro::kPvPreviewHoldSeconds;
+    const bool pausedInSegment = elapsedSeconds >= 0.0 && elapsedSeconds < introPreviewMusicSeconds(spec);
     const bool fromHead = ui_.qmlExportSession_->introAuditionFromHead();
     const double startElapsedSeconds = pausedInSegment && !fromHead ? elapsedSeconds : 0.0;
     const double returnElapsedSeconds = pausedInSegment ? elapsedSeconds : 0.0;

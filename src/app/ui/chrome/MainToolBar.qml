@@ -16,6 +16,12 @@ Rectangle {
     signal saveWholeDocumentRequested()
     signal undoRequested()
     signal redoRequested()
+    signal handOrderRequested(string command)
+    property var handOrderRows: []
+    property var shortcuts: null
+    property bool handOrderEnabled: false
+    property bool handOrderAnalyzeEnabled: false
+    property bool handOrderBreakdown: false
     signal audioSettingsRequested()
     signal previewSettingsRequested()
     signal showDetachedPreviewRequested()
@@ -124,6 +130,18 @@ Rectangle {
         spacing: 5
         z: 1
 
+        ToolBarButton {
+            objectName: "handOrderSolveButton"
+            visible: root.handOrderBreakdown
+            iconSource: Qt.resolvedUrl("icons/tools.svg")
+            label: qsTrId("hand_order.analyze")
+            tooltip: qsTrId("hand_order.workflow.context_help")
+                + (root.shortcuts && root.shortcuts.revision >= 0 && root.shortcuts.displayText("hand_order.analyze")
+                    ? "\n" + root.shortcuts.displayText("hand_order.analyze") : "")
+            enabled: root.handOrderAnalyzeEnabled
+            focusPolicy: Qt.NoFocus
+            onClicked: root.handOrderRequested("hand_order.analyze")
+        }
         ToolBarButton {
             visible: root.previewSettingsVisible
             iconSource: Qt.resolvedUrl("icons/audio-settings.svg")

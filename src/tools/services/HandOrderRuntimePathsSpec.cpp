@@ -8,22 +8,22 @@
 int main()
 {
     QTextStream out(stdout);
-    const QByteArray expectedRoot = qgetenv("BETTER_MIACODE_RUNTIME_ROOT");
+    const QByteArray expectedRoot = qgetenv("MIACODE_HAND_ORDER_RUNTIME_ROOT");
     if (expectedRoot.isEmpty()) {
-        out << "FAIL: BETTER_MIACODE_RUNTIME_ROOT is required for this spec\n";
+        out << "FAIL: MIACODE_HAND_ORDER_RUNTIME_ROOT is required for this spec\n";
         return 1;
     }
 
     const QDir rootParent = QFileInfo(QString::fromLocal8Bit(expectedRoot)).dir();
     const QByteArray invalidRoot = rootParent.filePath(QStringLiteral("exports/runtime")).toLocal8Bit();
-    qputenv("BETTER_MIACODE_RUNTIME_ROOT", invalidRoot);
+    qputenv("MIACODE_HAND_ORDER_RUNTIME_ROOT", invalidRoot);
     QString error;
     if (miacode::runtime_paths::initializeFromEnvironment(&error) || error.isEmpty()) {
         out << "FAIL: unmarked runtime owner was accepted\n";
         return 1;
     }
 
-    qputenv("BETTER_MIACODE_RUNTIME_ROOT", expectedRoot);
+    qputenv("MIACODE_HAND_ORDER_RUNTIME_ROOT", expectedRoot);
     if (!miacode::runtime_paths::initializeFromEnvironment(&error)) {
         out << "FAIL: hand-order runtime root rejected: " << error << '\n';
         return 1;
@@ -43,7 +43,7 @@ int main()
         }
     }
     if (miacode::runtime_paths::exportsDirectory().compare(
-            QDir(root).filePath(QStringLiteral("exports")), Qt::CaseInsensitive) != 0) {
+            workspace.filePath(QStringLiteral("exports")), Qt::CaseInsensitive) != 0) {
         out << "FAIL: exports directory is outside the runtime owner\n";
         return 1;
     }
@@ -55,7 +55,8 @@ int main()
     if (firstDirectory.isEmpty()
         || firstDirectory != miacode::runtime_paths::projectDirectoryForChart(sameProject)
         || firstDirectory == miacode::runtime_paths::projectDirectoryForChart(otherProject)
-        || !firstDirectory.startsWith(root + QStringLiteral("/projects/"), Qt::CaseInsensitive)) {
+        || !firstDirectory.startsWith(miacode::runtime_paths::dataDirectory()
+                                       + QStringLiteral("/projects/"), Qt::CaseInsensitive)) {
         out << "FAIL: per-project runtime data mapping is unstable\n";
         return 1;
     }

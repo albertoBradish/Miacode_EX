@@ -4,7 +4,8 @@ QtObject {
     signal difficultyEditorActivationRequested(int difficultyId)
     signal applicationEditorActivationRequested(string key)
     signal editorPresentationCleared()
-    signal metadataDialogRequested()
+    signal metadataOverlayExitRequested()
+    property bool overlayActive: false
     // A closed tab is a view that no longer exists; whatever it accumulated —
     // its undo history above all — goes with it.
     signal editorClosed(string key)
@@ -137,7 +138,18 @@ QtObject {
     }
 
     function openMetadataEditor() {
-        metadataDialogRequested()
+        if (overlayActive) metadataOverlayExitRequested()
+        else openEditor(metadataEditorKey)
+    }
+
+    function openSongDifficulties(difficulties, currentId) {
+        const keys = []
+        for (const difficulty of difficulties) {
+            const key = difficultyEditorKey(difficulty.id)
+            if (!containsEditor(key)) keys.push(key)
+        }
+        openEditorTabs = openEditorTabs.concat(keys)
+        openDifficultyEditor(currentId)
     }
 
     function openLatencyEditor() {

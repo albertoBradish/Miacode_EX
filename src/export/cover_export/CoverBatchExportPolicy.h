@@ -20,13 +20,17 @@ struct CoverPreviewFrameTime {
 };
 
 inline CoverPreviewFrameTime coverPreviewFrameTime(double previewSeconds,
-    bool introEnabled, bool pvPreview, double pvPreviewStartSeconds)
+    bool introEnabled, bool pvPreview, double pvPreviewStartSeconds, double pvPreviewEndSeconds = -1.0,
+    double mediaDuration = 0.0)
 {
     CoverPreviewFrameTime time{previewSeconds, qMax(0.0, previewSeconds), false};
     if (introEnabled && pvPreview && previewSeconds < 0.0) {
-        const double elapsed = previewSeconds + miacode::intro::introDurationSeconds(true);
-        if (elapsed >= 0.0 && elapsed < miacode::intro::kPvPreviewHoldSeconds) {
-            time.pvSeconds = qMax(0.0, pvPreviewStartSeconds) + elapsed;
+        const double segment = miacode::intro::previewSegmentSeconds(pvPreviewStartSeconds, pvPreviewEndSeconds, mediaDuration);
+        const miacode::intro::PreviewWipeTiming timing(segment);
+        const double elapsed = previewSeconds + static_cast<double>(timing.durationFrames()) / miacode::intro::kAuthoringFps;
+        if (elapsed >= 0.0 && qRound(elapsed * miacode::intro::kAuthoringFps) < timing.coveredFrame) {
+            time.pvSeconds = qMax(0.0, pvPreviewStartSeconds)
+                + qMin(elapsed, segment);
             time.hideChart = true;
         }
     }

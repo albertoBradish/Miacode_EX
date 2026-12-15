@@ -75,7 +75,7 @@ int runCliVideoExport(QGuiApplication& app, QString* errorMessage)
     miacode::runtime::installPreferenceDocumentProvider();
     try {
     if (!miacode::CliIntegration::tasksEnabled()) {
-        if (errorMessage) *errorMessage = QStringLiteral("CLI tasks are disabled. Enable command-line integration in Preferences → Advanced.");
+        if (errorMessage) *errorMessage = QStringLiteral("CLI tasks are disabled. Enable command-line integration in Settings > About.");
         return 77;
     }
     QCommandLineParser parser;
@@ -405,7 +405,7 @@ int runCliVideoExport(QGuiApplication& app, QString* errorMessage)
         if (errorMessage) *errorMessage = QStringLiteral("Output must be a writable .mp4 path.");
         return 2;
     }
-    QTemporaryDir staging(QDir(outputInfo.absolutePath()).filePath(QStringLiteral(".better-cli-XXXXXX")));
+    QTemporaryDir staging(QDir(outputInfo.absolutePath()).filePath(QStringLiteral(".sticking-cli-XXXXXX")));
     if (!staging.isValid()) {
         if (errorMessage) *errorMessage = QStringLiteral("Cannot create output staging directory.");
         return 1;

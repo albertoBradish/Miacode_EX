@@ -55,6 +55,38 @@
         <source>The subdivision value exceeds the supported range</source>
         <translation>分音の値が対応範囲を超えています</translation>
     </message>
+    <message id="hand_order.auto.adjusted_slide_input_timing"><source>This local candidate uses slightly early or late slide input within the judge window; chart timing remains unchanged</source><translation>この局所候補では判定範囲内で少し早い／遅いスライド入力を使います。譜面の時刻は変わりません</translation></message>
+    <message id="hand_order.auto.player_effort"><source>Local candidate estimate: peak single-hand taps %1/s · load %2 times reference capacity</source><translation>局所候補の負荷推定：片手打鍵ピーク %1 回/秒 · 負荷 %2 倍（基準容量比）</translation></message>
+    <message id="preferences.hand_order_player.title"><source>Player ability and technique</source><translation>プレイヤーの能力と運指</translation></message>
+    <message id="preferences.hand_order_style.title"><source>Sticking style</source><translation>運指スタイル</translation></message>
+    <message id="preferences.hand_order_style.comprehensive"><source>Comprehensive</source><translation>総合</translation></message>
+    <message id="preferences.hand_order_style.hard"><source>Hard carry</source><translation>片手重視</translation></message>
+    <message id="preferences.hand_order_style.pagination"><source>Phrase paging</source><translation>フレーズ分担</translation></message>
+    <message id="preferences.hand_order_style.decomposition"><source>Hand decomposition</source><translation>両手分解</translation></message>
+    <message id="preferences.hand_order_style.custom"><source>Custom</source><translation>カスタム</translation></message>
+    <message id="preferences.hand_order_style.help"><source>Presets adjust player estimates together. Moving a slider switches to Custom; judgement and hand occupancy stay fixed.</source><translation>プリセットはプレイヤーの推定値をまとめて調整します。スライダーを動かすとカスタムになり、判定と手の占有条件は変わりません。</translation></message>
+    <message id="preferences.hand_order_budget.title"><source>Sticking search budget</source><translation>運指検索の作業量</translation></message>
+    <message id="preferences.hand_order_budget.low"><source>Low (50 million)</source><translation>低（5000万）</translation></message>
+    <message id="preferences.hand_order_budget.standard"><source>Standard (300 million)</source><translation>中（3億、既定）</translation></message>
+    <message id="preferences.hand_order_budget.high"><source>High (600 million)</source><translation>高（6億）</translation></message>
+    <message id="preferences.hand_order_budget.custom"><source>Custom</source><translation>カスタム</translation></message>
+    <message id="preferences.hand_order_budget.custom_millions"><source>Budget (millions of work units)</source><translation>作業量（百万単位）</translation></message>
+    <message id="preferences.hand_order_budget.help"><source>Limits Sticking search work, not RAM or CPU use. Higher values can resolve more complex charts but take longer.</source><translation>運指検索の作業量を制限します。メモリやCPUの上限ではありません。値を上げると複雑な譜面を解決しやすくなりますが、時間がかかります。</translation></message>
+    <message id="preferences.hand_order_player.description"><source>Tap rate and movement speed are reference limits for comfortable play, not hard limits. Stamina and recovery are model estimates; adjust them to your playing style.</source><translation>打鍵速度と移動速度は無理なく動ける範囲の目安で、絶対的な制限ではありません。体力と回復はモデル上の推定値です。実際のプレイに合わせて調整できます。</translation></message>
+    <message id="preferences.hand_order_player.tap_rate"><source>Comfortable BPM per hand (16th notes)</source><translation>片手の最大快適BPM（16分連打）</translation></message>
+    <message id="preferences.hand_order_player.move_speed"><source>Comfortable screen-diameter moves/s</source><translation>快適な移動速度（盤面直径/秒）</translation></message>
+    <message id="preferences.hand_order_player.stamina"><source>Sustained-action stamina multiplier</source><translation>継続動作の持久力倍率</translation></message>
+    <message id="preferences.hand_order_player.recovery"><source>Rest needed to halve load (s)</source><translation>負荷が半減する休息時間（秒）</translation></message>
+    <message id="preferences.hand_order_player.technique"><source>Movement/splitting ↔ repeated-hit preference</source><translation>移動・分担 ↔ その場での連打の好み</translation></message>
+    <message id="preferences.hand_order_player.technique_help"><source>Negative values favor movement and splitting patterns between hands; 0 is balanced; positive values favor repeated hits in place. Occupancy and judgement requirements still apply.</source><translation>負の値は移動と両手への分担、0 はバランス、正の値はその場での連打を優先します。手の占有と判定の条件は変わりません。</translation></message>
+    <message id="preferences.hand_order_player.reset"><source>Reset player parameters</source><translation>プレイヤー設定をリセット</translation></message>
+    <message id="preferences.hand_order_player.posture_weight"><source>Natural-side preference strength</source><translation>自然な側を優先する強さ</translation></message>
+    <message id="preferences.hand_order_player.posture_help"><source>0 disables this natural-side weight. Higher values prefer each hand’s natural side more strongly. Hand occupancy and path safety still apply.</source><translation>0 は自然な側への重みを無効にします。値が大きいほど各手の自然な側を優先します。手の占有と経路の安全条件は引き続き適用されます。</translation></message>
+    <message id="dialog.preferences.group.hand_order"><source>Sticking</source><translation>Sticking</translation></message>
+    <message id="preferences.hand_order_return_speed"><source>Idle hand return speed</source><translation>待機中の手の戻し速度</translation></message>
+    <message id="preferences.hand_order_return_speed_unit"><source>field radii/s</source><translation>フィールド半径/秒</translation></message>
+    <message id="preferences.hand_order_sweep_threshold"><source>Sweep threshold (16th BPM equivalent)</source><translation>スイープ判定しきい値（16分換算BPM）</translation></message>
+    <message id="preferences.hand_order_sweep_threshold_help"><source>160 = 16th notes at 160 BPM; 300 = 32nd notes at 150 BPM. Higher values require faster spacing.</source><translation>160はBPM160の16分、300はBPM150の32分に相当します。数値が高いほど速い間隔のみスイープと判定します。</translation></message>
     <message id="setup.completion_hint">
         <source>Customize completion candidates in Preferences.</source>
         <translation>補完候補リストは環境設定でカスタマイズできます。</translation>
@@ -807,6 +839,10 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>Frame time</source>
         <translation>フレーム時間</translation>
     </message>
+    <message id="cover.frame_time_automatic">
+        <source>Auto-select</source>
+        <translation>自動選択</translation>
+    </message>
     <message id="cover.hide">
         <source>Hide</source>
         <translation>非表示</translation>
@@ -1112,8 +1148,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>選んだフォルダーに現在の難易度がありません。</translation>
     </message>
     <message id="dialog.batch_export.error.missing_track_file">
-        <source>Could not find the audio track. Check for track.mp3, track.wav, track.flac, or track.ogg.</source>
-        <translation>楽曲の音声ファイルが見つかりません。track.mp3、track.wav、track.flac、track.ogg のいずれかがあるか確認してください。</translation>
+        <source>Missing track.mp3.</source>
+        <translation>track.mp3 がありません。</translation>
     </message>
     <message id="dialog.batch_export.error.no_chart_dirs">
         <source>Please add at least one chart folder.</source>
@@ -1985,6 +2021,22 @@ Restore the backup from %1?</source>
         <source>Export canceled.</source>
         <translation>出力を取り消しました。</translation>
     </message>
+    <message id="video_export.hand_order_package">
+        <source>Export Hand-Order Breakdown</source>
+        <translation>手順分解をエクスポート</translation>
+    </message>
+    <message id="video_export.hand_order_package.styled">
+        <source>Styled</source>
+        <translation>スタイル版</translation>
+    </message>
+    <message id="video_export.hand_order_package.simple">
+        <source>Simple Hand Order</source>
+        <translation>シンプル手順版</translation>
+    </message>
+    <message id="video_export.hand_order_package.no_annotations">
+        <source>This difficulty has no hand-order annotations.</source>
+        <translation>この難易度には手順の注釈がありません。</translation>
+    </message>
     <message id="dialog.video_export.message.completed">
         <source>Export completed.</source>
         <translation>出力完了。</translation>
@@ -2292,6 +2344,26 @@ File: </source>
     <message id="document.no_chart_yet_records_des">
         <source>No chart yet — records &amp;des_%1 only.</source>
         <translation>譜面がまだないため、&amp;des_%1 のみ記録します。</translation>
+    </message>
+    <message id="document.external_change.title">
+        <source>File Changed</source>
+        <translation>ファイルが変更されました</translation>
+    </message>
+    <message id="document.external_change.message">
+        <source>%1 was modified outside Miacode. Reload it?</source>
+        <translation>%1 が外部で変更されました。再読み込みしますか？</translation>
+    </message>
+    <message id="document.external_change.dirty">
+        <source>%1 was modified outside Miacode. Reloading will discard unsaved changes.</source>
+        <translation>%1 が外部で変更されました。再読み込みすると、未保存の変更が失われます。</translation>
+    </message>
+    <message id="document.external_change.keep">
+        <source>Keep Current Version</source>
+        <translation>現在の内容を保持</translation>
+    </message>
+    <message id="document.external_change.reload">
+        <source>Reload</source>
+        <translation>再読み込み</translation>
     </message>
     <message id="document.open_failed">
         <source>Open Failed</source>
@@ -2960,6 +3032,18 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
     <message id="menu.clear_elements">
         <source>Clear Elements</source>
         <translation>すべて消去</translation>
+    </message>
+    <message id="extras.simaiNotationJa">
+        <source>simai Notation Wiki (Japanese)</source>
+        <translation>simai 譜面書式 Wiki（日本語）</translation>
+    </message>
+    <message id="extras.simaiNotationEn">
+        <source>simai Notation Wiki (English)</source>
+        <translation>simai 譜面書式 Wiki（英語）</translation>
+    </message>
+    <message id="extras.maidataFields">
+        <source>maidata.txt Field Reference (Japanese)</source>
+        <translation>maidata.txt 変数一覧（日本語）</translation>
     </message>
     <message id="menu.extras">
         <source>Extras(&amp;A)</source>
@@ -5214,6 +5298,8 @@ Error: %1</source>
     <message id="video_template.export"><source>Export current template…</source><translation>現在のテンプレートを書き出す…</translation></message>
     <message id="video_template.import"><source>Import and apply template…</source><translation>テンプレートを読み込んで適用…</translation></message>
     <message id="video_template.invalid"><source>This video template is invalid or uses an unsupported version.</source><translation>動画テンプレートが無効か、未対応のバージョンです。</translation></message>
+    <message id="video_cover.selected_count"><source>Cover templates selected: %1</source><translation>選択中の表紙テンプレート：%1 件</translation></message>
+    <message id="video_export.include_intro"><source>Export intro</source><translation>イントロを書き出す</translation></message>
     <message id="video_cover.multiple"><source>Companion covers</source><translation>同時に出力するカバー</translation></message>
     <message id="video_size.target30">
         <source>30 MB (video %1 kbps, audio %2 kbps)</source>
@@ -5320,6 +5406,14 @@ Error: %1</source>
         <source>Swap Left and Right Hands in Selection</source>
         <translation>選択範囲の左右の手を入れ替え</translation>
     </message>
+    <message id="hand_order.alternate">
+        <source>Alternate Sticking by Beat Slots</source>
+        <translation>拍スロット順に交互運指を割り当て</translation>
+    </message>
+    <message id="hand_order.screen_split">
+        <source>Split Sticking by Common Screen Axis (Experimental)</source>
+        <translation>共通の対称軸で Sticking を分割（実験的）</translation>
+    </message>
     <message id="hand_order.selection_scope">
         <source>Edit complete notes in the source selection, including slide heads and all branches</source>
         <translation>ソースの選択範囲内の完全なノーツを編集（スライド始点と全分岐を含む）</translation>
@@ -5361,10 +5455,13 @@ Error: %1</source>
         <translation>右手</translation>
     </message>
     <message id="hand_order.either">
-        <source>Either</source>
-        <translation>任意</translation>
+        <source>Either (Two colors)</source>
+        <translation>任意（2色）</translation>
     </message>
-    <message id="hand_order.either_white"><source>Either hand (white)</source><translation>左右どちらでも可（白）</translation></message>
+    <message id="hand_order.either_white">
+        <source>Either (Gray)</source>
+        <translation>任意（灰白）</translation>
+    </message>
     <message id="hand_order.apply_intervals">
         <source>Write to Chart</source>
         <translation>譜面に反映</translation>
@@ -5374,10 +5471,308 @@ Error: %1</source>
         <translation>Sticking区間を反映しました。1 回の取り消しで元に戻せます。</translation>
     </message>
 
+<message id="hand_order.analyze"><source>Auto Assign Hands</source><translation>運指を自動設定</translation></message>
+    <message id="hand_order.auto.notice"><source>Review before applying. Context optimization may rearrange existing labels inside the range; enable protection to keep them. Outside annotations stay locked. Confidence is experimental, not a correctness or playability guarantee.</source><translation>適用前に確認してください。文脈最適化は範囲内の既存指定も組み直します。保護を有効にすると保持します。範囲外は固定です。信頼度は試験的な目安で、正確性やプレイ可能性を保証しません。</translation>
+    </message>
+    <message id="hand_order.auto.selection"><source>Calculate Selection (Empty: Current Difficulty)</source><translation>選択範囲を計算（未選択なら現在の譜面）</translation>
+    </message>
+    <message id="hand_order.auto.difficulty"><source>Calculate Current Difficulty</source><translation>現在の譜面を計算</translation>
+    </message>
+    <message id="hand_order.auto.cancel"><source>Exit Calculation</source><translation>計算を終了</translation>
+    </message>
+    <message id="hand_order.auto.apply">
+        <source>Apply Writable Suggestions (Review Required)</source>
+        <translation>書き込み可能な候補を反映（要確認）</translation>
+    </message>
+    <message id="hand_order.auto.running"><source>Assigning hands…</source><translation>運指を設定中…</translation></message>
+    <message id="hand_order.auto.cancelled">
+        <source>Analysis cancelled.</source>
+        <translation>解析をキャンセルしました。</translation>
+    </message>
+    <message id="hand_order.auto.stale">
+        <source>Document, difficulty or parameters changed; analyze again.</source>
+        <translation>文書・難易度・パラメーターが変更されました。再解析してください。</translation>
+    </message>
+    <message id="hand_order.auto.summary">
+        <source>Writable %1; preserved %2; conflicts %3; unresolved %4; unsupported/invalid/partial %5; read-only context %6.</source>
+        <translation>反映可能 %1、維持 %2、競合 %3、未解決 %4、未対応・無効・部分選択 %5、読み取り専用の前後文脈 %6。</translation>
+    </message>
+    <message id="hand_order.auto.truncated">
+        <source> The search beam was pruned; a failed bounded search does not prove impossibility.</source>
+        <translation> 探索候補を枝刈りしました。有限探索の失敗は不可能の証明ではありません。</translation>
+    </message>
+    <message id="hand_order.auto.invalid_parameters">
+        <source>Parameters exceed the basic model limits; no suggestions generated.</source>
+        <translation>パラメーターが対応範囲外のため候補を生成できません。</translation>
+    </message>
+    <message id="hand_order.auto.invalid_output">
+        <source>Suggested output failed strict syntax validation; chart unchanged.</source>
+        <translation>候補が構文検証に失敗したため反映しませんでした。</translation>
+    </message>
+    <message id="hand_order.auto.suggestion">
+        <source>Head: %1; track: %2. Block peak speed estimate %3 radii/s; block cost %4.</source>
+        <translation>始点：%1、軌道：%2。区間の推定最大速度 %3 半径/秒、区間コスト %4。</translation>
+    </message>
+    <message id="hand_order.auto.motion_metrics">
+        <source>Block peak speed estimate %1 radii/s; block cost %2.</source>
+        <translation>区間の推定最大速度 %1 半径/秒、区間コスト %2。</translation>
+    </message>
+    <message id="hand_order.auto.counterfactual">
+        <source> Reverse-hand component %1: signed complete-block cost gap %2, peak-tier gap %3 (not a probability).</source>
+        <translation> 逆手候補 %1：区間全体の符号付きコスト差 %2、ピーク段階差 %3（確率ではありません）。</translation>
+    </message>
+    <message id="hand_order.auto.no_counterfactual">
+        <source> No usable reverse-hand evidence; this does not prove the other hand infeasible.</source>
+        <translation> 有効な逆手の根拠がありません。逆手が不可能という意味ではありません。</translation>
+    </message>
+    <message id="hand_order.auto.status.review">
+        <source>Suggestion: review required</source>
+        <translation>候補・要確認</translation>
+    </message>
+    <message id="hand_order.auto.status.heuristic">
+        <source>Default hand color: unverified</source>
+        <translation>既定の手順色・未検証</translation>
+    </message>
+    <message id="hand_order.auto.reason.layout_fallback_unverified">
+        <source>Unresolved note colored with its default hand by request; no full replay verification.</source>
+        <translation>選択された設定により未決定ノートを既定の手で色付けしました。完全リプレイでは未検証です。</translation>
+    </message>
+    <message id="hand_order.auto.status.preserved">
+        <source>Existing annotation preserved</source>
+        <translation>既存注釈を維持</translation>
+    </message>
+    <message id="hand_order.auto.status.unsupported">
+        <source>Unsupported</source>
+        <translation>未対応</translation>
+    </message>
+    <message id="hand_order.auto.status.invalid">
+        <source>Invalid input</source>
+        <translation>入力が無効</translation>
+    </message>
+    <message id="hand_order.auto.status.skipped">
+        <source>Partial selection: skipped</source>
+        <translation>部分選択・スキップ</translation>
+    </message>
+    <message id="hand_order.auto.status.conflict">
+        <source>Candidate constraint conflict</source>
+        <translation>候補の制約が競合</translation>
+    </message>
+    <message id="hand_order.auto.status.not_found">
+        <source>No candidate found</source>
+        <translation>候補を発見できず</translation>
+    </message>
+    <message id="hand_order.auto.status.undecided">
+        <source>Resource/search unresolved</source>
+        <translation>探索・リソース上未解決</translation>
+    </message>
+    <message id="hand_order.auto.reason.partial_token">
+        <source>Partial token is read as context and not written</source>
+        <translation>部分トークンは読み取り専用</translation>
+    </message>
+    <message id="hand_order.auto.reason.invalid_native">
+        <source>Native chart errors make timing untrusted</source>
+        <translation>原譜面にエラーがあり時刻を信頼できません</translation>
+    </message>
+    <message id="hand_order.auto.reason.invalid_annotation">
+        <source>Invalid annotation preserved; repair it first</source>
+        <translation>無効な注釈を維持。先に修正してください</translation>
+    </message>
+    <message id="hand_order.auto.reason.unsupported_object">
+        <source>Touch, Touch Hold, Wifi or another object is not modeled</source>
+        <translation>Touch・Touch Hold・Wifi等は未対応</translation>
+    </message>
+    <message id="hand_order.auto.reason.mine_unsupported">
+        <source>Mine is not inferred as an ordinary strike</source>
+        <translation>Mineを通常打撃として推定しません</translation>
+    </message>
+    <message id="hand_order.auto.reason.shared_action_unsupported">
+        <source>Shared contact, joins or overlapping paths require validation</source>
+        <translation>接触共有・接続・重複軌道は要検証</translation>
+    </message>
+    <message id="hand_order.auto.reason.branches_unsupported">
+        <source>Shared-head branches require a joint action model</source>
+        <translation>同始点分岐には共同動作モデルが必要</translation>
+    </message>
+    <message id="hand_order.auto.reason.handoff_unsupported">
+        <source>Existing track handoffs exceed this basic model</source>
+        <translation>既存の軌道途中の持ち替えは未対応</translation>
+    </message>
+    <message id="hand_order.auto.reason.geometry_unsupported">
+        <source>Native path or duration is unavailable</source>
+        <translation>有効な元軌道・長さがありません</translation>
+    </message>
+    <message id="hand_order.auto.reason.unsupported_context">
+        <source>Associated with an unsupported risk window or spanning occupancy</source>
+        <translation>未対応のリスク窓・継続占有に関連</translation>
+    </message>
+    <message id="hand_order.auto.reason.resource_limit">
+        <source>Dependency block exceeds task budget; no partial fragment applied</source>
+        <translation>依存区間がタスク上限を超えています</translation>
+    </message>
+    <message id="hand_order.auto.reason.button_down_conflict">
+        <source>Exterior button remains down; no fresh DOWN is available</source>
+        <translation>外側ボタンが押下中で新規DOWNを生成できません</translation>
+    </message>
+    <message id="hand_order.auto.reason.candidate_search_failed">
+        <source>No independent two-hand fixed-event candidate found; this is not proof of unplayability</source>
+        <translation>独立した両手・固定時刻候補では解なし。実際に不可能とは限りません</translation>
+    </message>
+    <message id="hand_order.auto.reason.counterfactual_unstable">
+        <source>Reverse-hand search still improves the complete plan; unresolved</source>
+        <translation>逆手再探索でよりよい全体解があり保留</translation>
+    </message>
+    <message id="hand_order.auto.reason.existing_annotation">
+        <source>Source preserved exactly; existing labels constrain occupancy</source>
+        <translation>元の注釈を維持し、占有制約に使用</translation>
+    </message>
+    <message id="hand_order.auto.reason.fixed_event_candidate">
+        <source>Exterior buttons, full occupancy and natural-path candidate; real judging and stray contact unverified</source>
+        <translation>外側ボタン・全長占有・自然軌道の候補。実判定と誤接触は未検証</translation>
+    </message>
 
+<message id="hand_order.auto.status.context">
+        <source>Read-only Context Candidate</source>
+        <translation>読み取り専用の前後候補</translation>
+    </message>
+    <message id="hand_order.auto.reason.context_hypothesis">
+        <source>Context assignment used by this complete candidate; not written</source>
+        <translation>この全体候補で採用する前後の割り当て。譜面には反映しません</translation>
+    </message>
+    <message id="hand_order.auto.context_notice">
+        <source>Context hypothesis: not written. Only participating action components are shown.</source>
+        <translation>文脈上の仮定です。反映しません。参加する動作部分のみ表示します。</translation>
+    </message>
+    <message id="hand_order.auto.original_annotation">
+        <source>Original annotation retained: %1. The hands below belong to this conditional plan and do not replace it.</source>
+        <translation>元の注釈を維持：%1。下の手はこの条件付き候補のもので、元の注釈は置き換えません。</translation>
+    </message>
+    <message id="hand_order.auto.original_unannotated">
+        <source>Source is unannotated; the context assignment below is for reviewing the complete plan.</source>
+        <translation>元は未注釈です。下の割り当ては全体候補を確認するためのものです。</translation>
+    </message>
 
+<message id="hand_order.auto.interval">
+        <source>Branch %1: %2–%3% %4</source>
+        <translation>分岐 %1：%2–%3% %4</translation>
+    </message>
+    <message id="hand_order.auto.both_contributors">
+        <source>Left and right contributors</source>
+        <translation>左右の手が共同で担当</translation>
+    </message>
+    <message id="hand_order.auto.cause">
+        <source>Source @%1 branch %2 (%3), %4 at %5s, motion %6%, %7</source>
+        <translation>出典 @%1 分岐 %2（%3）、%4、%5秒、進行度 %6%、%7</translation>
+    </message>
+    <message id="hand_order.auto.judgement">
+        <source>%1 · %2 · %3s · target margin %4ms</source>
+        <translation>%1 · %2 · %3秒 · 判定余裕 %4ms</translation>
+    </message>
+    <message id="hand_order.auto.handoffs">
+        <source>Track transfers: %1 · %2 · at-most-one baseline peak %3, cost %4 (zero means no baseline found)</source>
+        <translation>軌跡の持ち替え %1 回 · %2 · 最大1回の基準ピーク %3、コスト %4（0は基準未検出）</translation>
+    </message>
+    <message id="hand_order.auto.conditions">
+        <source>Execution conditions:</source>
+        <translation>実行条件：</translation>
+    </message>
+    <message id="hand_order.auto.conditions_text">
+        <source>Community profile v2; high-quality target; finite contacts; combined candidate-scope replay; rolling local choices with committed inputs. Scores are experimental.</source>
+        <translation>コミュニティ基準 v2、高品質判定、有限接触、候補範囲の統合リプレイ、確定入力を維持した局所推論。評価値は実験的です。</translation>
+    </message>
+    <message id="hand_order.auto.reason.joint_action_candidate">
+        <source>Joint motion and contact candidate</source>
+        <translation>運動と接触の共同候補</translation>
+    </message>
+    <message id="hand_order.auto.reason.slide_cover">
+        <source>Triggered by a real slide contact; no extra press</source>
+        <translation>slideの実接触で判定・追加タッチ不要</translation>
+    </message>
+    <message id="hand_order.auto.reason.direct_touch">
+        <source>Independent screen contact</source>
+        <translation>独立した画面タッチ</translation>
+    </message>
+    <message id="hand_order.auto.reason.group_carry">
+        <source>Touchgroup threshold reached; no extra contact</source>
+        <translation>Touchgroupの閾値到達・追加接触なし</translation>
+    </message>
+    <message id="hand_order.auto.reason.mixed_touch_responsibility">
+        <source>Multiple contributors; current notation cannot express sole responsibility</source>
+        <translation>複数の手が担当・現在の表記で単独の担当を表現できず要確認</translation>
+    </message>
+    <message id="hand_order.auto.reason.one_handoff_candidate_not_found">
+        <source>At-most-one transfer search found no candidate in this model</source>
+        <translation>この候補モデルでは最大1回の候補が見つかりません</translation>
+    </message>
+    <message id="hand_order.auto.reason.significant_context_improvement">
+        <source>Per-track counterfactual shows significant context improvement</source>
+        <translation>軌跡ごとの反実仮想で周辺負荷が明確に改善</translation>
+    </message>
 
+<message id="hand_order.auto.reason.touch_slide_side_effect_unverified">
+        <source>Screen contact may advance an active slide before its natural judging pad; review required</source>
+        <translation>画面タッチが進行中slideの将来判定区を早める可能性・要確認</translation>
+    </message>
+    <message id="hand_order.auto.reason.unstable_touch_responsibility">
+        <source>Near-optimal candidates disagree on carry responsibility; review required</source>
+        <translation>近い候補間で連動担当が異なるため要確認</translation>
+    </message>
+    <message id="hand_order.auto.reason.single_handoff_occupation">
+        <source>One transfer with verified preparation and brief joint occupation; first-transfer cost included</source>
+        <translation>準備時間と短い両手占有を確認した1回の持ち替え・初回コスト込み</translation>
+    </message>
+    <message id="hand_order.auto.reason.existing_handoff_constraint">
+        <source>Transfers follow the preserved original interval constraints</source>
+        <translation>保持した元のSticking区間に従う持ち替え</translation>
+    </message>
+    <message id="hand_order.auto.quality.critical">
+        <source>Target quality</source>
+        <translation>目標判定を満たす</translation>
+    </message>
+    <message id="hand_order.auto.quality.late_bad">
+        <source>Late / expired</source>
+        <translation>遅延・失効</translation>
+    </message>
+    <message id="hand_order.auto.quality.outside_target">
+        <source>Outside target quality</source>
+        <translation>目標判定外</translation>
+    </message>
+    <message id="hand_order.auto.evidence_truncated">
+        <source> Optional reverse-hand evidence stopped at its work budget; the validated candidate is retained for review.</source>
+        <translation> 反対の手の任意検証が予算に達したため、検証済み候補を確認用に保持します。</translation>
+    </message>
 
+<message id="hand_order.auto.handoff_branch">
+        <source>Branch %1: %2 transfers · %3</source>
+        <translation>分岐 %1：持ち替え %2 回 · %3</translation>
+    </message>
+    <message id="hand_order.auto.handoff_baseline">
+        <source> · at-most-one baseline peak %1, cost %2</source>
+        <translation> · 最大1回の基準ピーク %1、コスト %2</translation>
+    </message>
+    <message id="hand_order.auto.action.slide">
+        <source>Slide motion</source>
+        <translation>slideの移動</translation>
+    </message>
+    <message id="hand_order.auto.action.touch">
+        <source>Screen touch</source>
+        <translation>画面タッチ</translation>
+    </message>
+    <message id="hand_order.auto.action.touch_hold">
+        <source>Sustained screen contact</source>
+        <translation>画面の継続接触</translation>
+    </message>
+    <message id="hand_order.auto.component.head">
+        <source>Slide head</source>
+        <translation>slideの始点</translation>
+    </message>
+    <message id="hand_order.auto.component.note">
+        <source>Note %1</source>
+        <translation>ノーツ %1</translation>
+    </message>
+    <message id="hand_order.auto.reason.expired">
+        <source>No valid contact before expiry</source>
+        <translation>時間窓内に有効な接触なし</translation>
+    </message>
     <message id="hand_order.wifi_mode_notice">
         <source>Wifi sectors 1/2 follow the native sides and exchange on reflection. Single mode selects one hand for the whole track; the circled 1 marks explicit single-hand execution. Either still means one selected hand.</source>
         <translation>Wifi の区画 1/2 はネイティブの両側に対応し、反転で入れ替わります。片手モードは全軌道で同じ片手を選び、丸付き 1 で表示します。左右任意も片手を選ぶ意味です。</translation>
@@ -5401,6 +5796,158 @@ Error: %1</source>
     <message id="hand_order.wifi_single">
         <source>Explicit single hand</source>
         <translation>明示的な片手</translation>
+    </message>
+    <message id="hand_order.auto.wifi_sector">
+        <source>Wifi sector %1 · %2</source>
+        <translation>Wifi 区画 %1 · %2</translation>
+    </message>
+    <message id="hand_order.auto.wifi_single">
+        <source>Explicit single-hand Wifi · %1</source>
+        <translation>明示的な片手 Wifi · %1</translation>
+    </message>
+    <message id="hand_order.auto.full_replay_verified">
+        <source>Full judgement replay verified</source>
+        <translation>全判定リプレイ検証済み</translation>
+    </message>
+    <message id="hand_order.auto.reason.full_replay_target_failed">
+        <source>No searched physical candidate met the full replay target</source>
+        <translation>全リプレイ目標を満たす物理候補が探索内に見つかりません</translation>
+    </message>
+    <message id="hand_order.auto.action.button">
+        <source>Exterior button press</source>
+        <translation>外周ボタン押下</translation>
+    </message>
+    <message id="hand_order.auto.action.screen_button">
+        <source>A-pad screen press</source>
+        <translation>A センサー画面押下</translation>
+    </message>
+    <message id="hand_order.auto.reason.tap">
+        <source>Tap judgement</source>
+        <translation>Tap 判定</translation>
+    </message>
+    <message id="hand_order.auto.reason.hold">
+        <source>Complete Hold judgement</source>
+        <translation>Hold 全体判定</translation>
+    </message>
+    <message id="hand_order.auto.reason.slide">
+        <source>Complete slide judgement</source>
+        <translation>Slide 全体判定</translation>
+    </message>
+    <message id="hand_order.auto.reason.wifi">
+        <source>All three Wifi queues verified</source>
+        <translation>Wifi の判定3列を全て検証</translation>
+    </message>
+    <message id="hand_order.auto.reason.star_head">
+        <source>Star head judgement</source>
+        <translation>星頭判定</translation>
+    </message>
+    <message id="hand_order.auto.reason.direct_input">
+        <source>Direct physical input</source>
+        <translation>実際の直接入力</translation>
+    </message>
+    <message id="hand_order.auto.input_preference">
+        <source>Input preference</source>
+        <translation>入力経路の優先</translation>
+    </message>
+    <message id="hand_order.auto.input_buttons">
+        <source>Exterior preferred</source>
+        <translation>外周ボタン優先</translation>
+    </message>
+    <message id="hand_order.auto.input_screen">
+        <source>Screen preferred</source>
+        <translation>画面優先</translation>
+    </message>
+    <message id="hand_order.auto.input_mixed">
+        <source>Mixed channels</source>
+        <translation>混合入力</translation>
+    </message>
+    <message id="hand_order.auto.overwrite_existing">
+        <source>Recompute existing annotations within the selection; keep outside annotations locked</source>
+        <translation>選択範囲の既存Stickingを再計算（範囲外は固定）</translation>
+    </message>
+    <message id="hand_order.auto.high_confidence_only">
+        <source>Apply only high-confidence complete dependency units</source>
+        <translation>高信頼の完全な依存単位のみ適用</translation>
+    </message>
+    <message id="hand_order.auto.color_unresolved">
+        <source>Color unresolved notes with default Sticking</source>
+        <translation>未決定ノートを既定の手順で色付け</translation>
+    </message>
+    <message id="hand_order.auto.color_unresolved_help">
+        <source>Off by default. Default colors are unverified and disabled in high-confidence mode. Existing annotations are preserved.</source>
+        <translation>既定ではオフです。既定色は未検証で、高信頼モードでは無効です。既存の注釈は維持されます。</translation>
+    </message>
+    <message id="hand_order.auto.high_confidence_closed">
+        <source> Only complete high-confidence dependency units are writable.</source>
+        <translation> 完全な高信頼の依存単位のみ書き込めます。</translation>
+    </message>
+    <message id="hand_order.auto.confidence_text">
+        <source>Heuristic score %1/100 · %2 (not a probability)</source>
+        <translation>ヒューリスティック評価 %1/100 · %2（確率ではありません）</translation>
+    </message>
+    <message id="hand_order.auto.confidence.high">
+        <source>High</source>
+        <translation>高</translation>
+    </message>
+    <message id="hand_order.auto.confidence.medium">
+        <source>Medium</source>
+        <translation>中</translation>
+    </message>
+    <message id="hand_order.auto.confidence.low">
+        <source>Low</source>
+        <translation>低</translation>
+    </message>
+    <message id="hand_order.auto.confidence.insufficient_evidence">
+        <source>Insufficient evidence</source>
+        <translation>根拠不足</translation>
+    </message>
+    <message id="hand_order.auto.component.touch">
+        <source>Touch responsibility</source>
+        <translation>Touch の担当手</translation>
+    </message>
+    <message id="hand_order.auto.component.track">
+        <source>Branch %1 at movement %2%</source>
+        <translation>分岐 %1 の移動進度 %2%</translation>
+    </message>
+    <message id="hand_order.auto.evidence_limited">
+        <source>Evidence limited by the candidate or work budget</source>
+        <translation>候補数または計算予算により根拠が限定</translation>
+    </message>
+    <message id="hand_order.auto.evidence_alternative">
+        <source>Opposite hand replayed in the full dependency unit</source>
+        <translation>依存単位全体で逆の手をリプレイ済み</translation>
+    </message>
+    <message id="hand_order.auto.evidence_no_alternative">
+        <source>No opposite-hand candidate in the unpruned discrete search</source>
+        <translation>枝刈りなしの離散候補内で逆の手の候補なし</translation>
+    </message>
+    <message id="hand_order.auto.evidence_gap">
+        <source> · risk tier %+1, peak tier %2, cost gap %3</source>
+        <translation> · リスク段階差 %1、ピーク段階差 %2、コスト差 %3</translation>
+    </message>
+    <message id="hand_order.auto.pressure.low">
+        <source>Low motion pressure</source>
+        <translation>移動負荷：低</translation>
+    </message>
+    <message id="hand_order.auto.pressure.medium">
+        <source>Moderate motion pressure</source>
+        <translation>移動負荷：中</translation>
+    </message>
+    <message id="hand_order.auto.pressure.high">
+        <source>High motion pressure</source>
+        <translation>移動負荷：高</translation>
+    </message>
+    <message id="hand_order.auto.pressure.extreme">
+        <source>Extreme motion pressure; requires review</source>
+        <translation>移動負荷：非常に高い（要確認）</translation>
+    </message>
+    <message id="hand_order.auto.locate">
+        <source>Locate</source>
+        <translation>移動</translation>
+    </message>
+    <message id="hand_order.auto.reason.touch_hold">
+        <source>Complete Touch Hold replay</source>
+        <translation>Touch Hold 全体リプレイ</translation>
     </message>
     <message id="hand_order.split_native_slide">
         <source>Split into Independent Slides</source>
@@ -5554,6 +6101,183 @@ Error: %1</source>
         <source>Split native Break segments retain Break, which may change Break counts and scoring.</source>
         <translation>分割されたネイティブ Break 区間も Break を保つため、Break の物量と得点が変わる可能性があります。</translation>
     </message>
+    <message id="hand_order.auto.search_scope">
+        <source> Solve %1 objects; audit %6 native judgements; %2 rolling windows; largest window %3 tasks; work %4/%5.</source>
+        <translation> 推論対象 %1 個、判定監査 %6 個、局所窓 %2 個、最大 %3 タスク、処理量 %4/%5。</translation>
+    </message>
+    <message id="hand_order.auto.reason.task_limit">
+        <source>The inseparable local window exceeds the task limit; no candidate was validated</source>
+        <translation>不可分の局所窓がタスク数上限を超え、検証済み候補はありません</translation>
+    </message>
+    <message id="hand_order.auto.reason.work_limit">
+        <source>The request work budget was exhausted; no candidate was validated for this window</source>
+        <translation>解析全体の処理量上限に達し、この窓の候補は未検証です</translation>
+    </message>
+    <message id="hand_order.auto.reason.boundary_replay_failed">
+        <source>Combined inputs changed an earlier judgement; this dependent scope cannot be applied</source>
+        <translation>統合した入力で以前の判定が変わったため、この依存範囲は適用できません</translation>
+    </message>
+    <message id="hand_order.auto.reason.window_work_limit">
+        <source>This local window reached its work share; independent later windows can still be checked</source>
+        <translation>この局所窓の処理量配分に達しました。後続の独立した窓は引き続き検証できます</translation>
+    </message>
+    <message id="hand_order.basic_layout">
+        <source>Basic Layout</source>
+        <translation>基本配置</translation>
+    </message>
+    <message id="hand_order.basic_layout_scope">
+        <source>Use complete selected notes, or the current difficulty when none is selected. Recognized local patterns may revise simple existing labels; complex annotations stay protected.</source>
+        <translation>選択範囲内の完全な音符を処理し、未選択時は現在の難易度を処理します。明確な局所パターンでは単純な既存注釈を修正し、複雑な注釈は保護します。</translation>
+    </message>
+    <message id="hand_order.basic_layout_feedback">
+        <source>Basic layout: %1 changed; %2 existing annotations kept; %3 partial tokens skipped; %4 unsupported; %5 diagnostics.</source>
+        <translation>基本配置：変更 %1、既存注釈の保持 %2、部分選択の除外 %3、未対応 %4、診断 %5。</translation>
+    </message>
+    <message id="hand_order.basic_layout_notice">
+        <source>Fast sixteenth-note or finer repeats may alternate hands; eighth-note rebounds stay together even at high BPM. Paired winding taps stay on one hand per pair; complete fast circles favour one sweeping hand, with the opposite final each key on the other. Adjacent Touchgroup pairs and short Touch sweeps may share a hand; other each pairs use two. Slides and holds reserve hands, and overlapping alternating stars use alternating full tracks. No playability replay is performed.</source>
+        <translation>速い十六分音符以下の同一キー連打は左右交互にできますが、八分音符の二連打は高 BPM でも組内で同じ手を使います。移動する二連打は組内で同じ手を使い、高速の一周スイープは片手で完走し、終点の反対側の同時押しはもう一方の手で処理します。隣接する Touchgroup のペアと短い Touch スイープは片手で処理でき、他の同時押しは両手を使います。Slide と Hold は手を占有し、重なる左右交互の星は軌道全体を交互に担当します。演奏可能性の再生検証は行いません。</translation>
+    </message>
+    <message id="hand_order.basic_layout_next_step">
+        <source>Basic layout writes normal annotations. To optimize them, enable “Recompute existing annotations in selection” and analyze again.</source>
+        <translation>基本配置は通常の注釈を書き込みます。続けて自動最適化する場合は「選択内の既存Stickingを再計算」を有効にして再解析してください。</translation>
+    </message>
+    <message id="hand_order.basic_layout_unverified_defaults">
+        <source>%1 unresolved notes used default hand colors without playability verification.</source>
+        <translation>%1 件の未決定ノートを既定の手で色付けしました。プレイ可能性は未検証です。</translation>
+    </message>
+    <message id="hand_order.optimize"><source>Pattern Optimization</source><translation>配置別最適化</translation></message>
+    <message id="hand_order.optimize.notice"><source>Detect registry-defined pattern structures and propose their standard hand assignments. Definite structures have reviewable defaults; ambiguous patterns have two or three alternatives in Pattern candidates. Full-chart baseline search is not required. Only complete selected tokens are changed.</source><translation>配置定義に沿って標準手順を提案します。明確な構造は既定案、曖昧な構造は「配置候補」で2～3案を比較できます。全譜面の基準探索は不要です。</translation></message>
+    <message id="hand_order.optimize.preserve_existing"><source>Lock all existing annotations (no rearrangement)</source><translation>既存の手指定をすべて固定（組み直しなし）</translation></message>
+    <message id="hand_order.optimize.needs_annotations"><source>Complete left/right annotations first using Basic Layout or automatic Sticking. Unspecified and Either labels cannot form a fixed baseline.</source><translation>先に基礎配置または自動 Sticking で左右指定を補完してください。未指定・任意の指定は固定基準に使えません。</translation></message>
+    <message id="hand_order.optimize.invalid_chart"><source>Resolve native syntax and annotation errors before optimization.</source><translation>譜面構文と手指定のエラーを先に修正してください。</translation></message>
+    <message id="hand_order.optimize.size_limit"><source>This difficulty exceeds the structural scan limit of 100,000 markers.</source><translation>構造検出の10万ノート上限を超えています。</translation></message>
+    <message id="hand_order.optimize.locked"><source>All existing annotations are locked; no changes were made. To protect individual manual labels, exclude them from the selected range.</source><translation>既存指定はすべて固定されています。個別の手動指定を守る場合は、選択範囲から除外してください。</translation></message>
+    <message id="hand_order.optimize.baseline_unverified"><source>The original assignment could not pass a complete physical and judgement replay within the budget. It was kept unchanged.</source><translation>元の手分けを予算内で動作・占有・判定まで検証できなかったため、変更しませんでした。</translation></message>
+    <message id="hand_order.optimize.improved"><source>A safer lower-cost assignment is ready for review.</source><translation>安全性の検証を通過した低コストの手分けをプレビューできます。</translation></message>
+    <message id="hand_order.optimize.unchanged"><source>No strictly improving safe candidate was found; original annotations were kept.</source><translation>安全性を満たす明確な改善候補がなかったため、元の指定を保持しました。</translation></message>
+    <message id="hand_order.optimize.summary"><source>
+Segments: %1; candidates checked: %2; accepted: %3. Estimated cost: %4 → %5.</source><translation>
+区間 %1、検証候補 %2、採用 %3。推定コスト：%4 → %5。</translation></message>
+    <message id="hand_order.optimize.limited"><source>
+The retained candidate-list limit was reached.</source><translation>
+保持する候補リストの上限に達しました。</translation></message>
+    <message id="preferences.hand_order_return_speed_help"><source>When idle, moving one field radius takes about %1 ms at this speed.</source><translation>待機中、この速度で盤面の半径分を戻すには約 %1 ms かかります。</translation></message>
+    <message id="preferences.hand_order_player.tap_rate_help"><source>16th notes played by one hand: BPM = hits/s × 15. With even alternating hands, the same per-hand rate corresponds to about twice this chart BPM. This is a comfortable reference, not an absolute limit.</source><translation>片手で16分連打する基準：BPM = 毎秒の打数 × 15。両手で均等に交互打ちする場合、同じ片手頻度は約2倍の譜面BPMに相当します。快適さの目安であり絶対上限ではありません。</translation></message>
+    <message id="preferences.hand_order_player.move_speed_help"><source>One screen-diameter move takes about %1 ms. This is a distance/speed reference; actual moves need not cross the whole screen.</source><translation>この速度で盤面の直径分を移動すると約 %1 ms。距離と速度の目安であり、毎回全幅を移動する必要はありません。</translation></message>
+    <message id="preferences.hand_order_player.stamina_help"><source>1.0 is the reference. Higher values reduce the cost of sustained dense movement; they do not increase the comfortable hit or movement speed.</source><translation>1.0 が基準です。値が大きいほど密集動作を持続しやすくなりますが、快適な連打・移動速度は上がりません。</translation></message>
+    <message id="hand_order.progress.baseline"><source>Checking original assignment</source><translation>元の手分けを検証中</translation></message>
+    <message id="hand_order.progress.candidate"><source>Checking candidate %1</source><translation>候補 %1 を検証中</translation></message>
+    <message id="hand_order.progress.preparing"><source>Parsing and preparing the calculation…</source><translation>解析と計算の準備中…</translation></message>
+    <message id="hand_order.progress.windows"><source>Calculation windows completed: %1/%2 (stage progress)</source><translation>計算窓の完了：%1/%2（現在の段階の進捗）</translation></message>
+    <message id="hand_order.progress.decisions"><source>Window %1/%2 · search %3
+Decisions completed: %4/%5 (stage progress)</source><translation>窓 %1/%2 · 探索 %3
+完了した判断：%4/%5（現在の段階の進捗）</translation></message>
+    <message id="hand_order.progress.replay"><source>Replaying and verifying complete inputs… Duration is not yet predictable.</source><translation>全入力を再生・検証中…この段階の残り時間は未確定です。</translation></message>
+    <message id="hand_order.progress.complete"><source>This calculation stage is complete.</source><translation>この計算段階が完了しました。</translation></message>
+    <message id="hand_order.progress.eta"><source>Estimated time left in this stage: about %1 s (rough estimate)</source><translation>この段階の残り：約 %1 秒（概算）</translation></message>
+    <message id="hand_order.progress.estimating"><source>Estimating remaining time for this stage…</source><translation>この段階の残り時間を推定中…</translation></message>
+    <message id="hand_order.workflow.basic"><source>1. Basic Layout</source><translation>1. 基礎配置</translation></message>
+    <message id="hand_order.workflow.context"><source>2. Hand Order Optimization</source><translation>2. 運指の最適化</translation></message>
+    <message id="hand_order.workflow.pattern"><source>3. Pattern Optimization</source><translation>3. 配置別最適化</translation></message>
+    <message id="hand_order.workflow.context_help"><source>Assign hands to the selection or, if empty, the current difficulty. Keep existing annotations.</source><translation>選択したノーツに運指を付けます。未選択なら現在の難易度全体が対象です。設定済みの運指は残ります。</translation></message>
+    <message id="hand_order.workflow.overview"><source>1. Basic Layout → 2. Hand Order Optimization → 3. Playability Review. Review and apply each result.</source><translation>1. 基礎配置 → 2. 運指の最適化 → 3. プレイ動作の再確認。各結果を確認して適用します。</translation></message>
+    <message id="hand_order.workflow.settings"><source>Choose settings, then calculate the selection or current difficulty. Exact cached results may already be available for review.</source><translation>設定後、選択範囲または現在の譜面を計算してください。完全一致するキャッシュがあれば確認できます。</translation></message>
+    <message id="hand_order.workflow.protect_existing"><source>Protect existing annotations; only fill unlabelled notes</source><translation>既存指定を保護（未指定ノーツのみ補完）</translation></message>
+    <message id="hand_order.background.running"><source>Background…</source><translation>バックグラウンド計算…</translation></message>
+    <message id="hand_order.background.progress"><source>Background %1%</source><translation>裏で計算 %1%</translation></message>
+    <message id="hand_order.background.cached"><source>Context cached</source><translation>文脈キャッシュ済み</translation></message>
+    <message id="hand_order.background.failed"><source>Background unavailable</source><translation>バックグラウンド未完了</translation></message>
+    <message id="hand_order.background.yielded"><source>Background yielded</source><translation>バックグラウンド待機</translation></message>
+    <message id="hand_order.background.promoted"><source>Continuing in foreground</source><translation>前面で続行中</translation></message>
+    <message id="hand_order.background.reused"><source>Reused an exact cached calculation; no new calculation was started.</source><translation>完全一致の計算キャッシュを使用しました。再計算はしていません。</translation></message>
+    <message id="hand_order.background.stopped"><source>Calculation stopped</source><translation>計算を終了</translation></message>
+    <message id="hand_order.compute.paused"><source>Pause requested; current state is retained. Continue resumes this calculation.</source><translation>一時停止を要求しました。現在の状態を保持し、続行で同じ計算を再開します。</translation></message>
+    <message id="hand_order.compute.pause"><source>Pause</source><translation>一時停止</translation></message>
+    <message id="hand_order.compute.resume"><source>Continue</source><translation>続行</translation></message>
+    <message id="hand_order.compute.exit"><source>Exit Calculation</source><translation>計算を終了</translation></message>
+    <message id="hand_order.background.paused"><source>Background paused</source><translation>バックグラウンド一時停止</translation></message>
+    <message id="hand_order.context_guard.retained"><source>The verified original assignment was retained; no strictly better serialized candidate was proved within the shared budget.</source><translation>検証済みの元の手分けを保持しました。共有予算内で、保存可能な候補が明確に優れていると確認できませんでした。</translation></message>
+    <message id="hand_order.context_guard.unverified"><source>The original assignment could not be completely verified within its reference allowance. Context search continued; no non-regression guarantee is implied.</source><translation>元の手分けを参照検証枠内で完全に検証できませんでした。文脈探索は続行しましたが、元の解より悪化しない保証はありません。</translation></message>
+    <message id="hand_order.auto.reason.safe_baseline_retained"><source>Verified original assignment retained by the shared-budget comparison</source><translation>共有予算で比較し、検証済みの元の手分けを保持</translation></message>
+    <message id="hand_order.pattern.tab"><source>Pattern candidates</source><translation>配置候補</translation></message>
+    <message id="hand_order.pattern.count"><source>%1 patterns have candidates</source><translation>%1 個の配置に候補があります</translation></message>
+    <message id="hand_order.pattern.scan"><source>Detect this difficulty</source><translation>現在の譜面を検出</translation></message>
+    <message id="hand_order.pattern.default"><source>Default</source><translation>既定案</translation></message>
+    <message id="hand_order.pattern.choose"><source>Choose a solution</source><translation>選択待ち</translation></message>
+    <message id="hand_order.pattern.notice"><source>Compare the same native notes and syntax. Applying a solution changes hand annotations and supports Undo. These are structural recommendations; uncertain patterns require your choice.</source><translation>同じ譜面の描画と構文を比較して選択します。適用後は元に戻せます。明確な配置には既定案、曖昧な配置には選択肢を提示します。</translation></message>
+    <message id="hand_order.pattern.empty"><source>No candidates.</source><translation>候補はありません。</translation></message>
+    <message id="hand_order.pattern.pause"><source>Pause example</source><translation>例を一時停止</translation></message>
+    <message id="hand_order.pattern.play"><source>Play example</source><translation>例を再生</translation></message>
+    <message id="hand_order.pattern.apply"><source>Apply this solution</source><translation>この案を適用</translation></message>
+    <message id="hand_order.pattern.applied"><source>Applied</source><translation>適用済み</translation></message>
+    <message id="hand_order.pattern.open"><source>View retained pattern candidates</source><translation>保持した配置候補を表示</translation></message>
+    <message id="hand_order.pattern.summary"><source>
+Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</source><translation>
+%1 個の配置、%2 個の候補、%3 個の既定案が注釈を変更します。</translation></message>
+    <message id="hand_order.optimize.recognized"><source>Pattern rules matched. Review the defaults or choose an alternative in Pattern candidates.</source><translation>配置を検出しました。既定案を適用するか「配置候補」で別案を選択できます。</translation></message>
+    <message id="hand_order.optimize.no_patterns"><source>No supported pattern structure was detected in this range.</source><translation>この範囲に対応する配置は検出されませんでした。</translation></message>
+    <message id="hand_order.pattern.name.forked_stars"><source>Shared-head forked stars</source><translation>同起点の分岐スライド</translation></message>
+    <message id="hand_order.pattern.name.umiyuri"><source>Umiyuri triplets</source><translation>ウミユリ配置</translation></message>
+    <message id="hand_order.pattern.name.short_jacks"><source>Short jacks</source><translation>短い縦連</translation></message>
+    <message id="hand_order.pattern.name.axis"><source>Fixed-axis interaction</source><translation>軸交互</translation></message>
+    <message id="hand_order.pattern.name.trill"><source>Trill</source><translation>交互</translation></message>
+    <message id="hand_order.pattern.name.triangle"><source>Triangle interaction</source><translation>三角交互</translation></message>
+    <message id="hand_order.pattern.name.four_cycle"><source>Four-key interaction cycle</source><translation>4鍵周期交互</translation></message>
+    <message id="hand_order.pattern.name.sweep"><source>Sweep / staircase alternatives</source><translation>流し／階段候補</translation></message>
+    <message id="hand_order.pattern.name.point_run"><source>Regular scattered interaction alternatives</source><translation>等間隔の乱打候補</translation></message>
+    <message id="hand_order.pattern.strategy.track_sides"><source>Tracks by direction; shared head by near hand</source><translation>軌道の方向で分担、星頭は自然側の手</translation></message>
+    <message id="hand_order.pattern.strategy.mirror"><source>Mirror / opposite start</source><translation>鏡像／逆の開始手</translation></message>
+    <message id="hand_order.pattern.strategy.umiyuri_triplets"><source>Head, off-lane tap, launch and trace by one hand; alternate groups</source><translation>星頭・離れたTap・始動拍・軌道を同じ手、組ごとに交替</translation></message>
+    <message id="hand_order.pattern.strategy.same_hand"><source>Keep one hand through the gesture</source><translation>一組を同じ手で処理</translation></message>
+    <message id="hand_order.pattern.strategy.alternate"><source>Alternate hands without breaking phase</source><translation>位相を保って両手交互</translation></message>
+    <message id="hand_order.pattern.strategy.natural_sides"><source>Natural-side hand assignment</source><translation>自然な左右の分担</translation></message>
+    <message id="hand_order.pattern.name.long_jacks"><source>Long jacks</source><translation>長い縦連</translation></message>
+    <message id="hand_order.pattern.ignore"><source>Ignore</source><translation>無視</translation></message>
+    <message id="hand_order.pattern.strategy.hold_constrained"><source>Keep the Hold hand locked</source><translation>HOLD担当の手を固定</translation></message>
+    <message id="hand_order.pattern.strategy.paginate"><source>Page into continuous hand groups</source><translation>連続区間で手を分ける</translation></message>
+    <message id="hand_order.pattern.sort"><source>Sort</source><translation>並び順</translation></message>
+    <message id="hand_order.pattern.sort.time"><source>By time</source><translation>時刻順</translation></message>
+    <message id="hand_order.pattern.sort.category"><source>By category</source><translation>分類順</translation></message>
+    <message id="hand_order.pattern.category.T"><source>Keys</source><translation>キー</translation></message>
+    <message id="hand_order.pattern.category.S"><source>Slide</source><translation>スライド</translation></message>
+    <message id="hand_order.pattern.category.H"><source>Hold</source><translation>HOLD</translation></message>
+    <message id="hand_order.pattern.category.U"><source>Touch</source><translation>タッチ</translation></message>
+    <message id="hand_order.pattern.category.N"><source>Named patterns</source><translation>楽曲由来の配置</translation></message>
+    <message id="hand_order.pattern.category.A"><source>Techniques</source><translation>手法</translation></message>
+    <message id="hand_order.pattern.category.G"><source>Chart structure</source><translation>譜面構造</translation></message>
+    <message id="hand_order.pattern.strategy.existing"><source>Keep current assignment</source><translation>現在の分担を保持</translation></message>
+    <message id="hand_order.pattern.group.trill"><source>Trill</source><translation>交互</translation></message>
+    <message id="hand_order.pattern.group.triangle"><source>Triangle interaction</source><translation>三角交互</translation></message>
+    <message id="hand_order.pattern.group.axis"><source>Axis interaction</source><translation>軸交互</translation></message>
+    <message id="hand_order.pattern.group.four_cycle"><source>Four-key interaction</source><translation>4鍵交互</translation></message>
+    <message id="hand_order.pattern.group.point_run"><source>Scattered interaction</source><translation>乱打交互</translation></message>
+    <message id="hand_order.pattern.group.sweep"><source>Sweep</source><translation>流し</translation></message>
+    <message id="hand_order.pattern.group.short_jacks"><source>Short jacks</source><translation>短い縦連</translation></message>
+    <message id="hand_order.pattern.group.long_jacks"><source>Long jacks</source><translation>長い縦連</translation></message>
+    <message id="hand_order.pattern.group.umiyuri"><source>Umiyuri</source><translation>ウミユリ</translation></message>
+    <message id="hand_order.pattern.group.forked_stars"><source>Forked stars</source><translation>分岐スライド</translation></message>
+    <message id="hand_order.pattern.similar_group"><source>Similar shape %1</source><translation>類似形 %1</translation></message>
+    <message id="hand_order.pattern.select_instance"><source>Select this instance</source><translation>この配置を選択</translation></message>
+    <message id="hand_order.pattern.select_similar"><source>Select all %1 similar instances</source><translation>類似する %1 件をすべて選択</translation></message>
+    <message id="hand_order.pattern.selected_count"><source>%1 selected</source><translation>%1 件を選択</translation></message>
+    <message id="hand_order.pattern.apply_selected"><source>Apply to %1 selected instances</source><translation>選択した %1 件に適用</translation></message>
+    <message id="hand_order.pattern.strategy.umiyuri_share"><source>Share the middle tap; keep launch and trace together</source><translation>中間 Tap を分担し、開始拍と軌道を同じ手に</translation></message>
+    <message id="hand_order.pattern.strategy.same_key_return"><source>Keep the Each key hand for its return</source><translation>EACH 後の同じキーを同じ手で</translation></message>
+    <message id="hand_order.pattern.strategy.alternate_return"><source>Switch hands on the return</source><translation>戻りで手を交代</translation></message>
+    <message id="hand_order.pattern.strategy.burst_groups"><source>Keep each pair together; share the burst endings</source><translation>連打ペアを同じ手に、末尾を反対の手に</translation></message>
+    <message id="hand_order.pattern.strategy.continuous_tracks"><source>Keep one track hand through the stroke and dwell</source><translation>一筆書きと短い停止を同じ手で</translation></message>
+    <message id="hand_order.pattern.strategy.separate_tracks"><source>Separate track hands (special technique)</source><translation>軌道ごとに分担（特殊運指）</translation></message>
+    <message id="hand_order.pattern.strategy.launch_track"><source>Match the launch note to the track hand; keep Holds locked</source><translation>開始音符を軌道の手に合わせ、Hold は保持</translation></message>
+    <message id="hand_order.pattern.name.moving_interaction"><source>Moving interaction</source><translation>移動トリル</translation></message>
+    <message id="hand_order.pattern.name.burst_bullets"><source>Burst bullets</source><translation>バースト連打</translation></message>
+    <message id="hand_order.pattern.name.each_return"><source>Each with same-key return</source><translation>EACH 後の同キー</translation></message>
+    <message id="hand_order.pattern.name.one_stroke"><source>One-stroke tracks</source><translation>一筆書き</translation></message>
+    <message id="hand_order.pattern.name.launch_beat"><source>Slide launch beat</source><translation>スライド開始拍</translation></message>
+    <message id="hand_order.pattern.group.moving_interaction"><source>Moving interaction</source><translation>移動トリル</translation></message>
+    <message id="hand_order.pattern.group.burst_bullets"><source>Burst bullets</source><translation>バースト連打</translation></message>
+    <message id="hand_order.pattern.group.each_return"><source>Each with same-key return</source><translation>EACH 後の同キー</translation></message>
+    <message id="hand_order.pattern.group.one_stroke"><source>One-stroke tracks</source><translation>一筆書き</translation></message>
+    <message id="hand_order.pattern.group.launch_beat"><source>Slide launch beat</source><translation>スライド開始拍</translation></message>
     <message id="action.play_selection">
         <source>Play Selection</source>
         <translation>選択範囲を再生</translation>
@@ -5835,8 +6559,8 @@ Error: %1</source>
         <translation>タイミングとデモ</translation>
     </message>
     <message id="metadata.advanced.whole_bpm">
-        <source>BPM metadata</source>
-        <translation>BPM メタデータ</translation>
+        <source>Base BPM</source>
+        <translation>基本 BPM</translation>
     </message>
     <message id="metadata.advanced.demo_start">
         <source>Demo start (seconds)</source>
@@ -5863,8 +6587,8 @@ Error: %1</source>
         <translation>現在の Fanmade Portal フォームは seek/wait 非対応です。既存値は必要に応じて保持し、時間調整には first を使用してください。</translation>
     </message>
     <message id="metadata.advanced.catalog">
-        <source>Category and version</source>
-        <translation>カテゴリとバージョン</translation>
+        <source>Chart classification</source>
+        <translation>譜面の分類</translation>
     </message>
     <message id="metadata.advanced.genre">
         <source>Genre</source>
@@ -6360,6 +7084,14 @@ Held %8 · Slides %9 · Overlap %10</source>
         <source>Select a song to see its details</source>
         <translation>曲を選択すると詳細が表示されます</translation>
         </message>
+<message id="document.sticking_save.title"><source>Save hand-order chart</source><translation>運指譜面を保存</translation></message>
+<message id="document.sticking_save.message"><source>Save the annotated chart as maidata_sticking.txt? The original chart will stay unchanged.</source><translation>運指を付けた譜面を maidata_sticking.txt として保存しますか？元の譜面は変更されません。</translation></message>
+<message id="document.sticking_save.exists"><source>maidata_sticking.txt already exists. Save under a different name or open the existing chart to continue editing.</source><translation>maidata_sticking.txt はすでに存在します。別の名前で保存するか、既存の運指譜面を開いて編集を続けてください。</translation></message>
+<message id="hand_order.solve.syntax"><source>Fix the chart or annotation syntax before assigning hands.</source><translation>譜面または運指の構文エラーを修正してください。</translation></message>
+<message id="hand_order.solve.empty"><source>No notes need hand assignments.</source><translation>運指を付けるノーツがありません。</translation></message>
+<message id="hand_order.solve.unresolved"><source>The remaining notes need manual assignment.</source><translation>残りのノーツは手動で設定してください。</translation></message>
+<message id="hand_order.solve.partial"><source>Assigned %1. Review %2 unassigned.</source><translation>%1 か所を設定しました。残り %2 か所は手動で設定してください。</translation></message>
+<message id="hand_order.solve.done"><source>Assigned hands in %1 places.</source><translation>%1 か所の運指を設定しました。</translation></message>
 </context>
 <context>
     <!-- Qt loads qtbase texts for the system locale; this context keeps the
@@ -6495,6 +7227,43 @@ Movement L %3 / R %4 · Alternation %5</source>
     <message id="editor.transform_review_stale"><source>The document changed. Review and run the operation again.</source><translation>文書が変更されたため適用しませんでした。確認後に再実行してください。</translation></message>
 </context>
 <context><name></name>
+<message id="hand_order.experiment.title"><source>Read-only hand analysis experiment</source><translation>読み取り専用運指分析実験</translation></message>
+<message id="hand_order.experiment.disclaimer"><source>Uncalibrated experiment. Existing annotations are protected. Shared contacts are brushing candidates, not verified player outcomes. Timing scenarios sample object groups from segment peaks; they do not replay complete palm trajectories or predict official scores.</source><translation>実プレイヤーによる校正前の実験です。既存注釈を保持します。共有接触は候補にすぎません。区間のピーク値から対象群の時刻を標本化し、手掌軌跡全体や公式スコアは予測しません。</translation></message>
+<message id="hand_order.experiment.analyze"><source>Analyze current difficulty</source><translation>現在の難易度を分析</translation></message>
+<message id="hand_order.experiment.simulate"><source>Run timing scenario</source><translation>時刻シナリオを実行</translation></message>
+<message id="hand_order.experiment.reaction"><source>Response delay</source><translation>反応遅延</translation></message>
+<message id="hand_order.experiment.movement"><source>Movement speed (field radii/s)</source><translation>移動速度（盤面半径/秒）</translation></message>
+<message id="hand_order.experiment.stamina"><source>Stamina capacity</source><translation>持久力容量</translation></message>
+<message id="hand_order.experiment.jitter"><source>Timing jitter range</source><translation>時刻の変動幅</translation></message>
+<message id="hand_order.experiment.window"><source>Scenario reference window</source><translation>シナリオの参照時間幅</translation></message>
+<message id="hand_order.experiment.trials"><source>Trials per object group</source><translation>対象群ごとの試行回数</translation></message>
+<message id="hand_order.experiment.seed"><source>Random seed</source><translation>乱数シード</translation></message>
+<message id="hand_order.experiment.seed_help"><source>Same analysis, parameters and seed reproduce a scenario. Seed range: 0–4294967295.</source><translation>同じ分析結果・設定・シードで再現できます。範囲：0–4294967295。</translation></message>
+<message id="hand_order.experiment.segment_title"><source>%1–%2 s · line %3, column %4 · %5 object groups</source><translation>%1–%2 秒 · %3 行 %4 列 · 対象群 %5</translation></message>
+<message id="hand_order.experiment.segment_metrics"><source>Peak movement %1 · tap rate %2 · load %3 · shared contacts %4 · unresolved %5 · candidate support %6 (not probability)</source><translation>移動ピーク %1 · 打鍵率 %2 · 負荷 %3 · 共有接触 %4 · 未解決 %5 · 候補支持度 %6（確率ではありません）</translation></message>
+<message id="hand_order.experiment.segment_simulation"><source>Outside reference window: %1 / %2 samples · mean absolute offset %3 ms · P95 %4 ms</source><translation>参照幅外：%1 / %2 標本 · 平均絶対偏差 %3 ms · P95 %4 ms</translation></message>
+<message id="hand_order.experiment.report"><source>Show versioned JSON report (selectable)</source><translation>バージョン付き JSON レポートを表示（選択してコピー可能）</translation></message>
+<message id="hand_order.experiment.idle"><source>Choose Analyze to create a read-only baseline.</source><translation>分析を選択すると読み取り専用の基準を作成します。</translation></message>
+<message id="hand_order.experiment.analyzing"><source>Analyzing with a bounded inference budget…</source><translation>上限付き推論で分析中…</translation></message>
+<message id="hand_order.experiment.simulating"><source>Sampling the timing scenario…</source><translation>時刻シナリオを標本化中…</translation></message>
+<message id="hand_order.experiment.ready"><source>%1 segments · %2 search work units. Results are not calibrated player predictions.</source><translation>%1 区間 · 探索作業量 %2。校正済みのプレイヤー予測ではありません。</translation></message>
+<message id="hand_order.experiment.simulated"><source>%1 samples; %2 outside the reference window; seed %3.</source><translation>%1 標本、参照幅外 %2、シード %3。</translation></message>
+<message id="hand_order.experiment.failed"><source>Experiment failed: %1</source><translation>実験失敗：%1</translation></message>
+<message id="hand_order.experiment.stale"><source>The chart or analysis profile changed. Run analysis again.</source><translation>譜面または分析設定が変更されました。再分析してください。</translation></message>
+<message id="hand_order.experiment.cancelled"><source>Experiment cancelled; no chart changes were made.</source><translation>実験を中止しました。譜面は変更していません。</translation></message>
+<message id="hand_order.experiment.input_limit"><source>Input exceeds the experimental bound (256 KiB, 10,000 notes or parsing budget).</source><translation>実験の上限を超えています（256 KiB、10000 ノーツ、または解析予算）。</translation></message>
+<message id="hand_order.experiment.invalid_input"><source>The chart, annotation or player parameters are invalid.</source><translation>譜面・注釈・プレイヤー設定が無効です。</translation></message>
+<message id="hand_order.experiment.worker_failed"><source>The background calculation could not complete.</source><translation>バックグラウンド計算を完了できませんでした。</translation></message>
+<message id="hand_order.experiment.reason.unresolved"><source>Unresolved or unverified assignment</source><translation>未解決または再生未検証の割り当て</translation></message>
+<message id="hand_order.experiment.reason.protected_annotation"><source>Existing annotation protected</source><translation>既存注釈を保持</translation></message>
+<message id="hand_order.experiment.reason.shared_contact"><source>Shared-contact brushing candidate</source><translation>共有接触による候補</translation></message>
+<message id="hand_order.experiment.reason.unverified_replay"><source>Candidate replay not verified</source><translation>候補の再生が未検証</translation></message>
+<message id="hand_order.experiment.reason.tap_rate"><source>Tap rate exceeds profile reference</source><translation>打鍵率が設定基準を超過</translation></message>
+<message id="hand_order.experiment.reason.movement"><source>Movement exceeds profile reference</source><translation>移動速度が設定基準を超過</translation></message>
+<message id="hand_order.experiment.reason.fatigue"><source>Load exceeds stamina reference</source><translation>負荷が持久力基準を超過</translation></message>
+<message id="hand_order.experiment.reason.bounded_search"><source>Search budget reached; evidence is incomplete</source><translation>探索予算に達したため証拠が不完全</translation></message>
+<message id="hand_order.experiment.reason.uncalibrated"><source>Not calibrated against real players</source><translation>実プレイヤーによる校正なし</translation></message>
+<message id="hand_order.experiment.unlocated"><source>%1 result rows could not be mapped to source time and were excluded.</source><translation>%1 件を元の時刻へ対応付けできなかったため、シミュレーションから除外しました。</translation></message>
 </context>
 <context><name></name>
 <message id="workspace.manage"><source>Manage workspaces</source><translation>ワークスペースを管理</translation></message>
@@ -6526,6 +7295,112 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="preview.heatmap_overlay"><source>Picture overlay</source><translation>画面に重ねる</translation></message>
 <message id="preview.hand_order_overlay"><source>Manual hand annotation overlay</source><translation>手動運指注釈の重ね合わせ</translation></message>
 <message id="preview.hand_order_overlay_help"><source>Render existing hand annotations with any rendering mode. Does not generate or change annotations. Video export follows this option unless explicitly overridden.</source><translation>各描画モードで既存の手動運指注釈を表示します。注釈の生成や変更は行いません。動画書き出しは既定でこの設定に従います。</translation></message>
+<message id="preview.simulated_play"><source>Simulated Play</source><translation>プレイシミュレーション</translation></message>
+<message id="preview.simulated_play_help"><source>Follow the current Sticking annotations with two simulated hands and show arm interference.</source><translation>現在の運指注釈で両手の動きを再現し、腕の干渉を表示します。</translation></message>
+<message id="preview.simulated_play_left"><source>Left hand</source><translation>左手</translation></message>
+<message id="preview.simulated_play_right"><source>Right hand</source><translation>右手</translation></message>
+<message id="preview.simulated_play_lift"><source>Lifted to pass</source><translation>腕を上げて回避</translation></message>
+<message id="preview.simulated_play_conflict"><source>Interference</source><translation>動作の干渉</translation></message>
+<message id="preview.simulated_play_unassigned"><source>Unassigned</source><translation>運指未指定</translation></message>
+<message id="preview.simulated_play_palm_radius"><source>Palm radius (shared with Muri)</source><translation>手の半径（無理検出と共通）</translation></message>
+<message id="window.play_checks"><source>Play Checks</source><translation>プレイ検査</translation></message>
+<message id="play.settings.title"><source>Simulated Play Settings</source><translation>プレイシミュレーション設定</translation></message>
+<message id="play.settings.height"><source>Player height</source><translation>プレイヤーの身長</translation></message>
+<message id="play.settings.distance"><source>Stand-off from screen center</source><translation>画面中心までの水平距離</translation></message>
+<message id="play.settings.offset"><source>Standing height offset</source><translation>立位の高さ補正</translation></message>
+<message id="play.settings.reach"><source>Arm length scale</source><translation>腕の長さの倍率</translation></message>
+<message id="play.settings.heights"><source>Starting height above floor (cm) · shoulders %1 · hands %2 · screen center ≈%3</source><translation>床からの初期高さ（cm） · 肩 %1 · 手 %2 · 画面中心 約 %3</translation></message>
+<message id="play.settings.auto_height"><source>Adjust body height automatically</source><translation>体の高さを自動調整</translation></message>
+<message id="play.settings.lower"><source>Maximum lowering</source><translation>しゃがむ範囲</translation></message>
+<message id="play.settings.raise"><source>Maximum raising</source><translation>伸び上がる範囲</translation></message>
+<message id="play.settings.speed"><source>Vertical movement speed</source><translation>上下の移動速度</translation></message>
+<message id="play.settings.apply"><source>Apply</source><translation>適用</translation></message>
+<message id="play.issues.summary"><source>%1 movement warnings</source><translation>動作の警告 %1 件</translation></message>
+<message id="play.issues.empty"><source>No movement interference detected</source><translation>動作の干渉は見つかりませんでした</translation></message>
+<message id="play.issue.collision"><source>Arm interference</source><translation>腕の干渉</translation></message>
+<message id="play.issue.reach"><source>Out of reach</source><translation>手が届かない</translation></message>
+<message id="play.issue.occupied"><source>Hand already occupied</source><translation>片手に入力が重複</translation></message>
+<message id="play.issue.speed"><source>Insufficient travel time</source><translation>移動時間不足</translation></message>
+<message id="play.issue.both_hands"><source>Both hands</source><translation>両手</translation></message>
+<message id="play.issue.detail"><source>%1 · %2</source><translation>%1 · %2</translation></message>
+<message id="play.settings.rating"><source>Player Rating</source><translation>プレイヤーレーティング</translation></message>
+<message id="play.settings.rating_help"><source>Player Rating sets reaction, timing accuracy, burst movement, and stamina.</source><translation>プレイヤーレーティングによって反応速度、打鍵の正確さ、瞬発的な移動速度、持久力が変わります。</translation></message>
+<message id="play.settings.buttons"><source>Prefer cabinet buttons</source><translation>外側ボタンを優先</translation></message>
+<message id="play.settings.adaptive_palm"><source>Adapt palm size to the pattern</source><translation>配置に応じて接触範囲を調整</translation></message>
+<message id="play.settings.auto_distance"><source>Automatically adjust standing distance</source><translation>前後の立ち位置を自動調整</translation></message>
+<message id="play.settings.forward"><source>Maximum forward step</source><translation>前に出る上限</translation></message>
+<message id="play.settings.backward"><source>Maximum backward step</source><translation>後ろに下がる上限</translation></message>
+<message id="play.settings.depth_speed"><source>Forward/backward speed</source><translation>前後の移動速度</translation></message>
+<message id="play.issue.crossed"><source>Crossed hands</source><translation>左右の手が交差</translation></message>
+<message id="play.issue.judgement"><source>Judgement loss</source><translation>判定による失点</translation></message>
+<message id="play.issue.loss"><source>%1 at %2 · −%3%</source><translation>%2 · %1 · −%3%</translation></message>
+<message id="hand_order.play_review"><source>Playability Review</source><translation>プレイ動作の再確認</translation></message>
+<message id="hand_order.play_review.summary"><source>%1 groups reviewed, %2 improved, %3 annotations changed.</source><translation>%1 組を確認し、%2 組を改善しました。変更候補は %3 件です。</translation></message>
+<message id="hand_order.play_review.limited"><source>%1 groups reviewed, %2 improved, %3 annotations changed. The simulation reached its replay limit.</source><translation>%1 組を確認し、%2 組を改善しました。変更候補は %3 件です。シミュレーションの上限に達しました。</translation></message>
+<message id="hand_order.play_review.invalid"><source>Fix chart syntax or sticking annotations before reviewing.</source><translation>譜面の構文または運指注釈を修正してから再確認してください。</translation></message>
+<message id="hand_order.play_review.truncated"><source> The group review reached its search limit.</source><translation> 配置の探索上限に達しました。</translation></message>
+<message id="hand_order.play_review.notice"><source>Review existing sticking with the current simulated player settings. Preview the proposed changes before applying.</source><translation>現在のプレイシミュレーション設定で既存の運指を確認します。変更案を確認してから適用できます。</translation></message>
+<message id="hand_order.workflow.stage_normalize"><source>Organize chart for analysis</source><translation>譜面の整形</translation></message>
+<message id="hand_order.workflow.stage_patterns"><source>Identify patterns</source><translation>配置を認識</translation></message>
+<message id="hand_order.workflow.stage_context"><source>Assign hands</source><translation>左右の手を決定</translation></message>
+<message id="hand_order.workflow.stage_verify"><source>Check hand movements</source><translation>動作の干渉を確認</translation></message>
+<message id="hand_order.workflow.stage_conflicts"><source>Validate annotations</source><translation>運指の記法を検証</translation></message>
+<message id="hand_order.workflow.total_progress"><source>Overall progress %1%</source><translation>全体の進捗 %1%</translation></message>
+<message id="hand_order.workflow.total_eta"><source>Estimated time remaining %1 s</source><translation>全体の残り時間の目安 %1 秒</translation></message>
+<message id="hand_order.workflow.combined_summary"><source>%1 patterns selected. %2 overlap intervals checked, %3 affected judgements, %4 edits suspended.</source><translation>%1 件の配置を採用しました。%2 区間を再確認し、%3 件の判定に影響が出たため %4 件の変更を保留しました。</translation></message>
+<message id="hand_order.workflow.original_grid"><source>The original rhythm grid was used because the organized chart could not be matched safely.</source><translation>整形後の譜面を対応づけられなかったため、元のリズムグリッドを使用しました。</translation></message>
+<message id="hand_order.workflow.conflict_limited"><source>Some input schedules could not be verified in the second replay.</source><translation>一部の入力は二度目の判定再生で確認できませんでした。</translation></message>
+<message id="hand_order.workflow.combined_help"><source>Organize the chart in memory, rank overlapping patterns, search the assignments, then replay timing and action conflicts.</source><translation>メモリ内で譜面を整形し、重なる配置の優先順位を決めてから、運指と判定を再確認します。</translation></message>
+<message id="hand_order.auto.reason.hold_conflict"><source>This hand is already holding a note. Conflicting suggestions were withheld.</source><translation>ホールド中の手に別の操作が重なるため、競合する提案を除外しました。</translation></message>
+<message id="hand_order.auto.reason.physical_conflict_replay"><source>The second replay confirmed a lost judgement or hand responsibility during contact overlap.</source><translation>接触の重複を再生した結果、判定または担当する手に影響がありました。</translation></message>
+<message id="hand_order.progress.percent"><source>%1%</source><translation>%1%</translation></message>
+<message id="hand_order.pattern.strategy.follow_rails"><source>Follow both rails through the rotation</source><translation>両手の軌道を保って回る</translation></message>
+<message id="hand_order.pattern.strategy.anchor_axis"><source>Keep the axis hand fixed</source><translation>軸の手を固定して分担する</translation></message>
+<message id="hand_order.pattern.name.each"><source>Each</source><translation>同時押し</translation></message>
+<message id="hand_order.pattern.group.each"><source>Each</source><translation>同時押し</translation></message>
+<message id="hand_order.pattern.name.double_jacks"><source>Double jacks</source><translation>両手縦連</translation></message>
+<message id="hand_order.pattern.group.double_jacks"><source>Double jacks</source><translation>両手縦連</translation></message>
+<message id="hand_order.pattern.name.each_rotation"><source>Rotating Each</source><translation>同時押し回転</translation></message>
+<message id="hand_order.pattern.group.each_rotation"><source>Rotating Each</source><translation>同時押し回転</translation></message>
+<message id="hand_order.pattern.name.each_axis"><source>Each with a fixed axis</source><translation>軸付き同時押し</translation></message>
+<message id="hand_order.pattern.group.each_axis"><source>Each with a fixed axis</source><translation>軸付き同時押し</translation></message>
+<message id="hand_order.pattern.name.each_array"><source>Each array</source><translation>同時押しの連続配置</translation></message>
+<message id="hand_order.pattern.group.each_array"><source>Each array</source><translation>同時押しの連続配置</translation></message>
+<message id="hand_order.pattern.name.each_overlap"><source>Overlapping keys</source><translation>重なるキー</translation></message>
+<message id="hand_order.pattern.group.each_overlap"><source>Overlapping keys</source><translation>重なるキー</translation></message>
+<message id="hand_order.pattern.name.each_run"><source>Consecutive Each</source><translation>連続同時押し</translation></message>
+<message id="hand_order.pattern.group.each_run"><source>Consecutive Each</source><translation>連続同時押し</translation></message>
+<message id="hand_order.pattern.name.single_each"><source>Alternating single and Each</source><translation>単押しと同時押し</translation></message>
+<message id="hand_order.pattern.group.single_each"><source>Alternating single and Each</source><translation>単押しと同時押し</translation></message>
+<message id="hand_order.pattern.name.cut_keys"><source>Cut keys</source><translation>切り替え配置</translation></message>
+<message id="hand_order.pattern.group.cut_keys"><source>Cut keys</source><translation>切り替え配置</translation></message>
+<message id="hand_order.pattern.name.touch_sweep"><source>Touch sweep</source><translation>Touch スイープ</translation></message>
+<message id="hand_order.pattern.group.touch_sweep"><source>Touch sweep</source><translation>Touch スイープ</translation></message>
+<message id="hand_order.pattern.name.long_trill"><source>Long trill</source><translation>長いトリル</translation></message>
+<message id="hand_order.pattern.group.long_trill"><source>Long trill</source><translation>長いトリル</translation></message>
+<message id="hand_order.pattern.name.fixed_rails"><source>Fixed-rail trill</source><translation>固定軌道のトリル</translation></message>
+<message id="hand_order.pattern.group.fixed_rails"><source>Fixed-rail trill</source><translation>固定軌道のトリル</translation></message>
+<message id="hand_order.pattern.name.steering_interaction"><source>Steering interaction</source><translation>ハンドル配置</translation></message>
+<message id="hand_order.pattern.group.steering_interaction"><source>Steering interaction</source><translation>ハンドル配置</translation></message>
+<message id="hand_order.pattern.name.multiple_rotations"><source>Multiple rotations</source><translation>複数周回</translation></message>
+<message id="hand_order.pattern.group.multiple_rotations"><source>Multiple rotations</source><translation>複数周回</translation></message>
+<message id="hand_order.pattern.name.staircase"><source>Staircase</source><translation>階段</translation></message>
+<message id="hand_order.pattern.group.staircase"><source>Staircase</source><translation>階段</translation></message>
+<message id="hand_order.pattern.name.moving_burst_pairs"><source>Moving burst pairs</source><translation>移動する連打ペア</translation></message>
+<message id="hand_order.pattern.group.moving_burst_pairs"><source>Moving burst pairs</source><translation>移動する連打ペア</translation></message>
+<message id="hand_order.pattern.name.early_launch"><source>Tap in Slide wait</source><translation>待機中の開始キー</translation></message>
+<message id="hand_order.pattern.group.early_launch"><source>Tap in Slide wait</source><translation>待機中の開始キー</translation></message>
+<message id="hand_order.pattern.name.staircase_interaction"><source>Staircase interaction</source><translation>階段トリル</translation></message>
+<message id="hand_order.pattern.group.staircase_interaction"><source>Staircase interaction</source><translation>階段トリル</translation></message>
+<message id="hand_order.pattern.name.rotating_burst_pairs"><source>Rotating burst pairs</source><translation>回転バースト</translation></message>
+<message id="hand_order.pattern.group.rotating_burst_pairs"><source>Rotating burst pairs</source><translation>回転バースト</translation></message>
+<message id="hand_order.pattern.name.return_sweep"><source>Return sweep</source><translation>折り返しスイープ</translation></message>
+<message id="hand_order.pattern.group.return_sweep"><source>Return sweep</source><translation>折り返しスイープ</translation></message>
+<message id="hand_order.auto.quality.miss"><source>Miss</source><translation>MISS</translation></message>
+<message id="hand_order.auto.quality.bad"><source>Bad</source><translation>低判定</translation></message>
+<message id="hand_order.pattern.name.variable_rotation"><source>Variable-speed rotation</source><translation>変速回転</translation></message>
+<message id="hand_order.pattern.group.variable_rotation"><source>Variable-speed rotation</source><translation>変速回転</translation></message>
+<message id="hand_order.workflow.play_review"><source>3. Playability Review</source><translation>3. プレイ動作の再確認</translation></message>
 <message id="metadata.reference.optional"><source>Optional field. Leave blank to omit it; unknown fields elsewhere are retained.</source><translation>任意項目です。空欄は省略され、他の未知のフィールドは保持されます。</translation></message>
 <message id="metadata.reference.meter"><source>Global time signature</source><translation>全体の拍子</translation></message>
 <message id="metadata.reference.clock_count"><source>Count-in beats</source><translation>カウントイン拍数</translation></message>
@@ -6604,8 +7479,16 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.batch_queue_done"><source>Queued %1 songs and skipped %2 song–difficulty pairs.</source><translation>%1 曲を追加し、%2 件の譜面をスキップしました。</translation></message>
 <message id="library.batch_unlink"><source>Unlink selected songs</source><translation>選択した楽曲の登録を解除</translation></message>
 <message id="library.batch_unlink_prompt"><source>Unlink %1 songs from this library? Their files will be preserved.</source><translation>選択した %1 曲の登録を解除しますか？ 楽曲ファイルは保持されます。</translation></message>
-<message id="library.batch_size_limit"><source>The selected charts exceed the 16 MiB batch limit.</source><translation>選択した譜面が一括操作の上限 16 MiB を超えています。</translation></message>
-<message id="library.empty_start"><source>Create or open a chart library.</source><translation>ライブラリを作成するか開いてください。</translation></message>
+<message id="library.batch_size_limit"><source>Pending edits exceed 256 MiB. Select fewer charts.</source><translation>変更前後の合計が 256 MiB を超えています。選択数を減らしてください。</translation></message>
+<message id="metadata.choice.unset"><source>Not set</source><translation>未設定</translation></message>
+<message id="metadata.batch_needs_local_file"><source>Save the chart locally to enable batch processing.</source><translation>一括処理するには、譜面をローカルに保存してください。</translation></message>
+<message id="metadata.show_raw_fields"><source>Show raw metadata fields</source><translation>拡張フィールドの原文を表示</translation></message>
+<message id="library.current_batch_target"><source>Current chart · %1</source><translation>現在の譜面 · %1</translation></message>
+<message id="library.batch_current"><source>Batch process current chart</source><translation>現在の譜面を一括処理</translation></message>
+<message id="library.batch_save_first"><source>Save changes to this chart before batch processing.
+%1</source><translation>一括処理の前に、この譜面の変更を保存してください。
+%1</translation></message>
+<message id="library.empty_start"><source>Select the folder containing the song folders.</source><translation>各楽曲のフォルダーを含むフォルダーを選択してください。</translation></message>
 <message id="library.empty_import"><source>Import a folder to add charts.</source><translation>フォルダーをインポートして譜面を追加してください。</translation></message>
 <message id="library.utage"><source>UTAGE</source><translation>宴</translation></message>
 <message id="library.untitled"><source>Untitled</source><translation>無題</translation></message>
@@ -6622,7 +7505,7 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.difficulty"><source>Difficulty</source><translation>難易度</translation></message>
 <message id="library.note_count"><source>Notes: %1</source><translation>ノーツ数　%1</translation></message>
 <message id="library.audition"><source>Audition track</source><translation>試聴</translation></message>
-<message id="library.open_difficulty"><source>Open this chart in editor</source><translation>この難易度をエディターで開く</translation></message>
+<message id="library.open_difficulty"><source>Open this song</source><translation>この楽曲を開く</translation></message>
 <message id="library.invalid_field"><source>This field cannot be edited here.</source><translation>この項目はここで編集できません。</translation></message>
 <message id="library.duplicate_field"><source>Multiple entries for %1. Resolve them in the source editor.</source><translation>%1 が重複しています。原文で確認してください。</translation></message>
 <message id="library.batch"><source>Batch actions</source><translation>一括操作</translation></message>
@@ -6632,9 +7515,7 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.remove_song"><source>Remove from library</source><translation>ライブラリから外す</translation></message>
 <message id="library.remove_prompt"><source>Move the chart for %1 to the library's removed folder? Shared media stays in place.</source><translation>%1 の譜面を removed フォルダーへ移動しますか？共有素材は元の場所に残ります。</translation></message>
 <message id="library.removed"><source>Chart archived in %1</source><translation>譜面を %1 に移動しました</translation></message>
-<message id="library.remove_failed"><source>Could not remove the selection from the library.</source><translation>ライブラリから楽曲を外せませんでした。</translation></message>
-<message id="library.delete_pack_failed"><source>Could not delete the pack.</source><translation>パックを削除できませんでした。</translation></message>
-<message id="library.delete_library_failed"><source>Could not delete the library.</source><translation>ライブラリを削除できませんでした。</translation></message>
+<message id="library.remove_failed"><source>Could not move this chart. Check the library folder.</source><translation>譜面を移動できません。フォルダーを確認してください。</translation></message>
 <message id="library.manage_genres"><source>Manage genres</source><translation>ジャンル管理</translation></message>
 <message id="library.manage_versions"><source>Manage versions</source><translation>バージョン管理</translation></message>
 <message id="library.category_name"><source>New name</source><translation>新しい名前</translation></message>
@@ -6658,10 +7539,10 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.target_pack"><source>Destination pack</source><translation>取り込み先パック</translation></message>
 <message id="library.choose_folders"><source>Choose folders</source><translation>フォルダーを選択</translation></message>
 <message id="library.import_to"><source>Import songs into %1</source><translation>%1 に取り込む楽曲フォルダーを選択</translation></message>
-<message id="library.empty_song_manager"><source>Use Import songs to add charts.</source><translation>「楽曲を取り込む」で譜面を追加してください。</translation></message>
+<message id="library.empty_song_manager"><source>No songs found. Place maidata.txt in each song folder, or use Import songs.</source><translation>楽曲がありません。各楽曲のサブフォルダーに maidata.txt を置くか、「楽曲を取り込む」を使用してください。</translation></message>
 <message id="library.genre"><source>Genre</source><translation>ジャンル</translation></message>
-<message id="library.version_category"><source>Version category</source><translation>バージョン分類</translation></message>
-<message id="library.all_versions"><source>All version categories</source><translation>すべてのバージョン分類</translation></message>
+<message id="library.version_category"><source>Library group</source><translation>ライブラリグループ</translation></message>
+<message id="library.all_versions"><source>All library groups</source><translation>すべてのグループ</translation></message>
 <message id="library.multiline_field"><source>Edit this multiline field in the source editor.</source><translation>複数行の項目は原文で編集してください。</translation></message>
 <message id="library.discard_edits"><source>Discard edits</source><translation>変更を破棄</translation></message>
 <message id="library.discard_song_prompt"><source>Discard all unsaved changes to %1?</source><translation>「%1」の未保存の変更を破棄しますか？</translation></message>
@@ -6682,7 +7563,7 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="preview.comparison.mix_audio"><source>Mix preview audio</source><translation>プレビュー音声をミックス</translation></message>
 <message id="library.normalize_warning"><source>Chart formatting skipped</source><translation>譜面整形をスキップ</translation></message>
 <message id="library.title"><source>Chart library</source><translation>Chart library</translation></message>
-<message id="library.choose_root"><source>Open library</source><translation>ライブラリを開く</translation></message>
+<message id="library.choose_root"><source>Open library folder</source><translation>ライブラリフォルダーを開く</translation></message>
 <message id="library.refresh"><source>Refresh</source><translation>更新</translation></message>
 <message id="library.cancel"><source>Cancel</source><translation>Cancel</translation></message>
 <message id="library.search"><source>Search title, artist or ID…</source><translation>曲名・アーティスト・ID を検索…</translation></message>
@@ -6705,10 +7586,8 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.review_help"><source>Compare the original (left) with the proposed change (right).</source><translation>左が元の内容、右が変更後の内容です。</translation></message>
 <message id="library.apply"><source>Apply reviewed batch</source><translation>Apply reviewed batch</translation></message>
 <message id="library.apply_prompt"><source>Apply formatting to %1 files? Original bytes will be backed up and every file checked again.</source><translation>Apply formatting to %1 files? Original bytes will be backed up and every file checked again.</translation></message>
-<message id="library.invalid_root"><source>Choose the library’s .miabundle file.</source><translation>ライブラリの .miabundle ファイルを選択してください。</translation></message>
+<message id="library.invalid_root"><source>Choose a library folder.</source><translation>ライブラリのフォルダーを選択してください。</translation></message>
 <message id="library.close_sessions_first"><source>Close source sessions before switching library folders.</source><translation>Close source sessions before switching library folders.</translation></message>
-<message id="library.delete_library_close_sessions"><source>Close the open source editor tabs in this library before deleting it.</source><translation>ライブラリを削除する前に、このライブラリで開いている譜面のソース編集タブを閉じてください。</translation></message>
-<message id="library.delete_library_recovery_pending"><source>The library contains source edits awaiting recovery and cannot be deleted yet.</source><translation>復元待ちの譜面の編集内容があるため、このライブラリはまだ削除できません。</translation></message>
 <message id="library.scanning"><source>Refreshing charts…</source><translation>ライブラリを更新中…</translation></message>
 <message id="library.canceled"><source>Canceled; existing index and source files are unchanged.</source><translation>Canceled; existing index and source files are unchanged.</translation></message>
 <message id="library.indexed"><source>%1 charts · %2 skipped</source><translation>全 %1 件・スキップ %2 件</translation></message>
@@ -6717,10 +7596,31 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.conflict"><source>Content or selection changed; review the files and prepare again.</source><translation>Content or selection changed; review the files and prepare again.</translation></message>
 <message id="library.saved"><source>Saved with a verified original backup.</source><translation>Saved with a verified original backup.</translation></message>
 <message id="library.save_buffer_first"><source>Save or close this source session before opening its disk file.</source><translation>Save or close this source session before opening its disk file.</translation></message>
-<message id="library.batch_limit"><source>You can format up to 100 charts at a time.</source><translation>一度に整形できる譜面は100件までです。</translation></message>
-<message id="library.metadata_batch_limit"><source>You can clean up metadata for up to 100 charts at a time.</source><translation>一度にメタデータを整理できる譜面は100件までです。</translation></message>
-<message id="library.preparing"><source>Comparing charts before and after formatting…</source><translation>整形前後の譜面を比較しています…</translation></message>
-<message id="library.preparing_metadata"><source>Checking which metadata needs to change…</source><translation>修正が必要なメタデータを確認しています…</translation></message>
+<message id="library.chart_version"><source>Chart version</source><translation>譜面バージョン</translation></message>
+<message id="library.optional_group"><source>Optional custom group</source><translation>任意のグループ</translation></message>
+<message id="library.backup_absolute"><source>An absolute chart path is required for backup.</source><translation>バックアップには譜面の絶対パスが必要です。</translation></message>
+<message id="library.backup_create"><source>Cannot create the chart backup directory: %1</source><translation>譜面のバックアップフォルダーを作成できません：%1</translation></message>
+<message id="library.backup_bad_hash"><source>The existing chart backup failed its checksum: %1</source><translation>既存のバックアップの検証に失敗しました：%1</translation></message>
+<message id="library.backup_save"><source>Cannot save the original chart backup: %1 (%2)</source><translation>元の譜面をバックアップできません：%1（%2）</translation></message>
+<message id="library.backup_verify"><source>Chart backup verification failed: %1</source><translation>譜面のバックアップの検証に失敗しました：%1</translation></message>
+<message id="library.backup_read"><source>Cannot read the chart before backup: %1 (%2)</source><translation>バックアップ前に譜面を読み込めません：%1（%2）</translation></message>
+<message id="library.backup_read_end"><source>Cannot finish reading the chart before backup: %1</source><translation>バックアップ前に譜面を最後まで読み込めません：%1</translation></message>
+<message id="library.fine_subdivision"><source>A measure needs a subdivision finer than {%1}; normalization skipped.</source><translation>小節に {%1} より細かい分割が必要なため整形をスキップしました。</translation></message>
+<message id="library.save_failed"><source>Cannot atomically save %1: %2</source><translation>%1 を安全に保存できません（%2）。</translation></message>
+<message id="library.read_failed"><source>Cannot read chart (maximum 4 MiB): %1</source><translation>譜面を読み込めません（上限 4 MiB）：%1</translation></message>
+<message id="library.read_changed"><source>Chart changed or could not be read: %1</source><translation>譜面が変更されたか、読み込みに失敗しました：%1</translation></message>
+<message id="library.invalid_utf8"><source>Only valid UTF-8 charts are editable; original bytes were preserved.</source><translation>UTF-8 の譜面のみ編集できます。元のファイルは保持されました。</translation></message>
+<message id="library.duplicate_keys"><source>Duplicate fields require manual review: %1</source><translation>フィールド %1 が重複しています。手動で確認してください。</translation></message>
+<message id="library.invalid_chart"><source>Invalid chart syntax: %1</source><translation>譜面フィールド %1 の構文を確認してください。</translation></message>
+<message id="library.timing_changed"><source>Normalization would change chart timing in %1. Review manually.</source><translation>整形により %1 のタイミングが変わります。手動で確認してください。</translation></message>
+<message id="library.unsafe_path"><source>Unsafe or duplicate chart path: %1</source><translation>譜面パスが不正または重複しています：%1</translation></message>
+<message id="library.changed_externally"><source>External change detected; prepare again: %1</source><translation>外部の変更がありました。プレビューを再作成してください：%1</translation></message>
+<message id="library.backup_redirect"><source>Backup directory must not redirect to another location.</source><translation>バックアップ先のリダイレクトは使用できません。</translation></message>
+<message id="library.write_canceled"><source>Batch canceled before writing file %1.</source><translation>%1 個目の書き込み前に一括操作をキャンセルしました。</translation></message>
+<message id="library.batch_stopped"><source>Batch stopped. %1
+%2</source><translation>一括操作が停止しました。%1
+%2</translation></message>
+<message id="library.preparing"><source>Preparing formatting differences without writing source files…</source><translation>Preparing formatting differences without writing source files…</translation></message>
 <message id="library.prepared"><source>%1 files would change. Review the differences before applying.</source><translation>%1 files would change. Review the differences before applying.</translation></message>
 <message id="library.recovered"><source>Recovered independent source sessions; disk conflicts are checked on save.</source><translation>Recovered independent source sessions; disk conflicts are checked on save.</translation></message>
 <message id="library.file_limit"><source>This draft exceeds 4 MiB. Reduce its size before saving or switching sessions.</source><translation>This draft exceeds 4 MiB. Reduce its size before saving or switching sessions.</translation></message>
@@ -6850,14 +7750,14 @@ Movement L %3 / R %4 · Alternation %5</source>
     </message></context>
 
 <context><name></name>
-<message id="hand_order.features.title"><source>Manual hand order</source><translation>手動運指</translation></message>
-<message id="hand_order.features.enable"><source>Enable manual hand order</source><translation>手動運指を有効にする</translation></message>
-<message id="hand_order.features.watermark"><source>Show hand-order watermark</source><translation>運指分解の透かしを表示する</translation></message>
+<message id="hand_order.features.title"><source>Hand-order breakdown</source><translation>運指分解</translation></message>
+<message id="hand_order.features.watermark"><source>Show Miacode EX watermark</source><translation>Miacode EX のウォーターマークを表示</translation></message>
+<message id="hand_order.features.designer"><source>Hand-order annotator</source><translation>運指分解担当者</translation></message>
 <message id="video_watermark.settings.title"><source>Video export watermark</source><translation>動画出力の透かし</translation></message>
 <message id="video_watermark.settings.enable"><source>Add diagonal watermark</source><translation>斜めの透かしを入れる</translation></message>
 <message id="video_watermark.settings.text"><source>Watermark text</source><translation>透かしの文字</translation></message>
 <message id="video_watermark.settings.font_size"><source>Font size (1080 px)</source><translation>文字サイズ（1080 基準）</translation></message>
-<message id="hand_order.features.help"><source>Off by default. Enable manual annotations and their rendering in previews and exports. The watermark has its own setting.</source><translation>デフォルトはオフです。手動運指の編集と、プレビューやエクスポートでの表示を有効にします。透かしは別に設定できます。</translation></message>
+<message id="hand_order.features.help"><source>Choose Hand Order in the preview, then Auto Assign Hands. You’ll be asked to save a separate chart the first time you save.</source><translation>プレビューで運指表示を選び、運指を自動設定できます。初回保存時に別ファイルを作成するか確認します。</translation></message>
 <message id="library.export"><source>Export library</source><translation>ライブラリを書き出す</translation></message>
 <message id="library.export_done"><source>Exported to %1</source><translation>書き出し先：%1</translation></message>
 <message id="library.export_failed"><source>Cannot export %1. Check the source and destination folder.</source><translation>%1 に書き出せません。参照元と出力先を確認してください。</translation></message>
@@ -6865,9 +7765,9 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.open_failed"><source>Cannot open %1</source><translation>%1 を開けません</translation></message>
 <message id="document.song_tab_owns_path"><source>Another open song uses this file: %1</source><translation>別の楽曲タブで使用中のファイルです：%1</translation></message>
 <message id="preview.auto_detect"><source>Auto detect</source><translation>自動検出</translation></message>
-<message id="preview.completion_display"><source>Achievement display</source><translation>達成率表示</translation></message>
 <message id="preview.info_style"><source>Information style</source><translation>情報スタイル</translation></message>
 <message id="preview.info_style_auto"><source>Miacode EX (automatic version)</source><translation>Miacode EX（バージョン自動判定）</translation></message>
+<message id="preview.completion_display"><source>Achievement display</source><translation>達成率表示</translation></message>
 <message id="preview.completion_default"><source>Default</source><translation>デフォルト</translation></message>
 <message id="export.zip.without_pv"><source>Also export a copy without PV</source><translation>PV なしの ZIP も出力</translation></message>
 <message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>基本メタデータのみ出力</translation></message>

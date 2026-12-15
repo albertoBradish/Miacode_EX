@@ -18,7 +18,7 @@ Item {
     property bool previewDetached: false
     property bool previewSurfaceMoving: false
     property bool exportVideoActive: false
-    property bool bottomPanelEffectivelyVisible: dock.availablePanels.some(id => ["timeline", "validation", "muri", "patterns"].includes(id))
+    property bool bottomPanelEffectivelyVisible: dock.availablePanels.some(id => ["timeline", "validation", "muri", "play_checks"].includes(id))
     property real minimumEditorWidth: 280
     property real bottomMinimumHeight: 102
     property Item transportItem: null
@@ -69,7 +69,7 @@ Item {
     }
 
     ViewState { id: metadataState }
-    SignalSpy { id: metadataRequests; target: metadataState; signalName: "metadataDialogRequested" }
+
 
     QtObject {
         id: viewState
@@ -91,7 +91,7 @@ Item {
         }
     }
 
-    readonly property var panels: ["editor", "timeline", "preview", "sidebar", "validation", "muri", "patterns", "library"]
+    readonly property var panels: ["editor", "timeline", "preview", "sidebar", "validation", "muri", "library"]
     property var enabledPanels: panels
     property int saves: 0
     property int leftHandCalls: 0
@@ -101,7 +101,6 @@ Item {
     WorkbenchDock {
         id: dock
         exportVideoActive: root.exportVideoActive
-        handOrderFeaturesEnabled: true
         anchors.left: activityRail.right
         anchors.right: parent.right
         anchors.top: parent.top
@@ -115,7 +114,7 @@ Item {
                         second: { axis: "horizontal", ratio: 0.55,
                             first: { axis: "vertical", ratio: 0.75,
                                 first: { tabs: ["editor"], selected: "editor" },
-                                second: { tabs: ["timeline", "validation", "muri", "patterns"], selected: root.selectedBottom } },
+                                second: { tabs: ["timeline", "validation", "muri", "play_checks"], selected: root.selectedBottom } },
                             second: { tabs: ["preview"], selected: "preview" } } })
         nativeFrame: Component {
             NativeWorkspaceFrame {
@@ -128,7 +127,7 @@ Item {
             }
         }
         onPanelActivated: panelId => {
-            if (panelId === "timeline" || panelId === "validation" || panelId === "muri" || panelId === "patterns")
+            if (panelId === "timeline" || panelId === "validation" || panelId === "muri" || panelId === "play_checks")
                 root.selectedBottom = panelId
         }
         floatPreview: function() { preferences.previewDetached = true }
@@ -139,7 +138,7 @@ Item {
                 shortcutModel: ({ revision: 1, captureActive: false,
                     sequence: id => id === "hand_order.set_left" ? root.leftHandSequence : "" })
                 commandService: ({ shortcutCommandIds: () => ["hand_order.set_left"] })
-                previewSession: ({handOrderFeaturesEnabled: dock.handOrderFeaturesEnabled})
+                previewSession: ({handOrderFeaturesEnabled: true})
                 saveEnabled: true
                 chartEditorActive: true
                 onWorkspaceMenuRequested: anchor => ++root.workspaceMenuCalls
@@ -191,7 +190,7 @@ Item {
         property bool canUndoBatch: false
         property int openedSongs: 0
         signal changed()
-        signal editorOpened()
+        signal editorOpened(bool wholeSong)
         signal noteCountReady(string path, int difficulty, int notes)
         signal songAudioReady(string path)
         function rowForPath(path) { return path === get(0).chartPath ? 0 : -1 }
@@ -199,8 +198,9 @@ Item {
         function hasSong(path) { return rowForPath(path) >= 0 }
         function songDetails(path) { return {path, fields: {title:"Generated fixture"}, stamp:"qa", difficulties:[], pack:"Test", track:"", jacket:""} }
         property bool controlHeld: false
-        function additionalOpenModifierHeld() { return controlHeld }
-        function openFromList(path) { openInEditor(path, 0) }
+        function controlSelectionHeld() { return controlHeld }
+        function shiftSelectionHeld() { return false }
+        function selectSongRow(path, toggle, extend) { selectPath(path, !toggle || !get(0).selected) }
         function openInEditor(path) { if (hasSong(path)) ++openedSongs }
         function categoryUsage(key, name) { return 0 }
         property var genres: ["Test"]
@@ -421,12 +421,9 @@ Item {
             compare(preferences.workspaceLayout.version, 1)
         }
 
-        function test_handOrderFeatureGate() {
-            dock.handOrderFeaturesEnabled = false
+        function test_retiredPatternPanel() {
             verify(!dock.panelIds.includes("patterns"))
             verify(!dock.panelShown("patterns"))
-            dock.handOrderFeaturesEnabled = true
-            verify(dock.panelIds.includes("patterns"))
         }
 
         function test_exportHidesHandOrderPanels_data() {
@@ -435,20 +432,20 @@ Item {
 
         function test_exportHidesHandOrderPanels(data) {
             dock.playChecksAvailable = true
-            root.enabledPanels = ["editor", "sidebar", "preview", "patterns", "play_checks"]
-            root.selectedBottom = "patterns"
+            root.enabledPanels = ["editor", "sidebar", "preview", "play_checks"]
+            root.selectedBottom = "play_checks"
             if (data.floating)
-                dock.updateFloatingGeometry("patterns", {x: 30, y: 30, width: 400, height: 300})
-            tryVerify(() => data.floating ? dock.windowFor("patterns")?.visible : dock.hostFor("patterns").visible)
+                dock.updateFloatingGeometry("play_checks", {x: 30, y: 30, width: 400, height: 300})
+            tryVerify(() => data.floating ? dock.windowFor("play_checks")?.visible : dock.hostFor("play_checks").visible)
             if (!data.floating)
-                tryCompare(dock.hostFor("patterns").parent, "height", root.height * preferences.bottomPanelHeightRatio)
-            const floatingWindow = dock.windowFor("patterns")
+                tryCompare(dock.hostFor("play_checks").parent, "height", root.height * preferences.bottomPanelHeightRatio)
+            const floatingWindow = dock.windowFor("play_checks")
             const layout = JSON.stringify(preferences.workspaceLayout)
             const hidden = JSON.stringify(preferences.workspaceHiddenPanels)
             const editorHeight = editor.height
 
             root.exportVideoActive = true
-            for (const id of ["patterns", "play_checks"]) {
+            for (const id of ["play_checks"]) {
                 verify(!dock.panelIds.includes(id))
                 verify(!dock.panelPresent(id))
                 dock.setPanelShown(id, true)
@@ -461,9 +458,9 @@ Item {
             verify(dock.panelPresent("preview"))
 
             root.exportVideoActive = false
-            tryVerify(() => data.floating ? floatingWindow.visible : dock.hostFor("patterns").visible)
+            tryVerify(() => data.floating ? floatingWindow.visible : dock.hostFor("play_checks").visible)
             verify(dock.panelPresent("play_checks"))
-            compare(dock.windowFor("patterns"), floatingWindow)
+            compare(dock.windowFor("play_checks"), floatingWindow)
             compare(JSON.stringify(preferences.workspaceLayout), layout)
             compare(JSON.stringify(preferences.workspaceHiddenPanels), hidden)
             if (!data.floating)
@@ -473,7 +470,7 @@ Item {
         function test_nativeDefaultAndFixedActivityRail() {
             tryVerify(() => dock.useNativeFrame && outlinePane.visible && previewPane.visible && editor.visible)
             const bottom = dock.groups.find(group => group.tabs.includes("timeline"))
-            compare(bottom.tabs.join(","), "timeline,validation,muri,patterns")
+            compare(bottom.tabs.join(","), "timeline,validation,muri")
             compare(bottom.selected, "timeline")
             compare(outlinePane.width, preferences.sidebarWidth)
             compare(Math.round(editor.mapToItem(root, 0, 0).x), activityRail.width + outlinePane.width + 1)
@@ -485,15 +482,9 @@ Item {
             dock.activate("muri")
             tryCompare(bottom, "selected", "muri")
             dock.setPanelShown("validation", false)
-            tryCompare(bottom, "tabs", ["timeline", "muri", "patterns"])
+            tryCompare(bottom, "tabs", ["timeline", "muri"])
             dock.setPanelShown("muri", false)
-            tryCompare(bottom, "tabs", ["timeline", "patterns"])
-            dock.activate("patterns")
-            tryCompare(bottom, "selected", "patterns")
-            dock.setPanelShown("patterns", false)
             tryCompare(bottom, "tabs", ["timeline"])
-            dock.setPanelShown("patterns", true)
-            tryCompare(bottom, "selected", "patterns")
             dock.setPanelShown("validation", true)
             tryCompare(bottom, "selected", "validation")
             verify(!dock.panelShown("muri"))
@@ -559,21 +550,25 @@ Item {
             compare(JSON.stringify(preferences.workspaceLayout), original)
 
             metadataState.openEditor("difficulty:5", false)
-            const editorKey = metadataState.activeEditorKey
-            const tabs = JSON.stringify(metadataState.openEditorTabs)
-            const previousRequests = metadataRequests.count
             metadataState.openMetadataEditor()
-            compare(metadataRequests.count, previousRequests + 1)
-            compare(metadataState.activeEditorKey, editorKey)
-            compare(JSON.stringify(metadataState.openEditorTabs), tabs)
-            verify(metadataState.difficultyEditorActive)
+            compare(metadataState.activeEditorKey, "metadata")
+            verify(metadataState.containsEditor("difficulty:5"))
+
         }
 
-        function test_sidebarMetadataDoesNotLeaveOverlay() {
+        function test_openSongDifficulties() {
+            metadataState.resetEditorTabs(5)
+            metadataState.openSongDifficulties([{id:4}, {id:5}, {id:6}], 5)
+            compare(metadataState.openEditorTabs.length, 3)
+            verify(metadataState.containsEditor("difficulty:4") && metadataState.containsEditor("difficulty:6"))
+            compare(metadataState.activeDifficultyId, 5)
+            metadataState.openSongDifficulties([{id:4}, {id:5}, {id:6}], 6)
+            compare(metadataState.openEditorTabs.length, 3)
+            compare(metadataState.activeDifficultyId, 6)
+        }
+
+        function test_sidebarOpensMetadataTab() {
             metadataState.openEditor("difficulty:5", false)
-            const activeEditor = metadataState.activeEditorKey
-            const tabs = JSON.stringify(metadataState.openEditorTabs)
-            metadataTestPages.leaveRequests = 0
             for (const entry of [
                 [normalMetadataSidebar, "chartMetadataNavigation"],
                 [efficientMetadataSidebar, "efficientMetadataNavigation"]
@@ -583,14 +578,9 @@ Item {
                 const button = findChild(sidebar, entry[1])
                 verify(button !== null)
                 tryVerify(() => button.visible && button.width > 0)
-                const previousRequests = metadataRequests.count
                 mouseClick(button)
-                compare(metadataRequests.count, previousRequests + 1)
-                compare(metadataTestPages.leaveRequests, 0)
-                compare(metadataTestPages.activePageId, "latency")
-                verify(metadataTestPages.overlayActive)
-                compare(metadataState.activeEditorKey, activeEditor)
-                compare(JSON.stringify(metadataState.openEditorTabs), tabs)
+                compare(metadataState.activeEditorKey, "metadata")
+                verify(metadataState.containsEditor("difficulty:5"))
                 sidebar.visible = false
             }
         }
@@ -645,10 +635,10 @@ Item {
             compare(sharedLibrary.openedSongs, beforeOpen)
             sharedLibrary.controlHeld = true
             mouseClick(row, row.width / 2, row.height / 2, Qt.LeftButton, Qt.ControlModifier)
-            compare(sharedLibrary.openedSongs, beforeOpen + 1)
+            compare(sharedLibrary.openedSongs, beforeOpen)
             sharedLibrary.controlHeld = false
             mouseDoubleClickSequence(row, row.width / 2, row.height / 2, Qt.LeftButton)
-            tryCompare(sharedLibrary, "openedSongs", beforeOpen + 2)
+            tryCompare(sharedLibrary, "openedSongs", beforeOpen + 1)
             const docked = dock.captureLayout()
             compare(docked.hiddenPanels.library, false)
             preferences.savedWorkspaceLayouts = { "Library docked": docked }

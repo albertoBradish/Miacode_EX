@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QQueue>
 #include <QString>
+#include <QVariantMap>
 #include "core/chart/transform/ChartNoteSelection.h"
 
 namespace miacode {
@@ -73,7 +74,8 @@ public:
         const chart_selection::NoteObjects& objects = {});
     const chart_selection::NoteRanges& noteCatalogue() const { return noteCatalogue_; }
     bool requestNoteSelection(int difficultyId, quint64 revision, const chart_selection::NoteRanges& ranges, bool additive = false);
-    bool requestNoteObjects(int difficultyId, quint64 revision, const chart_selection::NoteObjects& objects, bool additive);
+    bool requestNoteObjects(int difficultyId, quint64 revision, const chart_selection::NoteObjects& objects,
+                            bool additive, const QVariantMap& viewport = {});
     bool requestNoteSelectionAtPosition(int difficultyId, quint64 revision, int position, bool additive);
     void setEditorRanges(int difficultyId, quint64 revision, const chart_selection::NoteRanges& ranges,
         bool noteSelection, const chart_selection::NoteObjects& objects = {});
@@ -112,7 +114,8 @@ signals:
     void selectionRangeExportRequested(int difficultyId, int selectionStart, int selectionEnd);
     void selectionRangeGifExportRequested(int difficultyId, int selectionStart, int selectionEnd);
     void editorContextChanged();
-    void noteSelectionRequested(int difficultyId, qulonglong revision, const miacode::chart_selection::NoteObjects& objects);
+    void noteSelectionRequested(int difficultyId, qulonglong revision,
+        const miacode::chart_selection::NoteObjects& objects, const QVariantMap& viewport);
 
 private:
     struct NavigationState {

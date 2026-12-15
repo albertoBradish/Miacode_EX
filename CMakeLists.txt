@@ -5,7 +5,7 @@ set(MIACODE_VERSION_MINOR "1")
 set(MIACODE_VERSION_PATCH "0")
 # Single source of truth for the prerelease tag and package version. The
 # About dialog appends its compile date to this version at runtime.
-set(MIACODE_VERSION_PRERELEASE "ex.18")
+set(MIACODE_VERSION_PRERELEASE "ex-dev.37")
 set(MIACODE_BUILD_LAYOUT_REVISION "2026-04-21-first-unification")
 set(MIACODE_VERSION "${MIACODE_VERSION_MAJOR}.${MIACODE_VERSION_MINOR}.${MIACODE_VERSION_PATCH}")
 set(MIACODE_VERSION_STRING "${MIACODE_VERSION}")
@@ -408,6 +408,8 @@ add_executable(MiaCode WIN32 MACOSX_BUNDLE
     src/app/services/ChartWorkspaceFileService.cpp
     src/app/services/ChartWorkspaceFileService.h
     src/app/services/StickingChartCopy.h
+    src/app/services/HandOrderAnalysisService.cpp
+    src/app/services/HandOrderAnalysisService.h
     src/app/services/AnalysisService.cpp
     src/app/services/AnalysisService.h
     src/app/services/EditorSyncController.cpp
@@ -589,6 +591,9 @@ add_executable(MiaCode WIN32 MACOSX_BUNDLE
     src/app/services/update/UpdateService.h
 )
 miacode_add_qrc(MiaCode resources/app_icons.qrc)
+qt_add_resources(MiaCode "hand_order_video_templates"
+    PREFIX "/"
+    FILES templates/hand-order-styled.miatemplate templates/hand-order-simple.miatemplate)
 
 qt_add_shaders(MiaCode "ui_shaders"
     PREFIX "/"
@@ -599,7 +604,7 @@ qt_add_shaders(MiaCode "ui_shaders"
 )
 set_target_properties(MiaCode PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "Miacode EX"
-    MACOSX_BUNDLE_GUI_IDENTIFIER "com.fanfaredash.BetterMiacode"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "com.fanfaredash.MiaCodeSticking"
 )
 
 if(UNIX AND NOT APPLE)
@@ -679,6 +684,7 @@ set(MIACODE_UI_QML_FILES
     src/app/ui/components/HoverChrome.qml
     src/app/ui/components/ChromeRow.qml
     src/app/ui/components/NavRow.qml
+    src/app/ui/components/MetadataChoiceField.qml
     src/app/ui/components/AppTextField.qml
     src/app/ui/components/AppTextArea.qml
     src/app/ui/components/AppTextContextMenu.qml
@@ -750,6 +756,7 @@ set(MIACODE_UI_QML_FILES
     src/app/ui/export/CoverExportPage.qml
     src/app/ui/export/CoverLayerList.qml
     src/app/ui/export/CoverExportWindow.qml
+    src/app/ui/editor/ChartMetadataPage.qml
     src/app/ui/editor/AdvancedMetadataForm.qml
     src/app/ui/editor/EditorPane.qml
     src/app/ui/editor/MetadataDifficultyCard.qml
@@ -783,6 +790,7 @@ set(MIACODE_UI_QML_FILES
     src/app/ui/preview/ComparisonPreviewTile.qml
     src/app/ui/preview/PreviewPane.qml
     src/app/ui/preview/PreviewRenderModeMenu.qml
+    src/app/ui/preview/SimulatedPlaySettings.qml
     src/app/ui/preview/PreviewRateMenu.qml
     src/app/ui/preview/PreviewRateToast.qml
     src/app/ui/preview/PreviewCanvasMenu.qml

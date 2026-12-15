@@ -457,6 +457,11 @@ double snappedFlowSpeed(double flowSpeed)
 
 QVariantMap Session::previewRenderSettings() const
 {
+    return previewRenderSettingsFor(state_.activeOutlineKey_ == QLatin1String("export"));
+}
+
+QVariantMap Session::previewRenderSettingsFor(bool exportHud) const
+{
     using namespace miacode::preview_video;
     using namespace miacode::preview_gameplay;
     return QVariantMap{
@@ -477,12 +482,13 @@ QVariantMap Session::previewRenderSettings() const
         {QStringLiteral("resolvedOutlinePath"), resolvePreviewCustomOutlinePath()},
         {QStringLiteral("fireworkStyle"), static_cast<int>(state_.previewFireworkStyle_)},
         {QStringLiteral("smoothBrightness"), state_.previewSmoothBrightness_},
-        {QStringLiteral("showTimestamp"), state_.previewShowTimestamp_},
+        {QStringLiteral("showTimestamp"), exportHud ? state_.exportShowTimestamp_ : state_.previewShowTimestamp_},
         {QStringLiteral("showHandOrderAnnotations"), state_.previewShowHandOrderAnnotations_},
-        {QStringLiteral("showBpmHud"), state_.previewShowBpmHud_},
-        {QStringLiteral("showCpsHud"), state_.previewShowCpsHud_},
-        {QStringLiteral("showMeterHud"), state_.previewShowMeterHud_},
-        {QStringLiteral("showModsHud"), state_.previewShowModsHud_},
+        {QStringLiteral("playProfile"), state_.muriRenderOptions_.playProfile.toJson().toVariantMap()},
+        {QStringLiteral("showBpmHud"), exportHud ? state_.exportShowBpmHud_ : state_.previewShowBpmHud_},
+        {QStringLiteral("showCpsHud"), exportHud ? state_.exportShowCpsHud_ : state_.previewShowCpsHud_},
+        {QStringLiteral("showMeterHud"), exportHud ? state_.exportShowMeterHud_ : state_.previewShowMeterHud_},
+        {QStringLiteral("showModsHud"), exportHud ? state_.exportShowModsHud_ : state_.previewShowModsHud_},
         {QStringLiteral("showObjectStatsHud"), state_.previewShowObjectStatsHud_},
         {QStringLiteral("showChartInfoHud"), state_.previewShowChartInfoHud_},
 
@@ -520,7 +526,7 @@ QVariantMap Session::previewRenderSettings() const
 
 QJsonObject Session::capturePreviewModeSettings() const
 {
-    QJsonObject values = QJsonObject::fromVariantMap(previewRenderSettings());
+    QJsonObject values = QJsonObject::fromVariantMap(previewRenderSettingsFor(false));
     values.insert(QStringLiteral("outlineVariant"), static_cast<int>(previewAppearanceValues_.outlineVariant));
     values.insert(QStringLiteral("outlineAutomatic"), state_.previewOutlineVariantUsesAutoSelection_);
     values.insert(QStringLiteral("outlineCustomFile"), state_.previewCustomOutlineFileName_);
@@ -540,10 +546,10 @@ void Session::restorePreviewModeSettings(RenderMode mode)
     const QJsonObject values = miacode::preview_mode_preferences::restored(state_.previewModeProfiles_, mode);
     const auto flag = [&values](const char* key) { return values.value(QString::fromLatin1(key)).toBool(); };
     state_.previewShowTimestamp_ = flag("showTimestamp");
-    state_.previewShowBpmHud_ = state_.exportShowBpmHud_ = flag("showBpmHud");
-    state_.previewShowCpsHud_ = state_.exportShowCpsHud_ = flag("showCpsHud");
-    state_.previewShowMeterHud_ = state_.exportShowMeterHud_ = flag("showMeterHud");
-    state_.previewShowModsHud_ = state_.exportShowModsHud_ = flag("showModsHud");
+    state_.previewShowBpmHud_ = flag("showBpmHud");
+    state_.previewShowCpsHud_ = flag("showCpsHud");
+    state_.previewShowMeterHud_ = flag("showMeterHud");
+    state_.previewShowModsHud_ = flag("showModsHud");
     state_.previewShowDebugInfo_ = flag("showDebugInfo");
     state_.showJudgeMarkers_ = flag("showJudgeMarkers");
     state_.showTouchTrail_ = flag("showTouchTrail");
@@ -552,11 +558,11 @@ void Session::restorePreviewModeSettings(RenderMode mode)
     state_.previewCustomOutlineFileName_ = values.value(QStringLiteral("outlineCustomFile")).toString();
     applyEffectivePreviewOutlineVariantToCanvas();
     if (auto* canvas = state_.scene_; canvas != nullptr) {
-        canvas->setShowTimestamp(state_.previewShowTimestamp_);
-        canvas->setShowBpmHud(state_.previewShowBpmHud_);
-        canvas->setShowCpsHud(state_.previewShowCpsHud_);
-        canvas->setShowMeterHud(state_.previewShowMeterHud_);
-        canvas->setShowModsHud(state_.previewShowModsHud_);
+        canvas->setShowTimestamp(state_.exportPreviewActive_ ? state_.exportShowTimestamp_ : state_.previewShowTimestamp_);
+        canvas->setShowBpmHud(state_.exportPreviewActive_ ? state_.exportShowBpmHud_ : state_.previewShowBpmHud_);
+        canvas->setShowCpsHud(state_.exportPreviewActive_ ? state_.exportShowCpsHud_ : state_.previewShowCpsHud_);
+        canvas->setShowMeterHud(state_.exportPreviewActive_ ? state_.exportShowMeterHud_ : state_.previewShowMeterHud_);
+        canvas->setShowModsHud(state_.exportPreviewActive_ ? state_.exportShowModsHud_ : state_.previewShowModsHud_);
         canvas->setShowDebugInfo(state_.previewShowDebugInfo_);
         canvas->setSlideJudgementTiming(state_.previewShowSlideJudgementTiming_);
         canvas->setVisualAidSettings(state_.previewShowMeasureLines_, state_.previewShowJudgementSkeleton_,
@@ -619,22 +625,32 @@ void Session::setPreviewRenderSetting(const QString& key, const QVariant& value)
             canvas->setSmoothBrightness(state_.previewSmoothBrightness_);
         }
     } else if (key == QLatin1String("showBpmHud")) {
-        state_.previewShowBpmHud_ = state_.exportShowBpmHud_ = value.toBool();
+        if (state_.activeOutlineKey_ == QLatin1String("export")) state_.exportShowBpmHud_ = value.toBool();
+        else state_.previewShowBpmHud_ = value.toBool();
         if (canvas != nullptr) canvas->setShowBpmHud(value.toBool());
     } else if (key == QLatin1String("showCpsHud")) {
-        state_.previewShowCpsHud_ = state_.exportShowCpsHud_ = value.toBool();
+        if (state_.activeOutlineKey_ == QLatin1String("export")) state_.exportShowCpsHud_ = value.toBool();
+        else state_.previewShowCpsHud_ = value.toBool();
         if (canvas != nullptr) canvas->setShowCpsHud(value.toBool());
     } else if (key == QLatin1String("showMeterHud")) {
-        state_.previewShowMeterHud_ = state_.exportShowMeterHud_ = value.toBool();
+        if (state_.activeOutlineKey_ == QLatin1String("export")) state_.exportShowMeterHud_ = value.toBool();
+        else state_.previewShowMeterHud_ = value.toBool();
         if (canvas != nullptr) canvas->setShowMeterHud(value.toBool());
     } else if (key == QLatin1String("showModsHud")) {
-        state_.previewShowModsHud_ = state_.exportShowModsHud_ = value.toBool();
+        if (state_.activeOutlineKey_ == QLatin1String("export")) state_.exportShowModsHud_ = value.toBool();
+        else state_.previewShowModsHud_ = value.toBool();
         if (canvas != nullptr) canvas->setShowModsHud(value.toBool());
     } else if (key == QLatin1String("showTimestamp")) {
-        state_.previewShowTimestamp_ = value.toBool();
+        if (state_.activeOutlineKey_ == QLatin1String("export")) state_.exportShowTimestamp_ = value.toBool();
+        else state_.previewShowTimestamp_ = value.toBool();
         if (canvas != nullptr) {
-            canvas->setShowTimestamp(state_.previewShowTimestamp_);
+            canvas->setShowTimestamp(value.toBool());
         }
+    } else if (key == QLatin1String("playProfile")) {
+        const auto profile = miacode::hand_order::PlayProfile::fromJson(QJsonObject::fromVariantMap(value.toMap()));
+        if (profile == state_.muriRenderOptions_.playProfile) return;
+        state_.muriRenderOptions_.playProfile = profile;
+        applyMuriRenderOptions();
     } else if (key == QLatin1String("handOrderFeaturesEnabled")) {
         if (!miacode::hand_order_features::enabled() && renderModeShowsHandOrder(state_.muriRenderOptions_.renderMode))
             setMuriRenderMode(RenderMode::Native, true);

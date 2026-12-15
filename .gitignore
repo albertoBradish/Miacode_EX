@@ -121,14 +121,22 @@ third_party/**/*.a
 !third_party/bass/lib/linux/aarch64/libbass_fx.so
 !third_party/bass/lib/linux/aarch64/libbassflac.so
 
-# scripts whitelist: ignore all by default, allow only release/infra scripts.
+# scripts whitelist: ignore all by default, allow release/infra and hand-order art generation.
 scripts/*
+!scripts/run-hand-order.ps1
+!scripts/art/
+scripts/art/*
+!scripts/art/generate_hand_order_skin.py
 !scripts/build/
 scripts/build/*
 !scripts/build/build-macos-local.sh
 !scripts/build/build-win.ps1
-!scripts/build/package.py
+!scripts/build/enter-hand-order-build.ps1
+!scripts/build/Start_Sticking.ps1
+!scripts/build/sticking-runtime.ps1
 !scripts/build/verify-release.py
+/CMakeUserPresets.json
+!scripts/build/package.py
 !scripts/build/package-mac.sh
 !scripts/build/package-win.ps1
 !scripts/build/provision-qt.ps1
@@ -172,6 +180,10 @@ scripts/ffmpeg/trim/ffmpeg-codec-survey.txt
 !scripts/api/
 scripts/api/*
 !scripts/api/generate_net_api.py
+!scripts/analysis/
+scripts/analysis/*
+!scripts/analysis/generate_pattern_corpus.py
+!scripts/analysis/run_pattern_pipeline_benchmark.py
 # Release pipeline: the update manifests release.yml generates and publishes.
 !scripts/release/
 scripts/release/*
@@ -193,6 +205,7 @@ __pycache__/
 # clangd project index cache.
 /.cache/clangd/
 
-# Machine-local paths for Better Miacode development.
-/CMakeUserPresets.json
-!scripts/build/enter-better-miacode-build.ps1
+# Local development data
+/runtime/
+/exports/
+/logs/

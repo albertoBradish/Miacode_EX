@@ -324,6 +324,7 @@ public:
     // map also carries the ranges (square scale, flow speed) so the page does
     // not restate limits the preview owns.
     QVariantMap previewRenderSettings() const override;
+    QVariantMap previewRenderSettingsFor(bool exportHud) const;
     void setPreviewRenderSetting(const QString& key, const QVariant& value) override;
     QJsonObject capturePreviewModeSettings() const;
     QJsonObject regularPreviewModeSettings() const;
@@ -413,6 +414,7 @@ private:
         quint64 generation = 0;
         QString normalizedPath;
         SimaiDocument document;
+        QByteArray openedBytes;
         TextEncoding encodingUsed = TextEncoding::Utf8;
         QString resolvedTrackPath;
         double trackDurationSeconds = 0.0;

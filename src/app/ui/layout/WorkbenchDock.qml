@@ -12,8 +12,9 @@ Item {
     required property var preferences
     required property var availablePanels
     required property var defaultTree
+    property bool simulatedPlay: false
     function builtinTree(preset) {
-        return Layouts.builtinTree(preset, preferencesModel?.previewOnLeft ?? false)
+        return Layouts.builtinTree(preset, preferencesModel?.previewOnLeft ?? false, simulatedPlay)
     }
     required property var floatPreview
     required property var dockPreview
@@ -27,6 +28,8 @@ Item {
     property bool keyboardShortcutsEnabled: true
     property var compactSidebarShown
     property bool libraryAvailable: false
+    property bool playChecksAvailable: false
+    property bool exportVideoActive: false
 
     property var comparisonPanels: []
     property var sessionLayout: null
@@ -39,7 +42,8 @@ Item {
     readonly property var customTree: config.version === 1 ? Layouts.normalizedTree(config.tree) : null
     readonly property var baseTree: customTree || defaultTree
     readonly property var tree: {
-        let layout = panelShown("library") ? Layouts.ensurePanel(baseTree, "library", "sidebar", false) : baseTree
+        const diagnostics = panelShown("play_checks") ? Layouts.ensurePanel(baseTree, "play_checks", "muri", false) : baseTree
+        let layout = panelShown("library") ? Layouts.ensurePanel(diagnostics, "library", "sidebar", false) : diagnostics
         if (!comparisonPanels.length) return layout
         layout = Layouts.pruneComparisons(layout, comparisonPanels.map(p => p.panelId))
         for (const item of comparisonPanels) {
@@ -53,8 +57,10 @@ Item {
     readonly property bool defaultNativeLayout: !!nativeFrame && comparisonPanels.length === 0 && !customTree && preferences.timelineLayoutMode === "horizontal" && !panelShown("library")
     readonly property bool useNativeFrame: defaultNativeLayout && maximizedPanel.length === 0
     readonly property var nativeFrameItem: nativeFrameLoader.item
-    readonly property var panelIds: Layouts.panels.filter(id => id !== "library" || root.libraryAvailable)
-        .concat(comparisonPanels.map(p => p.panelId))
+    readonly property var registeredPanelIds: Layouts.panels.filter(id => (id !== "library" || root.libraryAvailable)
+        && (id !== "play_checks" || root.playChecksAvailable)).concat(comparisonPanels.map(p => p.panelId))
+    readonly property var panelIds: exportVideoActive
+        ? registeredPanelIds.filter(id => id !== "play_checks") : registeredPanelIds
     readonly property var savedNames: preferences.savedWorkspaceLayoutOrder ?? Object.keys(preferences.savedWorkspaceLayouts).sort((a, b) => a.localeCompare(b))
     readonly property var slotKeys: preferences.workspaceSlots ?? ["default", "editing", "preview"]
     readonly property var layoutKeys: preferences.workspaceListOrder
@@ -101,6 +107,7 @@ Item {
         case "library": return qsTrId("workspace.library")
         case "validation": return qsTrId("window.syntax")
         case "muri": return qsTrId("window.muri")
+        case "play_checks": return qsTrId("window.play_checks")
         }
         return ""
     }
@@ -117,6 +124,8 @@ Item {
             const hidden = preferences.workspaceHiddenPanels?.library
             return hidden !== undefined ? !hidden : !customTree || Layouts.pathFor(customTree, "library") !== null
         }
+        if (id === "play_checks") return preferences.bottomPanelVisible
+            && preferences.workspaceHiddenPanels?.play_checks !== true
         if (id === "sidebar") return compactSidebarShown ?? preferences.sidebarVisible
         if (id === "timeline") return preferences.bottomPanelVisible && preferences.timelinePanelVisible
         if ((id === "validation" || id === "muri") && !preferences.bottomPanelVisible) return false
@@ -138,7 +147,7 @@ Item {
             else hidden[id] = true
             preferences.workspaceHiddenPanels = hidden
         }
-        if (shown && (id === "timeline" || id === "validation" || id === "muri"))
+        if (shown && (id === "timeline" || id === "validation" || id === "muri" || id === "play_checks"))
             preferences.bottomPanelVisible = true
         panelVisibilityChanged(id, shown)
         if (shown) activate(id)

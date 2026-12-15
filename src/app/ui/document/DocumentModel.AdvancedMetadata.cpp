@@ -1,6 +1,7 @@
 #include "app/ui/document/DocumentModel.h"
 #include "app/services/ChartFileSafety.h"
 #include "core/chart/document/AdvancedMetadata.h"
+#include "core/chart/ChartVersion.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -23,6 +24,9 @@ QString DocumentModel::advancedMetadataValue(const QString& key) const
     return workspace_ ? miacode::metadata::fieldValue(workspace_->document(), key) : QString();
 }
 
+QStringList DocumentModel::officialChartVersions() const { return chart_version::officialNames(); }
+QString DocumentModel::metadataVersion() const { return advancedMetadataValue(QStringLiteral("version")); }
+
 QVariantList DocumentModel::advancedMetadataGroups(int difficultyId) const
 {
     QVariantList groups;
@@ -42,10 +46,7 @@ QVariantList DocumentModel::advancedMetadataGroups(int difficultyId) const
         fields.append(QVariantMap{{QStringLiteral("key"), field.key}, {QStringLiteral("label"), qtTrId(field.label)},
             {QStringLiteral("labelKey"), QString::fromLatin1(field.label)},
             {QStringLiteral("value"), miacode::metadata::fieldValue(workspace_->document(), field.key)},
-            {QStringLiteral("multiline"), field.multiline},
-            {QStringLiteral("helpKey"), QString::fromLatin1(field.help)},
-            {QStringLiteral("example"), field.example}, {QStringLiteral("unit"), field.unit},
-            {QStringLiteral("suggestions"), field.suggestions}, {QStringLiteral("readOnly"), field.readOnly}});
+            {QStringLiteral("suggestions"), field.suggestions}});
         group.insert(QStringLiteral("fields"), fields);
         groups[index] = group;
     }
@@ -55,10 +56,9 @@ QVariantList DocumentModel::advancedMetadataGroups(int difficultyId) const
 QString DocumentModel::setAdvancedMetadataField(const QString& key, const QString& value)
 {
     if (!workspace_ || !hasDocument()) return qtTrId("metadata.advanced.no_document");
-    bool allowed = false;
+    bool allowed = key == QLatin1String("version");
     for (int slot = 1; slot <= 7 && !allowed; ++slot)
         for (const auto& field : miacode::metadata::advancedFields(slot)) if (field.key == key) {
-            if (field.readOnly) return qtTrId("metadata.reference.managed_field");
             allowed = true;
             break;
         }

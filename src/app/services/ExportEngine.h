@@ -43,7 +43,7 @@ public:
     // The export task a difficulty starts from: markers, muri, render settings,
     // skin/outline, chart metadata and the intro payload. difficultyId 0 means
     // the active difficulty.
-    virtual VideoExportTask buildSeedTask(int difficultyId) = 0;
+    virtual VideoExportTask buildSeedTask(int difficultyId, bool muriAnalysisEnabled = true) = 0;
 
     // Push the page's live edits onto the on-screen preview so what the user is
     // watching matches what the export will render.
@@ -65,6 +65,8 @@ public:
     // fails reports through the engine's own progress path.
     virtual bool launchVideoExport(const VideoExportTask& requestedTask, int difficultyId,
                                    QString* errorMessage) = 0;
+
+    virtual bool exportHandOrderPackage(const VideoExportTask&, int, const QString&, QString*) { return false; }
 
     virtual bool launchBatchExport(const VideoExportTask& templateTask,
                                    const QStringList& chartDirectories,

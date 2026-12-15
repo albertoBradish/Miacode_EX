@@ -5,7 +5,17 @@
 #include <QRegularExpression>
 #include <QtNumeric>
 
+#include <algorithm>
+
 namespace miacode::video_export {
+
+bool hasHandOrderAnnotations(const QVector<TimelineNoteMarker>& markers)
+{
+    return std::any_of(markers.cbegin(), markers.cend(), [](const TimelineNoteMarker& marker) {
+        return marker.handOrderHead != HandOrderHand::Unspecified
+            || !marker.handOrderTrackStops.isEmpty() || !marker.handOrderWifiSectorStops.isEmpty();
+    });
+}
 
 namespace {
 
@@ -93,6 +103,18 @@ QString handOrderExportModeToken(HandOrderExportMode mode)
     }
 }
 
+QString videoExportIntroStyleToken(const IntroBannerSpec& intro)
+{
+    if (!intro.pvPreview) return QStringLiteral("classic");
+    return intro.chartPreview ? QStringLiteral("chart_preview") : QStringLiteral("pv_preview");
+}
+
+void applyVideoExportIntroStyle(const QString& token, IntroBannerSpec& intro)
+{
+    intro.chartPreview = token == QLatin1String("chart_preview");
+    intro.pvPreview = intro.chartPreview || token == QLatin1String("pv_preview");
+}
+
 void applyVideoExportPreferences(const QJsonObject& settings, VideoExportTask* task)
 {
     if (task == nullptr) {
@@ -115,10 +137,9 @@ void applyVideoExportPreferences(const QJsonObject& settings, VideoExportTask* t
                                   .toBool(task->clockCountEnabled);
     task->handOrderExportMode = handOrderExportModeFromPreference(
         settings.value(QStringLiteral("hand_order_mode")), task->handOrderExportMode);
-    // Intro selection belongs to one export, not to saved preferences.
+    // Enablement and segment bounds are per-export; the last successful style is saved.
     task->intro.enabled = true;
-    task->intro.pvPreview = false;
-    task->intro.chartPreview = false;
+    applyVideoExportIntroStyle(settings.value(QStringLiteral("intro_style")).toString(), task->intro);
     task->intro.pvPreviewStartSeconds = 0.0;
     task->intro.pvPreviewBrightness = qBound(
         0.0, settings.value(QStringLiteral("intro_pv_brightness")).toDouble(task->intro.pvPreviewBrightness), 1.0);
@@ -163,7 +184,6 @@ void appendVideoExportPreferences(QJsonObject* settings, const VideoExportTask& 
     settings->insert(QStringLiteral("clock_count_enabled"), task.clockCountEnabled);
     settings->insert(QStringLiteral("hand_order_mode"), handOrderExportModeToken(task.handOrderExportMode));
     settings->remove(QStringLiteral("add_intro"));
-    settings->remove(QStringLiteral("intro_style"));
     settings->insert(QStringLiteral("intro_pv_brightness"), task.intro.pvPreviewBrightness);
     settings->insert(QStringLiteral("intro_background_mode"), task.intro.backgroundMode);
     settings->insert(QStringLiteral("intro_background_custom_path"), task.intro.customBackgroundPath.trimmed());
@@ -181,6 +201,9 @@ QJsonObject videoExportTemplateSettings(const VideoExportTask& task)
 {
     QJsonObject settings;
     appendVideoExportPreferences(&settings, task);
+    settings.insert(QStringLiteral("intro_enabled"), task.intro.enabled);
+    if (!task.allowHandOrderWatermark) settings.insert(QStringLiteral("allow_hand_order_watermark"), false);
+    if (!task.muriAnalysisEnabled) settings.insert(QStringLiteral("muri_analysis_enabled"), false);
     settings.insert(QStringLiteral("smoothBrightness"), task.smoothBrightness);
     settings.insert(QStringLiteral("showTimestamp"), task.showTimestamp);
     settings.insert(QStringLiteral("showMeasureLines"), task.showMeasureLines);
@@ -216,9 +239,7 @@ QJsonObject videoExportTemplateSettings(const VideoExportTask& task)
     settings.insert(QStringLiteral("judgeEffectStyle"), static_cast<int>(task.judgeEffectStyle));
     settings.insert(QStringLiteral("centerDisplayMode"), static_cast<int>(task.centerDisplayMode));
     settings.insert(QStringLiteral("intro_pv_brightness"), task.intro.pvPreviewBrightness);
-    settings.insert(QStringLiteral("intro_style"), task.intro.pvPreview
-        ? (task.intro.chartPreview ? QStringLiteral("chart_preview") : QStringLiteral("pv_preview"))
-        : QStringLiteral("classic"));
+    settings.insert(QStringLiteral("intro_style"), videoExportIntroStyleToken(task.intro));
     settings.insert(QStringLiteral("intro_follow_drop"),
         task.intro.previewWindowMode == miacode::chart_preview::IntroWindowMode::FollowDrop);
     return settings;
@@ -236,9 +257,15 @@ bool applyVideoExportTemplateSettings(const QJsonObject& settings, VideoExportTa
         || (!qIsFinite(bitrate.toDouble()) || bitrate.toDouble() < 0.1 || bitrate.toDouble() > 100.0))) return false;
     VideoExportTask candidate = *task;
     applyVideoExportPreferences(settings, &candidate);
-    const QString introStyle = settings.value(QStringLiteral("intro_style")).toString();
-    candidate.intro.chartPreview = introStyle == QLatin1String("chart_preview");
-    candidate.intro.pvPreview = candidate.intro.chartPreview || introStyle == QLatin1String("pv_preview");
+    const auto introEnabled = settings.value(QStringLiteral("intro_enabled"));
+    const auto watermarkAllowed = settings.value(QStringLiteral("allow_hand_order_watermark"));
+    const auto muriEnabled = settings.value(QStringLiteral("muri_analysis_enabled"));
+    if ((!introEnabled.isUndefined() && !introEnabled.isBool())
+        || (!watermarkAllowed.isUndefined() && !watermarkAllowed.isBool())
+        || (!muriEnabled.isUndefined() && !muriEnabled.isBool())) return false;
+    candidate.muriAnalysisEnabled = muriEnabled.toBool(true);
+    candidate.intro.enabled = introEnabled.toBool(candidate.intro.enabled);
+    candidate.allowHandOrderWatermark = watermarkAllowed.toBool(true);
     candidate.intro.previewWindowMode = settings.value(QStringLiteral("intro_follow_drop")).toBool()
         ? miacode::chart_preview::IntroWindowMode::FollowDrop : miacode::chart_preview::IntroWindowMode::Automatic;
     if (settings.contains(QStringLiteral("smoothBrightness"))) { if (!settings.value(QStringLiteral("smoothBrightness")).isBool()) return false; candidate.smoothBrightness = settings.value(QStringLiteral("smoothBrightness")).toBool(); }
@@ -396,6 +423,8 @@ void copyVideoExportUserSettings(const VideoExportTask& source, VideoExportTask*
     target->showTimestamp = source.showTimestamp;
     target->handOrderExportMode = source.handOrderExportMode;
     target->showHandOrderAnnotations = source.showHandOrderAnnotations;
+    target->allowHandOrderWatermark = source.allowHandOrderWatermark;
+    target->muriAnalysisEnabled = source.muriAnalysisEnabled;
     target->showMeasureLines = source.showMeasureLines;
     target->showJudgementSkeleton = source.showJudgementSkeleton;
     target->showSlideJudgementTiming = source.showSlideJudgementTiming;
@@ -415,6 +444,7 @@ void copyVideoExportUserSettings(const VideoExportTask& source, VideoExportTask*
     target->intro.chartPreview = source.intro.chartPreview;
     target->intro.pvPreviewStartSeconds = source.intro.pvPreviewStartSeconds;
     target->intro.pvPreviewEndSeconds = source.intro.pvPreviewEndSeconds;
+    target->intro.pvPreviewMediaDuration = source.intro.pvPreviewMediaDuration;
     target->intro.previewWindowMode = source.intro.previewWindowMode;
     target->intro.previewWindowSource = source.intro.previewWindowSource;
     target->intro.pvPreviewBrightness = source.intro.pvPreviewBrightness;

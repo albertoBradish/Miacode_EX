@@ -46,7 +46,8 @@ ApplicationWindow {
         playbackCommandsEnabled: window.playbackCommandsEnabled && window.workbenchCommandsAllowed
         toolCommandsEnabled: mainView.documentSession.hasDocument
         normalizationEnabled: mainView.pages.activePageId !== "export"
-        handOrderKeyboardEnabled: window.sourceEditorFocused && !window.applicationContext.shortcuts.captureActive
+        handOrderKeyboardEnabled: (window.sourceEditorFocused || mainView.chartPanelFocused)
+            && !window.applicationContext.shortcuts.captureActive
     }
 
     menuBar: window.platform.nativeMenuBar ? window.nativeSystemMenu : null
@@ -236,8 +237,9 @@ ApplicationWindow {
         shortcuts: window.applicationContext.shortcuts
         commands: window.applicationContext.commands
         previewSession: window.applicationContext.preview
-        handOrderCommandsEnabled: window.applicationContext.preview.handOrderFeaturesEnabled && mainView.mainMenuCommands.canTransform && window.sourceEditorFocused
-        handOrderCaretCommandEnabled: window.applicationContext.preview.handOrderFeaturesEnabled && mainView.chartEditorActive && window.sourceEditorFocused
+        handOrderCommandsEnabled: window.applicationContext.preview.handOrderFeaturesEnabled
+            && mainView.mainMenuCommands.canTransform && (window.sourceEditorFocused || mainView.chartPanelFocused)
+        handOrderAnalyzeEnabled: window.applicationContext.preview.handOrderFeaturesEnabled && mainView.chartEditorActive && window.sourceEditorFocused
         timelineStateBridge: window.applicationContext.timeline.stateBridge
         inputContext: window.inputContext
         commandsEnabled: window.windowCommandsEnabled && window.workbenchCommandsAllowed

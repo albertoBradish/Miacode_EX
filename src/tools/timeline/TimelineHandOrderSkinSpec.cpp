@@ -1,4 +1,4 @@
-#include "common/RuntimePaths.h"
+#include "tools/RenderSpecPlatform.h"
 #include "core/chart/parser/HandOrderAnnotationSyntax.h"
 #include "core/chart/parser/SimaiParser.h"
 #include "timeline/TimelineNoteAssets.h"
@@ -10,13 +10,11 @@
 
 #include <QApplication>
 #include <QDir>
-#include <QFile>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
 #include <QOpenGLFunctions>
 #include <QQuickGraphicsDevice>
-#include <QQuickGraphicsConfiguration>
 #include <QQuickRenderControl>
 #include <QQuickRenderTarget>
 #include <QQuickWindow>
@@ -75,9 +73,6 @@ public:
         if (!context.create() || !context.makeCurrent(&surface)) return fail("OpenGL context");
         control = std::make_unique<QQuickRenderControl>();
         window = std::make_unique<QQuickWindow>(control.get());
-        QQuickGraphicsConfiguration graphics;
-        graphics.setAutomaticPipelineCache(false);
-        window->setGraphicsConfiguration(graphics);
         window->setGraphicsDevice(QQuickGraphicsDevice::fromOpenGLContext(&context));
         window->setColor(QColor(18, 20, 22));
         window->setGeometry(0, 0, 1400, 320);
@@ -128,27 +123,9 @@ private:
 
 int main(int argc, char** argv)
 {
-    QTemporaryDir runtime(QDir(QStringLiteral(MIACODE_TEST_OUTPUT_ROOT)).filePath("timeline-skin-spec-XXXXXX"));
-    if (!runtime.isValid()) {
-        QTextStream(stderr) << "Cannot create isolated timeline spec runtime." << Qt::endl;
-        return 1;
-    }
-    QFile marker(runtime.filePath(".better-miacode-runtime"));
-    const QByteArray identity = QByteArrayLiteral("BetterMiacode.runtime.v1\n");
-    if (!marker.open(QIODevice::WriteOnly) || marker.write(identity) != identity.size()) {
-        QTextStream(stderr) << "Cannot mark isolated timeline spec runtime." << Qt::endl;
-        return 1;
-    }
-    marker.close();
-    qputenv("BETTER_MIACODE_RUNTIME_ROOT", runtime.path().toUtf8());
+    if (!miacode::testing::prepareRenderPlatform()) return 2;
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     QApplication app(argc, argv);
-    QString runtimeError;
-    if (!miacode::runtime_paths::initializeFromEnvironment(&runtimeError)
-        || !miacode::runtime_paths::configureProcessEnvironment(&runtimeError)) {
-        QTextStream(stderr) << runtimeError << Qt::endl;
-        return 1;
-    }
     bool ok = true;
     const auto expect = [&](bool pass, const QString& label) {
         QTextStream(pass ? stdout : stderr) << (pass ? "PASS: " : "FAIL: ") << label << '\n';
@@ -207,7 +184,9 @@ int main(int argc, char** argv)
         && editedNotes.last().handOrderTrackStops.last().hand == HandOrderHand::Left,
         "an incremental handoff-boundary edit replaces cached track assignments");
 
-    QTemporaryDir custom(runtime.filePath("skin-XXXXXX"));
+    const QString temporaryRoot = QDir(QStringLiteral(MIACODE_SOURCE_ROOT)).filePath("../runtime/temp");
+    expect(QDir().mkpath(temporaryRoot), "custom skin fixture stays inside the workspace");
+    QTemporaryDir custom(QDir(temporaryRoot).filePath("timeline_skin_XXXXXX"));
     expect(custom.isValid(), "custom skin fixture is available");
     QImage customTap(16, 16, QImage::Format_ARGB32);
     customTap.fill(QColor(200, 180, 30, 160));
@@ -240,7 +219,6 @@ int main(int argc, char** argv)
     model.rebuildFromText(chart, 0.0);
     TimelineQuickStateBridge bridge;
     bridge.setTimelineData(model.snapshot());
-    bridge.setShowHandOrderAnnotations(true);
     const auto revision = bridge.notesRevision();
     bridge.setShowHandOrderAnnotations(false);
     expect(bridge.notesRevision() > revision && !bridge.showHandOrderAnnotations(),

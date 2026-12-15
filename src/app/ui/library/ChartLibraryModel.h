@@ -55,6 +55,8 @@ class ChartLibraryModel final : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(QObject* progress READ progress CONSTANT)
     Q_PROPERTY(QString rootPath READ rootPath NOTIFY changed)
+    Q_PROPERTY(QString currentChartPath READ currentChartPath NOTIFY currentChartChanged)
+    Q_PROPERTY(QString currentChartTitle READ currentChartTitle NOTIFY currentChartChanged)
     Q_PROPERTY(QString collectionName READ collectionName NOTIFY changed)
     Q_PROPERTY(QStringList importPaths READ importPaths NOTIFY changed)
     Q_PROPERTY(bool pickingImportSources READ pickingImportSources NOTIFY changed)
@@ -77,6 +79,7 @@ class ChartLibraryModel final : public QAbstractListModel {
     Q_PROPERTY(int totalCount READ totalCount NOTIFY changed)
     Q_PROPERTY(int selectedCount READ selectedCount NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
+    Q_PROPERTY(int proposalCount READ proposalCount NOTIFY changed)
     Q_PROPERTY(QVariantList proposals READ proposals NOTIFY changed)
     Q_PROPERTY(QVariantList sessions READ sessions NOTIFY changed)
     Q_PROPERTY(QObject* activeSession READ activeSession NOTIFY changed)
@@ -92,6 +95,8 @@ public:
     QHash<int,QByteArray> roleNames() const override;
     QObject* progress() { return &progress_; }
     QString rootPath() const { return root_; }
+    QString currentChartPath() const;
+    QString currentChartTitle() const;
     QString collectionName() const;
     QStringList importPaths() const { return importPaths_; }
     bool pickingImportSources() const { return pickingImportSources_; }
@@ -103,6 +108,7 @@ public:
     int totalCount() const { return entries_.size(); }
     int selectedCount() const { return selected_.size(); }
     QString status() const { return status_; }
+    int proposalCount() const { return prepared_.size(); }
     QVariantList proposals() const;
     QVariantList sessions() const;
     QObject* activeSession() const { return active_; }
@@ -130,7 +136,6 @@ public:
     Q_INVOKABLE void chooseExport();
     void reportProgress(int percent);
     bool writeChartChanges(QVector<library::Change>* changes, QString* error);
-    Q_INVOKABLE void chooseNewLibrary();
     Q_INVOKABLE void pickImportSources(bool archives);
     Q_INVOKABLE void clearImportSources();
     Q_INVOKABLE void startBatchImport();
@@ -164,20 +169,21 @@ public:
     Q_INVOKABLE void closeActive();
     Q_INVOKABLE void saveActive();
     Q_INVOKABLE bool checkpoint();
-    Q_INVOKABLE bool additionalOpenModifierHeld() const;
-    Q_INVOKABLE void openFromList(const QString& path);
+    Q_INVOKABLE void selectSongRow(const QString& path, bool toggle, bool extend);
+    Q_INVOKABLE bool controlSelectionHeld() const;
     Q_INVOKABLE void openInEditor(const QString& path, int difficulty = 0);
-    Q_INVOKABLE void prepareNormalization();
-    Q_INVOKABLE void prepareMetadataCleanup();
-    Q_INVOKABLE void chooseSelectedZipOutput(const QVariantMap& options);
-    Q_INVOKABLE void queueSelectedForRender(const QVariantList& difficulties);
+    Q_INVOKABLE void prepareNormalization(const QString& currentPath = {});
+    Q_INVOKABLE void prepareMetadataCleanup(const QString& currentPath = {});
+    Q_INVOKABLE void chooseSelectedZipOutput(const QVariantMap& options, const QString& currentPath = {});
+    Q_INVOKABLE void queueSelectedForRender(const QVariantList& difficulties, const QString& currentPath = {});
     Q_INVOKABLE void applyPrepared();
     Q_INVOKABLE void undoBatch();
     // Explicit API for deterministic non-GUI tests; choosing a root never writes it.
     bool setRoot(const QString& path);
 signals:
     void changed();
-    void editorOpened();
+    void editorOpened(bool wholeSong);
+    void currentChartChanged();
     void renderQueuePrepared(const QVariantMap& charts);
     void songAudioReady(const QString& path);
     void noteCountReady(const QString& path, int difficulty, int notes);
@@ -190,23 +196,22 @@ private:
         int difficultyMask=0;
         void updateSearch(); };
     const Entry* entryFor(const QString& path) const;
-    void openSong(const QString& path, int difficulty, bool additional);
     void runImport(const QStringList& folders, const QString& targetPack, bool consolidate);
     void queueSavedChart(const QString& path);
     QStringList catalogNames(const QString& key) const;
     QString songText(const QString& path, QString* error) const;
     static bool patchFields(QString& text, const QVariantMap& changes, QString& error);
-    void prepareBatchChanges(bool metadataOnly);
+    void prepareBatchChanges(bool metadataOnly, const QString& currentPath);
+    bool batchFileReady(const QString& path);
+    bool writeBatch(QVector<library::Change>* changes);
     void selectionChanged();
     struct BatchSong { QString path, title; QJsonObject record; };
-    QList<BatchSong> selectedSongs() const;
+    QList<BatchSong> batchSongs(const QString& currentPath);
     void rebuildFilter(QVector<Entry>* replacement = nullptr);
     void finishThread();
     void saveRecovery();
     bool writeRecovery();
     void restoreRecovery();
-    void persistIndex();
-    QString cachePath() const;
     QString journalPath() const;
     bool pathOpen(const QString& path) const;
     bool protectedChanges(const QVector<library::Change>& changes) const;

@@ -127,7 +127,8 @@ QVariantList ChartToolsModel::objectCounts() const
         rows.append(QVariantMap{{QStringLiteral("name"), names[index]},
             {QStringLiteral("count"), index == 10 ? stats.total : (index == 9 ? stats.mineCount : stats.counts[index])},
             {QStringLiteral("attribute"), index >= 6 && index <= 9},
-            {QStringLiteral("icon"), icons[index].isEmpty() ? QUrl() : QUrl::fromLocalFile(
+            {QStringLiteral("icon"), index == 8 ? QUrl(QStringLiteral("qrc:/preview/fireworks/standard/star.png"))
+                : icons[index].isEmpty() ? QUrl() : QUrl::fromLocalFile(
                 miacode::assets::assetPath(QStringLiteral("skin/skinDX/") + icons[index]))}});
     }
     return rows;

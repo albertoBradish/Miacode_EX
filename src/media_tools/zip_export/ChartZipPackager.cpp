@@ -74,11 +74,11 @@ QString sanitizedZipStem(const QString& title)
 QString packageVideoPath(const ChartZipInput& input)
 {
     if (!input.includeVideo || input.chartPath.isEmpty()) return {};
-    const QString videoPath = chart_assets::resolveChartVideoPath(input.chartPath, input.videoFieldValue);
-    const QFileInfo video(videoPath);
-    if (!chart_assets::isVideoBackgroundPath(videoPath) || looksLikeBackupName(video.fileName())
-        || video.absoluteDir() != QFileInfo(input.chartPath).absoluteDir()) return {};
-    return videoPath;
+    const QString path = chart_assets::resolveChartVideoPath(input.chartPath, input.videoFieldValue);
+    const QFileInfo info(path);
+    if (!chart_assets::isVideoBackgroundPath(path) || looksLikeBackupName(info.fileName())
+        || info.absoluteDir() != QFileInfo(input.chartPath).absoluteDir()) return {};
+    return path;
 }
 
 ChartZipResult packChartToZip(const ChartZipInput& input, const ChartZipProgressFn& progress)
@@ -98,20 +98,22 @@ ChartZipResult packChartToZip(const ChartZipInput& input, const ChartZipProgress
         result.errorMessage = QStringLiteral("The chart is empty; nothing to package.");
         return result;
     }
-    jobs.append(ZipJob{QStringLiteral("maidata.txt"), QString(), input.chartText.toUtf8(), true});
+    jobs.append(ZipJob{input.chartEntryName, QString(), input.chartText.toUtf8(), true});
 
     // 2) Sibling assets resolved through the shared chart-assets rules.
     if (!input.chartPath.isEmpty()) {
         using namespace miacode::chart_assets;
-        appendSiblingAsset(jobs, resolveTrackPath(input.chartPath));
+        appendSiblingAsset(jobs, input.preparedTrackPath.isEmpty()
+            ? resolveTrackPath(input.chartPath) : input.preparedTrackPath);
 
         // Background image only (no video candidates here) — exactly one.
         appendSiblingAsset(jobs, resolveBackgroundMediaPath(input.chartPath, /*includeVideoCandidates=*/false));
 
-        // PV video — honor &video=, but only collect it when it is an
-        // actual video that lives next to the chart. A &video= target
-        // outside the chart folder is intentionally skipped.
-        appendSiblingAsset(jobs, packageVideoPath(input));
+        if (input.includeVideo) {
+            appendSiblingAsset(jobs, input.preparedVideoPath.isEmpty()
+                ? packageVideoPath(input) : input.preparedVideoPath);
+        }
+        appendSiblingAsset(jobs, input.companionTextPath);
     }
 
     const int total = static_cast<int>(jobs.size());
@@ -195,7 +197,7 @@ ChartZipResult packChartToZip(const ChartZipInput& input, const ChartZipProgress
             output.cancelWriting();
             return result;
         }
-        if (progress && !progress(total, total, QStringLiteral("maidata.txt"))) {
+        if (progress && !progress(total, total, input.chartEntryName)) {
             result.canceled = true;
             output.cancelWriting();
             return result;

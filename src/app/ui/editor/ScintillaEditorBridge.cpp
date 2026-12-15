@@ -1,5 +1,6 @@
 #include <QGuiApplication>
 #include "app/ui/editor/ScintillaEditorBridge.h"
+#include "app/ui/editor/ChartTextChange.h"
 #include "app/ui/editor/EditorContextMenu.h"
 #include "app/ui/editor/NoteSelectionEdit.h"
 #include "editor/SimaiCompletionCatalog.h"
@@ -39,6 +40,7 @@ QVector<chart_selection::NoteObjects> groupNoteObjects(const chart_selection::No
     }
     return groups;
 }
+
 }
 
 using miacode::editor::normalizeSimaiInput;
@@ -516,6 +518,7 @@ void ScintillaEditorBridge::textMutated()
     emit availabilityChanged();
     scheduleOverviewProjectionRefresh(OverviewAllDirty);
 }
+
 void ScintillaEditorBridge::refreshDecorations()
 {
     styler_.style();
@@ -758,7 +761,7 @@ miacode::chart_selection::NoteRanges ScintillaEditorBridge::selectionRanges() co
     return miacode::chart_selection::normalizedNoteRanges(ranges, document_.text().size());
 }
 void ScintillaEditorBridge::selectNoteObjects(int difficulty, quint64 revision,
-    const chart_selection::NoteObjects& objects)
+    const chart_selection::NoteObjects& objects, const QVariantMap& viewport)
 {
     if (!documentSession_ || imeComposing_ || difficulty != documentSession_->currentDifficultyId()
         || revision != documentSession_->documentRevision()) return;
@@ -780,6 +783,7 @@ void ScintillaEditorBridge::selectNoteObjects(int difficulty, quint64 revision,
         QScopedValueRollback syncGuard(synchronizing_, true);
         selectedNoteObjects_ = objects;
         noteSelection_ = !objects.isEmpty();
+        noteSelectionViewport_ = noteSelection_ ? viewport : QVariantMap{};
         if (ranges.isEmpty()) send(SCI_SETSELECTION, send(SCI_GETCURRENTPOS), send(SCI_GETCURRENTPOS));
         for (int i = 0; i < ranges.size(); ++i) {
             send(i == 0 ? SCI_SETSELECTION : SCI_ADDSELECTION,
@@ -892,6 +896,7 @@ void ScintillaEditorBridge::clearNoteSelectionState()
 {
     noteSelection_ = false;
     selectedNoteObjects_.clear();
+    noteSelectionViewport_.clear();
 }
 
 bool ScintillaEditorBridge::containsPartialNoteSelection() const
@@ -906,7 +911,7 @@ bool ScintillaEditorBridge::containsPartialNoteSelection() const
     return false;
 }
 
-bool ScintillaEditorBridge::deleteNoteSelection(bool review)
+bool ScintillaEditorBridge::deleteNoteSelection(bool review, const QVariantMap& viewport)
 {
     if (!noteSelection_ || !syncController_ || selectedNoteObjects_.isEmpty()) return false;
     const auto replacement = chart_selection::deleteSelectedNoteObjects(
@@ -923,7 +928,7 @@ bool ScintillaEditorBridge::deleteNoteSelection(bool review)
     result.transaction.replacementText = replacement.text;
     result.transaction.anchor = result.transaction.position = qMin(
         selectedNoteObjects_.first().token.start, int(replacement.text.size()));
-    return review ? reviewChartTransform(result) : applyEditorTransaction(result);
+    return review ? reviewChartTransform(result, false, viewport) : applyEditorTransaction(result);
 }
 
 bool ScintillaEditorBridge::copyNoteSelection()
@@ -1030,13 +1035,29 @@ void ScintillaEditorBridge::jumpToLine(int line)
     forceActiveFocus();
 }
 void ScintillaEditorBridge::centerCursorInView() { revealPosition(cursorPosition(), true); }
-bool ScintillaEditorBridge::applyEditorTransaction(const miacode::editor::SimaiTextEditResult& result)
+bool ScintillaEditorBridge::applyEditorTransaction(const miacode::editor::SimaiTextEditResult& result, bool handOrder)
 {
     if (!result.error.isEmpty() && documentSession_) {
         qWarning().noquote() << "MiaCode editor:" << result.error;
     }
     if (!result.consumed) return false;
     const auto& tx = result.transaction;
+    if (handOrder && tx.hasEdit) {
+        if (!documentSession_ || !result.error.isEmpty()) return false;
+        const QString original = document_.text();
+        if (tx.replacementStart < 0 || tx.replacementEnd < tx.replacementStart
+            || tx.replacementEnd > original.size()) return false;
+        if (QStringView(original).sliced(tx.replacementStart, tx.replacementEnd - tx.replacementStart)
+            == tx.replacementText) return true;
+        const int difficulty = documentSession_->currentDifficultyId();
+        const auto timing = documentSession_->chartTimingMetadata();
+        const auto offset = documentSession_->currentDifficultyOffset();
+        if (!documentSession_->beginHandOrderEdit()) return false;
+        // Finishing a form edit may have invalidated the requested replacement.
+        if (documentSession_->currentDifficultyId() != difficulty || document_.text() != original
+            || documentSession_->chartTimingMetadata() != timing
+            || documentSession_->currentDifficultyOffset() != offset) return true;
+    }
     const bool caretChanged = tx.anchor != document_.utf16Position(send(SCI_GETANCHOR))
         || tx.position != cursorPosition();
     if (tx.hasEdit || caretChanged) {
@@ -1118,6 +1139,21 @@ bool ScintillaEditorBridge::applyNormalization(const QVariantMap& options)
     }
     return documentSession_ && applyEditorTransaction(documentSession_->normalizeChartSelection(document_.text(), selectionStart(), selectionEnd(), options));
 }
+bool ScintillaEditorBridge::requestHandOrderAnalysis()
+{
+    if (containsPartialNoteSelection() || (noteSelection_ && selectionRanges().size() > 1)) {
+        emit noteComponentEditRejected();
+        return false;
+    }
+    return handOrderService_ && !send(SCI_GETREADONLY)
+        && handOrderService_->request(document_.text(), selectionStart(), selectionEnd());
+}
+bool ScintillaEditorBridge::applyHandOrderAnalysis()
+{
+    if (!handOrderService_ || send(SCI_GETREADONLY)) return false;
+    auto edit = handOrderService_->takeEdit(document_.text());
+    return applyEditorTransaction(edit, true);
+}
 NativeSlideSplitContext ScintillaEditorBridge::nativeSlideSplitContext() const
 {
     NativeSlideSplitContext context;
@@ -1141,14 +1177,14 @@ bool ScintillaEditorBridge::prepareNativeSlideSplit()
 bool ScintillaEditorBridge::applyNativeSlideSplit()
 {
     return controller_ && documentSession_ && !send(SCI_GETREADONLY)
-        && applyEditorTransaction(controller_->applyNativeSlideSplit(nativeSlideSplitContext()));
+        && applyEditorTransaction(controller_->applyNativeSlideSplit(nativeSlideSplitContext()), true);
 }
 bool ScintillaEditorBridge::applyHandOrderIntervals()
 {
     if (!controller_ || send(SCI_GETREADONLY)) return false;
-    return applyEditorTransaction(controller_->applyHandOrderIntervals(document_.text()));
+    return applyEditorTransaction(controller_->applyHandOrderIntervals(document_.text()), true);
 }
-bool ScintillaEditorBridge::applyChartTransform(const QString& operation)
+bool ScintillaEditorBridge::applyChartTransform(const QString& operation, const QVariantMap& viewport)
 {
     if (transformReviewPending_) return false;
     if (send(SCI_GETREADONLY)) return false;
@@ -1156,17 +1192,32 @@ bool ScintillaEditorBridge::applyChartTransform(const QString& operation)
     if (handOrder && !controller_) return false;
     const auto metadata = documentSession_ ? documentSession_->chartTimingMetadata()
         : miacode::simai::SimaiTimingMetadata{};
+    const auto review = [&](const miacode::editor::SimaiTextEditResult& result) {
+        return reviewChartTransform(result, handOrder, viewport);
+    };
     if (operation == QLatin1String("hand_order.split_native_slide")) return prepareNativeSlideSplit();
     if (handOrder && !noteSelection_) {
         if (selectionStart() == selectionEnd()
             && operation != QLatin1String("hand_order.bisect_annotation")) return false;
-        return reviewChartTransform(controller_->handOrderCommand(document_.text(),
+        return review(controller_->handOrderCommand(document_.text(),
             document_.utf16Position(send(SCI_GETANCHOR)), cursorPosition(), operation, metadata));
     }
     if (documentSession_ && noteSelection_) {
-        if (operation == QLatin1String("transform.clear_complete_elements")) return deleteNoteSelection(true);
+        if (operation == QLatin1String("transform.clear_complete_elements")) return deleteNoteSelection(true, viewport);
         const auto groups = groupNoteObjects(selectedNoteObjects_);
         if (groups.isEmpty()) return false;
+        if (handOrder && (operation == QLatin1String("hand_order.alternate")
+                          || operation == QLatin1String("hand_order.screen_split"))) {
+            if (containsPartialNoteSelection()) {
+                emit noteComponentEditRejected();
+                return false;
+            }
+            chart_selection::NoteRanges ranges;
+            for (const auto& group : groups) ranges.append(group.first().token);
+            return review(operation == QLatin1String("hand_order.alternate")
+                ? controller_->alternateHandOrderSelection(document_.text(), ranges, metadata)
+                : controller_->screenSplitHandOrderSelection(document_.text(), ranges, metadata));
+        }
         if (handOrder && noteCommandRequiresContiguousSelection(operation)) {
             if (containsPartialNoteSelection()) {
                 emit noteComponentEditRejected();
@@ -1178,7 +1229,7 @@ bool ScintillaEditorBridge::applyChartTransform(const QString& operation)
                 return false;
             }
             const auto token = groups.first().first().token;
-            return reviewChartTransform(controller_->handOrderCommand(document_.text(),
+            return review(controller_->handOrderCommand(document_.text(),
                 token.start, token.end, operation, metadata));
         }
         QString transformed = document_.text();
@@ -1210,57 +1261,76 @@ bool ScintillaEditorBridge::applyChartTransform(const QString& operation)
         edit.transaction.replacementEnd = document_.text().size();
         edit.transaction.replacementText = transformed;
         edit.transaction.anchor = edit.transaction.position = groups.first().first().token.start;
-        return reviewChartTransform(edit);
+        return review(edit);
     }
-    return documentSession_ && reviewChartTransform(documentSession_->transformChartSelection(document_.text(), selectionStart(), selectionEnd(), operation));
+    return documentSession_ && review(documentSession_->transformChartSelection(document_.text(), selectionStart(), selectionEnd(), operation));
 }
-bool ScintillaEditorBridge::reviewChartTransform(const miacode::editor::SimaiTextEditResult& result)
+bool ScintillaEditorBridge::reviewChartTransform(const miacode::editor::SimaiTextEditResult& result, bool handOrder,
+                                               const QVariantMap& viewport)
 {
     if (!documentSession_ || transformReviewPending_) return false;
-    if (!result.transaction.hasEdit) return applyEditorTransaction(result);
+    if (!result.transaction.hasEdit) return applyEditorTransaction(result, handOrder);
     const QString original = document_.text();
     const auto& tx = result.transaction;
     if (tx.replacementStart < 0 || tx.replacementEnd < tx.replacementStart
         || tx.replacementEnd > original.size()) return false;
     const QString replacement = original.left(tx.replacementStart) + tx.replacementText
         + original.mid(tx.replacementEnd);
-    int begin = 0;
-    while (begin < original.size() && begin < replacement.size()
-        && original[begin] == replacement[begin]) ++begin;
+    const auto [begin, end, replacementEnd] = changedChartRange(original, replacement);
     if (begin == original.size() && begin == replacement.size()) return true;
-    int end = original.size(), replacementEnd = replacement.size();
-    while (end > begin && replacementEnd > begin && original[end - 1] == replacement[replacementEnd - 1]) {
-        --end; --replacementEnd;
-    }
     const int firstLine = original.left(begin).count(QLatin1Char('\n'));
     const int lastLine = original.left(qMax(begin, end - 1)).count(QLatin1Char('\n'));
-    const int firstVisible = send(SCI_DOCLINEFROMVISIBLE, send(SCI_GETFIRSTVISIBLELINE));
-    const int lastVisible = send(SCI_DOCLINEFROMVISIBLE,
-        send(SCI_GETFIRSTVISIBLELINE) + qMax<qintptr>(0, send(SCI_LINESONSCREEN) - 1));
-    bool fullyVisible = firstLine >= firstVisible && lastLine <= lastVisible;
-    const QRectF viewport(0, 0, width(), height());
-    for (int line = firstLine; fullyVisible && line <= lastLine; ++line) {
-        const int lineBegin = qMax(begin, document_.lineStart(line));
-        const int lineEnd = qMin(qMax(begin, end - 1), document_.utf16Position(send(SCI_GETLINEENDPOSITION, line)));
-        fullyVisible = send(SCI_GETLINEVISIBLE, line) && viewport.contains(positionToRectangle(lineBegin))
-            && viewport.contains(positionToRectangle(lineEnd));
+    const QVariantMap& chartViewport = viewport.isEmpty() ? noteSelectionViewport_ : viewport;
+    const QString panel = chartViewport.value(QStringLiteral("panel")).toString();
+    if (panel.isEmpty() || panel == QLatin1String("editor")) {
+        const int firstVisible = send(SCI_DOCLINEFROMVISIBLE, send(SCI_GETFIRSTVISIBLELINE));
+        const int lastVisible = send(SCI_DOCLINEFROMVISIBLE,
+            send(SCI_GETFIRSTVISIBLELINE) + qMax<qintptr>(0, send(SCI_LINESONSCREEN) - 1));
+        bool fullyVisible = firstLine >= firstVisible && lastLine <= lastVisible;
+        const QRectF editorViewport(0, 0, width(), height());
+        for (int line = firstLine; fullyVisible && line <= lastLine; ++line) {
+            const int lineBegin = qMax(begin, document_.lineStart(line));
+            const int lineEnd = qMin(qMax(begin, end - 1), document_.utf16Position(send(SCI_GETLINEENDPOSITION, line)));
+            fullyVisible = send(SCI_GETLINEVISIBLE, line) && editorViewport.contains(positionToRectangle(lineBegin))
+                && editorViewport.contains(positionToRectangle(lineEnd));
+        }
+        if (fullyVisible) return applyEditorTransaction(result, handOrder);
     }
-    if (fullyVisible) return applyEditorTransaction(result);
 
     const auto timing = documentSession_->chartTimingMetadata();
     bool validOffset = false;
     const double offset = timeline::offset::parsedFirstSeconds(documentSession_->currentDifficultyOffset(), &validOffset);
     double earliest = std::numeric_limits<double>::infinity();
     double latest = -std::numeric_limits<double>::infinity();
+    bool visiblePreviewNotesOnly = false;
     const auto includeTime = [&](double second) {
         if (!std::isfinite(second)) return;
         earliest = std::min(earliest, second);
         latest = std::max(latest, second);
     };
-    const auto includeChangedSpan = [&](const QString& source, int stop) {
+    const auto includeChangedSpan = [&](const QString& source, int stop, bool originalSource) {
         if (!validOffset || source.isEmpty()) return;
         TimelineQuickModel timeline;
         if (!timeline.rebuildFromText(source, offset, timing)) return;
+        if (originalSource && handOrder && panel == QLatin1String("preview")) {
+            QSet<quint64> locations;
+            for (const auto& location : chartViewport.value(QStringLiteral("noteLocations")).toList())
+                locations.insert(location.toULongLong());
+            const auto visible = timeline.noteSourceRanges(&locations);
+            bool hasNote = false;
+            bool allVisible = true;
+            for (const auto& note : timeline.noteSourceRanges()) {
+                if (note.start >= stop || note.end <= begin) continue;
+                hasNote = true;
+                if (!std::any_of(visible.cbegin(), visible.cend(), [&](const auto& covered) {
+                        return covered.start <= note.start && covered.end >= note.end;
+                    })) {
+                    allVisible = false;
+                    break;
+                }
+            }
+            visiblePreviewNotesOnly = hasNote && allVisible;
+        }
         // Include the sounding tail of holds/slides, and cursor anchors for taps,
         // insertions and directives that have no nonzero note-body interval.
         if (const auto range = timeline.resolveMediaRangeForSelection(begin, stop, 0.0)) {
@@ -1275,8 +1345,17 @@ bool ScintillaEditorBridge::reviewChartTransform(const miacode::editor::SimaiTex
             if (timeline.resolveTimelineSecondForCursor(line, column, &second)) includeTime(second);
         }
     };
-    includeChangedSpan(original, end);
-    includeChangedSpan(replacement, replacementEnd);
+    includeChangedSpan(original, end, true);
+    if (visiblePreviewNotesOnly) return applyEditorTransaction(result, handOrder);
+    includeChangedSpan(replacement, replacementEnd, false);
+    bool startKnown = false, endKnown = false;
+    const double observedStart = chartViewport.value(QStringLiteral("start")).toDouble(&startKnown);
+    const double observedEnd = chartViewport.value(QStringLiteral("end")).toDouble(&endKnown);
+    constexpr double timeTolerance = 1e-6;
+    if (startKnown && endKnown && std::isfinite(earliest) && std::isfinite(latest)
+        && earliest >= observedStart - timeTolerance && latest <= observedEnd + timeTolerance) {
+        return applyEditorTransaction(result, handOrder);
+    }
     QString summary;
     if (std::isfinite(earliest)) {
         const auto start = preview::scene::formatPreviewHudTimeLabel(earliest);
@@ -1292,7 +1371,7 @@ bool ScintillaEditorBridge::reviewChartTransform(const miacode::editor::SimaiTex
     QPointer<ScintillaEditorBridge> guard(this);
     QPointer<DocumentModel> model(documentSession_);
     transformReviewPending_ = true;
-    documentSession_->confirmChartTransform(summary, [guard, model, result, original, scope, revision, difficulty](bool accepted) {
+    documentSession_->confirmChartTransform(summary, [guard, model, result, original, scope, revision, difficulty, handOrder](bool accepted) {
         if (!guard) return;
         guard->transformReviewPending_ = false;
         if (!accepted) return;
@@ -1302,7 +1381,7 @@ bool ScintillaEditorBridge::reviewChartTransform(const miacode::editor::SimaiTex
             emit guard->transformReviewStale();
             return;
         }
-        guard->applyEditorTransaction(result);
+        guard->applyEditorTransaction(result, handOrder);
     });
     return true;
 }

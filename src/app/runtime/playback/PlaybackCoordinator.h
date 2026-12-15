@@ -3,6 +3,7 @@
 #include "app/runtime/RuntimeContext.h"
 
 #include <optional>
+#include <QVariantMap>
 
 #include "app/services/AudioClockSource.h"
 #include "app/services/PlaybackControl.h"
@@ -53,7 +54,7 @@ public:
     void playEditorSelection(int difficultyId, quint64 revision, int start, int end);
     void cancelSelectionPlayback();
     void beginPreviewNoteSelection();
-    void finishPreviewNoteSelection(const QSet<quint64>& locations, bool additive);
+    void finishPreviewNoteSelection(const QSet<quint64>& locations, bool additive, const QVariantMap& viewport);
     void invalidateSession();
 
     miacode::PlaybackSnapshot playbackSnapshot() const override;

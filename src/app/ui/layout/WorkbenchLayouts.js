@@ -1,7 +1,7 @@
 .pragma library
 
 var corePanels = ["editor", "timeline", "preview", "sidebar", "validation", "muri"]
-var panels = corePanels.concat(["library"])
+var panels = corePanels.concat(["play_checks", "library"])
 
 function group(tabs, selected) {
     return { tabs: tabs, selected: selected || tabs[0] }
@@ -134,7 +134,7 @@ function previewCells(layout, panelIds) {
         if (id === "preview" && layout.previewDetached) return false
         if (id === "sidebar") return layout.sidebarVisible !== false
         if (id === "library") return layout.hiddenPanels?.library === false
-        if (["timeline", "validation", "muri"].includes(id)
+        if (["timeline", "validation", "muri", "play_checks"].includes(id)
                 && layout.bottomPanelVisible === false) return false
         if (id === "timeline") return layout.timelinePanelVisible !== false
         return layout.hiddenPanels?.[id] !== true
@@ -164,11 +164,12 @@ function previewCells(layout, panelIds) {
     return cells
 }
 
-function builtinTree(preset, previewOnLeft) {
+function builtinTree(preset, previewOnLeft, simulatedPlay) {
     const library = group(["sidebar", "library"], preset === "preview" ? "library" : "sidebar")
     const editor = group(["editor"])
     const preview = group(["preview"])
     const diagnostics = ["validation", "muri"]
+    if (simulatedPlay) diagnostics.push("play_checks")
     function withPreview(center, centerRatio) {
         return previewOnLeft ? split("horizontal", 1 - centerRatio, preview, center)
                              : split("horizontal", centerRatio, center, preview)

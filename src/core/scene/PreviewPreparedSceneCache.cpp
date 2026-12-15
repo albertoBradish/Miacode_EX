@@ -209,11 +209,31 @@ bool PreviewPreparedSceneCache::sync(const PreviewFrameState& state)
     nextKey.showChartReviewTapJudgeOverlay = state.muriRenderOptions.showChartReviewTapJudgeOverlay;
     nextKey.showChartReviewBreakJudgeOverlay = state.muriRenderOptions.showChartReviewBreakJudgeOverlay;
     nextKey.showChartReviewTouchJudgeOverlay = state.muriRenderOptions.showChartReviewTouchJudgeOverlay;
+    nextKey.showSimulatedPlay = nextKey.renderMode == RenderMode::SimulatedPlay && state.render.showHandOrderAnnotations;
+    if (nextKey.showSimulatedPlay) {
+        nextKey.playSimulationHandRadiusPx = state.muriRenderOptions.handRadiusPx;
+        nextKey.playProfile = state.muriRenderOptions.playProfile;
+        nextKey.playWifiNeedsCenterRelease = state.muriRenderOptions.wifiNeedC;
+    }
 
     if (key_ == nextKey) {
         return false;
     }
 
+    if (!nextKey.showSimulatedPlay) {
+        playSimulation_.reset();
+        playSimulationMarkers_.clear();
+    } else if (!playSimulation_ || !playSimulationMarkers_.isSharedWith(state.noteMarkers)
+        || key_.tapFlowSpeed != nextKey.tapFlowSpeed || key_.touchFlowSpeed != nextKey.touchFlowSpeed
+        || key_.playProfile != nextKey.playProfile || key_.playSimulationHandRadiusPx != nextKey.playSimulationHandRadiusPx
+        || key_.playWifiNeedsCenterRelease != nextKey.playWifiNeedsCenterRelease) {
+        auto options = state.muriRenderOptions;
+        options.playTapFlowSpeed = state.render.tapFlowSpeed;
+        options.playTouchFlowSpeed = state.render.touchFlowSpeed;
+        playSimulation_ = std::make_unique<hand_order::HandPlaySimulation>(state.noteMarkers, options, true,
+            hand_order::PlayScope::FullChart);
+        playSimulationMarkers_ = state.noteMarkers;
+    }
     key_ = nextKey;
     rebuild(state);
     return true;
@@ -222,6 +242,31 @@ bool PreviewPreparedSceneCache::sync(const PreviewFrameState& state)
 void PreviewPreparedSceneCache::reset()
 {
     *this = PreviewPreparedSceneCache();
+}
+
+const QVector<TimelineNoteMarker>& PreviewPreparedSceneCache::judgeFeedbackMarkers(const PreviewFrameState& state) const
+{
+    return playSimulation_ ? simulatedHitMarkers_ : state.noteMarkers;
+}
+
+void PreviewPreparedSceneCache::appendJudgeFeedback(const TimelineNoteMarker& marker, int markerIndex)
+{
+    using namespace miacode::preview_gameplay;
+    const QString type = marker.type.toLower();
+    const double end = qMax(marker.second, marker.endSecond);
+    if (type == QLatin1String("touch")) {
+        appendPreparedMarkerEntry(&touchJudgeLayer_, markerIndex,
+            marker.second, marker.second + kJudgeEffectTouchDurationSeconds);
+    } else if (type == QLatin1String("tap") || type == QLatin1String("hold")
+        || type == QLatin1String("slide") || type == QLatin1String("wifi") || type == QLatin1String("touch_hold")) {
+        const double triggerEnd = (type == QLatin1String("hold") || type == QLatin1String("touch_hold")) ? end : marker.second;
+        appendPreparedMarkerEntry(&judgeEffectLayer_, markerIndex, marker.second, triggerEnd + kJudgeEffectDurationSeconds);
+    }
+    if (marker.isFirework && (type == QLatin1String("touch") || type == QLatin1String("touch_hold"))) {
+        const double trigger = type == QLatin1String("touch")
+            ? marker.second + kJudgeEffectFireworkTouchTriggerDelaySeconds : end;
+        appendPreparedMarkerEntry(&judgeFireworkLayer_, markerIndex, trigger, trigger + kFireworkMaxDurationSeconds);
+    }
 }
 
 void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
@@ -236,6 +281,7 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
     touchHoldLayer_.clear();
     chartReviewLayer_.clear();
     maimuriDxJudgeLayer_.clear();
+    simulatedHitMarkers_.clear();
 
     muriPadLayer_ = {};
     muriActionLayer_ = {};
@@ -315,6 +361,7 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
 
     for (int markerIndex = 0; markerIndex < state.noteMarkers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = state.noteMarkers.at(markerIndex);
+        if (!playSimulation_) appendJudgeFeedback(marker, markerIndex);
         markerIndexByKey.insert(makeMarkerAnalysisKey(marker), markerIndex);
         if ((marker.type == QLatin1String("slide") || marker.type == QLatin1String("wifi")) && marker.hasHeadStar) {
             markerIndexByKey.insert(slideHeadEventKey(marker), markerIndex);
@@ -345,12 +392,6 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 marker.second,
                 headRepresentativeMarkerIndex
             );
-            appendPreparedMarkerEntry(
-                &judgeEffectLayer_,
-                markerIndex,
-                marker.second,
-                marker.second + miacode::preview_gameplay::kJudgeEffectDurationSeconds
-            );
             continue;
         }
 
@@ -367,12 +408,6 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 marker.second - tapTiming.lifecycleDurationSeconds,
                 qMax(marker.second, marker.endSecond),
                 headRepresentativeMarkerIndex
-            );
-            appendPreparedMarkerEntry(
-                &judgeEffectLayer_,
-                markerIndex,
-                marker.second,
-                qMax(marker.second, marker.endSecond) + miacode::preview_gameplay::kJudgeEffectDurationSeconds
             );
             continue;
         }
@@ -403,12 +438,6 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                     slideLikeLayer_.entries.last().slideTimingGeometry =
                         std::make_shared<const PreviewSlideTimingGeometry>(buildPreviewSlideTimingGeometry(marker,launchIndex,state.render.slideTimingFromLaunchBeat));
                 }
-                appendPreparedMarkerEntry(
-                    &judgeEffectLayer_,
-                    markerIndex,
-                    marker.second,
-                    marker.second + miacode::preview_gameplay::kJudgeEffectDurationSeconds
-                );
             }
             continue;
         }
@@ -420,22 +449,6 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 marker.second - touchTiming.durationSeconds,
                 marker.second
             );
-            appendPreparedMarkerEntry(
-                &touchJudgeLayer_,
-                markerIndex,
-                marker.second,
-                marker.second + miacode::preview_gameplay::kJudgeEffectTouchDurationSeconds
-            );
-            if (marker.isFirework) {
-                appendPreparedMarkerEntry(
-                    &judgeFireworkLayer_,
-                    markerIndex,
-                    marker.second + miacode::preview_gameplay::kJudgeEffectFireworkTouchTriggerDelaySeconds,
-                    marker.second
-                        + miacode::preview_gameplay::kJudgeEffectFireworkTouchTriggerDelaySeconds
-                        + miacode::preview_gameplay::kFireworkMaxDurationSeconds
-                );
-            }
             continue;
         }
 
@@ -446,20 +459,6 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 marker.second - touchTiming.durationSeconds,
                 qMax(marker.second, marker.endSecond)
             );
-            appendPreparedMarkerEntry(
-                &judgeEffectLayer_,
-                markerIndex,
-                marker.second,
-                qMax(marker.second, marker.endSecond) + miacode::preview_gameplay::kJudgeEffectDurationSeconds
-            );
-            if (marker.isFirework) {
-                appendPreparedMarkerEntry(
-                    &judgeFireworkLayer_,
-                    markerIndex,
-                    qMax(marker.second, marker.endSecond),
-                    qMax(marker.second, marker.endSecond) + miacode::preview_gameplay::kFireworkMaxDurationSeconds
-                );
-            }
             continue;
         }
     }
@@ -481,7 +480,8 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
         });
     }
 
-    const auto& judgeEvents = state.muriAnalysisReport.judgeSpriteEvents;
+    const auto& judgeEvents = playSimulation_ ? playSimulation_->report().judgeSpriteEvents
+                                              : state.muriAnalysisReport.judgeSpriteEvents;
     maimuriDxJudgeLayer_.entries.reserve(judgeEvents.size());
     for (const MuriJudgeSpriteEvent& event : judgeEvents) {
         PreviewPreparedMaimuriDxJudgeEntry entry;
@@ -492,6 +492,25 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
             const auto it = markerIndexByKey.constFind(event.markerKey);
             if (it != markerIndexByKey.constEnd()) {
                 entry.markerIndices.append(*it);
+                if (playSimulation_ && event.kind == MuriJudgeSpriteKind::Simple
+                    && event.simpleEffect != MuriSimpleJudgeEffect::Miss) {
+                    // Native effects take note markers as their trigger source. Use
+                    // the simulated hit time and only the visual data they need.
+                    const auto& note = state.noteMarkers.at(*it);
+                    TimelineNoteMarker hit;
+                    hit.type = note.type;
+                    hit.second = hit.endSecond = entry.activeStart;
+                    hit.lane = note.lane;
+                    hit.endLane = note.endLane;
+                    hit.touchPoint = note.touchPoint;
+                    hit.touchPad = note.touchPad;
+                    hit.isBreak = event.isBreak;
+                    hit.headBreak = event.isBreak;
+                    hit.isFirework = note.isFirework;
+                    hit.hasHeadStar = note.hasHeadStar;
+                    appendJudgeFeedback(hit, simulatedHitMarkers_.size());
+                    simulatedHitMarkers_.append(std::move(hit));
+                }
             }
         }
         maimuriDxJudgeLayer_.entries.append(std::move(entry));

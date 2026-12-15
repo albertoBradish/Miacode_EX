@@ -3,6 +3,8 @@
 #include "editor/SimaiCompletionCatalog.h"
 #include "editor/BookmarkCommentSyntax.h"
 #include "editor/TouchPadAuthoringEdit.h"
+#include "core/chart/transform/HandOrderScreenSplit.h"
+#include "core/chart/transform/HandOrderAlternation.h"
 
 #include <QtGlobal>
 #include <QCryptographicHash>
@@ -478,14 +480,18 @@ miacode::editor::SimaiTextEditResult EditorController::handOrderCommand(
     namespace transform = miacode::chart_transform;
     const bool split = command == QStringLiteral("hand_order.split_annotation");
     const bool swap = command == QStringLiteral("hand_order.swap_hands");
+    const bool alternate = command == QStringLiteral("hand_order.alternate");
+    const bool screenSplit = command == QStringLiteral("hand_order.screen_split");
     HandOrderHand hand = HandOrderHand::Unspecified;
     if (command == QStringLiteral("hand_order.set_left")) hand = HandOrderHand::Left;
     else if (command == QStringLiteral("hand_order.set_right")) hand = HandOrderHand::Right;
     else if (command == QStringLiteral("hand_order.set_either")) hand = HandOrderHand::Either;
-    if (!split && !bisect && !swap && hand == HandOrderHand::Unspecified) return untouched(text, anchor, position);
+    if (!split && !bisect && !swap && !screenSplit && !alternate && hand == HandOrderHand::Unspecified) return untouched(text, anchor, position);
     auto plan = split ? transform::splitHandOrderInSelection(text, begin, end, metadata)
         : bisect ? transform::bisectHandOrderInSelection(text, begin, end, metadata)
         : swap ? transform::swapHandOrderInSelection(text, begin, end, metadata)
+        : alternate ? transform::alternateHandOrderInSelection(text, {{begin, end}}, metadata)
+        : screenSplit ? transform::screenSplitHandOrderInSelection(text, begin, end, metadata)
         : transform::setHandOrderInSelection(text, begin, end, hand, metadata);
     const auto result = selectionTransaction(text, bisectAtCaret ? begin : anchor,
         bisectAtCaret ? end : position, plan.replacement);
@@ -505,6 +511,49 @@ miacode::editor::SimaiTextEditResult EditorController::handOrderCommand(
         rememberHandOrderDraft(text.left(begin) + plan.replacement + text.mid(end), plan.intervals, plan.patches);
     }
     handOrderSplitAvailable_ = split && !plan.intervals.isEmpty();
+    handOrderFeedback_ = miacode::localizedText("hand_order.feedback").arg(plan.changed).arg(plan.partial)
+        .arg(plan.unsupported).arg(plan.diagnostics.size());
+    for (const auto& diagnostic : plan.diagnostics)
+        handOrderFeedback_ = handOrderFeedback_ + QStringLiteral("\n") + miacode::localizedText("hand_order.diagnostic")
+            .arg(diagnostic.line).arg(diagnostic.col).arg(diagnostic.message);
+    emit handOrderChanged();
+    return result;
+}
+
+miacode::editor::SimaiTextEditResult EditorController::alternateHandOrderSelection(
+    const QString& text, const miacode::chart_selection::NoteRanges& selected,
+    const miacode::simai::SimaiTimingMetadata& metadata)
+{
+    if (!handOrderFeaturesEnabled_) return untouched(text, 0, 0);
+    const auto ranges = miacode::chart_selection::normalizedNoteRanges(selected, text.size());
+    if (ranges.isEmpty()) return untouched(text, 0, 0);
+    const auto plan = miacode::chart_transform::alternateHandOrderInSelection(text, ranges, metadata);
+    auto result = selectionTransaction(text, ranges.first().start, ranges.last().end, plan.replacement);
+    if (result.transaction.hasEdit)
+        result.transaction.anchor = result.transaction.position = ranges.first().start;
+    handOrderSplitAvailable_ = false;
+    handOrderFeedback_ = miacode::localizedText("hand_order.feedback").arg(plan.changed).arg(plan.partial)
+        .arg(plan.unsupported).arg(plan.diagnostics.size());
+    for (const auto& diagnostic : plan.diagnostics)
+        handOrderFeedback_ = handOrderFeedback_ + QStringLiteral("\n") + miacode::localizedText("hand_order.diagnostic")
+            .arg(diagnostic.line).arg(diagnostic.col).arg(diagnostic.message);
+    emit handOrderChanged();
+    return result;
+}
+
+miacode::editor::SimaiTextEditResult EditorController::screenSplitHandOrderSelection(
+    const QString& text, const miacode::chart_selection::NoteRanges& selected,
+    const miacode::simai::SimaiTimingMetadata& metadata)
+{
+    if (!handOrderFeaturesEnabled_) return untouched(text, 0, 0);
+    activateHandOrderDocument(handOrderScope_, text);
+    const auto ranges = miacode::chart_selection::normalizedNoteRanges(selected, text.size());
+    if (ranges.isEmpty()) return untouched(text, 0, 0);
+    const auto plan = miacode::chart_transform::screenSplitHandOrderInSelection(text, ranges, metadata);
+    auto result = selectionTransaction(text, ranges.first().start, ranges.last().end, plan.replacement);
+    if (result.transaction.hasEdit)
+        result.transaction.anchor = result.transaction.position = ranges.first().start;
+    handOrderSplitAvailable_ = false;
     handOrderFeedback_ = miacode::localizedText("hand_order.feedback").arg(plan.changed).arg(plan.partial)
         .arg(plan.unsupported).arg(plan.diagnostics.size());
     for (const auto& diagnostic : plan.diagnostics)

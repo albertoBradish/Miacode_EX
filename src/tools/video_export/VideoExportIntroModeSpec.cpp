@@ -152,10 +152,28 @@ bool verifyPvPreviewTimeline(QTextStream& err)
     QVariantMap style = introBannerStyleMap(intro, true);
     if (!require(style.value(QStringLiteral("pvPreviewMode")).toBool()
                      && style.value(QStringLiteral("pvPreviewHoldFrames")).toInt() == 510
+                     && style.value(QStringLiteral("wipeMergeOffsetFrames")).toInt() == miacode::intro::kCycle2MergeOffsetFrames
+                     && style.value(QStringLiteral("wipeRevealOffsetFrames")).toInt() == miacode::intro::kCycle2RevealOffsetFrames
                      && style.value(QStringLiteral("pvPreviewVideoUnderlay")).toBool(),
                  QStringLiteral("style map carries the PV preview timeline"), err)) {
         return false;
     }
+    intro.pvPreviewStartSeconds = 4;
+    intro.pvPreviewEndSeconds = 7.5;
+    auto wipe = introWipeTiming(intro);
+    if (!require(wipe.holdFrames() == 135 && wipe.coveredFrame == 210 && introDurationFrames(intro) == 289
+            && introPreviewMediaSecond(intro, 3.49) > 7.48
+            && introBannerStyleMap(intro, true).value("pvPreviewHoldFrames").toInt() == 135,
+            QStringLiteral("short excerpt keeps moving until the wipe covers its final frame"), err)) return false;
+    intro.pvPreviewEndSeconds = 12.5;
+    intro.pvPreviewMediaDuration = 12.7;
+    if (!require(introWipeTiming(intro).coveredFrame == 522,
+            QStringLiteral("wipe closes before a full-length excerpt reaches the media EOF"), err)) return false;
+    intro.pvPreviewEndSeconds = 4.5;
+    wipe = introWipeTiming(intro);
+    if (!require(wipe.holdFrames() == 0 && wipe.overlayFrame(0) == 0 && wipe.overlayFrame(29) < 75
+            && wipe.overlayFrame(30) == 75 && wipe.overlayFrame(wipe.durationFrames()) == 154,
+            QStringLiteral("sub-second excerpt fits the closing sweep and keeps the complete reveal"), err)) return false;
     intro.pvPreview = false;
     style = introBannerStyleMap(intro, true);
     if (!require(!style.value(QStringLiteral("pvPreviewMode")).toBool()

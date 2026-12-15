@@ -74,6 +74,12 @@ public:
     miacode::editor::SimaiTextEditResult handOrderCommand(
         const QString& text, int anchor, int position, const QString& command,
         const miacode::simai::SimaiTimingMetadata& metadata = {});
+    miacode::editor::SimaiTextEditResult alternateHandOrderSelection(const QString& text,
+        const miacode::chart_selection::NoteRanges& ranges,
+        const miacode::simai::SimaiTimingMetadata& metadata = {});
+    miacode::editor::SimaiTextEditResult screenSplitHandOrderSelection(const QString& text,
+        const miacode::chart_selection::NoteRanges& ranges,
+        const miacode::simai::SimaiTimingMetadata& metadata = {});
     miacode::editor::SimaiTextEditResult applyHandOrderIntervals(const QString& text);
     QVariantList handOrderRows() const;
     bool handOrderCanApply() const;

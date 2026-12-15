@@ -18,7 +18,8 @@ QSGNode* PreviewQuickTouchJudgeLayer::updateNode(
 {
     const miacode::preview::scene::PreviewActiveMarkerView activeMarkers =
         preparedCache != nullptr && cursor != nullptr
-        ? miacode::preview::scene::PreviewActiveMarkerView(state.noteMarkers, preparedCache->touchJudgeLayer(), *cursor)
+        ? miacode::preview::scene::PreviewActiveMarkerView(
+            preparedCache->judgeFeedbackMarkers(state), preparedCache->touchJudgeLayer(), *cursor)
         : miacode::preview::scene::PreviewActiveMarkerView(state.noteMarkers);
     return buildPreviewSpriteNodeTree(
         oldNode,

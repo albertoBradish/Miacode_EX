@@ -1,5 +1,7 @@
 #include "app/services/ChartLibraryFiles.h"
 #include "app/services/ChartZipExport.h"
+#include "app/services/HandOrderFeaturePreferences.h"
+#include "app/services/StickingPublicationMetadata.h"
 #include <miniz.h>
 #include <QDirIterator>
 #include "app/services/ManagedChartLibrary.h"
@@ -18,8 +20,16 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
+#include <QFontDatabase>
 #include <cmath>
 #include <QGuiApplication>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QProcess>
+#include <QtEndian>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QWheelEvent>
 #include <QWindow>
 #include <QTest>
 #include <QJsonDocument>
@@ -27,6 +37,9 @@
 #include <QTemporaryDir>
 #include <QTextStream>
 #include <QThread>
+#include <QTimeZone>
+#include <QTranslator>
+#include <algorithm>
 #include <memory>
 
 #ifdef Q_OS_WIN
@@ -41,6 +54,14 @@ namespace files = miacode::library;
 using miacode::ui::ChartLibraryModel;
 using miacode::ui::LibraryDocument;
 int failures = 0;
+
+QString createFixtureLibrary(const QString& parent, QString* error)
+{
+    QTemporaryDir directory(QDir(parent).filePath("library-XXXXXX"));
+    if (!directory.isValid()) { *error = directory.errorString(); return {}; }
+    directory.setAutoRemove(false);
+    return directory.path();
+}
 
 void check(bool value, const char* description)
 {
@@ -107,6 +128,159 @@ void zipExportOptions(const QString& base)
     const auto canceled = files::exportChartZip(input, options, [](int, int, const QString&) { return false; });
     check(canceled.canceled && get(archive) == before && folder.entryList({"*.zip"}, QDir::Files).size() == 2,
         "canceling paired ZIP preserves previous archives");
+    const auto previousCompanion = get(result.companionPath);
+    check(QFile::remove(folder.filePath("pv.mp4")), "remove the referenced PV from the fixture");
+    const auto missingPv = files::exportChartZip(input, options);
+    check(missingPv.ok && missingPv.companionPath.isEmpty() && get(result.companionPath) == previousCompanion
+        && folder.entryList({"*.zip"}, QDir::Files).size() == 2, "a missing referenced PV produces only the main ZIP");
+}
+
+void handOrderZip(const QString& base)
+{
+    const QDir folder(QDir(base).filePath("hand-order-zip"));
+    const QString original = folder.filePath("maidata.txt");
+    const QString copy = folder.filePath("maidata_sticking.txt");
+    const QByteArray originalText = "&title=Song/A\n&artist=Artist\n&lv_6=13+\n&inote_6=(120){4}1,2,E\n";
+    const QByteArray handText = QStringLiteral(
+        "&title=Song/A\n&artist=Artist\n&video=pv.mp4\n&lv_5=12\n&level_constant_5=12.2\n"
+        "&inote_5=(120){4}3,4,E\n&lv_6=13+\n&level_constant_6=13.9\n"
+        "&inote_6=(120){4}1~l,2~r,E\n&sticking_designer=Previous\n"
+        "&Sticking_Designer=Duplicate\n&sticking_time=Old\n").toUtf8();
+    const auto document = SimaiDocument::fromText(QString::fromUtf8(handText));
+    const auto infoName = miacode::sticking::publicationInfoName(document, 6);
+    check(put(original, originalText) && put(copy, handText)
+        && put(folder.filePath("track.mp3"), "track") && put(folder.filePath("bg.jpg"), "cover")
+        && put(folder.filePath("pv.mp4"), "pv") && put(folder.filePath("excluded.txt"), "other")
+        && put(folder.filePath(infoName), "checked publication info")
+        && put(folder.filePath(miacode::sticking::publicationInfoName(document, 5)), "other difficulty info"),
+        "write isolated hand-order chart and media");
+
+    const QString stem = files::handOrderArchiveStem(document, 6);
+    check(stem == QStringLiteral("【Song／A】 【ReMaster】 【13.9】 【手序拆解】"),
+        "hand-order ZIP name uses the full difficulty name and the chart constant");
+    const auto legacy = SimaiDocument::fromText(QStringLiteral("&title=Legacy\n&lv_5=13.9\n&inote_5=(120){4}1~l,E\n"));
+    check(files::handOrderArchiveStem(legacy, 5) == QStringLiteral("【Legacy】 【Master】 【13.9】 【手序拆解】"),
+        "legacy decimal lv is used as the constant");
+
+    namespace handOrder = miacode::hand_order_features;
+    check(handOrder::designer().isEmpty(), "a new profile does not attribute work to anyone");
+    auto preferences = PreferenceDocument::loadPreferencesObject();
+    auto settings = preferences.value("app").toObject();
+    settings.insert("sticking_designer", QStringLiteral("    ExampleID    "));
+    preferences.insert("app", settings);
+    check(PreferenceDocument::savePreferencesObject(preferences) && handOrder::designer() == QStringLiteral("ExampleID"),
+        "hand-order annotator can be set independently");
+
+    const QString archive = folder.filePath(stem + ".zip");
+    const QDateTime timestamp(QDate(2026, 12, 10), QTime(20, 0), QTimeZone::fromSecondsAheadOfUtc(-8 * 3600));
+    const auto result = files::exportHandOrderZip(document, 6, copy, archive, handOrder::designer(), timestamp);
+    check(result.ok && result.includedEntries == QStringList({"maidata_sticking.txt", "track.mp3", "bg.jpg", "pv.mp4", infoName}),
+        "hand-order ZIP contains the copied chart and only its related assets");
+    check(get(original) == originalText && get(copy) == handText, "hand-order ZIP leaves both local charts unchanged");
+
+    const QByteArray archiveBytes = get(archive);
+    mz_zip_archive zip{};
+    if (mz_zip_reader_init_mem(&zip, archiveBytes.constData(), size_t(archiveBytes.size()), 0)) {
+        size_t size = 0;
+        void* data = mz_zip_reader_extract_file_to_heap(&zip, "maidata_sticking.txt", &size, 0);
+        const QByteArray bytes(static_cast<const char*>(data), qsizetype(size));
+        mz_free(data);
+        check(bytes.contains("&inote_6=") && bytes.contains("1~l,2~r") && bytes.contains("&level_constant_6=13.9")
+            && !bytes.contains("&inote_5=") && !bytes.contains("&level_constant_5=")
+            && bytes.contains("&sticking_designer=ExampleID\n") && bytes.contains("&sticking_time=2026/12/10, UTC-8")
+            && !bytes.contains("Duplicate") && !bytes.contains("Previous") && !bytes.contains("Old"),
+            "hand-order ZIP keeps only the selected chart and replaces its export metadata");
+        mz_zip_reader_end(&zip);
+    } else {
+        check(false, "hand-order ZIP opens");
+    }
+    const auto canceled = files::exportHandOrderZip(document, 6, copy, archive, {}, timestamp,
+        [](int, int, const QString&) { return false; });
+    check(canceled.canceled && get(archive) == archiveBytes, "canceling hand-order ZIP export preserves the previous archive");
+
+    const QString ordinaryArchive = folder.filePath("ordinary.zip");
+    const auto ordinary = files::exportChartZip({QString::fromUtf8(originalText), original, {}, ordinaryArchive}, {});
+    check(ordinary.ok && ordinary.includedEntries == QStringList({"maidata.txt", "track.mp3", "bg.jpg", "pv.mp4"}),
+        "ordinary ZIP selects standard entries even when a hand-order copy and publication info exist");
+
+    QString libraryError;
+    const QString library = createFixtureLibrary(base, &libraryError);
+    const std::atomic_bool keepImporting{false};
+    const auto regularImport = files::importChartFolders(library, {ordinaryArchive}, keepImporting);
+    const auto handOrderImport = files::importChartFolders(library, {archive}, keepImporting);
+    const auto indexed = files::librarySongs(library);
+    const auto plain = std::find_if(indexed.begin(), indexed.end(), [](const auto& song) {
+        return QFileInfo(song.path).fileName() == QLatin1String("maidata.txt");
+    });
+    const auto handOrderChart = std::find_if(indexed.begin(), indexed.end(), [](const auto& song) {
+        return QFileInfo(song.path).fileName() == QLatin1String("maidata_sticking.txt");
+    });
+    check(regularImport.imported == 1 && handOrderImport.imported == 1 && !handOrderImport.conflicts
+            && !handOrderImport.merged && indexed.size() == 2 && plain != indexed.end() && get(plain->path) == originalText
+            && handOrderChart != indexed.end() && get(handOrderChart->path).contains("&sticking_designer=ExampleID")
+            && get(QFileInfo(handOrderChart->path).dir().filePath("track.mp3")) == "track",
+        "managed ZIP import retains maidata_sticking and media alongside the independent same-song original");
+    const auto repeatedImport = files::importChartFolders(library, {archive}, keepImporting);
+    check(repeatedImport.existing == 1 && !repeatedImport.imported && files::librarySongs(library).size() == 2,
+        "reimporting identical hand-order ZIP chart bytes does not add another song");
+}
+
+void zipMediaOptions(const QString& base)
+{
+    const QDir folder(QDir(base).filePath("zip-media"));
+    const QString path = folder.filePath("maidata.txt");
+    const auto notes = chart("media");
+    put(path, notes);
+    const auto track = folder.filePath("track.wav");
+    const auto video = folder.filePath("pv.mp4");
+    const auto ffmpeg = qEnvironmentVariable("MIACODE_FFMPEG_PATH");
+    if (QProcess::execute(ffmpeg, {"-loglevel", "error", "-f", "lavfi", "-i",
+            "sine=frequency=500:sample_rate=48000:duration=2", track}) != 0
+        || QProcess::execute(ffmpeg, {"-loglevel", "error", "-f", "lavfi", "-i",
+            "color=size=320x240:duration=2", "-c:v", "libx264", video}) != 0
+        || !QFile::resize(video, 20000000)) {
+        check(false, "generate media fixtures");
+        return;
+    }
+    const auto originalTrack = get(track);
+    const auto originalVideo = get(video);
+    const QString target = folder.filePath("song.zip");
+    const miacode::zip_export::ChartZipInput input{QString::fromUtf8(notes), path, "pv.mp4", target};
+    const auto member = [](const QString& archive, const char* name) {
+        mz_zip_archive zip{};
+        if (!mz_zip_reader_init_file(&zip, archive.toUtf8().constData(), 0)) return QByteArray();
+        size_t size = 0;
+        void* data = mz_zip_reader_extract_file_to_heap(&zip, name, &size, 0);
+        QByteArray bytes(static_cast<const char*>(data), qsizetype(size));
+        mz_free(data);
+        mz_zip_reader_end(&zip);
+        return bytes;
+    };
+    const auto sampleRate = [](const QByteArray& wav) -> quint32 {
+        const auto fmt = wav.indexOf("fmt ");
+        return fmt >= 0 && fmt + 16 <= wav.size()
+            ? qFromLittleEndian<quint32>(wav.constData() + fmt + 12) : 0;
+    };
+    auto result = files::exportChartZip(input, {{"convertSampleRate", true}});
+    const auto converted = member(target, "track.wav");
+    check(result.ok && sampleRate(converted) == 44100
+        && member(target, "pv.mp4") == originalVideo, "sample rate converts independently to 44100 Hz");
+    result = files::exportChartZip(input, {{"convertSampleRate", true}, {"balanceVolume", true},
+        {"compressVideo", true}, {"withoutPvCopy", true}});
+    const auto balanced = member(target, "track.wav");
+    const auto compressed = member(target, "pv.mp4");
+    check(result.ok && balanced.size() > 28 && balanced != converted
+        && sampleRate(balanced) == 44100
+        && member(result.companionPath, "track.wav") == balanced
+        && member(result.companionPath, "pv.mp4").isEmpty()
+        && !compressed.isEmpty() && compressed.size() < originalVideo.size()
+        && get(video) == originalVideo && get(track) == originalTrack,
+        "combined ZIP processes copies once and shares the adjusted track with the no-PV companion");
+    const auto previous = get(target);
+    put(track, "broken");
+    result = files::exportChartZip(input, {{"balanceVolume", true}});
+    check(!result.ok && !result.errorMessage.isEmpty() && get(target) == previous,
+        "media processing failure preserves the previous ZIP");
 }
 
 void clearRecovery()
@@ -179,7 +353,7 @@ struct Host {
 void independentSongTabs(const QString& base)
 {
     QString error;
-    const auto root = files::createLibrary(base,&error);
+    const auto root = createFixtureLibrary(base,&error);
     const auto pathA = QDir(root).filePath("A/maidata.txt");
     const auto pathB = QDir(root).filePath("B/maidata.txt");
     const QByteArray a = "&title=Song A\n&inote_5=(120){4}1,E\n&inote_6=(120){4}2,E\n";
@@ -197,11 +371,10 @@ void independentSongTabs(const QString& base)
     document.setChartText(editA);
     check(files::registerSong(root,pathA,"Test") && files::registerSong(root,pathB,"Test")
         && host.library->setRoot(root) && settled(*host.library), "both songs available through library list");
-    QWindow window;
-    window.show();
-    QTest::keyPress(&window, Qt::Key_Control, Qt::ControlModifier);
-    host.library->openFromList(pathB);
-    QTest::keyRelease(&window, Qt::Key_Control);
+    host.library->selectSongRow(pathB, true, false);
+    check(document.currentFilePath() == pathA && document.songTabs().size() == 1 && pending.isEmpty(),
+        "Ctrl selection preserves the dirty active document");
+    document.openAdditionalSong(pathB);
     check(document.currentFilePath()==pathB && document.songTabs().size()==2 && pending.isEmpty(),
         "additive open retains the outgoing dirty song in the same document model");
     document.setChartText(editB);
@@ -212,12 +385,10 @@ void independentSongTabs(const QString& base)
         "ordinary library open activates a parked dirty song at the matching difficulty without prompting");
     host.library->openInEditor(pathB);
     host.library->setDifficultyMask(1 << 6);
-    QTest::keyPress(&window, Qt::Key_Control, Qt::ControlModifier);
-    host.library->openFromList(pathA);
-    QTest::keyRelease(&window, Qt::Key_Control);
+    host.library->openInEditor(pathA);
     check(document.currentFilePath()==pathA && document.currentDifficultyId()==6 && document.chartText()==editA
         && document.dirty() && get(pathA)==a && pending.isEmpty() && document.songTabs().size()==2,
-        "Ctrl-open switches to the requested difficulty without reloading the dirty parked song");
+        "Opening a parked song switches to the requested difficulty without reloading the dirty parked song");
     host.library->setDifficultyMask(0);
     host.library->openInEditor(pathB);
     const auto openGeneration = document.documentOpenGeneration();
@@ -396,9 +567,9 @@ void indexAndBuffers(const QString& base)
     const QString parent = QDir(base).filePath("library");
     QDir().mkpath(parent);
     QString error;
-    const QString root = files::createLibrary(parent, &error);
+    const QString root = createFixtureLibrary(parent, &error);
     // A pre-bundle library remains readable until its first catalog mutation.
-    QFile::remove(files::bundleFile(root));
+    QFile::remove(files::librarySettingsFile(root));
     put(QDir(root).filePath("miacode-library.json"),R"({"format":"BetterMiacode.ChartLibrary","version":1})");
 
     check(!root.isEmpty(), "managed test library created");
@@ -493,7 +664,7 @@ void importPacks(const QString& base)
 {
     clearRecovery();
     QString error;
-    const QString root = files::createLibrary(base, &error);
+    const QString root = createFixtureLibrary(base, &error);
     const QDir source(QDir(base).filePath("Pack A"));
     const QString nested = source.filePath("unsorted/sub/renamed.txt");
     const QByteArray dx = chart("Twin[DX]") + "&shortid=18\n&genre=maimai\n&video=media/clip.mp4\n";
@@ -512,7 +683,7 @@ void importPacks(const QString& base)
     put(QDir(packB).filePath("bg.png"), "art");
     Host host;
     auto& model = *host.library;
-    check(!model.setRoot(source.path()), "ordinary folders cannot become libraries");
+    check(model.setRoot(source.path()) && settled(model), "ordinary folders open without a catalog");
     check(model.setRoot(root) && settled(model), "empty managed library opens");
     model.importFolders({source.path(), packB});
     check(settled(model) && model.totalCount() == 3 && model.packs().size() == 2,
@@ -541,7 +712,7 @@ void importPacks(const QString& base)
 void smartImport(const QString& base)
 {
     QString error;
-    const QString root = files::createLibrary(base, &error);
+    const QString root = createFixtureLibrary(base, &error);
     const QDir inputs(QDir(base).filePath("smart-inputs"));
     const QByteArray common = "&title=Innocent\n&artist=QA\n&des=Test Author\n&genre=Original\n";
     const QByteArray master = common + "&lv_5=13+\n&inote_5=(120){4}1,2,E\n";
@@ -559,11 +730,11 @@ void smartImport(const QString& base)
     check(!percent.isEmpty() && percent.first()==0 && percent.last()==100 && std::is_sorted(percent.begin(),percent.end()),
         "import reports monotone percentages through completion");
     check(first.imported == 1, "batch import accepts a chart with both media assets");
-    const auto indexed=files::bundleSongs(root);
+    const auto indexed=files::librarySongs(root);
     if (indexed.size()!=1) {check(false,"master is indexed");return;}
     QString canonical=indexed.first().path;
-    check(canonical==inputs.filePath("Pack A/maidata.txt") && QDir(root).entryList(QDir::Files|QDir::Dirs|QDir::NoDotAndDotDot).size()==1,
-        "import stores a bundle reference only");
+    check(QFileInfo(canonical).dir().absolutePath() != inputs.filePath("Pack A") && QDir(root).relativeFilePath(canonical).count('/') == 1 && QFileInfo(canonical).fileName() == "maidata.txt" && QDir(root).entryList({"*.miabundle"}).isEmpty(),
+        "import creates an official-format local song folder");
     const auto makeZip = [&](const QString& filename, const QList<QPair<QByteArray,QByteArray>>& members) {
         mz_zip_archive archive{};
         if (!mz_zip_writer_init_heap(&archive, 0, 0)) return false;
@@ -579,7 +750,7 @@ void smartImport(const QString& base)
     const QString zip = inputs.filePath("对照曲包.zip");
     check(makeZip(zip, {{"music/maidata.txt", remaster}, {"music/bg.png","art"}, {"music/track.wav","track"}}), "ZIP fixture created");
     auto merged = files::importChartFolders(root, {zip}, cancel);
-    canonical=files::bundleSongs(root).first().path;
+    canonical=files::librarySongs(root).first().path;
     const auto combined = get(canonical);
     check(get(inputs.filePath("Pack A/maidata.txt"))==master,"merge preserves the external master");
     check(merged.merged == 1 && !merged.imported && combined.startsWith(master)
@@ -614,7 +785,12 @@ void smartImport(const QString& base)
     check(cleaned.existing==1 && QFileInfo::exists(extra),"consolidating references preserves original files");
     const QDir out(QDir(base).filePath("sorted-export"));QDir().mkpath(out.path());
     const auto exported=files::exportLibrary(root,out.path(),cancel,{},&error);
-    check(!exported.isEmpty() && files::isManagedLibrary(exported),"export writes a self-contained bundle");
+    check(!exported.isEmpty() && QDir(exported).entryList({"*.miabundle"}).isEmpty(),
+        "export creates a folder library without a bundle");
+    const auto exportedSongs = files::librarySongs(exported);
+    check(!exportedSongs.isEmpty() && !QFileInfo::exists(QDir(exported).filePath(".better-library.json"))
+        && files::librarySongs(exported).size() == exportedSongs.size(),
+        "exported songs are discoverable directly without Better settings");
     check(QFileInfo(QDir(exported).filePath("按谱师查找/Test Author")).isDir()
         && QFileInfo(QDir(exported).filePath("按难度查找/Master")).isDir(),"export has both browse indexes");
 #ifdef Q_OS_WIN
@@ -628,7 +804,7 @@ void smartImport(const QString& base)
     check(makeZip(unsafeZip, {{"../escape.txt","blocked"}})
         && files::importChartFolders(root, {unsafeZip}, cancel).failed == 1, "archive path outside extraction folder is rejected");
 
-    for (const auto& song : files::bundleSongs(root)) {
+    for (const auto& song : files::librarySongs(root)) {
         if (song.pack != "Pack A") continue;
         const QDir edits(QDir(root).filePath(".edits"));
         const auto beforeLookup = edits.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
@@ -654,9 +830,9 @@ void collectionLifecycle(const QString& base)
 {
     clearRecovery();
     QString error;
-    const QString root = files::createLibrary(base, &error);
+    const QString root = createFixtureLibrary(base, &error);
     const QDir library(root);
-    const auto native = library.filePath("local-project/alternate.simai");
+    const auto native = library.filePath("local-project/maidata.txt");
     const auto original = QDir(base).filePath("native-original/maidata.txt");
     const auto invalid = library.filePath("registered-before-upgrade/maidata.txt");
     const auto privateDirectory = library.filePath("packs/Legacy/0123456789abcdef-fedcba9876543210");
@@ -686,7 +862,7 @@ void collectionLifecycle(const QString& base)
             && !QFileInfo::exists(legacy) && !QFileInfo::exists(relatedTrack) && get(unrelated) == "private folder note",
         "legacy pack deletion removes verified managed copies and preserves unrelated siblings");
     check(model.deleteCollection({}, model.collectionName()) && model.rootPath().isEmpty()
-            && !files::isManagedLibrary(root) && QFileInfo::exists(native) && QFileInfo::exists(original)
+            && QFileInfo(root).isDir() && QFileInfo::exists(native) && QFileInfo::exists(original)
             && QFileInfo::exists(invalid) && get(unrelated) == "private folder note",
         "library deletion unregisters the collection and keeps native and external files");
 }
@@ -695,9 +871,9 @@ void songManager(const QString& base)
 {
     clearRecovery();
     QString error;
-    const QString root = files::createLibrary(base, &error);
+    const QString root = createFixtureLibrary(base, &error);
     // A pre-bundle library remains readable until its first catalog mutation.
-    QFile::remove(files::bundleFile(root));
+    QFile::remove(files::librarySettingsFile(root));
     put(QDir(root).filePath("miacode-library.json"),R"({"format":"BetterMiacode.ChartLibrary","version":1})");
 
     const QString file = QDir(root).filePath("packs/Pack/song/maidata.txt");
@@ -782,9 +958,9 @@ void recovery(const QString& base)
     const QString parent = QDir(base).filePath("recovery");
     QDir().mkpath(parent);
     QString error;
-    const QString root = files::createLibrary(parent, &error);
+    const QString root = createFixtureLibrary(parent, &error);
     // A pre-bundle library remains readable until its first catalog mutation.
-    QFile::remove(files::bundleFile(root));
+    QFile::remove(files::librarySettingsFile(root));
     put(QDir(root).filePath("miacode-library.json"),R"({"format":"BetterMiacode.ChartLibrary","version":1})");
 
     check(!root.isEmpty(), "managed test library created");
@@ -838,11 +1014,452 @@ void recovery(const QString& base)
     clearRecovery();
 }
 
+QQuickItem* libraryItem(QQuickItem* parent, const QString& name,
+                       const char* property = nullptr, const QVariant& value = {})
+{
+    if (parent->objectName() == name && (!property || parent->property(property) == value)) return parent;
+    for (auto* child : parent->childItems()) {
+        if (auto* found = libraryItem(child, name, property, value)) return found;
+    }
+    return nullptr;
+}
+
+void libraryListInteractions(const QString& base)
+{
+    clearRecovery();
+    QString error;
+    const QString root = createFixtureLibrary(base, &error);
+    if (root.isEmpty()) {
+        QTextStream(stderr) << error << Qt::endl;
+        check(false, "interactive library fixture can be created");
+        return;
+    }
+    QStringList paths;
+    bool registered = true;
+    for (int i = 1; i <= 12; ++i) {
+        const auto path = QDir(root).filePath(QStringLiteral("List/%1/maidata.txt").arg(i));
+        auto bytes = QStringLiteral("&title=Aster %1\n&artist=Artist %2\n&lv_5=13\n&inote_5=(120){4}1,E\n")
+            .arg(i, 2, 10, QLatin1Char('0')).arg(i).toUtf8();
+        if (i == 2) bytes += "&lv_6=14+\n&inote_6=(120){4}2,E\n";
+        registered = put(path, bytes) && files::registerSong(root, path, "Keyboard") && registered;
+        paths.append(path);
+    }
+    Host host;
+    auto& model = *host.library;
+    if (!registered || !model.setRoot(root) || !settled(model)) {
+        check(false, "interactive library fixture is ready");
+        return;
+    }
+    QQmlEngine engine;
+    engine.addImportPath(QStringLiteral(MIACODE_QML_SPEC_IMPORT_ROOT));
+    QQmlComponent harness(&engine);
+    harness.setData(R"QML(
+        import QtQuick
+        import QtQuick.Controls
+        import MiaCode.UI
+
+        ApplicationWindow {
+            id: demo
+            required property var backend
+            required property var editor
+            property bool chartInfo: false
+            property bool advanced: false
+            function showBatch() {
+                chartInfo = false
+                Qt.callLater(() => libraryPage.openCurrentBatch())
+            }
+            required property string fixtureFont
+            width: 960
+            height: 604
+            visible: true
+            color: Theme.colors.background.panel
+            Component.onCompleted: Theme.preferences = appearance
+            QtObject {
+                id: appearance
+                property bool darkTheme: true
+                property bool blurMaterialsEnabled: false
+                property string activeThemeToken: "dark"
+                property string uiFontFamily: demo.fixtureFont
+                property font codeFont: Qt.font({family: demo.fixtureFont})
+                property int fontSize: 13
+                property int editorBlockSpacing: 0
+            }
+            ChartLibraryPage {
+                id: libraryPage
+                anchors.fill: parent
+                visible: !demo.chartInfo
+                library: demo.backend
+            }
+            Loader {
+                anchors.fill: parent
+                visible: demo.chartInfo
+                active: demo.editor.hasDocument
+                sourceComponent: ChartMetadataPage {
+                    objectName: "chartMetadataPage"
+                    documentSession: demo.editor
+                    commands: null
+                    libraryModel: demo.backend
+                    advancedEnabled: demo.advanced
+                    onCurrentChartBatchRequested: demo.showBatch()
+                }
+            }
+        }
+    )QML", QUrl());
+    const int font = QFontDatabase::addApplicationFont(
+        QStringLiteral(MIACODE_SOURCE_ROOT "/assets/fonts/AlibabaPuHuiTi-3-75-SemiBold.ttf"));
+    std::unique_ptr<QObject> object(harness.createWithInitialProperties({
+        {"backend", QVariant::fromValue(&model)}, {"editor", QVariant::fromValue(&host.document)},
+        {"fixtureFont", QFontDatabase::applicationFontFamilies(font).value(0)}
+    }));
+    auto* window = qobject_cast<QQuickWindow*>(object.get());
+    if (!window || !QTest::qWaitForWindowExposed(window)) {
+        QTextStream(stderr) << harness.errorString() << Qt::endl;
+        check(false, "managed library list renders in a Quick window");
+        return;
+    }
+    QTest::qWait(60);
+    auto* canvas = window->contentItem();
+    auto* search = libraryItem(canvas, "chartLibrarySearch");
+    auto* list = libraryItem(canvas, "managedLibrarySongList");
+    auto* filter = libraryItem(canvas, "chartLibraryDifficultyFilter");
+    auto* batch = libraryItem(canvas, "enterLibraryBatchMode");
+    const auto row = [&](int index) { return libraryItem(canvas, "chartLibrarySongRow", "chartPath", paths[index]); };
+    const auto point = [](QQuickItem* item) {
+        return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+    };
+    const auto click = [&](QQuickItem* item) { QTest::mouseClick(window, Qt::LeftButton, {}, point(item)); };
+    if (!search || !list || !filter || !batch || !row(0) || !row(1)) {
+        check(false, "library controls and visible delegates are available");
+        return;
+    }
+
+    const QString screenshot = qEnvironmentVariable("MIACODE_LIBRARY_SPEC_SCREENSHOT");
+    if (!screenshot.isEmpty()) check(window->grabWindow().save(screenshot), "interactive library screenshot saved");
+
+    const QString standalone = QDir(base).filePath("standalone-ui/alternate.simai");
+    check(put(standalone, "&title=Outside\n&version=Legacy edition\n&miacode_drop_fingerprint_5=keep\n&lv_5=13.7\n&inote_5=(172){4}1,E\n")
+        && host.document.openFile(QUrl::fromLocalFile(standalone)), "open a standalone chart from outside the displayed library");
+    auto* libraryBatch = libraryItem(canvas, "currentChartBatchButton");
+    check(libraryBatch && libraryBatch->isEnabled(), "library page offers batch for the open chart");
+    window->setProperty("chartInfo", true);
+    QTest::qWait(80);
+    const auto capture = [&](const QString& name) {
+        const QString folder = qEnvironmentVariable("MIACODE_METADATA_QA_DIR");
+        if (!folder.isEmpty()) check(window->grabWindow().save(QDir(folder).filePath(name)), "metadata workflow screenshot saved");
+    };
+    auto* picker = libraryItem(canvas, "metadataVersionPicker");
+    auto* custom = libraryItem(canvas, "metadataVersionCustomInput");
+    auto* advanced = libraryItem(canvas, "advancedMetadataForm");
+    auto* metadataBatch = libraryItem(canvas, "metadataCurrentChartBatchButton");
+    if (!picker || !custom || !advanced || !metadataBatch) {
+        check(false, "metadata page exposes its version picker and current-chart action");
+        return;
+    }
+    check(picker->property("currentText") == "Legacy edition" && !custom->isVisible()
+        && !advanced->isVisible() && !host.document.dirty(), "viewing legacy metadata preserves its original version");
+    capture("metadata.png");
+    window->resize(420, 604);
+    QTest::qWait(60);
+    const QRectF narrowPicker = picker->mapRectToScene(picker->boundingRect());
+    check(narrowPicker.left() >= 0 && narrowPicker.right() <= window->width()
+        && metadataBatch->mapRectToScene(metadataBatch->boundingRect()).right() <= window->width(),
+        "the version picker and batch action fit a narrow editor dock");
+    window->resize(960, 604);
+    QTest::qWait(60);
+    click(picker);
+    QTest::qWait(100);
+    capture("version-options.png");
+    QTest::keyClick(window, Qt::Key_End);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::qWait(50);
+    check(custom->hasActiveFocus() && custom->property("text") == "Legacy edition" && !host.document.dirty(),
+        "selecting Custom opens the existing version without editing it");
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_X);
+    QTest::keyClick(window, Qt::Key_Return);
+    check(host.document.metadataVersion() == "x", "typing a custom version commits from the metadata form");
+    const auto official = host.document.officialChartVersions();
+    click(picker);
+    QTest::qWait(100);
+    QTest::keyClick(window, Qt::Key_Home);
+    QTest::keyClick(window, Qt::Key_Down);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::qWait(180);
+    check(!official.isEmpty() && host.document.metadataVersion() == official.first() && !custom->isVisible(),
+        "choosing a preset replaces the custom value with its canonical spelling");
+    click(picker);
+    QTest::qWait(100);
+    QTest::keyClick(window, Qt::Key_Home);
+    QTest::keyClick(window, Qt::Key_Return);
+    check(QTest::qWaitFor([&] { return host.document.metadataVersion().isEmpty(); }, 400),
+        "choosing Unset clears the stored version");
+    check(host.document.saveWholeDocument() && get(standalone).contains("&miacode_drop_fingerprint_5=keep"),
+        "saving chart metadata preserves hidden technical fields on disk");
+    window->setProperty("advanced", true);
+    QTest::qWait(50);
+    auto* info = libraryItem(canvas, "chartMetadataPage");
+    if (info) {
+        info->setProperty("contentY", qMax(0.0, info->property("contentHeight").toDouble() - info->height()));
+        QTest::qWait(60);
+        capture("advanced-metadata.png");
+        info->setProperty("contentY", 0.0);
+        QTest::qWait(60);
+    }
+    check(settled(model) && metadataBatch->isEnabled(), "the open saved chart is ready for batch processing");
+    click(metadataBatch);
+    check(!window->property("chartInfo").toBool(), "one click on the metadata action opens the library dock");
+    QQuickItem* cleanup = nullptr;
+    const bool menuOpened = QTest::qWaitFor([&] {
+        cleanup = libraryItem(canvas, "currentChartCleanup");
+        return cleanup && cleanup->isVisible();
+    }, 2000);
+    if (menuOpened) {
+        auto* target = libraryItem(canvas, "currentBatchTarget", "visible", true);
+        check(target && target->property("text").toString().contains("Outside"), "current-chart menu names the external chart");
+        capture("current-chart-batch.png");
+        click(cleanup);
+    }
+    check(menuOpened && settled(model) && model.proposals().size() == 1
+        && model.proposals().first().toMap().value("path") == standalone && model.selectedCount() == 0,
+        "the current chart menu previews only the open chart without a library selection");
+    window->setProperty("chartInfo", true);
+    QTest::qWait(80);
+    host.document.selectDifficulty(5);
+    host.document.setChartText("(172){4}7,8,7,E");
+    metadataBatch = libraryItem(canvas, "metadataCurrentChartBatchButton");
+    info = libraryItem(canvas, "chartMetadataPage");
+    auto* confirm = info ? info->findChild<QObject*>("metadataSaveBeforeBatch") : nullptr;
+    if (metadataBatch && confirm) {
+        click(metadataBatch);
+        check(confirm->property("visible").toBool(), "batch offers to save current edits in place");
+        QMetaObject::invokeMethod(confirm, "reject");
+        QTest::qWait(180);
+        check(host.document.dirty() && !get(standalone).contains("7,8,7,E"), "canceling preserves the unsaved draft");
+        click(metadataBatch);
+        QMetaObject::invokeMethod(confirm, "accept");
+        QTest::qWait(180);
+        check(!host.document.dirty() && get(standalone).contains("7,8,7,E")
+            && !window->property("chartInfo").toBool(), "saving proceeds to the current-chart batch action");
+        QTest::keyClick(window, Qt::Key_Escape);
+    } else {
+        check(false, "the dirty-chart confirmation is available");
+    }
+    host.document.closeDocument();
+
+    click(row(1));
+    check(row(1)->property("selected").toBool() && host.document.currentFilePath().isEmpty(),
+        "single click selects the song details");
+    QTest::mouseDClick(window, Qt::LeftButton, {}, point(row(1)));
+    check(host.document.currentFilePath() == paths[1], "double click opens the selected song");
+    host.document.closeDocument();
+
+    click(row(0));
+    QTest::keyPress(window, Qt::Key_Control);
+    QTest::mouseClick(window, Qt::LeftButton, Qt::ControlModifier, point(row(2)));
+    check(model.selectedCount() == 2, "Ctrl adds a nonadjacent row");
+    QTest::mouseClick(window, Qt::LeftButton, Qt::ControlModifier, point(row(2)));
+    QTest::keyRelease(window, Qt::Key_Control);
+    check(model.selectedCount() == 1, "Ctrl toggles an existing selection");
+    QTest::keyPress(window, Qt::Key_Shift);
+    QTest::mouseClick(window, Qt::LeftButton, Qt::ShiftModifier, point(row(1)));
+    QTest::keyRelease(window, Qt::Key_Shift);
+    check(model.selectedCount() == 2, "Shift replaces the selection with the visible anchor range");
+    model.selectSongRow(paths[0], true, true);
+    check(model.selectedCount() == 3, "Ctrl+Shift adds the visible range to the selection");
+    model.selectSongRow(paths[1], false, false);
+
+    const qreal start = list->property("contentY").toReal();
+    const qreal rowHeight = row(1)->y() - row(0)->y();
+    const QPoint wheelPoint = point(list);
+    QWheelEvent notch(wheelPoint, window->mapToGlobal(wheelPoint), {}, {0, -120},
+                      Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(window, &notch);
+    check(qAbs(list->property("contentY").toReal() - start - rowHeight) < 1.0
+        && row(1)->property("selected").toBool(), "one wheel notch scrolls one result without selecting another song");
+
+    click(search);
+    QTest::keyClick(window, Qt::Key_0);
+    QTest::keyClick(window, Qt::Key_2);
+    check(model.query() == QStringLiteral("02") && model.rowCount() == 1,
+        "search filters the Better model as the user types");
+    QTest::keyClick(window, Qt::Key_Down);
+    check(list->hasActiveFocus() && list->property("currentIndex").toInt() == 0,
+        "down transfers focus from search to the matching result");
+    QTest::keyClick(window, Qt::Key_Return);
+    check(host.document.currentFilePath() == paths[1], "enter opens the focused result");
+    host.document.closeDocument();
+    model.setQuery({});
+    // Wait for the selection change and the previous popup's exit to settle before clicking.
+    check(QTest::qWaitFor([&] {
+        return window->isActive() && filter->isVisible() && filter->isEnabled()
+            && !model.busy() && model.rowCount() == paths.size() && row(1);
+    }, 2000), "filter is available after leaving the editor");
+    QTest::qWait(200);
+    click(filter);
+    check(QTest::qWaitFor([&] {
+        const auto* active = window->activeFocusItem();
+        return active && active->property("difficultyId").toInt() == 1;
+    }, 1500), "difficulty popup focuses its first visible entry");
+    capture("library-filter.png");
+    auto* popupInitialFocus = window->activeFocusItem();
+    const int firstOption = popupInitialFocus ? popupInitialFocus->property("difficultyId").toInt() : 0;
+    QTest::keyClick(window, Qt::Key_Up);
+    QTest::keyClick(window, Qt::Key_Up);
+    auto* popupLastFocus = window->activeFocusItem();
+    const int targetOption = popupLastFocus ? popupLastFocus->property("difficultyId").toInt() : 0;
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::qWait(170);
+    if (model.difficultyMask() != (1 << 6)) {
+        QTextStream(stderr) << "difficulty popup: initial=" << firstOption << " target=" << targetOption
+                            << " mask=" << model.difficultyMask()
+                            << " active=" << filter->property("active").toBool()
+                            << " focus=" << (popupLastFocus ? popupLastFocus->metaObject()->className() : "-")
+                            << " window=" << window->isActive() << Qt::endl;
+    }
+    check(model.difficultyMask() == (1 << 6) && model.rowCount() == 1,
+        "keyboard toggles Re:MASTER through the multi-select difficulty popup");
+    if (model.difficultyMask() == (1 << 6)) {
+        QTest::keyClick(window, Qt::Key_Up);
+        QTest::keyClick(window, Qt::Key_Return);
+        check(model.difficultyMask() == ((1 << 5) | (1 << 6)) && model.rowCount() == paths.size(),
+            "a second keyboard choice stays in the popup and broadens the difficulty filter");
+        QTest::keyClick(window, Qt::Key_Return);
+    }
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTest::qWait(200);
+
+    auto* result = row(1);
+    auto* badge = result ? libraryItem(result, "chartLibraryDifficultyBadge", "difficultyId", 6) : nullptr;
+    if (!badge) {
+        check(false, "Re:MASTER badge remains accessible in the filtered row");
+        return;
+    }
+    click(badge);
+    check(host.document.currentFilePath() == paths[1] && host.document.currentDifficultyId() == 6,
+        "clicking a badge opens its exact difficulty");
+    host.document.closeDocument();
+    badge->forceActiveFocus(Qt::TabFocusReason);
+    QTest::keyClick(window, Qt::Key_Return);
+    check(host.document.currentFilePath() == paths[1] && host.document.currentDifficultyId() == 6,
+        "a focused difficulty badge also opens by keyboard");
+    host.document.closeDocument();
+
+    const auto original = get(paths[1]);
+    model.openBuffer(paths[1]);
+    auto* draft = qobject_cast<LibraryDocument*>(model.activeSession());
+    check(draft != nullptr, "the result has a separate source draft");
+    if (draft) {
+        draft->setText(draft->text() + QStringLiteral("|| unsaved source draft\n"));
+        click(badge);
+        check(draft->dirty() && get(paths[1]) == original && host.document.currentFilePath().isEmpty(),
+            "badge navigation respects the unsaved source draft");
+        draft->undo();
+    }
+
+    click(batch);
+    QTest::qWait(30);
+    click(badge);
+    check(model.selectedCount() == 1 && host.document.currentFilePath().isEmpty(),
+        "a badge click in batch mode selects the row without opening the editor");
+}
+
+void folderAndCurrentChart(const QString& base)
+{
+    clearRecovery();
+    const QDir folder(QDir(base).filePath("folder-library"));
+    const QString native = folder.filePath("Untitled/maidata.txt");
+    const QString external = QDir(base).filePath("external-song/alternate.simai");
+    const QByteArray original = "&title=Current\n&lv_5=13.7\n&inote_5=(172){4}1,2,E\n";
+    check(put(native, "&inote_5=(120){4}3,E\n") && put(external, original)
+        && put(QFileInfo(external).dir().filePath("track.mp3"), "fixture audio"),
+        "standalone and folder-native fixtures created");
+    Host host;
+    auto& model = *host.library;
+    auto& editor = host.document;
+    QString confirmation;
+    QObject::connect(&host.requests, &miacode::UiRequestService::noticeRequested, &host.requests,
+        [&](const QString& id, const QVariantMap&) { confirmation = id; });
+    check(editor.openFile(QUrl::fromLocalFile(external)) && model.currentChartPath() == external
+        && model.rootPath().isEmpty(), "opening a chart does not require or create a library");
+    model.prepareMetadataCleanup(external);
+    check(settled(model) && model.proposalCount() == 1 && get(external) == original,
+        "current chart can preview a batch directly without any indexed rows");
+    model.applyPrepared();
+    editor.setChartText("(172){4}8,E");
+    host.requests.submitNoticeResult(confirmation, true);
+    check(editor.dirty() && editor.chartText().contains("8,E") && get(external) == original,
+        "edits made after preview are protected at batch commit");
+    editor.discardChanges();
+    model.applyPrepared();
+    host.requests.submitNoticeResult(confirmation, true);
+    check(get(external).contains("&wholebpm=172") && editor.currentDifficultyLevel() == "13+"
+        && !editor.dirty() && editor.currentFilePath() == external && model.canUndoBatch(),
+        "batch commit updates both the open chart and its clean save point");
+    model.undoBatch();
+    check(get(external) == original && editor.currentDifficultyLevel() == "13.7" && !editor.dirty(),
+        "batch undo restores exact bytes and updates the active editor without a library");
+    QString picker;
+    QObject::connect(&host.requests, &miacode::UiRequestService::fileRequested, &host.requests,
+        [&](const QString& id, const QVariantMap&) { picker = id; });
+    const QDir output(QDir(base).filePath("current-zip"));
+    check(QDir().mkpath(output.path()), "prepare current chart ZIP output");
+    model.chooseSelectedZipOutput({}, external);
+    host.requests.submitFileResult(picker, QUrl::fromLocalFile(output.path()));
+    check(settled(model) && output.entryList({"*.zip"}, QDir::Files).size() == 1,
+        "the current chart exports a ZIP without a library or selection");
+    check(model.setRoot(folder.path()) && settled(model) && model.totalCount() == 1
+        && model.data(model.index(0), ChartLibraryModel::TitleRole).toString() == "Untitled"
+        && folder.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot) == QStringList{"Untitled"}
+        && !QFileInfo::exists(files::librarySettingsFile(folder.path())),
+        "native root lists an untitled chart by directory name and scanning creates no catalog");
+    model.selectPath(native, true);
+    QVariantMap queued;
+    QObject::connect(&model, &ChartLibraryModel::renderQueuePrepared, &model,
+        [&](const QVariantMap& charts) { queued = charts; });
+    model.queueSelectedForRender({4, 5}, external);
+    check(settled(model) && queued.size() == 1 && queued.value(external).toList() == QVariantList{5}
+        && model.selectedCount() == 1, "current chart action ignores an unrelated library selection");
+    model.prepareMetadataCleanup(external);
+    check(settled(model) && model.proposalCount() == 1, "external chart remains a batch target with another library open");
+    check(editor.openAdditionalSong(native), "park the target while its preview is pending");
+    model.applyPrepared();
+    host.requests.submitNoticeResult(confirmation, true);
+    check(settled(model) && editor.currentFilePath() == native && editor.activateSongTab(0)
+        && editor.currentFilePath() == external && editor.currentDifficultyLevel() == "13+",
+        "committing a pending batch updates a parked chart without switching the active song");
+    editor.setChartText("(172){4}7,E");
+    check(editor.saveWholeDocument() && get(external).contains("7,E"),
+        "the resumed editor can save against the new disk digest");
+    model.undoBatch();
+    check(get(external).contains("7,E"), "batch undo preserves edits saved since the transaction");
+
+    model.openBuffer(native);
+    auto* buffer = qobject_cast<LibraryDocument*>(model.activeSession());
+    model.prepareMetadataCleanup();
+    check(settled(model) && model.proposalCount() == 1, "a selected chart may be open in both a parked tab and a source session");
+    model.applyPrepared();
+    host.requests.submitNoticeResult(confirmation, true);
+    check(settled(model) && buffer && !buffer->dirty() && buffer->text().contains("&wholebpm=120")
+        && editor.currentFilePath() == external && get(native).contains("&wholebpm=120"),
+        "the batch updates the clean source session and leaves unrelated editor tabs active");
+    model.undoBatch();
+    check(settled(model) && buffer && !buffer->dirty() && !buffer->text().contains("&wholebpm"),
+        "undo updates the open source session's save point");
+
+    const QByteArray settings = R"({"folders":{"Untitled":{"pack":"Legacy"}},"hidden":[]})";
+    const auto legacy = folder.filePath(".better-library.json");
+    check(put(legacy, settings) && files::librarySongs(folder.path()).first().pack == "Legacy",
+        "folder libraries retain their existing Better pack assignments");
+    check(files::registerSong(folder.path(), native, "Updated") && get(legacy) == settings
+        && files::librarySongs(folder.path()).first().pack == "Updated",
+        "changing a legacy assignment saves the override in the isolated runtime");
+}
+
 void batchLibraryActions(const QString& base)
 {
     clearRecovery();
     QString error;
-    const QString root = files::createLibrary(base, &error);
+    const QString root = createFixtureLibrary(base, &error);
     QDir library(root);
     const QString two = library.filePath("tracks/two/alternate.simai");
     const QString three = library.filePath("tracks/three/maidata.txt");
@@ -904,7 +1521,7 @@ void batchLibraryActions(const QString& base)
     check(order() == QStringList{twenty, three}, "uncategorized filter selects songs without a genre");
     model.setGenre({});
     check(model.genreSuggestions().contains("maimai") && model.versionSuggestions().contains("PRiSM")
-        && model.versionCategorySuggestions().contains("CiRCLE PLUS"), "empty catalog fields offer official suggestions");
+        && !model.versionCategorySuggestions().contains("CiRCLE PLUS"), "official versions and custom library groups have separate suggestions");
 
     model.setSortColumn(ChartLibraryModel::SortTitle);
     model.toggleBatchRow(two, false);
@@ -963,8 +1580,40 @@ void batchLibraryActions(const QString& base)
     }
     check(opened && SimaiDocument::fromText(QString::fromUtf8(contents)).difficultyIds() == QVector<int>{3, 4, 5, 6, 7}
         && get(output.filePath("Song 20.zip")) == "previous ZIP"
-        && output.entryList({"*.zip"}, QDir::Files).size() == 2,
-        "batch ZIP includes every difficulty, preserves the original archive, and skips a redundant no-PV companion");
+        && !QFile::exists(output.filePath("Song 20 (2)_noPV.zip")),
+        "batch ZIP includes every difficulty and skips the companion for a song without PV");
+
+    const auto bulkPath = [&](int index) {
+        return library.filePath(QStringLiteral("bulk%1/maidata.txt").arg(index));
+    };
+    for (int index = 0; index < 125; ++index) {
+        QByteArray bytes = "&title=Bulk " + QByteArray::number(index) + "\n";
+        if (index == 0) bytes += "&bpm=155.5\n&metadata={\"version\":\"Pri+\"}\n";
+        if (index == 1) bytes += "&inote_4=(180){4}1,E\n";
+        bytes += "&inote_5=|| example (999)\n(144){4}1,E\n";
+        check(put(bulkPath(index), bytes), "large batch song folder created");
+    }
+    model.refresh();
+    check(settled(model), "large batch indexed");
+    model.selectVisible(false);
+    model.setQuery("Bulk");
+    model.selectVisible(true);
+    model.prepareMetadataCleanup();
+    check(settled(model) && model.proposalCount() == 125, "all 125 selected charts have a single batch preview");
+    requestId.clear();
+    model.applyPrepared();
+    host.requests.submitNoticeResult(requestId, true);
+    const bool applied = settled(model) && model.canUndoBatch();
+    if (!applied) QTextStream(stderr) << model.status() << Qt::endl;
+    check(applied && get(bulkPath(0)).contains("&wholebpm=155.5\n")
+        && get(bulkPath(0)).contains("&version=PRiSM PLUS\n"), "declared metadata takes precedence");
+    check(!get(bulkPath(1)).contains("&wholebpm=") && get(bulkPath(124)).contains("&wholebpm=144\n"),
+        "conflicting tempos stay unset and commented BPM examples are ignored");
+    model.undoBatch();
+    const bool undone = settled(model);
+    if (model.canUndoBatch()) QTextStream(stderr) << model.status() << Qt::endl;
+    check(undone && !get(bulkPath(0)).contains("&version=") && !get(bulkPath(124)).contains("&wholebpm="),
+        "one undo restores the large batch");
 }
 
 void benchmark(const QString& base)
@@ -974,9 +1623,9 @@ void benchmark(const QString& base)
         const QString parent = QDir(base).filePath(QStringLiteral("benchmark_%1").arg(count));
         QDir().mkpath(parent);
         QString error;
-        const QString root = files::createLibrary(parent, &error);
+        const QString root = createFixtureLibrary(parent, &error);
     // A pre-bundle library remains readable until its first catalog mutation.
-    QFile::remove(files::bundleFile(root));
+    QFile::remove(files::librarySettingsFile(root));
     put(QDir(root).filePath("miacode-library.json"),R"({"format":"BetterMiacode.ChartLibrary","version":1})");
 
         check(!root.isEmpty(), "managed test library created");
@@ -1004,16 +1653,18 @@ void benchmark(const QString& base)
 
 int main(int argc, char** argv)
 {
+    qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
     QGuiApplication app(argc, argv);
+    QTranslator english;
+    if (english.load(QStringLiteral(MIACODE_TEST_OUTPUT_ROOT "/en_US.qm"))) app.installTranslator(&english);
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
     QTemporaryDir fixtures(QStringLiteral(MIACODE_TEST_OUTPUT_ROOT "/chart-library-spec-XXXXXX"));
     if (!fixtures.isValid()) return 2;
-    const QString runtime = QDir(fixtures.path()).filePath("runtime");
+    const QString runtime = fixtures.filePath("runtime");
     if (!QDir().mkpath(runtime)
-        || !put(QDir(runtime).filePath(".better-miacode-runtime"), "BetterMiacode.runtime.v1\n")) {
-        QTextStream(stderr) << "Could not create the isolated chart library test runtime." << Qt::endl;
-        return 2;
-    }
-    qputenv("BETTER_MIACODE_RUNTIME_ROOT", runtime.toUtf8());
+        || !put(fixtures.filePath("StickingPackage.marker"), "MiaCodeSticking portable package v1")
+        || !put(fixtures.filePath("app/MiaCode.exe"), "fixture")) return 2;
+    qputenv("MIACODE_HAND_ORDER_RUNTIME_ROOT", runtime.toUtf8());
     QString runtimeError;
     if (!miacode::runtime_paths::initializeFromEnvironment(&runtimeError)
         || !miacode::runtime_paths::configureProcessEnvironment(&runtimeError)) {
@@ -1023,16 +1674,30 @@ int main(int argc, char** argv)
     auto preferences = PreferenceDocument::loadPreferencesObject();
     preferences.insert("ui", QJsonObject{{"auto_normalize_enabled",false}});
     PreferenceDocument::savePreferencesObject(preferences);
+    if (app.arguments().contains("--zip-media")) {
+        zipMediaOptions(fixtures.path());
+        return failures ? 1 : 0;
+    }
+    if (app.arguments().contains("--hand-order-zip")) {
+        handOrderZip(fixtures.path());
+        return failures ? 1 : 0;
+    }
     independentSongTabs(fixtures.path());
     encodingAndNormalization(fixtures.path());
     zipExportOptions(fixtures.path());
+    handOrderZip(fixtures.path());
     fileTransactions(fixtures.path());
     importPacks(fixtures.path());
     smartImport(fixtures.path());
     collectionLifecycle(fixtures.path());
     songManager(fixtures.path());
     indexAndBuffers(fixtures.path());
+    folderAndCurrentChart(fixtures.path());
     batchLibraryActions(fixtures.path());
+    QTranslator labels;
+    if (labels.load(QStringLiteral(MIACODE_TEST_OUTPUT_ROOT "/zh_CN.qm"))) app.installTranslator(&labels);
+    libraryListInteractions(fixtures.path());
+    app.removeTranslator(&labels);
     recovery(fixtures.path());
     if (app.arguments().contains(QStringLiteral("--performance"))) benchmark(fixtures.path());
     QTextStream(stdout) << (failures ? "FAILED" : "ALL PASS") << " chart library specs: " << failures << " failures" << Qt::endl;

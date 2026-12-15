@@ -1,4 +1,3 @@
-#include "common/DebugLog.h"
 #include "preview/quick_scene/PreviewQuickSceneRoot.h"
 #include "preview/runtime/PreviewRuntime.h"
 #include "preview/runtime/PreviewSceneAssetRepository.h"
@@ -125,12 +124,11 @@ bool verifyWindowInteraction(QTextStream& out, QTextStream& err)
     int pauseRequests = 0;
     // PreviewRuntime publishes the pause request to its host. No audio backend,
     // document session or second playback clock is constructed in this spec.
-    QObject selectionObserver;
-    QObject::connect(&runtime, &PreviewRuntime::noteSelectionStarted, &selectionObserver, [&] {
+    QObject::connect(&runtime, &PreviewRuntime::noteSelectionStarted, &window, [&] {
         ++pauseRequests;
         playing = false;
     });
-    QObject::connect(&runtime, &PreviewRuntime::noteSelectionFinished, &selectionObserver,
+    QObject::connect(&runtime, &PreviewRuntime::noteSelectionFinished, &window,
         [&](const QSet<quint64>& locations, bool additive) { requests.append({locations, additive}); });
 
     const auto press = [&](const QPoint& point, Qt::KeyboardModifiers modifiers) {
@@ -158,6 +156,12 @@ bool verifyWindowInteraction(QTextStream& out, QTextStream& err)
     release(firstBox.bottomRight(), Qt::ShiftModifier);
     require(finishes.count() == 1 && lastIs({location(1, 1)}, true) && !root.keepMouseGrab(),
         "Shift drag through the real window emits exactly the intersecting note with the toggle contract");
+    const auto previewViewport = root.chartViewport();
+    require(finishes.count() == 1 && finishes.last().at(2).toMap() == previewViewport
+        && previewViewport.value("panel") == "preview"
+        && qAbs(previewViewport.value("start").toDouble() - 1.9) < 1e-6
+        && previewViewport.value("end").toDouble() == 2.0,
+        "preview selection retains the observable frame and excludes the offscreen future note");
 
     drag(firstBox.bottomRight(), firstBox.topLeft(), Qt::ShiftModifier);
     require(finishes.count() == 2 && lastIs({location(1, 1)}, true),
@@ -212,6 +216,16 @@ bool verifyWindowInteraction(QTextStream& out, QTextStream& err)
     require(finishes.count() == beforePlain && starts.count() == startsBeforePlain,
         "an ordinary left click does not enter the selection gesture or request pause");
 
+    auto held = notes;
+    held[0].type = QStringLiteral("hold");
+    held[0].endSecond = 30.0;
+    runtime.setNoteMarkers(held);
+    const auto holdViewport = root.chartViewport();
+    require(holdViewport.value("end").toDouble() == 2.0
+        && holdViewport.value("noteLocations").toList().contains(QString::number(location(1, 1))),
+        "a visible long Hold is observable without including unrelated future notes");
+    runtime.setNoteMarkers(notes);
+
     press(firstBox.topLeft(), Qt::ShiftModifier);
     const auto oldStorage = runtime.frameStateSnapshot()->sceneStorageGeneration;
     runtime.reset(true);
@@ -222,11 +236,7 @@ bool verifyWindowInteraction(QTextStream& out, QTextStream& err)
 
     out << "preview_note_selection_interaction_spec " << (ok ? "PASS" : "FAIL")
         << " pause_requests=" << pauseRequests << " completed_requests=" << finishes.count() << Qt::endl;
-    root.setRuntime(nullptr);
-    root.setParentItem(nullptr);
     window.hide();
-    window.releaseResources();
-    QCoreApplication::processEvents();
     return ok;
 }
 }
@@ -237,7 +247,5 @@ int main(int argc, char** argv)
     QGuiApplication app(argc, argv);
     qRegisterMetaType<QSet<quint64>>();
     QTextStream out(stdout), err(stderr);
-    const bool ok = verifyWindowInteraction(out, err);
-    miacode::debug_log::shutdownAsyncLogWriter();
-    return ok ? 0 : 1;
+    return verifyWindowInteraction(out, err) ? 0 : 1;
 }

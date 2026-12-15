@@ -403,12 +403,27 @@ target_compile_definitions(latency_model_spec PRIVATE
     "MIACODE_QML_SPEC_IMPORT_ROOT=\"${MIACODE_QML_SPEC_IMPORT_ROOT}\"")
 
 miacode_add_dev_tool(hand_order_tools_spec TEST
-    SOURCES src/tools/ui/HandOrderToolsSpec.cpp
+    SOURCES
+        src/app/services/JobProgressService.cpp
+        src/app/services/JobProgressService.h
+        src/tools/ui/HandOrderToolsSpec.cpp
+        src/app/services/HandOrderAnalysisService.cpp
+        src/app/services/HandOrderAnalysisService.h
+        src/app/services/ChartWorkspace.cpp
+        src/app/services/ChartWorkspace.h
         src/app/ui/editor/EditorController.cpp
         src/app/ui/editor/EditorController.h
-    LIBS miacode_editor_core ScintillaQuick::ScintillaQuick Qt6::Quick
+    LIBS miacode_analysis miacode_editor_core ScintillaQuick::ScintillaQuick
+        Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test
     INCLUDES src
 )
+target_compile_definitions(hand_order_tools_spec PRIVATE
+    "MIACODE_QML_SPEC_IMPORT_ROOT=\"${MIACODE_QML_SPEC_IMPORT_ROOT}\"")
+qt_add_resources(hand_order_tools_spec "hand_order_tools_spec_i18n"
+    PREFIX "/i18n"
+    BASE "${CMAKE_CURRENT_BINARY_DIR}"
+    FILES ${MIACODE_TRANSLATION_QM_FILES})
+add_dependencies(hand_order_tools_spec miacode_lrelease)
 set_tests_properties(hand_order_tools_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # LocaleService also updates the native application menu after language changes.
@@ -426,6 +441,7 @@ list(FILTER _library_spec_sources INCLUDE REGEX "(^|/)src/")
 list(FILTER _library_spec_sources EXCLUDE REGEX "DocumentModelSaveSpec.cpp$")
 miacode_add_dev_tool(chart_library_spec TEST
     SOURCES ${_library_spec_sources}
+        resources/intro.qrc
         src/app/services/JobProgressService.cpp
         src/app/services/JobProgressService.h
         src/tools/services/ChartLibrarySpec.cpp
@@ -439,9 +455,11 @@ miacode_add_dev_tool(chart_library_spec TEST
         src/app/ui/library/ChartLibrarySongs.cpp
         src/app/ui/library/ChartLibraryBatch.cpp
         src/app/ui/library/ChartLibraryModel.h
-    LIBS miacode_analysis miacode_audio miacode_editor_core miacode_media_tools Qt6::Core Qt6::Gui Qt6::Qml Qt6::Concurrent Qt6::Test miniz
+    LIBS miacode_analysis miacode_audio miacode_editor_core miacode_media_tools Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Concurrent Qt6::Test miniz
     INCLUDES src)
 target_compile_definitions(chart_library_spec PRIVATE
+    "MIACODE_QML_SPEC_IMPORT_ROOT=\"${MIACODE_QML_SPEC_IMPORT_ROOT}\""
+    "MIACODE_SOURCE_ROOT=\"${CMAKE_CURRENT_SOURCE_DIR}\""
     "MIACODE_TEST_OUTPUT_ROOT=\"${CMAKE_CURRENT_BINARY_DIR}\"")
 set_tests_properties(chart_library_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 if(WIN32)

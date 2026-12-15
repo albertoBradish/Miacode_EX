@@ -86,29 +86,30 @@ ColumnLayout {
         required property string caption
         required property string fieldKey
         property string hint: ""
-        property var options: []
+        property var options: null
         Layout.fillWidth: true
         enabled: !root.library.busy
         spacing: 2
-        Label { text: field.caption; color: Theme.colors.text.secondary }
-        RowLayout {
+        readonly property bool hasChoices: options !== null
+        Label { visible: !field.hasChoices; text: field.caption; color: Theme.colors.text.secondary }
+        AppTextField {
+            visible: !field.hasChoices
             Layout.fillWidth: true
-            AppTextField {
-                Layout.fillWidth: true
-                Accessible.name: field.caption
-                outlined: true
-                text: root.value(field.fieldKey)
-                placeholderText: field.hint
-                onTextEdited: root.change(field.fieldKey, text)
-            }
-            AppComboBox {
-                visible: field.options.length > 0
-                Layout.preferredWidth: Math.min(130, field.width / 3)
-                Accessible.name: field.caption
-                model: [qsTrId("library.choose_existing")].concat(Array.from(field.options))
-                currentIndex: 0
-                onActivated: index => { if (index) root.change(field.fieldKey, model[index]); currentIndex = 0 }
-            }
+            Accessible.name: field.caption
+            outlined: true
+            text: root.value(field.fieldKey)
+            placeholderText: field.hint
+            onTextEdited: root.change(field.fieldKey, text)
+        }
+        MetadataChoiceField {
+            objectName: "libraryChoice_" + field.fieldKey
+            visible: field.hasChoices
+            caption: field.caption
+            value: root.value(field.fieldKey)
+            options: field.options ?? []
+            editContext: root.path + "/" + field.fieldKey
+            onChosen: value => root.change(field.fieldKey, value)
+            onTextEdited: value => root.change(field.fieldKey, value)
         }
     }
     RowLayout {
@@ -174,10 +175,10 @@ ColumnLayout {
                 FormField { caption: "BPM"; fieldKey: "wholebpm" }
                 FormField { caption: qsTrId("library.source_id"); fieldKey: "shortid" }
             }
-            FormField { caption: qsTrId("metadata.advanced.version"); fieldKey: "version"; options: root.library.versionSuggestions }
+            FormField { caption: qsTrId("library.chart_version"); fieldKey: "version"; options: root.library.versionSuggestions }
             RowLayout {
                 FormField { caption: qsTrId("library.genre"); fieldKey: "genre"; options: root.library.genreSuggestions }
-                FormField { caption: qsTrId("library.version_category"); fieldKey: "miacode_version_category"; options: root.library.versionCategorySuggestions }
+                FormField { caption: qsTrId("library.version_category"); hint: qsTrId("library.optional_group"); fieldKey: "miacode_version_category"; options: root.library.versionCategorySuggestions }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -239,8 +240,8 @@ ColumnLayout {
                 Layout.fillWidth: true; spacing: 6
                 AppButton {
                     text: qsTrId("library.open_difficulty")
-                    enabled: root.slot > 0 && !root.library.busy
-                    onClicked: if (root.stage()) root.library.openInEditor(root.path, root.slot)
+                    enabled: root.path.length > 0 && !root.library.busy
+                    onClicked: if (root.stage()) root.library.openInEditor(root.path, 0)
                 }
                 AppButton { text: qsTrId("library.edit_buffer"); onClicked: if (root.stage()) root.editSourceRequested(root.path) }
                 AppButton { text: qsTrId("library.remove_song"); enabled: !root.dirty && !root.library.busy; onClicked: root.library.removeSong(root.path) }

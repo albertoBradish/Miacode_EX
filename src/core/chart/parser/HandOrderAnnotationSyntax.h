@@ -31,4 +31,12 @@ Annotation parseAnnotation(const QString& token, bool isSlide);
 // Removes token annotations while retaining all other source characters.
 QString stripAnnotations(const QString& chartText);
 
+inline void clearHandOrderAssignment(TimelineNoteMarker& marker)
+{
+    marker.handOrderHead = HandOrderHand::Unspecified;
+    marker.handOrderTrackStops.clear();
+    marker.handOrderWifiSectorStops.clear();
+    marker.handOrderWifiMode = HandOrderWifiMode::Legacy;
+}
+
 } // namespace miacode::hand_order

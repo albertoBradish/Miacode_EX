@@ -968,7 +968,7 @@ void PreviewQuickD3D11ExportSession::setIntroFrame(int authoringFrame, bool acti
     }
     introItem_->setVisible(active);
     const bool split = active && introItem_->property("chartPreviewMode").toBool()
-        && authoringFrame < introItem_->property("pvPreviewHoldFrames").toInt();
+        && introItem_->property("stagePreviewHold").toBool();
     if (introChartPreviewSplit_ != split) {
         introChartPreviewSplit_ = split;
         applyChartGeometry();

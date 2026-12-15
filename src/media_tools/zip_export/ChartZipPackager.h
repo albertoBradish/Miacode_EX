@@ -8,7 +8,7 @@
 // Packs the current chart project into a single .zip that can be dropped
 // straight into a player / re-imported. Layout written into the archive:
 //
-//   maidata.txt        <- the chart body (SimaiDocument::toText), renamed
+//   maidata.txt        <- the chart body (unless a chart entry name is supplied)
 //   track.mp3          <- sibling track, if present
 //   bg.{jpg,png,jpeg}  <- single sibling background image, if present
 //   <video>.mp4        <- single PV / &video= target, if it lives next to
@@ -32,6 +32,10 @@ struct ChartZipInput {
     // Destination .zip path (already chosen by the caller's save dialog).
     QString outputZipPath;
     bool includeVideo = true;
+    QString preparedTrackPath;
+    QString preparedVideoPath;
+    QString chartEntryName = QStringLiteral("maidata.txt");
+    QString companionTextPath;
 };
 
 struct ChartZipResult {
@@ -49,10 +53,8 @@ struct ChartZipResult {
 // .zip is removed. Pass an empty std::function to skip progress.
 using ChartZipProgressFn = std::function<bool(int current, int total, const QString& entryName)>;
 
-ChartZipResult packChartToZip(const ChartZipInput& input, const ChartZipProgressFn& progress = {});
-
-// The video path that would be included in this package, or an empty string.
 QString packageVideoPath(const ChartZipInput& input);
+ChartZipResult packChartToZip(const ChartZipInput& input, const ChartZipProgressFn& progress = {});
 
 // File-name-safe stem derived from the chart title (mirrors the export
 // pipeline's cleaning); falls back to "chart" when the title is empty or

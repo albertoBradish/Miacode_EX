@@ -29,12 +29,14 @@ public:
     };
     Q_ENUM(EditorInputHandlingMode)
 
-    Q_PROPERTY(bool handOrderFeaturesEnabled READ handOrderFeaturesEnabled WRITE setHandOrderFeaturesEnabled NOTIFY handOrderFeaturesChanged)
+    Q_PROPERTY(bool handOrderFeaturesEnabled READ handOrderFeaturesEnabled NOTIFY handOrderFeaturesChanged)
     Q_PROPERTY(bool handOrderWatermarkEnabled READ handOrderWatermarkEnabled WRITE setHandOrderWatermarkEnabled NOTIFY handOrderFeaturesChanged)
+    Q_PROPERTY(QString handOrderDesigner READ handOrderDesigner WRITE setHandOrderDesigner NOTIFY handOrderDesignerChanged)
     bool handOrderFeaturesEnabled() const;
-    void setHandOrderFeaturesEnabled(bool enabled);
     bool handOrderWatermarkEnabled() const;
     void setHandOrderWatermarkEnabled(bool enabled);
+    QString handOrderDesigner() const;
+    void setHandOrderDesigner(const QString& name);
 
     Q_PROPERTY(bool videoWatermarkEnabled READ videoWatermarkEnabled WRITE setVideoWatermarkEnabled NOTIFY videoWatermarkEnabledChanged)
     Q_PROPERTY(QString videoWatermarkText READ videoWatermarkText WRITE setVideoWatermarkText NOTIFY videoWatermarkTextChanged)
@@ -156,7 +158,6 @@ public:
     bool editorOverviewRulerEnabled() const;
     void setEditorSelectionBeatDisplay(bool enabled);
     void setEditorOverviewRulerEnabled(bool enabled);
-
     bool videoDecodePrefersSoftware() const;
     void setVideoDecodePrefersSoftware(bool preferSoftware);
     double displayRefreshRate() const;
@@ -174,6 +175,7 @@ public:
 
 signals:
     void handOrderFeaturesChanged();
+    void handOrderDesignerChanged();
     void videoWatermarkEnabledChanged();
     void videoWatermarkTextChanged();
     void videoWatermarkFontSizeChanged();

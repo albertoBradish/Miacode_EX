@@ -35,7 +35,10 @@ void CommandService::whenDocumentMayBeLeft(std::function<void()> proceed)
 
 void CommandService::openDocument(const QUrl& fileUrl)
 {
-    if (isCurrentChart(fileUrl)) return;
+    if (isCurrentChart(fileUrl)) {
+        document_->checkForExternalChartChange(true);
+        return;
+    }
     whenDocumentMayBeLeft([this, fileUrl]() { document_->openChartFile(fileUrl); });
 }
 
@@ -59,8 +62,9 @@ void CommandService::openLibraryChart(const QUrl& fileUrl, int preferredDifficul
 
     if (isCurrentChart(fileUrl)) {
         document_->requestLeaveCurrentField([this, preferredDifficultyId, activate](bool mayLeave) {
-            if (mayLeave)
-                activate(preferredDifficultyId > 0 ? preferredDifficultyId : document_->currentDifficultyId());
+            if (!mayLeave) return;
+            activate(preferredDifficultyId > 0 ? preferredDifficultyId : document_->currentDifficultyId());
+            document_->checkForExternalChartChange(true);
         });
         return;
     }
@@ -76,7 +80,10 @@ void CommandService::openRecentDocument(const QString& path)
         return;
     }
     const auto fileUrl = QUrl::fromLocalFile(path);
-    if (isCurrentChart(fileUrl)) return;
+    if (isCurrentChart(fileUrl)) {
+        document_->checkForExternalChartChange(true);
+        return;
+    }
     whenDocumentMayBeLeft([this, fileUrl]() { document_->openFile(fileUrl); });
 }
 

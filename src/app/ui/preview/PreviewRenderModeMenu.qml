@@ -10,6 +10,9 @@ AppStickyPopup {
 
     required property var previewSession
     property bool exportPageActive: false
+    signal playChecksRequested()
+    property bool playSettingsExpanded: false
+    onClosed: playSettingsExpanded = false
 
     contentItem: Column {
         spacing: 0
@@ -76,6 +79,10 @@ AppStickyPopup {
             required property real to
             required property real stepSize
             required property real value
+            property string description: ""
+            property bool commitOnRelease: false
+            property real pendingValue: NaN
+            readonly property real displayValue: isNaN(pendingValue) ? value : pendingValue
             signal edited(int newValue)
 
             height: Theme.menuParameterRowHeight
@@ -129,6 +136,7 @@ AppStickyPopup {
 
             AppSlider {
                 id: parameterSlider
+                objectName: parameterRow.objectName ? parameterRow.objectName + "Slider" : ""
                 implicitWidth: 160
                 implicitHeight: Theme.menuRowHeight
                 width: parent.width
@@ -136,24 +144,60 @@ AppStickyPopup {
                 to: parameterRow.to
                 stepSize: parameterRow.stepSize
                 snapMode: Slider.SnapAlways
-                value: parameterRow.value
-                onMoved: parameterRow.edited(Math.round(value))
-
-                Connections {
-                    target: root.previewSession
-                    function onMuriParametersChanged() {
-                        if (parameterSlider.pressed)
-                            return
-                        parameterSlider.value = parameterRow.value
-                    }
+                Accessible.name: parameterRow.title
+                Accessible.description: parameterRow.description
+                ToolTip.text: parameterRow.description
+                ToolTip.visible: hovered && !pressed && parameterRow.description !== ""
+                ToolTip.delay: 500
+                onMoved: {
+                    const selected = Math.round(value)
+                    if (parameterRow.commitOnRelease && pressed)
+                        parameterRow.pendingValue = selected
+                    else
+                        parameterRow.edited(selected)
                 }
+                onPressedChanged: {
+                    if (pressed || isNaN(parameterRow.pendingValue))
+                        return
+                    const selected = parameterRow.pendingValue
+                    parameterRow.pendingValue = NaN
+                    parameterRow.edited(selected)
+                }
+
+                Binding {
+                    target: parameterSlider
+                    property: "value"
+                    value: parameterRow.value
+                    when: !parameterSlider.pressed
+                    restoreMode: Binding.RestoreNone
+                }
+            }
+        }
+
+        component SimulationKey: Row {
+            id: key
+            required property color markerColor
+            required property string label
+            spacing: 6
+            Rectangle {
+                width: 7
+                height: 7
+                radius: 3.5
+                color: key.markerColor
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            Text {
+                text: key.label
+                color: Theme.colors.text.secondary
+                font.family: Theme.uiFont
+                font.pixelSize: Theme.uiFontSize
             }
         }
 
         ModeRow {
             width: parent.width
             label: qsTrId("qml.normal_rendering")
-            active: !root.previewSession.muriCheckEnabled && !root.previewSession.debugRendering && !root.previewSession.handOrderBreakdown
+            active: !root.previewSession.muriCheckEnabled && !root.previewSession.debugRendering && !root.previewSession.simulatedPlay && !root.previewSession.handOrderBreakdown
             onClicked: root.previewSession.setMuriCheckEnabled(false)
         }
 
@@ -162,15 +206,6 @@ AppStickyPopup {
             label: qsTrId("qml.muri_analysis")
             active: root.previewSession.muriCheckEnabled
             onClicked: root.previewSession.setMuriCheckEnabled(true)
-        }
-
-        ModeRow {
-            objectName: "handOrderBreakdownModeRow"
-            visible: root.previewSession.handOrderFeaturesEnabled === true
-            width: parent.width
-            label: qsTrId("preview.hand_order_breakdown")
-            active: root.previewSession.handOrderBreakdown
-            onClicked: root.previewSession.setHandOrderBreakdown()
         }
 
         ModeRow {
@@ -197,7 +232,7 @@ AppStickyPopup {
 
         AppSwitch {
             id: smoothSwitch
-            visible: !root.previewSession.muriCheckEnabled && !root.previewSession.debugRendering && !root.previewSession.handOrderBreakdown
+            visible: !root.previewSession.muriCheckEnabled && !root.previewSession.debugRendering && !root.previewSession.simulatedPlay && !root.previewSession.handOrderBreakdown
             width: parent.width
             leftPadding: 12
             rightPadding: 16
@@ -216,6 +251,47 @@ AppStickyPopup {
                         smoothSwitch.checked = root.previewSession.smoothStarErase
                 }
             }
+        }
+
+        Column {
+            id: muriParameters
+            visible: root.previewSession.muriCheckEnabled
+            width: parent.width
+            spacing: 0
+            leftPadding: 12
+            rightPadding: 16
+            topPadding: 0
+            bottomPadding: 0
+
+            readonly property var ranges: root.previewSession.muriParameterRanges
+            readonly property real rowContentWidth: Math.max(0, width - leftPadding - rightPadding)
+
+            ParameterRow {
+                id: handRow
+                width: muriParameters.rowContentWidth
+                title: qsTrId("qml.hand_radius")
+                valueText: qsTrId("qml.1").arg(Math.round(
+                    root.previewSession.muriHandRadiusPx * 100 / muriParameters.ranges.handRadiusDefault))
+                from: muriParameters.ranges.handRadiusMin
+                to: muriParameters.ranges.handRadiusMax
+                stepSize: muriParameters.ranges.handRadiusStep
+                value: root.previewSession.muriHandRadiusPx
+                onEdited: value => root.previewSession.setMuriHandRadiusPx(value)
+            }
+
+            ParameterRow {
+                id: tapRow
+                visible: root.previewSession.muriCheckEnabled
+                width: muriParameters.rowContentWidth
+                title: qsTrId("validation.tap_on_slide_threshold")
+                valueText: qsTrId("qml.milliseconds_value").arg(root.previewSession.muriTapOnSlideThresholdMs)
+                from: muriParameters.ranges.tapOnSlideThresholdMin
+                to: muriParameters.ranges.tapOnSlideThresholdMax
+                stepSize: muriParameters.ranges.tapOnSlideThresholdStep
+                value: root.previewSession.muriTapOnSlideThresholdMs
+                onEdited: value => root.previewSession.setMuriTapOnSlideThresholdMs(value)
+            }
+
         }
 
         ModeRow {
@@ -275,45 +351,112 @@ AppStickyPopup {
             }
         }
 
-        Column {
-            id: muriParameters
-            visible: root.previewSession.muriCheckEnabled
+        ModeRow {
+            objectName: "handOrderBreakdownModeRow"
+            visible: root.previewSession.handOrderFeaturesEnabled === true
             width: parent.width
-            spacing: 0
-            leftPadding: 12
-            rightPadding: 16
-            topPadding: 0
-            bottomPadding: 0
+            label: qsTrId("preview.hand_order_breakdown")
+            active: root.previewSession.handOrderBreakdown
+            onClicked: root.previewSession.setHandOrderBreakdown()
+        }
 
-            readonly property var ranges: root.previewSession.muriParameterRanges
-            readonly property real rowContentWidth: Math.max(0, width - leftPadding - rightPadding)
+        ModeRow {
+            objectName: "simulatedPlayModeRow"
+            visible: root.previewSession.handOrderFeaturesEnabled === true
+            width: parent.width
+            label: qsTrId("preview.simulated_play")
+            active: root.previewSession.simulatedPlay
+            Accessible.description: qsTrId("preview.simulated_play_help")
+            onClicked: root.previewSession.setSimulatedPlay()
+        }
+
+        Column {
+            width: parent.width
+            visible: root.previewSession.simulatedPlay
+            leftPadding: 16
+            rightPadding: 8
 
             ParameterRow {
-                id: handRow
-                width: muriParameters.rowContentWidth
-                title: qsTrId("qml.hand_radius")
-                valueText: qsTrId("qml.1").arg(Math.round(
-                    root.previewSession.muriHandRadiusPx * 100 / muriParameters.ranges.handRadiusDefault))
-                from: muriParameters.ranges.handRadiusMin
-                to: muriParameters.ranges.handRadiusMax
-                stepSize: muriParameters.ranges.handRadiusStep
+                id: ratingRow
+                objectName: "playRating"
+                readonly property var ratings: root.previewSession.playRatingLabels
+                width: parent.width - parent.leftPadding - parent.rightPadding
+                title: qsTrId("play.settings.rating")
+                description: qsTrId("play.settings.rating_help")
+                valueText: ratings[Math.round(displayValue)] ?? ""
+                from: 0
+                to: ratings.length - 1
+                stepSize: 1
+                value: root.previewSession.playProfile.ratingTier
+                commitOnRelease: true
+                onEdited: tier => root.previewSession.setPlayRatingTier(tier)
+            }
+
+            ModeRow {
+                width: parent.width - parent.leftPadding - parent.rightPadding
+                label: qsTrId("play.settings.title")
+                active: root.playSettingsExpanded
+                onClicked: {
+                    root.playSettingsExpanded = !root.playSettingsExpanded
+                    if (root.playSettingsExpanded) playSettings.refreshDraft()
+                }
+            }
+
+            ScrollView {
+                id: settingsScroll
+                visible: root.playSettingsExpanded
+                width: Math.max(0, parent.width - parent.leftPadding - parent.rightPadding)
+                implicitWidth: root.playSettingsExpanded ? 405 : 0
+                implicitHeight: Math.min(playSettings.implicitHeight, 240,
+                    Math.max(88, (Overlay.overlay ? Overlay.overlay.height : 500) * 0.29))
+                height: implicitHeight
+                contentWidth: availableWidth
+                contentHeight: playSettings.implicitHeight
+                clip: true
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                ScrollBar.vertical: AppScrollBar {}
+
+                SimulatedPlaySettings {
+                    id: playSettings
+                    width: settingsScroll.availableWidth
+                    previewSession: root.previewSession
+                }
+            }
+
+            ModeRow {
+                visible: !root.exportPageActive && root.previewSession.handOrderOverlayEnabled
+                width: parent.width - parent.leftPadding - parent.rightPadding
+                label: qsTrId("window.play_checks")
+                active: false
+                onClicked: {
+                    root.close()
+                    root.playChecksRequested()
+                }
+            }
+
+            ParameterRow {
+                width: parent.width - parent.leftPadding - parent.rightPadding
+                title: qsTrId("preview.simulated_play_palm_radius")
+                valueText: qsTrId("qml.1").arg(Math.round(root.previewSession.muriHandRadiusPx * 100
+                    / root.previewSession.muriParameterRanges.handRadiusDefault))
+                from: root.previewSession.muriParameterRanges.handRadiusMin
+                to: root.previewSession.muriParameterRanges.handRadiusMax
+                stepSize: root.previewSession.muriParameterRanges.handRadiusStep
                 value: root.previewSession.muriHandRadiusPx
                 onEdited: value => root.previewSession.setMuriHandRadiusPx(value)
             }
 
-            ParameterRow {
-                id: tapRow
-                visible: root.previewSession.muriCheckEnabled
-                width: muriParameters.rowContentWidth
-                title: qsTrId("validation.tap_on_slide_threshold")
-                valueText: qsTrId("qml.milliseconds_value").arg(root.previewSession.muriTapOnSlideThresholdMs)
-                from: muriParameters.ranges.tapOnSlideThresholdMin
-                to: muriParameters.ranges.tapOnSlideThresholdMax
-                stepSize: muriParameters.ranges.tapOnSlideThresholdStep
-                value: root.previewSession.muriTapOnSlideThresholdMs
-                onEdited: value => root.previewSession.setMuriTapOnSlideThresholdMs(value)
+            Grid {
+                columns: 2
+                columnSpacing: 12
+                rowSpacing: 4
+                bottomPadding: 6
+                SimulationKey { markerColor: "#4eb3ff"; label: qsTrId("preview.simulated_play_left") }
+                SimulationKey { markerColor: "#ff6886"; label: qsTrId("preview.simulated_play_right") }
+                SimulationKey { markerColor: "#7ae9db"; label: qsTrId("preview.simulated_play_lift") }
+                SimulationKey { markerColor: "#ffc83a"; label: qsTrId("preview.simulated_play_conflict") }
+                SimulationKey { markerColor: "#e8e8e8"; label: qsTrId("preview.simulated_play_unassigned") }
             }
-
         }
     }
 }

@@ -7,6 +7,8 @@
 #include <QObject>
 #include <QString>
 
+#include <optional>
+
 namespace miacode::cover_export {
 
 // One free-floating element of the cover composition. Geometry is stored
@@ -45,6 +47,7 @@ class CoverLayer : public QObject
     Q_PROPERTY(bool locked READ locked WRITE setLocked NOTIFY lockedChanged)
     Q_PROPERTY(qreal opacity READ opacity WRITE setOpacity NOTIFY opacityChanged)
     Q_PROPERTY(double frameSeconds READ frameSeconds WRITE setFrameSeconds NOTIFY frameSecondsChanged)
+    Q_PROPERTY(bool frameTimeAutomatic READ frameTimeAutomatic NOTIFY frameTimeAutomaticChanged)
     Q_PROPERTY(bool frameBgEnabled READ frameBgEnabled WRITE setFrameBgEnabled NOTIFY frameBgEnabledChanged)
     Q_PROPERTY(QString frameBgMode READ frameBgMode WRITE setFrameBgMode NOTIFY frameBgModeChanged)
     Q_PROPERTY(qreal frameBgBrightness READ frameBgBrightness WRITE setFrameBgBrightness NOTIFY frameBgBrightnessChanged)
@@ -99,7 +102,8 @@ public:
     QImage frameImage() const { return frameImage_; }
     int pvFrameRevision() const { return pvFrameRevision_; }
     QImage pvFrameImage() const { return pvFrameImage_; }
-    double frameSeconds() const { return frameSeconds_; }
+    double frameSeconds() const { return automaticFrameSeconds_.value_or(manualFrameSeconds_); }
+    bool frameTimeAutomatic() const { return automaticFrameSeconds_.has_value(); }
     bool frameBgEnabled() const { return frameBgEnabled_; }
     QString frameBgMode() const { return frameBgMode_; }
     bool frameBgUsesPv() const
@@ -134,6 +138,7 @@ public:
     void setLocked(bool v);
     void setOpacity(qreal v);
     void setFrameSeconds(double v);
+    void setAutomaticFrameSeconds(std::optional<double> seconds);
     void setFrameBgEnabled(bool v);
     void setFrameBgMode(const QString& v);
     void setFrameBgBrightness(qreal v);
@@ -167,6 +172,7 @@ signals:
     void lockedChanged();
     void opacityChanged();
     void frameSecondsChanged();
+    void frameTimeAutomaticChanged();
     void frameBgEnabledChanged();
     void frameBgModeChanged();
     void frameBgBrightnessChanged();
@@ -192,6 +198,7 @@ signals:
 
 private:
     friend class CoverLayoutModel;
+    void setFrameTiming(double manualSeconds, std::optional<double> automaticSeconds);
     QString key_;
     QString kind_;
     QString label_;
@@ -207,7 +214,8 @@ private:
     int imageRevision_ = -1;
     QImage pvFrameImage_;
     int pvFrameRevision_ = -1;
-    double frameSeconds_ = 0.0;
+    double manualFrameSeconds_ = 0.0;
+    std::optional<double> automaticFrameSeconds_;
     bool frameBgEnabled_ = true;
     QString frameBgMode_ = QStringLiteral("image");
     qreal frameBgBrightness_ = 0.8;

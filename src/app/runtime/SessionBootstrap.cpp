@@ -227,8 +227,9 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
     connect(scene_, &PreviewRuntime::noteSelectionStarted, this, [this] {
         if (playback_) playback_->beginPreviewNoteSelection();
     });
-    connect(scene_, &PreviewRuntime::noteSelectionFinished, this, [this](const QSet<quint64>& locations, bool additive) {
-        if (playback_) playback_->finishPreviewNoteSelection(locations, additive);
+    connect(scene_, &PreviewRuntime::noteSelectionFinished, this,
+        [this](const QSet<quint64>& locations, bool additive, const QVariantMap& viewport) {
+        if (playback_) playback_->finishPreviewNoteSelection(locations, additive, viewport);
     });
     connect(scene_, &PreviewRuntime::touchPadAuthoringClicked, this, [this](const QString& pad, QChar separator) {
         if (editorSyncController_ != nullptr) {
@@ -430,10 +431,10 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
 
     state_.timeline_.timelineQuickStateBridge_ = new TimelineQuickStateBridge(this, editorFont());
     connect(state_.timeline_.timelineQuickStateBridge_, &TimelineQuickStateBridge::noteSelectionRequested,
-        this, [this](const QSet<quint64>& locations, bool additive) {
+        this, [this](const QSet<quint64>& locations, bool additive, const QVariantMap& viewport) {
             if (playback_) {
                 playback_->beginPreviewNoteSelection();
-                playback_->finishPreviewNoteSelection(locations, additive);
+                playback_->finishPreviewNoteSelection(locations, additive, viewport);
             }
         });
     state_.timeline_.timelineQuickStateBridge_->setShowSlideTracks(true);

@@ -16,6 +16,7 @@
 #include "export/cover_export/CoverFramePlaybackController.h"
 #include "export/cover_export/CoverFrameExportPlan.h"
 #include "export/cover_export/CoverFrameSceneBinder.h"
+#include "export/cover_export/CoverFrameSelection.h"
 #include "export/cover_export/CoverLayoutModel.h"
 #include "export/cover_export/CoverPvFrameSource.h"
 #include "export/cover_export/SceneFrameRenderer.h"
@@ -286,19 +287,20 @@ QImage CoverExportSession::renderPresetCover(
         return {};
     }
     const auto frames = session.layout_->visibleChartFrameLayers();
-    const bool currentFrame = std::isfinite(frameSeconds);
+    const bool hasPreviewTime = std::isfinite(frameSeconds);
     const auto time = miacode::cover_export::coverPreviewFrameTime(
-        frameSeconds, task.intro.enabled, task.intro.pvPreview, task.intro.pvPreviewStartSeconds);
+        frameSeconds, task.intro.enabled, task.intro.pvPreview, task.intro.pvPreviewStartSeconds, task.intro.pvPreviewEndSeconds, task.intro.pvPreviewMediaDuration);
     const bool needsPv = std::any_of(frames.cbegin(), frames.cend(), [](const auto* layer) {
         return layer->frameBgUsesPv();
     });
-    const double pvEnd = needsPv && !session.pvMediaPath_.isEmpty()
-        ? miacode::cover_export::CoverPvFrameSource::latestSeekableSecond(session.pvMediaPath_) : -1.0;
+    const double pvEnd = needsPv && !session.pvMediaPath_.isEmpty() ? session.lastSeekablePvSecond() : -1.0;
     const int frameSide = qBound(512, qMax(session.outputWidth(), session.outputHeight()), 4096);
     if (!frames.isEmpty()) {
         // Initialize the capture surface once. Pump only non-input events while
         // waiting: all task/preset data was copied before entering this method.
-        session.frameRenderer_->prepareCaptureWindow(frameSide, currentFrame ? time.chartSeconds : frames.first()->frameSeconds());
+        const auto* first = frames.first();
+        session.frameRenderer_->prepareCaptureWindow(frameSide,
+            hasPreviewTime && !first->frameTimeAutomatic() ? time.chartSeconds : first->frameSeconds());
         QElapsedTimer readyTimer;
         readyTimer.start();
         while (!session.frameRenderer_->captureReady() && readyTimer.elapsed() < 1500) {
@@ -310,8 +312,9 @@ QImage CoverExportSession::renderPresetCover(
     QMap<double, QImage> chartFrames;
     QMap<double, QImage> pvFrames;
     for (auto* layer : frames) {
+        const bool currentFrame = hasPreviewTime && !layer->frameTimeAutomatic();
         const double requested = currentFrame ? time.chartSeconds : layer->frameSeconds();
-        const double bounded = currentFrame ? requested
+        const double bounded = (currentFrame || layer->frameTimeAutomatic()) ? requested
             : miacode::cover_export::boundedBatchCoverFrameSeconds(
                 requested, session.chartFrameDuration_, layer->frameBgUsesPv() ? pvEnd : -1.0);
         layer->setFrameSeconds(bounded);
@@ -483,6 +486,7 @@ void CoverExportSession::seedFromTask(const VideoExportTask& nextTask)
     if (chartChanged) flushComposition();
     ++sourceGeneration_;
     task_ = nextTask;
+    densestFrameSeconds_.reset();
     const QJsonObject projectCover = loadProjectSettings
         ? miacode::project_preferences::load(task_.chartPath).value(QStringLiteral("coverExport")).toObject()
         : QJsonObject{};
@@ -507,8 +511,13 @@ void CoverExportSession::seedFromTask(const VideoExportTask& nextTask)
     // content revision keeps advancing and invalidates that scene's note cache.
     if (frameRenderer_ == nullptr) {
         frameRenderer_ = std::make_unique<miacode::cover_export::SceneFrameRenderer>();
+        if (!batchExportMode_) {
+            connect(frameRenderer_.get(), &miacode::cover_export::SceneFrameRenderer::captureSurfaceInitialized,
+                    this, &CoverExportSession::renderMissingPreviewFrames, Qt::QueuedConnection);
+        }
     }
     pvFrames_->cancelAll();
+    pvSeekEndSeconds_.reset();
     chartFrameAvailable_ = !task_.noteMarkers.isEmpty() && frameRenderer_->bootstrap(task_);
     pvMediaPath_ = miacode::chart_assets::isVideoBackgroundPath(task_.backgroundMediaPath)
                        && QFileInfo::exists(task_.backgroundMediaPath)
@@ -521,11 +530,7 @@ void CoverExportSession::seedFromTask(const VideoExportTask& nextTask)
         saved.remove(QStringLiteral("outputFile"));
         saved.remove(QStringLiteral("output"));
         if (!saved.isEmpty()) {
-            if (batchExportMode_) {
-                applyCompositionJsonInternal(saved, false, false);
-            } else {
-                applyCompositionJson(saved, false);
-            }
+            applyCompositionJsonInternal(saved, false, false);
         }
         hasLoadedPreferences_ = true;
     }
@@ -542,9 +547,7 @@ void CoverExportSession::seedFromTask(const VideoExportTask& nextTask)
     // chart that produced it. Drop those secondary images before installing a
     // new live frame state; the active layer will be painted by the live scene
     // immediately, while a later capture may repopulate inactive layers.
-    for (auto* layer : layout_->chartFrameLayers()) {
-        layout_->clearLayerImage(layer->key());
-    }
+    refreshChartFrameTimes();
     if (!chartFrameAvailable_) {
         for (auto* layer : layout_->chartFrameLayers()) {
             layer->setVisible(false);
@@ -584,6 +587,7 @@ void CoverExportSession::seedFromTask(const VideoExportTask& nextTask)
         frameRenderer_->prepareCaptureWindow(
             qBound(512, qMax(outputWidth(), outputHeight()), 2048),
             activeChartFrameSeconds());
+        renderMissingPreviewFrames();
     }
     setBusy(false);
 }
@@ -644,6 +648,14 @@ bool CoverExportSession::renderChartFrame(miacode::cover_export::CoverLayer* lay
     return true;
 }
 
+void CoverExportSession::renderMissingPreviewFrames()
+{
+    if (!pageSessionActive_ || !chartFrameAvailable_ || !frameRenderer_->captureReady()) return;
+    for (auto* layer : layout_->visibleChartFrameLayers()) {
+        if (layer->frameImage().isNull()) renderChartFrame(layer);
+    }
+}
+
 void CoverExportSession::syncPlaybackFromActiveLayer()
 {
     if (batchExportMode_) return;
@@ -652,8 +664,9 @@ void CoverExportSession::syncPlaybackFromActiveLayer()
     }
     auto* layer = activeCoverLayer();
     const bool chartFrame = isActiveChartFrame(layer);
+    const double seconds = chartFrame ? qBound(0.0, layer->frameSeconds(), chartFrameDuration_) : 0.0;
     playback_->setDuration(chartFrame && chartFrameAvailable_ ? chartFrameDuration_ : 0.0);
-    playback_->setSeconds(chartFrame ? qBound(0.0, layer->frameSeconds(), chartFrameDuration_) : 0.0);
+    playback_->setSeconds(seconds);
     if (chartFrame && layer->frameSeconds() != playback_->seconds()) {
         layer->setFrameSeconds(playback_->seconds());
     }
@@ -712,7 +725,7 @@ bool CoverExportSession::renderVisibleChartFramesForExport(int sidePx, bool repo
             // exact export time rather than whatever the editor last decoded.
             QString error;
             const QImage pvFrame = miacode::cover_export::CoverPvFrameSource::decodeFrame(
-                pvMediaPath_, frame.seconds, sidePx, &error);
+                pvMediaPath_, editorPvSeconds(*layer), sidePx, &error);
             if (pvFrame.isNull()) {
                 if (reportErrors) {
                     notifyError(miacode::localizedText("cover.chart_frame"),
@@ -740,7 +753,22 @@ void CoverExportSession::requestPvFrame(miacode::cover_export::CoverLayer* layer
     // The editor canvas is far smaller than the export; the export decodes
     // its own frame at full size (renderVisibleChartFramesForExport).
     constexpr int kEditorPvFrameSidePx = 1024;
-    pvFrames_->request(layer->key(), pvMediaPath_, layer->frameSeconds(), kEditorPvFrameSidePx);
+    pvFrames_->request(layer->key(), pvMediaPath_, editorPvSeconds(*layer), kEditorPvFrameSidePx);
+}
+
+double CoverExportSession::lastSeekablePvSecond()
+{
+    if (!pvSeekEndSeconds_) {
+        pvSeekEndSeconds_ = miacode::cover_export::CoverPvFrameSource::latestSeekableSecond(pvMediaPath_);
+    }
+    return *pvSeekEndSeconds_;
+}
+
+double CoverExportSession::editorPvSeconds(const miacode::cover_export::CoverLayer& layer)
+{
+    // A short PV freezes on its last frame; the notes still use the chart's peak.
+    const double end = layer.frameTimeAutomatic() ? lastSeekablePvSecond() : -1.0;
+    return end >= 0.0 ? qMin(layer.frameSeconds(), end) : layer.frameSeconds();
 }
 
 void CoverExportSession::refreshPvFrames()
@@ -1057,10 +1085,38 @@ void CoverExportSession::setActiveLayerFrameSeconds(double seconds)
     commitActiveLayerFrameSeconds();
 }
 
+double CoverExportSession::automaticFrameSeconds()
+{
+    if (!densestFrameSeconds_) {
+        densestFrameSeconds_ = chartFrameAvailable_
+            ? miacode::cover_export::densestCoverFrame(*frameRenderer_->frameState(), 0.0, chartFrameDuration_).seconds
+            : 0.0;
+    }
+    return *densestFrameSeconds_;
+}
+
+void CoverExportSession::refreshChartFrameTimes()
+{
+    for (auto* layer : layout_->chartFrameLayers()) {
+        if (layer->frameTimeAutomatic()) layer->setAutomaticFrameSeconds(automaticFrameSeconds());
+        layout_->clearLayerImage(layer->key());
+    }
+}
+
+void CoverExportSession::setActiveLayerFrameTimeAutomatic(bool automatic)
+{
+    auto* layer = activeCoverLayer();
+    if (!isActiveChartFrame(layer) || !chartFrameAvailable_ || layer->frameTimeAutomatic() == automatic) return;
+    cancelActiveLayerInput();
+    layer->setAutomaticFrameSeconds(automatic ? std::optional<double>(automaticFrameSeconds()) : std::nullopt);
+    syncPlaybackFromActiveLayer();
+    commitActiveLayerFrameSeconds();
+}
+
 void CoverExportSession::previewActiveLayerFrameSeconds(double seconds)
 {
     auto* layer = activeCoverLayer();
-    if (!isActiveChartFrame(layer) || playback_ == nullptr) {
+    if (!isActiveChartFrame(layer) || layer->frameTimeAutomatic() || playback_ == nullptr) {
         return;
     }
     playback_->setSeconds(qBound(0.0, seconds, chartFrameDuration_));
@@ -1084,7 +1140,8 @@ void CoverExportSession::commitActiveLayerFrameSeconds()
 
 void CoverExportSession::toggleActiveLayerPlayback()
 {
-    if (!isActiveChartFrame(activeCoverLayer()) || playback_ == nullptr || !chartFrameAvailable_) {
+    auto* layer = activeCoverLayer();
+    if (!isActiveChartFrame(layer) || layer->frameTimeAutomatic() || playback_ == nullptr || !chartFrameAvailable_) {
         return;
     }
     syncPlaybackFromActiveLayer();
@@ -1093,7 +1150,8 @@ void CoverExportSession::toggleActiveLayerPlayback()
 
 void CoverExportSession::beginActiveLayerKeySeek(int direction)
 {
-    if (!isActiveChartFrame(activeCoverLayer()) || playback_ == nullptr || !chartFrameAvailable_) {
+    auto* layer = activeCoverLayer();
+    if (!isActiveChartFrame(layer) || layer->frameTimeAutomatic() || playback_ == nullptr || !chartFrameAvailable_) {
         return;
     }
     syncPlaybackFromActiveLayer();
@@ -1462,9 +1520,7 @@ bool CoverExportSession::applyCompositionJsonInternal(const QJsonObject& root,
     }
     if (layout_ != nullptr) {
         layout_->fromJson(state.layout);
-        for (auto* frame : layout_->chartFrameLayers()) {
-            layout_->clearLayerImage(frame->key());
-        }
+        refreshChartFrameTimes();
         if (!chartFrameAvailable_) {
             if (batchExportMode_ && !layout_->visibleChartFrameLayers().isEmpty()) return false;
             for (auto* frame : layout_->chartFrameLayers()) {
@@ -1473,7 +1529,7 @@ bool CoverExportSession::applyCompositionJsonInternal(const QJsonObject& root,
         } else if (renderChartFrames) {
             bool framesReady = true;
             for (auto* frame : layout_->visibleChartFrameLayers()) {
-                framesReady = renderChartFrame(frame, 0, reportErrors) && framesReady;
+                if (!renderChartFrame(frame, 0, reportErrors) && frameRenderer_->captureReady()) framesReady = false;
             }
             if (!framesReady) {
                 return false;

@@ -27,7 +27,9 @@ ColumnLayout {
 
     GridLayout {
         Layout.fillWidth: true
-        columns: 4
+        readonly property int minimumTileWidth: 100
+        columns: Math.max(1, Math.min(4, Math.floor((root.width + columnSpacing)
+                                                   / (minimumTileWidth + columnSpacing))))
         uniformCellWidths: true
         columnSpacing: 6
         rowSpacing: 6

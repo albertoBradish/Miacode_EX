@@ -12,8 +12,9 @@ Item {
     required property var documentSession
     required property string panelId
     readonly property bool muri: panelId === "muri"
-    readonly property var rows: muri ? analysisSession.muriRows : analysisSession.validationRows
-    readonly property bool pending: muri ? analysisSession.pending : analysisSession.validationPending
+    readonly property bool playChecks: panelId === "play_checks"
+    readonly property var rows: playChecks ? analysisSession.playRows : muri ? analysisSession.muriRows : analysisSession.validationRows
+    readonly property bool pending: playChecks ? analysisSession.playPending : muri ? analysisSession.pending : analysisSession.validationPending
 
     Rectangle {
         anchors.fill: parent
@@ -99,7 +100,8 @@ Item {
         anchors.leftMargin: root.analysisTextLeftInset
         anchors.rightMargin: Theme.panelPadding
         anchors.topMargin: root.analysisVerticalSpacing
-        text: root.pending ? qsTrId("qml.analyzing") : root.muri
+        text: root.pending ? qsTrId("qml.analyzing") : root.playChecks
+            ? qsTrId("play.issues.summary").arg(root.analysisSession.playIssueCount) : root.muri
             ? qsTrId("validation.muri.summary").arg(root.muriIssueCount).arg(root.muriWarningCount)
             : qsTrId("qml.1_errors_2_warnings").arg(root.documentSession.syntaxErrorCount)
                 .arg(root.documentSession.syntaxWarningCount)
@@ -121,13 +123,13 @@ Item {
         model: root.rows
 
         delegate: AnalysisIssueRow {
-            leadingText: root.muri
+            leadingText: root.muri || root.playChecks
                 ? qsTrId("validation.muri.issue_heading").arg(modelData.title)
                     .arg(modelData.alert === "warning" ? qsTrId("validation.muri.alert.warning")
                         : qsTrId("validation.muri.alert.muri"))
                 : modelData.code === "missing_difficulty_level" ? qsTrId("validation.difficulty_header")
                 : modelData.severity === "error" ? qsTrId("qml.errors") : qsTrId("validation.muri.alert.warning")
-            locationText: !root.muri && modelData.code === "missing_difficulty_level" ? ""
+            locationText: !root.muri && !root.playChecks && modelData.code === "missing_difficulty_level" ? ""
                 : "L%1:C%2".arg(modelData.line).arg(modelData.column)
             bodyText: modelData.detail
         }
@@ -137,8 +139,9 @@ Item {
 
     Label {
         anchors.centerIn: parent
-        visible: issueList.count === 0
-        text: root.pending ? qsTrId("qml.analyzing") : root.muri
+        visible: issueList.count === 0 && (!root.pending || !root.playChecks)
+        text: root.pending ? qsTrId("qml.analyzing") : root.playChecks
+            ? qsTrId("play.issues.empty") : root.muri
             ? qsTrId("validation.no_muri_issues_detected") : qsTrId("validation.no_syntax_errors_detected")
         color: Theme.colors.text.secondary
         font.family: Theme.uiFont

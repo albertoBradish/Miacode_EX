@@ -65,7 +65,7 @@
             x64   = 'third_party\ffmpeg\windows\win64'
             arm64 = 'third_party\ffmpeg\windows\winarm64'
         }
-        # Miacode EX uses the pinned FFmpeg 8.1 shared SDK ABI on both architectures.
+        # This fork uses the pinned FFmpeg 8.1 shared preview SDK on both arches.
         RuntimeDllsByArch = @{
             x64 = @(
                 'avcodec-62.dll', 'avformat-62.dll', 'avutil-60.dll',
@@ -151,8 +151,8 @@
             'dxcompiler.dll', 'dxil.dll',
             'vc_redist.x64.exe', 'vc_redist.arm64.exe',
             'multimedia\ffmpegmediaplugin.dll',
-            'avcodec-62.dll', 'avformat-62.dll', 'avutil-60.dll',
-            'swresample-6.dll', 'swscale-9.dll', 'avfilter-11.dll'
+            'avcodec-61.dll', 'avformat-61.dll', 'avutil-59.dll',
+            'swresample-5.dll', 'swscale-8.dll', 'avfilter-10.dll'
         )
         # assets\ subtrees that are embedded in MiaCode.exe via qrc and must not
         # be shipped loose as well.
@@ -163,15 +163,19 @@
             'slide_break_start.wav', 'slide_break_slide.wav', 'tap_ex.wav', 'tap_perfect.wav',
             'touch_hanabi.wav', 'touch.wav', 'touch_Hold_riser.wav', 'clock.wav'
         )
-        ReleaseDocs = @('LICENSE', 'THIRD_PARTY_NOTICES.md')
+        ReleaseDocs = @('LICENSE', 'THIRD_PARTY_NOTICES.md', 'StickingPackage.marker', 'README_STICKING_ZH.md')
         # Required entries. 'qt:<BaseName>' expands to app\<BaseName>[d].dll;
         # 'toolchain-runtime:<DllName>' expands to app\<DllName> and is only
         # required for the toolchain that ships that runtime.
         RequiredRelativePaths = @(
             'MiaCode.exe',
-            'Start_MiaCode_Debug.bat',
+            'Start_Sticking.ps1',
+              'StickingPackage.marker',
+              'README_STICKING_ZH.md',
             'logs',
             'logs\worker-hwnd',
+              'runtime',
+              'exports',
             'assets\SFX',
             'licenses\Resource-Han-Rounded-OFL.txt',
             'LICENSE',

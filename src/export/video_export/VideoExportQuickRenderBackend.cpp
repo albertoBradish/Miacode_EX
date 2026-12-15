@@ -67,7 +67,7 @@ bool VideoExportQuickRenderBackend::bootstrap(
         return false;
     }
     const bool stageMediaAvailable = usesBackgroundMedia(policy) && !stageMediaPath_.isEmpty();
-    backgroundFade_ = task.fullRangeExport && task.intro.enabled;
+    hasIntroPreroll_ = task.fullRangeExport && task.intro.enabled;
     intro_ = task.intro;
     watermark_ = task.videoWatermark;
     introOutlineAssets_.reset();
@@ -101,7 +101,8 @@ bool VideoExportQuickRenderBackend::bootstrap(
     frameState_.render.showSlideJudgementTiming = task.showSlideJudgementTiming;
     frameState_.render.slideTimingFromLaunchBeat = task.slideTimingFromLaunchBeat;
     frameState_.render.slideTimingEarlyPerfectFromHead = task.slideTimingEarlyPerfectFromHead;
-    frameState_.progressStatsCache = buildProgressStatsCache(noteMarkers);
+    // Draw only the clip's markers, but report the same chart progress as the audition.
+    frameState_.progressStatsCache = buildProgressStatsCache(task.noteMarkers.isEmpty() ? noteMarkers : task.noteMarkers);
     frameState_.muriAnalysisReport = muriAnalysisReport;
     frameState_.muriRenderOptions = task.muriRenderOptions;
     frameState_.sceneContentRevision = 1;
@@ -153,7 +154,7 @@ bool VideoExportQuickRenderBackend::copyRenderStateFrom(const VideoExportQuickRe
 {
     stageMediaPath_ = source.stageMediaPath_;
     if (!stageMedia_.open(stageMediaPath_, source.session_.frameSize(), errorMessage)) return false;
-    backgroundFade_ = source.backgroundFade_;
+    hasIntroPreroll_ = source.hasIntroPreroll_;
     intro_ = source.intro_;
     chartIntroStill_ = source.chartIntroStill_;
     watermark_ = source.watermark_;
@@ -467,12 +468,14 @@ void VideoExportQuickRenderBackend::setChartLayersVisible(bool visible)
 
 bool VideoExportQuickRenderBackend::introSegmentVisible() const
 {
-    return introActive_ && intro_.pvPreview && introAuthoringFrame_ < miacode::intro::kPvPreviewHoldFrames;
+    return introActive_ && intro_.pvPreview
+        && introAuthoringFrame_ < introWipeTiming(intro_).holdFrames() + miacode::intro::kCycle2MergeOffsetFrames;
 }
 
 bool VideoExportQuickRenderBackend::chartIntroPresentationActive() const
 {
-    return introActive_ && intro_.pvPreview && intro_.chartPreview;
+    return introActive_ && intro_.pvPreview && intro_.chartPreview
+        && introAuthoringFrame_ < introWipeTiming(intro_).holdFrames() + miacode::intro::kCycle2RevealOffsetFrames;
 }
 
 void VideoExportQuickRenderBackend::setIntroFrame(int authoringFrame, bool active, double outputSecond)
@@ -726,9 +729,10 @@ bool VideoExportQuickRenderBackend::updateBackgroundForRender(double playheadSec
 {
     const bool inSegment = introSegmentVisible();
     const bool fullFrame = inSegment;
+    // Prepare the first gameplay frame behind the closed wipe.
     const double mediaSecond = inSegment
         ? introPreviewMediaSecond(intro_, introOutputSecond_)
-        : playheadSeconds;
+        : (hasIntroPreroll_ ? qMax(0.0, playheadSeconds) : playheadSeconds);
     QString mediaError;
     const bool showMedia = (inSegment && intro_.chartPreview)
         || usesBackgroundMedia(frameState_.render.backgroundPolicy);
@@ -739,10 +743,7 @@ bool VideoExportQuickRenderBackend::updateBackgroundForRender(double playheadSec
         if (errorMessage) *errorMessage = mediaError;
         return false;
     }
-    const qreal brightness = backgroundFade_ && !inSegment
-        ? qBound(0.0, (playheadSeconds + miacode::intro::kBgFadeDurationSeconds)
-                         / miacode::intro::kBgFadeDurationSeconds, 1.0)
-        : (inSegment && intro_.chartPreview ? intro_.pvPreviewBrightness : 1.0);
+    const qreal brightness = inSegment && intro_.chartPreview ? intro_.pvPreviewBrightness : 1.0;
     frameState_.media.resolvedStageImage = image;
     frameState_.media.resolvedStageImageCacheable = stageMedia_.isStaticImage();
     frameState_.media.stageMediaSerial = image.cacheKey();

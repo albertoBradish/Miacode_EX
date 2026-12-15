@@ -30,6 +30,43 @@ QVariantMap rowToVariantMap(const AnalysisRow& row)
     };
 }
 
+QString playTitle(hand_order::PlayIssueKind kind)
+{
+    using Kind = hand_order::PlayIssueKind;
+    switch (kind) {
+    case Kind::ArmCollision: return qtTrId("play.issue.collision");
+    case Kind::OutOfReach: return qtTrId("play.issue.reach");
+    case Kind::Occupied: return qtTrId("play.issue.occupied");
+    case Kind::TooFast: return qtTrId("play.issue.speed");
+    case Kind::CrossedHands: return qtTrId("play.issue.crossed");
+    case Kind::JudgementLoss: return qtTrId("play.issue.judgement");
+    }
+    return {};
+}
+
+AnalysisRow playRow(const miacode::PlayAnalysisSnapshot& snapshot, int index)
+{
+    const auto& issue = snapshot.issues.at(index);
+    const auto hand = issue.handMask == 3 ? qtTrId("play.issue.both_hands")
+        : issue.handMask == 1 ? qtTrId("preview.simulated_play_left")
+        : issue.handMask == 2 ? qtTrId("preview.simulated_play_right") : QString();
+    const auto formatSeconds = [](double seconds) {
+        const auto milliseconds = qRound64(seconds * 1000.0);
+        return QStringLiteral("%1:%2.%3").arg(milliseconds / 60000, 2, 10, QLatin1Char('0'))
+            .arg(milliseconds / 1000 % 60, 2, 10, QLatin1Char('0'))
+            .arg(milliseconds % 1000, 3, 10, QLatin1Char('0'));
+    };
+    const QString time = issue.endSecond - issue.second >= 0.04
+        ? QStringLiteral("%1 – %2").arg(formatSeconds(issue.second), formatSeconds(issue.endSecond))
+        : formatSeconds(issue.second);
+    QString detail = hand.isEmpty() ? time : qtTrId("play.issue.detail").arg(hand, time);
+    if (issue.grade != hand_order::PlayGrade::None)
+        detail += QStringLiteral(" · ") + qtTrId("play.issue.loss").arg(hand_order::playGradeName(issue.grade))
+            .arg(formatSeconds(issue.judgeSecond)).arg(QString::number(issue.achievementLoss, 'f', 4));
+    return {issue.line, issue.column, issue.endColumn, issue.second, QStringLiteral("warning"), QStringLiteral("warning"),
+        playTitle(issue.kind), detail, snapshot.difficultyId, snapshot.revision, QStringLiteral("play")};
+}
+
 } // namespace
 
 int MuriRowsModel::rowCount(const QModelIndex& parent) const
@@ -117,9 +154,30 @@ AnalysisModel::AnalysisModel(
         refresh();
         emit changed();
     });
+    connect(analysisService_, &miacode::AnalysisService::playSnapshotChanged, this, [this]() {
+        if (activationPlayIndex_ >= 0 && activationState_.hasPending()
+            && !playRowIsCurrent(activationState_.pending(), activationPlayIndex_, activationPlayGeneration_))
+            activationState_.cancel(activationState_.pending());
+        emit playChanged();
+    });
 }
 
 QVariantList AnalysisModel::validationRows() const { return rowsToVariantList(projection_.validationRows); }
+QVariantList AnalysisModel::playRows() const
+{
+    const auto& snapshot = analysisService_->playSnapshot();
+    QVariantList rows;
+    rows.reserve(snapshot.issues.size());
+    for (int i = 0; i < snapshot.issues.size(); ++i) {
+        auto row = rowToVariantMap(playRow(snapshot, i));
+        row.insert(QStringLiteral("playIndex"), i);
+        row.insert(QStringLiteral("playGeneration"), QVariant::fromValue<qulonglong>(snapshot.generation));
+        rows.append(row);
+    }
+    return rows;
+}
+int AnalysisModel::playIssueCount() const { return analysisService_->playSnapshot().issues.size(); }
+bool AnalysisModel::playPending() const { return analysisService_->playSnapshot().pending; }
 bool AnalysisModel::pending() const { return projection_.pending; }
 bool AnalysisModel::validationPending() const { return projection_.validationPending; }
 bool AnalysisModel::available() const { return projection_.available; }
@@ -131,6 +189,7 @@ void AnalysisModel::refreshPreferences()
 {
     refresh();
     emit changed();
+    emit playChanged();
 }
 
 void AnalysisModel::activateRow(const QVariantMap& row)
@@ -151,11 +210,15 @@ void AnalysisModel::activateRow(const QVariantMap& row)
     candidate.title = row.value(QStringLiteral("title")).toString();
     candidate.detail = row.value(QStringLiteral("detail")).toString();
     const int muriIndex = row.value(QStringLiteral("rowIndex"), -1).toInt();
-    if (!rowIsCurrent(candidate, muriIndex)) return;
+    const int playIndex = row.value(QStringLiteral("playIndex"), -1).toInt();
+    const quint64 playGeneration = row.value(QStringLiteral("playGeneration")).toULongLong();
+    if (playIndex >= 0 ? !playRowIsCurrent(candidate, playIndex, playGeneration) : !rowIsCurrent(candidate, muriIndex)) return;
+    activationPlayIndex_ = playIndex;
+    activationPlayGeneration_ = playGeneration;
     activationMuriIndex_ = muriIndex;
     activationState_.begin(candidate);
     emit rowActivated(
-        difficultyId, revision, qMax(1, line), qMax(1, column), qMax(column, endColumn), second);
+        difficultyId, revision, qMax(1, line), qMax(1, column), qMax(column, endColumn), second, playIndex >= 0);
 }
 
 bool AnalysisModel::completeRowActivation(
@@ -170,7 +233,9 @@ bool AnalysisModel::completeRowActivation(
     completionIdentity.second = second;
     miacode::ui::AnalysisRow pending;
     if (!activationState_.complete(completionIdentity, &pending)) return false;
-    return rowIsCurrent(pending, activationMuriIndex_);
+    return activationPlayIndex_ >= 0
+        ? playRowIsCurrent(pending, activationPlayIndex_, activationPlayGeneration_)
+        : rowIsCurrent(pending, activationMuriIndex_);
 }
 
 void AnalysisModel::cancelRowActivation(
@@ -195,6 +260,19 @@ bool AnalysisModel::rowIsCurrent(const AnalysisRow& candidate, int muriIndex) co
         && current.line == candidate.line && current.column == candidate.column
         && current.endColumn == candidate.endColumn && current.second == candidate.second
         && current.title == candidate.title && current.detail == candidate.detail;
+}
+
+bool AnalysisModel::playRowIsCurrent(const AnalysisRow& candidate, int index, quint64 generation) const
+{
+    const auto identity = workspace_->snapshot();
+    const auto& snapshot = analysisService_->playSnapshot();
+    if (snapshot.pending || !snapshot.enabled || snapshot.generation != generation || index < 0 || index >= snapshot.issues.size()
+        || !identity.hasDocument || snapshot.revision != identity.revision || snapshot.difficultyId != identity.activeDifficultyId)
+        return false;
+    const auto current = playRow(snapshot, index);
+    return current.difficultyId == candidate.difficultyId && current.revision == candidate.revision
+        && current.line == candidate.line && current.column == candidate.column && current.endColumn == candidate.endColumn
+        && current.second == candidate.second && current.title == candidate.title && current.detail == candidate.detail;
 }
 
 void AnalysisModel::refresh()
@@ -228,7 +306,7 @@ void AnalysisModel::refresh()
             projection_.validationRows.append(std::move(row));
         }
     }
-    if (activationState_.hasPending()
+    if (activationState_.hasPending() && activationPlayIndex_ < 0
         && !rowIsCurrent(activationState_.pending(), activationMuriIndex_)) {
         activationState_.cancel(activationState_.pending());
     }

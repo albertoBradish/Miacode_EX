@@ -382,6 +382,9 @@ void miacode::runtime::PlaybackCoordinator::toggleMuriRenderMode()
         nextMode = RenderMode::HandOrderBreakdown;
         break;
     case RenderMode::HandOrderBreakdown:
+        nextMode = RenderMode::SimulatedPlay;
+        break;
+    case RenderMode::SimulatedPlay:
         nextMode = RenderMode::Debug;
         break;
     case RenderMode::Debug:
@@ -609,6 +612,9 @@ bool miacode::runtime::PlaybackCoordinator::bottomTabsTabVisibleFromState(
         return state_.validationTabVisible_;
     case RuntimeContext::BottomTabsTabId::Muri:
         return state_.muriTabVisible_;
+    case RuntimeContext::BottomTabsTabId::Patterns:
+    case RuntimeContext::BottomTabsTabId::PlayChecks:
+        return true;
     case RuntimeContext::BottomTabsTabId::Unknown:
         break;
     }
@@ -624,6 +630,10 @@ QString miacode::runtime::PlaybackCoordinator::bottomTabsTabIdToString(RuntimeCo
         return QStringLiteral("validation");
     case RuntimeContext::BottomTabsTabId::Muri:
         return QStringLiteral("muri");
+    case RuntimeContext::BottomTabsTabId::Patterns:
+        return QStringLiteral("patterns");
+    case RuntimeContext::BottomTabsTabId::PlayChecks:
+        return QStringLiteral("play_checks");
     case RuntimeContext::BottomTabsTabId::Unknown:
         break;
     }
@@ -642,6 +652,8 @@ miacode::runtime::RuntimeContext::BottomTabsTabId miacode::runtime::PlaybackCoor
     if (normalized == QStringLiteral("muri")) {
         return RuntimeContext::BottomTabsTabId::Muri;
     }
+    if (normalized == QStringLiteral("patterns")) return RuntimeContext::BottomTabsTabId::Patterns;
+    if (normalized == QStringLiteral("play_checks")) return RuntimeContext::BottomTabsTabId::PlayChecks;
     return RuntimeContext::BottomTabsTabId::Unknown;
 }
 
@@ -675,6 +687,7 @@ void miacode::runtime::PlaybackCoordinator::setCurrentBottomTabsTabId(RuntimeCon
 
 bool miacode::runtime::PlaybackCoordinator::bottomTabsVisible() const
 {
+    // Pattern suggestions share this panel's existing visibility preference.
     return bottomTabsTabVisibleFromState(RuntimeContext::BottomTabsTabId::Timeline)
         || bottomTabsTabVisibleFromState(RuntimeContext::BottomTabsTabId::Validation)
         || bottomTabsTabVisibleFromState(RuntimeContext::BottomTabsTabId::Muri);

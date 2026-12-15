@@ -173,10 +173,13 @@ QJsonObject VideoExportSnapshot::toJson() const
     );
     render.insert(QStringLiteral("wifi_need_c"), muriRenderOptions.wifiNeedC);
     render.insert(QStringLiteral("hand_radius_px"), muriRenderOptions.handRadiusPx);
+    render.insert(QStringLiteral("simulated_play_profile"), muriRenderOptions.playProfile.toJson());
     render.insert(QStringLiteral("static_tap_on_slide_threshold_seconds"), staticTapOnSlideThresholdSeconds);
     render.insert(QStringLiteral("show_timestamp"), showTimestamp);
     render.insert(QStringLiteral("show_hand_order_annotations"), showHandOrderAnnotations);
     render.insert(QStringLiteral("show_hand_order_watermark"), showHandOrderWatermark);
+    if (!allowHandOrderWatermark) render.insert(QStringLiteral("allow_hand_order_watermark"), false);
+    if (!muriAnalysisEnabled) render.insert(QStringLiteral("muri_analysis_enabled"), false);
     render.insert(QStringLiteral("video_watermark"), videoWatermark.toJson());
     render.insert(QStringLiteral("show_measure_lines"), showMeasureLines);
     render.insert(QStringLiteral("show_judgement_skeleton"), showJudgementSkeleton);
@@ -244,6 +247,7 @@ QJsonObject VideoExportSnapshot::toJson() const
         introObject.insert(QStringLiteral("chart_outline_variant"), static_cast<int>(intro.chartOutline->variant));
         introObject.insert(QStringLiteral("chart_outline_path"), intro.chartOutline->imagePath);
     }
+    introObject.insert(QStringLiteral("pv_preview_media_duration"), intro.pvPreviewMediaDuration);
     introObject.insert(QStringLiteral("pv_preview_end_seconds"), intro.pvPreviewEndSeconds);
     introObject.insert(QStringLiteral("preview_window_source"), static_cast<int>(intro.previewWindowSource));
     introObject.insert(QStringLiteral("pv_preview_start_seconds"), intro.pvPreviewStartSeconds);
@@ -312,7 +316,7 @@ bool VideoExportSnapshot::fromJson(
         render.value(QStringLiteral("layout_square_scale")).toDouble(parsed.layoutSquareScale);
     parsed.fireworkBrightness = miacode::preview_video::normalizedFireworkBrightness(
         render.value(QStringLiteral("firework_brightness")).toDouble(parsed.fireworkBrightness));
-    parsed.infoStyle = render.value(QStringLiteral("info_style")).toString(parsed.infoStyle);
+    parsed.infoStyle = render.value(QStringLiteral("info_style")).toString(QStringLiteral("auto"));
     parsed.completionDisplay = completionDisplayFromId(render.value(QStringLiteral("completion_display")).toInt(static_cast<int>(CompletionDisplay::Both)));
     parsed.fireworkStyle = fireworkStyleFromToken(render.value(QStringLiteral("firework_style")).toString());
     parsed.smoothBrightness =
@@ -364,6 +368,8 @@ bool VideoExportSnapshot::fromJson(
         render.value(QStringLiteral("wifi_need_c")).toBool(parsed.muriRenderOptions.wifiNeedC);
     parsed.muriRenderOptions.handRadiusPx = miacode::muri::normalizedHandRadiusPx(
         render.value(QStringLiteral("hand_radius_px")).toInt(parsed.muriRenderOptions.handRadiusPx));
+    parsed.muriRenderOptions.playProfile = miacode::hand_order::PlayProfile::fromJson(
+        render.value(QStringLiteral("simulated_play_profile")).toObject());
     parsed.muriRenderOptions.excludeTouchFromMultiTouch = true;
     parsed.staticTapOnSlideThresholdSeconds =
         render.value(QStringLiteral("static_tap_on_slide_threshold_seconds"))
@@ -382,6 +388,8 @@ bool VideoExportSnapshot::fromJson(
     parsed.showHandOrderAnnotations = render.value(
         QStringLiteral("show_hand_order_annotations")).toBool(parsed.showHandOrderAnnotations);
     parsed.showHandOrderWatermark = render.value(QStringLiteral("show_hand_order_watermark")).toBool(false);
+    parsed.allowHandOrderWatermark = render.value(QStringLiteral("allow_hand_order_watermark")).toBool(true);
+    parsed.muriAnalysisEnabled = render.value(QStringLiteral("muri_analysis_enabled")).toBool(true);
     parsed.videoWatermark = miacode::video_export::VideoWatermarkSettings::fromJson(
         render.value(QStringLiteral("video_watermark")).toObject());
     parsed.showObjectStatsHud =
@@ -468,6 +476,7 @@ bool VideoExportSnapshot::fromJson(
             chartIntroOutlineVariant(static_cast<PreviewOutlineVariant>(chartOutline)),
             introObject.value(QStringLiteral("chart_outline_path")).toString()};
     }
+    parsed.intro.pvPreviewMediaDuration = qMax(0.0, introObject.value(QStringLiteral("pv_preview_media_duration")).toDouble());
     parsed.intro.pvPreviewEndSeconds = qMax(0.0,
         introObject.value(QStringLiteral("pv_preview_end_seconds")).toDouble());
     const int source = introObject.value(QStringLiteral("preview_window_source")).toInt(-1);
@@ -549,7 +558,9 @@ bool buildVideoExportTaskFromSnapshot(
     built.outputPath = snapshot.outputPath;
     built.outputMode = snapshot.outputMode;
     built.chartPath = snapshot.originalChartPath;
-    if (usesBackgroundMedia(backgroundPolicyForRenderMode(snapshot.muriRenderOptions.renderMode))
+    built.muriAnalysisEnabled = snapshot.muriAnalysisEnabled;
+    built.muriRenderOptions = videoExportMuriOptions(built.muriAnalysisEnabled, snapshot.muriRenderOptions);
+    if (usesBackgroundMedia(backgroundPolicyForRenderMode(built.muriRenderOptions.renderMode))
         || hasChartPreviewIntro(snapshot.intro, snapshot.fullRangeExport)) {
         built.backgroundMediaPath = miacode::chart_assets::isSupportedBackgroundMediaPath(
             snapshot.backgroundMediaPath, snapshot.includePv)
@@ -586,7 +597,6 @@ bool buildVideoExportTaskFromSnapshot(
     built.slideEarlierSecondAndTextOnTop = snapshot.slideEarlierSecondAndTextOnTop;
     built.tapJudgeTextDistance = snapshot.tapJudgeTextDistance;
     built.judgeEffectStyle = snapshot.judgeEffectStyle;
-    built.muriRenderOptions = snapshot.muriRenderOptions;
     built.staticTapOnSlideThresholdSeconds = snapshot.staticTapOnSlideThresholdSeconds;
     built.exportStartSeconds = qMax(0.0, snapshot.exportStartSeconds);
     built.contentDurationSeconds = qMax(0.0, snapshot.contentDurationSeconds);
@@ -600,6 +610,7 @@ bool buildVideoExportTaskFromSnapshot(
     built.showTimestamp = snapshot.showTimestamp;
     built.showHandOrderAnnotations = snapshot.showHandOrderAnnotations;
     built.showHandOrderWatermark = snapshot.showHandOrderWatermark;
+    built.allowHandOrderWatermark = snapshot.allowHandOrderWatermark;
     built.videoWatermark = snapshot.videoWatermark;
     built.handOrderExportMode = snapshot.showHandOrderAnnotations
         ? HandOrderExportMode::Annotated : HandOrderExportMode::Original;
@@ -645,10 +656,10 @@ bool buildVideoExportTaskFromSnapshot(
     built.clockCount = miacode::chart_clock::clockCountFromDocument(document);
     built.clockCountEnabled = snapshot.clockCountEnabled;
     built.clockBpm = miacode::chart_clock::clockBpmForChart(document, difficulty->chart);
-    built.muriAnalysisReport = MuriAnalyzer::analyze(
-        built.noteMarkers,
-        built.muriRenderOptions,
-        built.staticTapOnSlideThresholdSeconds);
+    if (built.muriAnalysisEnabled) {
+        built.muriAnalysisReport = MuriAnalyzer::analyze(
+            built.noteMarkers, built.muriRenderOptions, built.staticTapOnSlideThresholdSeconds);
+    }
 
     *task = built;
     return true;

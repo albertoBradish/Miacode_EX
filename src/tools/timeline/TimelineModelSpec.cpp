@@ -866,10 +866,11 @@ int main(int argc, char** argv)
                    && timelinePanel.contains(QStringLiteral("headerMarkerRightLimit: root.timelineRulerRightLimit"))
                    && timelinePanel.contains(QStringLiteral("anchors.topMargin: root.verticalTimeline ? brightnessButton.height : 0")),
                QStringLiteral("the ruler reserves space for the settings button in both orientations"));
-        const int playingFlushStart = timelineTick.indexOf(
-            QStringLiteral("void miacode::runtime::PlaybackCoordinator::flushQtPreviewTimelinePosition()"));
-        const QString playingFlush = playingFlushStart >= 0
-            ? timelineTick.mid(playingFlushStart, 2600)
+        const auto playingFlushStart = timelineTick.indexOf(
+            QStringLiteral("void miacode::runtime::PlaybackCoordinator::flushQtPreviewTimelinePosition("));
+        const auto playingFlushEnd = timelineTick.indexOf(QStringLiteral("\n}"), playingFlushStart);
+        const QString playingFlush = playingFlushStart >= 0 && playingFlushEnd > playingFlushStart
+            ? timelineTick.mid(playingFlushStart, playingFlushEnd - playingFlushStart)
             : QString();
         expect(!playingFlush.contains(QStringLiteral("|| !timelineTabIsForeground()"))
                    && playingFlush.contains(QStringLiteral("syncEditorCursorToPreviewSecond")),
@@ -2503,7 +2504,7 @@ int main(int argc, char** argv)
 
         plainModel.applyTextChange(annotated, 0, plain.size(), annotated.size(), 0.0);
         expect(sameSnapshot(plainModel.snapshot(), annotatedModel.snapshot()),
-               QStringLiteral("applying hand-order annotations as a full document replacement matches a fresh timeline rebuild"));
+               QStringLiteral("applying hand-order analysis as a full document replacement matches a fresh timeline rebuild"));
         const int handPosition = annotated.indexOf(QStringLiteral("~l")) + 1;
         expect(incrementalMatchesRebuild(annotated, handPosition, 1, QStringLiteral("r"), 0.0)
                    && incrementalMatchesRebuild(annotated, handPosition - 1, 2, QString(), 0.0),

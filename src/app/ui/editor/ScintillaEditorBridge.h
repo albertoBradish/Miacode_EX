@@ -5,6 +5,7 @@
 #include "app/ui/document/DocumentModel.h"
 #include "app/ui/document/AnalysisModel.h"
 #include "app/services/EditorSyncController.h"
+#include "app/services/HandOrderAnalysisService.h"
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <optional>
 #include <QElapsedTimer>
@@ -22,6 +23,7 @@ class ScintillaEditorBridge : public ScintillaQuick_item
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(ScintillaEditor)
+    Q_PROPERTY(miacode::HandOrderAnalysisService* handOrderService READ handOrderService WRITE setHandOrderService)
     Q_PROPERTY(DocumentModel* documentSession READ documentSession WRITE setDocumentSession NOTIFY bindingsChanged)
     Q_PROPERTY(EditorController* controller READ controller WRITE setController NOTIFY bindingsChanged)
     Q_PROPERTY(miacode::EditorSyncController* syncController READ syncController WRITE setSyncController NOTIFY bindingsChanged)
@@ -59,6 +61,8 @@ class ScintillaEditorBridge : public ScintillaQuick_item
     Q_PROPERTY(bool imeComposing READ imeComposing NOTIFY imeComposingChanged)
     Q_PROPERTY(bool workspaceMaximizeKeyEnabled MEMBER workspaceMaximizeKeyEnabled_)
 public:
+    miacode::HandOrderAnalysisService* handOrderService() const { return handOrderService_; }
+    void setHandOrderService(miacode::HandOrderAnalysisService* service) { handOrderService_ = service; }
     QColor sceneBackgroundColor() const { return Qt::transparent; }
     explicit ScintillaEditorBridge(QQuickItem* parent = nullptr);
     ~ScintillaEditorBridge() override;
@@ -130,8 +134,12 @@ public:
     Q_INVOKABLE void exportSelectionRange();
     Q_INVOKABLE void exportSelectionGif();
     Q_INVOKABLE bool applyNormalization(const QVariantMap& options);
-    Q_INVOKABLE bool applyChartTransform(const QString& operation);
+    Q_INVOKABLE bool applyChartTransform(const QString& operation, const QVariantMap& viewport = {});
+    Q_INVOKABLE QString noteSelectionPanel() const
+    { return noteSelectionViewport_.value(QStringLiteral("panel")).toString(); }
     Q_INVOKABLE bool applyHandOrderIntervals();
+    Q_INVOKABLE bool requestHandOrderAnalysis();
+    Q_INVOKABLE bool applyHandOrderAnalysis();
     Q_INVOKABLE bool prepareNativeSlideSplit();
     Q_INVOKABLE bool applyNativeSlideSplit();
     Q_INVOKABLE bool applyBpmImport(const QString& original, const QString& replacement, int difficulty, quint64 revision);
@@ -180,9 +188,10 @@ private:
         OverviewDisplayLineCountDirty = 0x04,
         OverviewAllDirty = OverviewMarkersDirty | OverviewCurrentLineDirty | OverviewDisplayLineCountDirty,
     };
-    bool reviewChartTransform(const miacode::editor::SimaiTextEditResult& result);
+    bool reviewChartTransform(const miacode::editor::SimaiTextEditResult& result, bool handOrder = false,
+                              const QVariantMap& viewport = {});
     bool transformReviewPending_ = false;
-    bool applyEditorTransaction(const miacode::editor::SimaiTextEditResult& result);
+    bool applyEditorTransaction(const miacode::editor::SimaiTextEditResult& result, bool handOrder = false);
     void publishTouchAnchor(int position);
     void centerCursorInView();
     void publishLayout();
@@ -206,16 +215,18 @@ private:
     void beginUserInteraction();
     void publishTouchUndoAnchor();
     miacode::chart_selection::NoteRanges selectionRanges() const;
-    void selectNoteObjects(int difficulty, quint64 revision, const miacode::chart_selection::NoteObjects& objects);
+    void selectNoteObjects(int difficulty, quint64 revision, const miacode::chart_selection::NoteObjects& objects,
+                           const QVariantMap& viewport);
     void clearNoteSelectionState();
     bool containsPartialNoteSelection() const;
-    bool deleteNoteSelection(bool review = false);
+    bool deleteNoteSelection(bool review = false, const QVariantMap& viewport = {});
     bool copyNoteSelection();
     miacode::chart_selection::NoteTimingState noteInitialTiming() const;
     ScintillaDocumentAdapter document_;
     ScintillaDslStyler styler_;
     QPointer<DocumentModel> documentSession_;
     QPointer<EditorController> controller_;
+    QPointer<miacode::HandOrderAnalysisService> handOrderService_;
     QPointer<miacode::EditorSyncController> syncController_;
     QPointer<AnalysisModel> analysisSession_;
     QVariantMap palette_;
@@ -270,6 +281,7 @@ private:
     miacode::chart_selection::NoteRanges reportedRanges_;
     bool noteSelection_ = false;
     miacode::chart_selection::NoteObjects selectedNoteObjects_;
+    QVariantMap noteSelectionViewport_;
     qreal wheelRemainder_ = 0;
     int blockSpacing_ = 0;
     bool autoWrap_ = true;

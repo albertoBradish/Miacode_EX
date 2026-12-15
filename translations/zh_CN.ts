@@ -55,6 +55,38 @@
         <source>The subdivision value exceeds the supported range</source>
         <translation>分音数值超出支持范围</translation>
     </message>
+    <message id="hand_order.auto.adjusted_slide_input_timing"><source>This local candidate uses slightly early or late slide input within the judge window; chart timing remains unchanged</source><translation>局部候选包含判定范围内略提前或延后的滑动输入，应用时仍保留原谱时间</translation></message>
+    <message id="hand_order.auto.player_effort"><source>Local candidate estimate: peak single-hand taps %1/s · load %2 times reference capacity</source><translation>局部候选负荷估计：峰值单手连打 %1 次/秒 · 体力负荷 %2 倍参考容量</translation></message>
+    <message id="preferences.hand_order_player.title"><source>Player ability and technique</source><translation>玩家能力与打法</translation></message>
+    <message id="preferences.hand_order_style.title"><source>Sticking style</source><translation>手序风格</translation></message>
+    <message id="preferences.hand_order_style.comprehensive"><source>Comprehensive</source><translation>综合</translation></message>
+    <message id="preferences.hand_order_style.hard"><source>Hard carry</source><translation>硬抗</translation></message>
+    <message id="preferences.hand_order_style.pagination"><source>Phrase paging</source><translation>分页</translation></message>
+    <message id="preferences.hand_order_style.decomposition"><source>Hand decomposition</source><translation>拆谱</translation></message>
+    <message id="preferences.hand_order_style.custom"><source>Custom</source><translation>自定义</translation></message>
+    <message id="preferences.hand_order_style.help"><source>Presets adjust player estimates together. Moving a slider switches to Custom; judgement and hand occupancy stay fixed.</source><translation>预设会一起调整玩家参数；手动移动下方滑块后切换为“自定义”。判定与占手约束不随风格放宽。</translation></message>
+    <message id="preferences.hand_order_budget.title"><source>Sticking search budget</source><translation>Sticking 搜索预算</translation></message>
+    <message id="preferences.hand_order_budget.low"><source>Low (50 million)</source><translation>低（5000 万）</translation></message>
+    <message id="preferences.hand_order_budget.standard"><source>Standard (300 million)</source><translation>中（3 亿，默认）</translation></message>
+    <message id="preferences.hand_order_budget.high"><source>High (600 million)</source><translation>高（6 亿）</translation></message>
+    <message id="preferences.hand_order_budget.custom"><source>Custom</source><translation>自定义</translation></message>
+    <message id="preferences.hand_order_budget.custom_millions"><source>Budget (millions of work units)</source><translation>预算（百万工作量单位）</translation></message>
+    <message id="preferences.hand_order_budget.help"><source>Limits Sticking search work, not RAM or CPU use. Higher values can resolve more complex charts but take longer.</source><translation>限制自动手序的搜索工作量，不是内存或 CPU 占用上限。调高后复杂谱面可能减少缺标，但分析时间会更长。</translation></message>
+    <message id="preferences.hand_order_player.description"><source>Tap rate and movement speed are reference limits for comfortable play, not hard limits. Stamina and recovery are model estimates; adjust them to your playing style.</source><translation>手速与位移速度是舒适区的参考上限，不是硬性限制。体力与恢复参数用于工程估计，可按实际打法调整。</translation></message>
+    <message id="preferences.hand_order_player.tap_rate"><source>Comfortable BPM per hand (16th notes)</source><translation>单手最大舒适BPM（16分连打）</translation></message>
+    <message id="preferences.hand_order_player.move_speed"><source>Comfortable screen-diameter moves/s</source><translation>舒适跨屏速度（直径/秒）</translation></message>
+    <message id="preferences.hand_order_player.stamina"><source>Sustained-action stamina multiplier</source><translation>持续动作耐力倍率</translation></message>
+    <message id="preferences.hand_order_player.recovery"><source>Rest needed to halve load (s)</source><translation>休息后负荷减半时间（秒）</translation></message>
+    <message id="preferences.hand_order_player.technique"><source>Movement/splitting ↔ repeated-hit preference</source><translation>位移拆解 ↔ 原位连打倾向</translation></message>
+    <message id="preferences.hand_order_player.technique_help"><source>Negative values favor movement and splitting patterns between hands; 0 is balanced; positive values favor repeated hits in place. Occupancy and judgement requirements still apply.</source><translation>负值偏向位移与双手拆解，0 为均衡，正值偏向原位硬抗。打法偏好不会放宽占手与判定要求。</translation></message>
+    <message id="preferences.hand_order_player.reset"><source>Reset player parameters</source><translation>重置玩家参数</translation></message>
+    <message id="preferences.hand_order_player.posture_weight"><source>Natural-side preference strength</source><translation>优先自然侧力度</translation></message>
+    <message id="preferences.hand_order_player.posture_help"><source>0 disables this natural-side weight. Higher values prefer each hand’s natural side more strongly. Hand occupancy and path safety still apply.</source><translation>0 关闭这项自然侧权重；数值越大，越优先使用各手的自然侧。占手与路径安全约束仍然有效。</translation></message>
+    <message id="dialog.preferences.group.hand_order"><source>Sticking</source><translation>Sticking</translation></message>
+    <message id="preferences.hand_order_return_speed"><source>Idle hand return speed</source><translation>空闲回正速度</translation></message>
+    <message id="preferences.hand_order_return_speed_unit"><source>field radii/s</source><translation>场地半径/秒</translation></message>
+    <message id="preferences.hand_order_sweep_threshold"><source>Sweep threshold (16th BPM equivalent)</source><translation>扫键速度阈值（等效16分BPM）</translation></message>
+    <message id="preferences.hand_order_sweep_threshold_help"><source>160 = 16th notes at 160 BPM; 300 = 32nd notes at 150 BPM. Higher values require faster spacing.</source><translation>160 对应 BPM 160 的 16 分；300 对应 BPM 150 的 32 分。数值越高，需更快的相邻间隔才判为扫。</translation></message>
     <message id="setup.completion_hint">
         <source>Customize completion candidates in Preferences.</source>
         <translation>可在首选项中自定义补全候选列表。</translation>
@@ -807,6 +839,10 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>Frame time</source>
         <translation>帧时间</translation>
     </message>
+    <message id="cover.frame_time_automatic">
+        <source>Auto-select</source>
+        <translation>自动选择</translation>
+    </message>
     <message id="cover.hide">
         <source>Hide</source>
         <translation>隐藏</translation>
@@ -1112,8 +1148,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>所选文件夹中缺少当前难度。</translation>
     </message>
     <message id="dialog.batch_export.error.missing_track_file">
-        <source>Could not find the audio track. Check for track.mp3, track.wav, track.flac, or track.ogg.</source>
-        <translation>找不到曲目音轨。请检查 track.mp3、track.wav、track.flac 或 track.ogg。</translation>
+        <source>Missing track.mp3.</source>
+        <translation>缺少 track.mp3。</translation>
     </message>
     <message id="dialog.batch_export.error.no_chart_dirs">
         <source>Please add at least one chart folder.</source>
@@ -1985,6 +2021,22 @@ Restore the backup from %1?</source>
         <source>Export canceled.</source>
         <translation>导出已取消。</translation>
     </message>
+    <message id="video_export.hand_order_package">
+        <source>Export Hand-Order Breakdown</source>
+        <translation>导出手序拆解</translation>
+    </message>
+    <message id="video_export.hand_order_package.styled">
+        <source>Styled</source>
+        <translation>样式版</translation>
+    </message>
+    <message id="video_export.hand_order_package.simple">
+        <source>Simple Hand Order</source>
+        <translation>简洁手序版</translation>
+    </message>
+    <message id="video_export.hand_order_package.no_annotations">
+        <source>This difficulty has no hand-order annotations.</source>
+        <translation>当前难度没有手序标注。</translation>
+    </message>
     <message id="dialog.video_export.message.completed">
         <source>Export completed.</source>
         <translation>导出完成。</translation>
@@ -2292,6 +2344,26 @@ File: </source>
     <message id="document.no_chart_yet_records_des">
         <source>No chart yet — records &amp;des_%1 only.</source>
         <translation>该难度暂无谱面，仅记录 &amp;des_%1。</translation>
+    </message>
+    <message id="document.external_change.title">
+        <source>File Changed</source>
+        <translation>文件已修改</translation>
+    </message>
+    <message id="document.external_change.message">
+        <source>%1 was modified outside Miacode. Reload it?</source>
+        <translation>%1 已在外部修改。是否重新加载？</translation>
+    </message>
+    <message id="document.external_change.dirty">
+        <source>%1 was modified outside Miacode. Reloading will discard unsaved changes.</source>
+        <translation>%1 已在外部修改。重新加载将放弃未保存的修改。</translation>
+    </message>
+    <message id="document.external_change.keep">
+        <source>Keep Current Version</source>
+        <translation>保留当前版本</translation>
+    </message>
+    <message id="document.external_change.reload">
+        <source>Reload</source>
+        <translation>重新加载</translation>
     </message>
     <message id="document.open_failed">
         <source>Open Failed</source>
@@ -2960,6 +3032,18 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
     <message id="menu.clear_elements">
         <source>Clear Elements</source>
         <translation>一键清空</translation>
+    </message>
+    <message id="extras.simaiNotationJa">
+        <source>simai Notation Wiki (Japanese)</source>
+        <translation>simai 格式 Wiki（日文）</translation>
+    </message>
+    <message id="extras.simaiNotationEn">
+        <source>simai Notation Wiki (English)</source>
+        <translation>simai 格式 Wiki（英文）</translation>
+    </message>
+    <message id="extras.maidataFields">
+        <source>maidata.txt Field Reference (Japanese)</source>
+        <translation>maidata.txt 字段说明（日文）</translation>
     </message>
     <message id="menu.extras">
         <source>Extras(&amp;A)</source>
@@ -5214,6 +5298,8 @@ Error: %1</source>
     <message id="video_template.export"><source>Export current template…</source><translation>导出当前模板…</translation></message>
     <message id="video_template.import"><source>Import and apply template…</source><translation>导入并应用模板…</translation></message>
     <message id="video_template.invalid"><source>This video template is invalid or uses an unsupported version.</source><translation>视频模板无效或版本不受支持。</translation></message>
+    <message id="video_cover.selected_count"><source>Cover templates selected: %1</source><translation>已选 %1 个封面模板</translation></message>
+    <message id="video_export.include_intro"><source>Export intro</source><translation>导出片头</translation></message>
     <message id="video_cover.multiple"><source>Companion covers</source><translation>同步导出封面</translation></message>
     <message id="video_size.target30">
         <source>30 MB (video %1 kbps, audio %2 kbps)</source>
@@ -5306,7 +5392,7 @@ Error: %1</source>
     </message>
     <message id="hand_order.set_either">
         <source>Set Selection to Either Hand</source>
-        <translation>选中内容设为无色/任选</translation>
+        <translation>选中内容设为任选</translation>
     </message>
     <message id="hand_order.split_annotation">
         <source>Split Sticking Intervals</source>
@@ -5319,6 +5405,14 @@ Error: %1</source>
     <message id="hand_order.swap_hands">
         <source>Swap Left and Right Hands in Selection</source>
         <translation>交换选中内容左右手</translation>
+    </message>
+    <message id="hand_order.alternate">
+        <source>Alternate Sticking by Beat Slots</source>
+        <translation>按逗号顺序一键拆解交互</translation>
+    </message>
+    <message id="hand_order.screen_split">
+        <source>Split Sticking by Common Screen Axis (Experimental)</source>
+        <translation>按共同对称轴一键分屏（实验性）</translation>
     </message>
     <message id="hand_order.selection_scope">
         <source>Edit complete notes in the source selection, including slide heads and all branches</source>
@@ -5361,10 +5455,13 @@ Error: %1</source>
         <translation>右手</translation>
     </message>
     <message id="hand_order.either">
-        <source>Either</source>
-        <translation>无色/任选</translation>
+        <source>Either (Two colors)</source>
+        <translation>任选（双色）</translation>
     </message>
-    <message id="hand_order.either_white"><source>Either hand (white)</source><translation>左右手均可（白色）</translation></message>
+    <message id="hand_order.either_white">
+        <source>Either (Gray)</source>
+        <translation>任选（灰白）</translation>
+    </message>
     <message id="hand_order.apply_intervals">
         <source>Write to Chart</source>
         <translation>写入谱面</translation>
@@ -5374,10 +5471,308 @@ Error: %1</source>
         <translation>Sticking 区间已写入谱面，可一次撤销。</translation>
     </message>
 
+<message id="hand_order.analyze"><source>Auto Assign Hands</source><translation>自动拆解</translation></message>
+    <message id="hand_order.auto.notice"><source>Review before applying. Context optimization may rearrange existing labels inside the range; enable protection to keep them. Outside annotations stay locked. Confidence is experimental, not a correctness or playability guarantee.</source><translation>应用前请人工复核。上下文优化默认可重排范围内已有手序；勾选保护可保留它们，范围外保持锁定。置信分为实验性估计，不是正确率或可玩性保证。</translation>
+    </message>
+    <message id="hand_order.auto.selection"><source>Calculate Selection (Empty: Current Difficulty)</source><translation>计算选区（空选区为当前难度）</translation>
+    </message>
+    <message id="hand_order.auto.difficulty"><source>Calculate Current Difficulty</source><translation>计算当前难度</translation>
+    </message>
+    <message id="hand_order.auto.cancel"><source>Exit Calculation</source><translation>退出计算</translation>
+    </message>
+    <message id="hand_order.auto.apply">
+        <source>Apply Writable Suggestions (Review Required)</source>
+        <translation>应用可写建议（需复核）</translation>
+    </message>
+    <message id="hand_order.auto.running"><source>Assigning hands…</source><translation>正在拆解手序…</translation></message>
+    <message id="hand_order.auto.cancelled">
+        <source>Analysis cancelled.</source>
+        <translation>已取消分析。</translation>
+    </message>
+    <message id="hand_order.auto.stale">
+        <source>Document, difficulty or parameters changed; analyze again.</source>
+        <translation>文档、难度或参数已变化；请重新分析。</translation>
+    </message>
+    <message id="hand_order.auto.summary">
+        <source>Writable %1; preserved %2; conflicts %3; unresolved %4; unsupported/invalid/partial %5; read-only context %6.</source>
+        <translation>可写建议 %1；保留 %2；冲突 %3；未决 %4；不支持/无效/部分选中 %5；只读上下文 %6。</translation>
+    </message>
+    <message id="hand_order.auto.truncated">
+        <source> The search beam was pruned; a failed bounded search does not prove impossibility.</source>
+        <translation> 搜索束曾被裁剪；有限搜索未找到不代表无解。</translation>
+    </message>
+    <message id="hand_order.auto.invalid_parameters">
+        <source>Parameters exceed the basic model limits; no suggestions generated.</source>
+        <translation>参数超出基础模型支持范围，未生成建议。</translation>
+    </message>
+    <message id="hand_order.auto.invalid_output">
+        <source>Suggested output failed strict syntax validation; chart unchanged.</source>
+        <translation>建议无法通过严格语法校验，未写入谱面。</translation>
+    </message>
+    <message id="hand_order.auto.suggestion">
+        <source>Head: %1; track: %2. Block peak speed estimate %3 radii/s; block cost %4.</source>
+        <translation>头：%1；轨迹：%2。片段估计峰值速度 %3 半径/秒；片段代价 %4。</translation>
+    </message>
+    <message id="hand_order.auto.motion_metrics">
+        <source>Block peak speed estimate %1 radii/s; block cost %2.</source>
+        <translation>片段估计峰值速度 %1 半径/秒；片段代价 %2。</translation>
+    </message>
+    <message id="hand_order.auto.counterfactual">
+        <source> Reverse-hand component %1: signed complete-block cost gap %2, peak-tier gap %3 (not a probability).</source>
+        <translation> 反手对象 %1：完整片段的有符号代价差 %2、峰值档差 %3（非概率）。</translation>
+    </message>
+    <message id="hand_order.auto.no_counterfactual">
+        <source> No usable reverse-hand evidence; this does not prove the other hand infeasible.</source>
+        <translation> 未得到可用的反手证据，不能解释为另一只手不可行。</translation>
+    </message>
+    <message id="hand_order.auto.status.review">
+        <source>Suggestion: review required</source>
+        <translation>建议，待复核</translation>
+    </message>
+    <message id="hand_order.auto.status.heuristic">
+        <source>Default hand color: unverified</source>
+        <translation>默认手序补色，未经过完整回放验证</translation>
+    </message>
+    <message id="hand_order.auto.reason.layout_fallback_unverified">
+        <source>Unresolved note colored with its default hand by request; no full replay verification.</source>
+        <translation>按已勾选设置，用默认手序为未决音符补色；尚未通过完整回放。</translation>
+    </message>
+    <message id="hand_order.auto.status.preserved">
+        <source>Existing annotation preserved</source>
+        <translation>保留已有标注</translation>
+    </message>
+    <message id="hand_order.auto.status.unsupported">
+        <source>Unsupported</source>
+        <translation>尚未支持</translation>
+    </message>
+    <message id="hand_order.auto.status.invalid">
+        <source>Invalid input</source>
+        <translation>输入无效</translation>
+    </message>
+    <message id="hand_order.auto.status.skipped">
+        <source>Partial selection: skipped</source>
+        <translation>部分选中，跳过</translation>
+    </message>
+    <message id="hand_order.auto.status.conflict">
+        <source>Candidate constraint conflict</source>
+        <translation>候选约束冲突</translation>
+    </message>
+    <message id="hand_order.auto.status.not_found">
+        <source>No candidate found</source>
+        <translation>候选模型内未找到</translation>
+    </message>
+    <message id="hand_order.auto.status.undecided">
+        <source>Resource/search unresolved</source>
+        <translation>资源/搜索未决</translation>
+    </message>
+    <message id="hand_order.auto.reason.partial_token">
+        <source>Partial token is read as context and not written</source>
+        <translation>只读取完整上下文，部分 token 不写入</translation>
+    </message>
+    <message id="hand_order.auto.reason.invalid_native">
+        <source>Native chart errors make timing untrusted</source>
+        <translation>原生谱面存在错误，时序未被信任</translation>
+    </message>
+    <message id="hand_order.auto.reason.invalid_annotation">
+        <source>Invalid annotation preserved; repair it first</source>
+        <translation>非法标注已保留，请先修正</translation>
+    </message>
+    <message id="hand_order.auto.reason.unsupported_object">
+        <source>Touch, Touch Hold, Wifi or another object is not modeled</source>
+        <translation>Touch/Touch Hold/Wifi 等尚未建模</translation>
+    </message>
+    <message id="hand_order.auto.reason.mine_unsupported">
+        <source>Mine is not inferred as an ordinary strike</source>
+        <translation>Mine 不作为普通击打推断</translation>
+    </message>
+    <message id="hand_order.auto.reason.shared_action_unsupported">
+        <source>Shared contact, joins or overlapping paths require validation</source>
+        <translation>接触共享、接头或重合轨迹需要进一步验证</translation>
+    </message>
+    <message id="hand_order.auto.reason.branches_unsupported">
+        <source>Shared-head branches require a joint action model</source>
+        <translation>同头多分支尚未支持联合动作</translation>
+    </message>
+    <message id="hand_order.auto.reason.handoff_unsupported">
+        <source>Existing track handoffs exceed this basic model</source>
+        <translation>已有轨迹换手超出基础模型</translation>
+    </message>
+    <message id="hand_order.auto.reason.geometry_unsupported">
+        <source>Native path or duration is unavailable</source>
+        <translation>缺少有效的原生轨迹或时长</translation>
+    </message>
+    <message id="hand_order.auto.reason.unsupported_context">
+        <source>Associated with an unsupported risk window or spanning occupancy</source>
+        <translation>与未支持对象的风险窗口或跨窗占用有关联</translation>
+    </message>
+    <message id="hand_order.auto.reason.resource_limit">
+        <source>Dependency block exceeds task budget; no partial fragment applied</source>
+        <translation>该依赖片段超过任务预算，未应用近似残片</translation>
+    </message>
+    <message id="hand_order.auto.reason.button_down_conflict">
+        <source>Exterior button remains down; no fresh DOWN is available</source>
+        <translation>同一外键仍处于按住状态，无法产生新 DOWN</translation>
+    </message>
+    <message id="hand_order.auto.reason.candidate_search_failed">
+        <source>No independent two-hand fixed-event candidate found; this is not proof of unplayability</source>
+        <translation>独立双手固定时刻候选中未找到方案；不代表真实不可打</translation>
+    </message>
+    <message id="hand_order.auto.reason.counterfactual_unstable">
+        <source>Reverse-hand search still improves the complete plan; unresolved</source>
+        <translation>反手复算仍找到更好完整方案，保留未决</translation>
+    </message>
+    <message id="hand_order.auto.reason.existing_annotation">
+        <source>Source preserved exactly; existing labels constrain occupancy</source>
+        <translation>原文完全保留，已有 Sticking参与占用约束</translation>
+    </message>
+    <message id="hand_order.auto.reason.fixed_event_candidate">
+        <source>Exterior buttons, full occupancy and natural-path candidate; real judging and stray contact unverified</source>
+        <translation>外键/完整持续占用/自然轨迹候选；未验证真实判定及误触</translation>
+    </message>
 
+<message id="hand_order.auto.status.context">
+        <source>Read-only Context Candidate</source>
+        <translation>只读上下文候选</translation>
+    </message>
+    <message id="hand_order.auto.reason.context_hypothesis">
+        <source>Context assignment used by this complete candidate; not written</source>
+        <translation>本完整候选采用的上下文分配，不写入谱面</translation>
+    </message>
+    <message id="hand_order.auto.context_notice">
+        <source>Context hypothesis: not written. Only participating action components are shown.</source>
+        <translation>上下文假设，不写入。仅显示参与本候选的动作部分。</translation>
+    </message>
+    <message id="hand_order.auto.original_annotation">
+        <source>Original annotation retained: %1. The hands below belong to this conditional plan and do not replace it.</source>
+        <translation>原标注保持：%1；下面是本条件方案采用的手，不替换原标注。</translation>
+    </message>
+    <message id="hand_order.auto.original_unannotated">
+        <source>Source is unannotated; the context assignment below is for reviewing the complete plan.</source>
+        <translation>原文未标注；下面的上下文分配只供复核完整方案。</translation>
+    </message>
 
+<message id="hand_order.auto.interval">
+        <source>Branch %1: %2–%3% %4</source>
+        <translation>分支 %1：%2–%3% %4</translation>
+    </message>
+    <message id="hand_order.auto.both_contributors">
+        <source>Left and right contributors</source>
+        <translation>左右手共同贡献</translation>
+    </message>
+    <message id="hand_order.auto.cause">
+        <source>Source @%1 branch %2 (%3), %4 at %5s, motion %6%, %7</source>
+        <translation>来源 @%1 分支 %2（%3），%4 于 %5秒，运动进度 %6%，%7</translation>
+    </message>
+    <message id="hand_order.auto.judgement">
+        <source>%1 · %2 · %3s · target margin %4ms</source>
+        <translation>%1 · %2 · %3秒 · 目标判定余量 %4毫秒</translation>
+    </message>
+    <message id="hand_order.auto.handoffs">
+        <source>Track transfers: %1 · %2 · at-most-one baseline peak %3, cost %4 (zero means no baseline found)</source>
+        <translation>轨迹换手 %1 次 · %2 · 至多一次基线峰值 %3、代价 %4（零表示未找到基线）</translation>
+    </message>
+    <message id="hand_order.auto.conditions">
+        <source>Execution conditions:</source>
+        <translation>执行条件：</translation>
+    </message>
+    <message id="hand_order.auto.conditions_text">
+        <source>Community profile v2; high-quality target; finite contacts; combined candidate-scope replay; rolling local choices with committed inputs. Scores are experimental.</source>
+        <translation>社区参考 profile v2；高判定质量目标；有限接触；合并候选范围完整回放；局部滚动选择保留已承诺输入。评分仍为实验模型。</translation>
+    </message>
+    <message id="hand_order.auto.reason.joint_action_candidate">
+        <source>Joint motion and contact candidate</source>
+        <translation>联合运动与接触候选</translation>
+    </message>
+    <message id="hand_order.auto.reason.slide_cover">
+        <source>Triggered by a real slide contact; no extra press</source>
+        <translation>真实 slide 接触触发；无需额外按压</translation>
+    </message>
+    <message id="hand_order.auto.reason.direct_touch">
+        <source>Independent screen contact</source>
+        <translation>独立内屏触碰</translation>
+    </message>
+    <message id="hand_order.auto.reason.group_carry">
+        <source>Touchgroup threshold reached; no extra contact</source>
+        <translation>Touchgroup 达阈值联动；不产生额外接触</translation>
+    </message>
+    <message id="hand_order.auto.reason.mixed_touch_responsibility">
+        <source>Multiple contributors; current notation cannot express sole responsibility</source>
+        <translation>左右共同贡献；现有语法无法表达唯一责任，保留待复核</translation>
+    </message>
+    <message id="hand_order.auto.reason.one_handoff_candidate_not_found">
+        <source>At-most-one transfer search found no candidate in this model</source>
+        <translation>本候选模型未找到至多一次换手方案</translation>
+    </message>
+    <message id="hand_order.auto.reason.significant_context_improvement">
+        <source>Per-track counterfactual shows significant context improvement</source>
+        <translation>逐轨反事实显示上下文压力显著改善</translation>
+    </message>
 
+<message id="hand_order.auto.reason.touch_slide_side_effect_unverified">
+        <source>Screen contact may advance an active slide before its natural judging pad; review required</source>
+        <translation>内屏触碰可能提前推进活动 slide 的未来判定区，需复核</translation>
+    </message>
+    <message id="hand_order.auto.reason.unstable_touch_responsibility">
+        <source>Near-optimal candidates disagree on carry responsibility; review required</source>
+        <translation>已找到的近优候选对联动归属不一致，保留待复核</translation>
+    </message>
+    <message id="hand_order.auto.reason.single_handoff_occupation">
+        <source>One transfer with verified preparation and brief joint occupation; first-transfer cost included</source>
+        <translation>一次接手已验证准备时间与双方短暂占用，并计入首次接手成本</translation>
+    </message>
+    <message id="hand_order.auto.reason.existing_handoff_constraint">
+        <source>Transfers follow the preserved original interval constraints</source>
+        <translation>按保留的原 Sticking 区间执行换手约束</translation>
+    </message>
+    <message id="hand_order.auto.quality.critical">
+        <source>Target quality</source>
+        <translation>满足目标质量</translation>
+    </message>
+    <message id="hand_order.auto.quality.late_bad">
+        <source>Late / expired</source>
+        <translation>超时 / 失效</translation>
+    </message>
+    <message id="hand_order.auto.quality.outside_target">
+        <source>Outside target quality</source>
+        <translation>未满足目标质量</translation>
+    </message>
+    <message id="hand_order.auto.evidence_truncated">
+        <source> Optional reverse-hand evidence stopped at its work budget; the validated candidate is retained for review.</source>
+        <translation> 可选反手证据达到工作量预算；保留已验证候选供复核。</translation>
+    </message>
 
+<message id="hand_order.auto.handoff_branch">
+        <source>Branch %1: %2 transfers · %3</source>
+        <translation>分支 %1：换手 %2 次 · %3</translation>
+    </message>
+    <message id="hand_order.auto.handoff_baseline">
+        <source> · at-most-one baseline peak %1, cost %2</source>
+        <translation> · 至多一次基线峰值 %1、代价 %2</translation>
+    </message>
+    <message id="hand_order.auto.action.slide">
+        <source>Slide motion</source>
+        <translation>slide 运动</translation>
+    </message>
+    <message id="hand_order.auto.action.touch">
+        <source>Screen touch</source>
+        <translation>内屏触碰</translation>
+    </message>
+    <message id="hand_order.auto.action.touch_hold">
+        <source>Sustained screen contact</source>
+        <translation>内屏持续按压</translation>
+    </message>
+    <message id="hand_order.auto.component.head">
+        <source>Slide head</source>
+        <translation>slide 头</translation>
+    </message>
+    <message id="hand_order.auto.component.note">
+        <source>Note %1</source>
+        <translation>音符 %1</translation>
+    </message>
+    <message id="hand_order.auto.reason.expired">
+        <source>No valid contact before expiry</source>
+        <translation>有效窗口结束前无有效接触</translation>
+    </message>
     <message id="hand_order.wifi_mode_notice">
         <source>Wifi sectors 1/2 follow the native sides and exchange on reflection. Single mode selects one hand for the whole track; the circled 1 marks explicit single-hand execution. Either still means one selected hand.</source>
         <translation>Wifi 扇区 1/2 对应原生两侧，镜像会交换扇区。单手模式整条选择同一只手；预览中的圈 1 表示显式单手，m 仍为左右任选一只手。</translation>
@@ -5401,6 +5796,158 @@ Error: %1</source>
     <message id="hand_order.wifi_single">
         <source>Explicit single hand</source>
         <translation>显式单手</translation>
+    </message>
+    <message id="hand_order.auto.wifi_sector">
+        <source>Wifi sector %1 · %2</source>
+        <translation>Wifi 扇区 %1 · %2</translation>
+    </message>
+    <message id="hand_order.auto.wifi_single">
+        <source>Explicit single-hand Wifi · %1</source>
+        <translation>显式单手 Wifi · %1</translation>
+    </message>
+    <message id="hand_order.auto.full_replay_verified">
+        <source>Full judgement replay verified</source>
+        <translation>已通过完整判定回放</translation>
+    </message>
+    <message id="hand_order.auto.reason.full_replay_target_failed">
+        <source>No searched physical candidate met the full replay target</source>
+        <translation>有限搜索中未找到满足完整回放目标的实际动作</translation>
+    </message>
+    <message id="hand_order.auto.action.button">
+        <source>Exterior button press</source>
+        <translation>外键击打</translation>
+    </message>
+    <message id="hand_order.auto.action.screen_button">
+        <source>A-pad screen press</source>
+        <translation>A 区内屏击打</translation>
+    </message>
+    <message id="hand_order.auto.reason.tap">
+        <source>Tap judgement</source>
+        <translation>Tap 判定</translation>
+    </message>
+    <message id="hand_order.auto.reason.hold">
+        <source>Complete Hold judgement</source>
+        <translation>完整 Hold 判定</translation>
+    </message>
+    <message id="hand_order.auto.reason.slide">
+        <source>Complete slide judgement</source>
+        <translation>完整 slide 判定</translation>
+    </message>
+    <message id="hand_order.auto.reason.wifi">
+        <source>All three Wifi queues verified</source>
+        <translation>Wifi 三条判定队列全部通过</translation>
+    </message>
+    <message id="hand_order.auto.reason.star_head">
+        <source>Star head judgement</source>
+        <translation>星头判定</translation>
+    </message>
+    <message id="hand_order.auto.reason.direct_input">
+        <source>Direct physical input</source>
+        <translation>真实直接输入</translation>
+    </message>
+    <message id="hand_order.auto.input_preference">
+        <source>Input preference</source>
+        <translation>输入通道偏好</translation>
+    </message>
+    <message id="hand_order.auto.input_buttons">
+        <source>Exterior preferred</source>
+        <translation>外键优先</translation>
+    </message>
+    <message id="hand_order.auto.input_screen">
+        <source>Screen preferred</source>
+        <translation>内屏优先</translation>
+    </message>
+    <message id="hand_order.auto.input_mixed">
+        <source>Mixed channels</source>
+        <translation>混合通道</translation>
+    </message>
+    <message id="hand_order.auto.overwrite_existing">
+        <source>Recompute existing annotations within the selection; keep outside annotations locked</source>
+        <translation>重算选区已有 Sticking；选区外已有标注保持锁定</translation>
+    </message>
+    <message id="hand_order.auto.high_confidence_only">
+        <source>Apply only high-confidence complete dependency units</source>
+        <translation>仅应用高置信且完整闭合的依赖单元</translation>
+    </message>
+    <message id="hand_order.auto.color_unresolved">
+        <source>Color unresolved notes with default Sticking</source>
+        <translation>未决音符使用默认手序补色</translation>
+    </message>
+    <message id="hand_order.auto.color_unresolved_help">
+        <source>Off by default. Default colors are unverified and disabled in high-confidence mode. Existing annotations are preserved.</source>
+        <translation>默认关闭。默认补色未经验证；仅高置信模式会禁用补色。已有标注仍保留。</translation>
+    </message>
+    <message id="hand_order.auto.high_confidence_closed">
+        <source> Only complete high-confidence dependency units are writable.</source>
+        <translation> 仅完整闭合的高置信依赖单元可写入。</translation>
+    </message>
+    <message id="hand_order.auto.confidence_text">
+        <source>Heuristic score %1/100 · %2 (not a probability)</source>
+        <translation>启发分 %1/100 · %2（不是正确率）</translation>
+    </message>
+    <message id="hand_order.auto.confidence.high">
+        <source>High</source>
+        <translation>高</translation>
+    </message>
+    <message id="hand_order.auto.confidence.medium">
+        <source>Medium</source>
+        <translation>中</translation>
+    </message>
+    <message id="hand_order.auto.confidence.low">
+        <source>Low</source>
+        <translation>低</translation>
+    </message>
+    <message id="hand_order.auto.confidence.insufficient_evidence">
+        <source>Insufficient evidence</source>
+        <translation>证据不足</translation>
+    </message>
+    <message id="hand_order.auto.component.touch">
+        <source>Touch responsibility</source>
+        <translation>Touch 责任手</translation>
+    </message>
+    <message id="hand_order.auto.component.track">
+        <source>Branch %1 at movement %2%</source>
+        <translation>分支 %1 运动进度 %2%</translation>
+    </message>
+    <message id="hand_order.auto.evidence_limited">
+        <source>Evidence limited by the candidate or work budget</source>
+        <translation>候选或工作预算内证据不足</translation>
+    </message>
+    <message id="hand_order.auto.evidence_alternative">
+        <source>Opposite hand replayed in the full dependency unit</source>
+        <translation>已在完整依赖单元中回放反手方案</translation>
+    </message>
+    <message id="hand_order.auto.evidence_no_alternative">
+        <source>No opposite-hand candidate in the unpruned discrete search</source>
+        <translation>未剪枝的离散候选中未找到反手方案</translation>
+    </message>
+    <message id="hand_order.auto.evidence_gap">
+        <source> · risk tier %+1, peak tier %2, cost gap %3</source>
+        <translation> · 风险档差 %1，峰值档差 %2，代价差 %3</translation>
+    </message>
+    <message id="hand_order.auto.pressure.low">
+        <source>Low motion pressure</source>
+        <translation>移动压力低</translation>
+    </message>
+    <message id="hand_order.auto.pressure.medium">
+        <source>Moderate motion pressure</source>
+        <translation>移动压力中</translation>
+    </message>
+    <message id="hand_order.auto.pressure.high">
+        <source>High motion pressure</source>
+        <translation>移动压力高</translation>
+    </message>
+    <message id="hand_order.auto.pressure.extreme">
+        <source>Extreme motion pressure; requires review</source>
+        <translation>移动压力极高，必须复核</translation>
+    </message>
+    <message id="hand_order.auto.locate">
+        <source>Locate</source>
+        <translation>定位</translation>
+    </message>
+    <message id="hand_order.auto.reason.touch_hold">
+        <source>Complete Touch Hold replay</source>
+        <translation>完整 Touch Hold 回放</translation>
     </message>
     <message id="hand_order.split_native_slide">
         <source>Split into Independent Slides</source>
@@ -5554,6 +6101,184 @@ Error: %1</source>
         <source>Split native Break segments retain Break, which may change Break counts and scoring.</source>
         <translation>拆出的原生 Break 段保留 Break，Break 物量和计分可能改变。</translation>
     </message>
+    <message id="hand_order.auto.search_scope">
+        <source> Solve %1 objects; audit %6 native judgements; %2 rolling windows; largest window %3 tasks; work %4/%5.</source>
+        <translation> 求解 %1 个物件；审计 %6 个原生判定；%2 个局部窗口，单窗最多 %3 项任务；工作量 %4/%5。</translation>
+    </message>
+    <message id="hand_order.auto.reason.task_limit">
+        <source>The inseparable local window exceeds the task limit; no candidate was validated</source>
+        <translation>不可分的局部窗口超过任务数上限，尚无已验证方案</translation>
+    </message>
+    <message id="hand_order.auto.reason.work_limit">
+        <source>The request work budget was exhausted; no candidate was validated for this window</source>
+        <translation>本次分析工作量预算耗尽，此窗口尚无已验证方案</translation>
+    </message>
+    <message id="hand_order.auto.reason.boundary_replay_failed">
+        <source>Combined inputs changed an earlier judgement; this dependent scope cannot be applied</source>
+        <translation>合并输入改变了先前判定，该依赖范围不能应用</translation>
+    </message>
+    <message id="hand_order.auto.reason.window_work_limit">
+        <source>This local window reached its work share; independent later windows can still be checked</source>
+        <translation>该局部窗口达到工作量份额，后续独立窗口仍可继续检查</translation>
+    </message>
+    <message id="hand_order.basic_layout">
+        <source>Basic Layout</source>
+        <translation>基础排布</translation>
+    </message>
+    <message id="hand_order.basic_layout_scope">
+        <source>Use complete selected notes, or the current difficulty when none is selected. Recognized local patterns may revise simple existing labels; complex annotations stay protected.</source>
+        <translation>处理选区内完整音符；无选区时处理当前难度。明确的局部模式可修正简单旧标注，复杂标注仍受保护。</translation>
+    </message>
+    <message id="hand_order.basic_layout_feedback">
+        <source>Basic layout: %1 changed; %2 existing annotations kept; %3 partial tokens skipped; %4 unsupported; %5 diagnostics.</source>
+        <translation>基础排布：改写 %1 个；保留已有标注 %2 个；跳过部分 token %3 个；不支持 %4 个；诊断 %5 条。</translation>
+    </message>
+    <message id="hand_order.basic_layout_notice">
+        <source>Fast sixteenth-note or finer repeats may alternate hands; eighth-note rebounds stay together even at high BPM. Paired winding taps stay on one hand per pair; complete fast circles favour one sweeping hand, with the opposite final each key on the other. Adjacent Touchgroup pairs and short Touch sweeps may share a hand; other each pairs use two. Slides and holds reserve hands, and overlapping alternating stars use alternating full tracks. No playability replay is performed.</source>
+        <translation>高速十六分及更密纵连可逐颗换手；八分同键回弹即使 BPM 高也保持组内同手。成对绕手组内同手；高速整圈扫优先单手完成，末尾对侧双押由另一手接键。临位 Touchgroup 双押与短 Touch 轻扫可同手，其他双押仍用两手。Slide／Hold 占手，重叠的交替星星整轨换手。本操作不做可玩性回放。</translation>
+    </message>
+    <message id="hand_order.basic_layout_next_step">
+        <source>Basic layout writes normal annotations. To optimize them, enable “Recompute existing annotations in selection” and analyze again.</source>
+        <translation>基础排布会写入正常标注；继续自动优化时，请勾选“重算选区已有 Sticking”并重新分析。</translation>
+    </message>
+    <message id="hand_order.basic_layout_unverified_defaults">
+        <source>%1 unresolved notes used default hand colors without playability verification.</source>
+        <translation>%1 个未决音符按默认手序补色，未经可玩性验证。</translation>
+    </message>
+    <message id="hand_order.optimize"><source>Pattern Optimization</source><translation>特化配置优化</translation></message>
+    <message id="hand_order.optimize.notice"><source>Detect registry-defined pattern structures and propose their standard hand assignments. Definite structures have reviewable defaults; ambiguous patterns have two or three alternatives in Pattern candidates. Full-chart baseline search is not required. Only complete selected tokens are changed.</source><translation>检测配置定义表中的结构，并推荐对应默认手法。结构明确的配置可预览应用默认方案；有歧义时，在“配置候选”中比较两到三种拆法。无需先完成整谱基准搜索，只修改完整选中的音符标注。</translation></message>
+    <message id="hand_order.optimize.preserve_existing"><source>Lock all existing annotations (no rearrangement)</source><translation>锁定全部已有标注（不重排）</translation></message>
+    <message id="hand_order.optimize.needs_annotations"><source>Complete left/right annotations first using Basic Layout or automatic Sticking. Unspecified and Either labels cannot form a fixed baseline.</source><translation>请先用基础排布或自动 Sticking 补全左右手标注；未标注及“任意手”不能作为固定基准。</translation></message>
+    <message id="hand_order.optimize.invalid_chart"><source>Resolve native syntax and annotation errors before optimization.</source><translation>请先修正原生谱面语法和手序标注错误。</translation></message>
+    <message id="hand_order.optimize.size_limit"><source>This difficulty exceeds the structural scan limit of 100,000 markers.</source><translation>当前难度超过结构检测的 100000 音符上限。</translation></message>
+    <message id="hand_order.optimize.locked"><source>All existing annotations are locked; no changes were made. To protect individual manual labels, exclude them from the selected range.</source><translation>全部已有标注已锁定，没有改动。只需保留个别手工标注时，请将它们排除在选区外。</translation></message>
+    <message id="hand_order.optimize.baseline_unverified"><source>The original assignment could not pass a complete physical and judgement replay within the budget. It was kept unchanged.</source><translation>原手序未能在预算内通过完整占手、路径与判定回放核验，保留原解。</translation></message>
+    <message id="hand_order.optimize.improved"><source>A safer lower-cost assignment is ready for review.</source><translation>已找到通过安全核验且代价更低的手序，请预览。</translation></message>
+    <message id="hand_order.optimize.unchanged"><source>No strictly improving safe candidate was found; original annotations were kept.</source><translation>未找到严格改善且通过安全核验的候选，保留原标注。</translation></message>
+    <message id="hand_order.optimize.summary"><source>
+Segments: %1; candidates checked: %2; accepted: %3. Estimated cost: %4 → %5.</source><translation>
+片段 %1；已检查候选 %2；接受 %3。估计代价：%4 → %5。</translation></message>
+    <message id="hand_order.optimize.limited"><source>
+The retained candidate-list limit was reached.</source><translation>
+保留的候选列表已达到数量上限。</translation></message>
+    <message id="preferences.hand_order_return_speed_help"><source>When idle, moving one field radius takes about %1 ms at this speed.</source><translation>空闲回正时，移动一个场地半径约需 %1 毫秒。</translation></message>
+    <message id="preferences.hand_order_player.tap_rate_help"><source>16th notes played by one hand: BPM = hits/s × 15. With even alternating hands, the same per-hand rate corresponds to about twice this chart BPM. This is a comfortable reference, not an absolute limit.</source><translation>按单手连续敲击16分音符换算：BPM = 每秒击打数 × 15。双手均匀交替时，同样的单手频率约对应两倍谱面 BPM。这是舒适参考值，不是硬性上限。</translation></message>
+    <message id="preferences.hand_order_player.move_speed_help"><source>One screen-diameter move takes about %1 ms. This is a distance/speed reference; actual moves need not cross the whole screen.</source><translation>以此速度跨越一个屏幕直径约需 %1 毫秒；实际动作按距离估算，无需每次横跨全屏。</translation></message>
+    <message id="preferences.hand_order_player.stamina_help"><source>1.0 is the reference. Higher values reduce the cost of sustained dense movement; they do not increase the comfortable hit or movement speed.</source><translation>1.0 为参考值；调高后更能承受持续密集动作，不会提高舒适连打或移动速度。</translation></message>
+    <message id="hand_order.progress.baseline"><source>Checking original assignment</source><translation>正在核验原手序</translation></message>
+    <message id="hand_order.progress.candidate"><source>Checking candidate %1</source><translation>正在核验候选 %1</translation></message>
+    <message id="hand_order.progress.preparing"><source>Parsing and preparing the calculation…</source><translation>正在解析与准备计算…</translation></message>
+    <message id="hand_order.progress.windows"><source>Calculation windows completed: %1/%2 (stage progress)</source><translation>已完成计算窗口：%1/%2（本阶段进度）</translation></message>
+    <message id="hand_order.progress.decisions"><source>Window %1/%2 · search %3
+Decisions completed: %4/%5 (stage progress)</source><translation>窗口 %1/%2 · 搜索 %3
+已完成决策：%4/%5（本阶段进度）</translation></message>
+    <message id="hand_order.progress.replay"><source>Replaying and verifying complete inputs… Duration is not yet predictable.</source><translation>正在进行完整输入回放与核验…本阶段耗时暂不确定。</translation></message>
+    <message id="hand_order.progress.complete"><source>This calculation stage is complete.</source><translation>本次计算阶段已完成。</translation></message>
+    <message id="hand_order.progress.eta"><source>Estimated time left in this stage: about %1 s (rough estimate)</source><translation>本阶段预计剩余约 %1 秒（粗略）</translation></message>
+    <message id="hand_order.progress.estimating"><source>Estimating remaining time for this stage…</source><translation>正在估算本阶段剩余时间…</translation></message>
+    <message id="hand_order.workflow.basic"><source>1. Basic Layout</source><translation>1. 基础排布</translation></message>
+    <message id="hand_order.workflow.context"><source>2. Hand Order Optimization</source><translation>2. 手序优化</translation></message>
+    <message id="hand_order.workflow.pattern"><source>3. Pattern Optimization</source><translation>3. 特化配置优化</translation></message>
+    <message id="hand_order.workflow.context_help"><source>Assign hands to the selection or, if empty, the current difficulty. Keep existing annotations.</source><translation>为选中的音符标记手序。未选中时处理当前难度，保留已有标记。</translation></message>
+    <message id="hand_order.workflow.overview"><source>1. Basic Layout → 2. Hand Order Optimization → 3. Playability Review. Review and apply each result.</source><translation>1. 基础排布 → 2. 手序优化 → 3. 游玩复核。逐步预览并应用结果。</translation></message>
+    <message id="hand_order.workflow.settings"><source>Choose settings, then calculate the selection or current difficulty. Exact cached results may already be available for review.</source><translation>设置参数后，点击计算选区或当前难度。精确匹配的缓存可直接预览。</translation></message>
+    <message id="hand_order.workflow.protect_existing"><source>Protect existing annotations; only fill unlabelled notes</source><translation>保护已有手序标注（只补未标注音符）</translation></message>
+    <message id="hand_order.background.running"><source>Background…</source><translation>后台计算…</translation></message>
+    <message id="hand_order.background.progress"><source>Background %1%</source><translation>后台 %1%</translation></message>
+    <message id="hand_order.background.cached"><source>Context cached</source><translation>上下文已缓存</translation></message>
+    <message id="hand_order.background.failed"><source>Background unavailable</source><translation>后台未完成</translation></message>
+    <message id="hand_order.background.yielded"><source>Background yielded</source><translation>后台已让出</translation></message>
+    <message id="hand_order.background.promoted"><source>Continuing in foreground</source><translation>已转前台继续</translation></message>
+    <message id="hand_order.background.reused"><source>Reused an exact cached calculation; no new calculation was started.</source><translation>已复用精确匹配的计算缓存，没有重新计算。</translation></message>
+    <message id="hand_order.background.stopped"><source>Calculation stopped</source><translation>计算已退出</translation></message>
+    <message id="hand_order.compute.paused"><source>Pause requested; current state is retained. Continue resumes this calculation.</source><translation>已请求暂停，当前状态保留；继续将恢复本次计算。</translation></message>
+    <message id="hand_order.compute.pause"><source>Pause</source><translation>暂停</translation></message>
+    <message id="hand_order.compute.resume"><source>Continue</source><translation>继续</translation></message>
+    <message id="hand_order.compute.exit"><source>Exit Calculation</source><translation>退出计算</translation></message>
+    <message id="hand_order.background.paused"><source>Background paused</source><translation>后台已暂停</translation></message>
+    <message id="hand_order.context_guard.retained"><source>The verified original assignment was retained; no strictly better serialized candidate was proved within the shared budget.</source><translation>已保留核验通过的原手序；共享预算内未证明可写候选严格更优。</translation></message>
+    <message id="hand_order.context_guard.unverified"><source>The original assignment could not be completely verified within its reference allowance. Context search continued; no non-regression guarantee is implied.</source><translation>原手序未能在参考核验额度内通过完整核验，已继续上下文搜索；不宣称相对原解无退化。</translation></message>
+    <message id="hand_order.auto.reason.safe_baseline_retained"><source>Verified original assignment retained by the shared-budget comparison</source><translation>共享预算比较后保留已核验原手序</translation></message>
+    <message id="hand_order.pattern.tab"><source>Pattern candidates</source><translation>配置候选</translation></message>
+    <message id="hand_order.pattern.count"><source>%1 patterns have candidates</source><translation>%1 个配置有候选方案</translation></message>
+    <message id="hand_order.pattern.scan"><source>Detect this difficulty</source><translation>检测当前难度</translation></message>
+    <message id="hand_order.pattern.default"><source>Default</source><translation>默认方案</translation></message>
+    <message id="hand_order.pattern.choose"><source>Choose a solution</source><translation>待选择</translation></message>
+    <message id="hand_order.pattern.notice"><source>Compare the same native notes and syntax. Applying a solution changes hand annotations and supports Undo. These are structural recommendations; uncertain patterns require your choice.</source><translation>对照同一原生谱面的渲染与语法选择手法，应用后可撤销。结构明确的配置提供默认方案，有歧义的配置由你选择。</translation></message>
+    <message id="hand_order.pattern.empty"><source>No candidates.</source><translation>暂无候选。</translation></message>
+    <message id="hand_order.pattern.pause"><source>Pause example</source><translation>暂停示意</translation></message>
+    <message id="hand_order.pattern.play"><source>Play example</source><translation>播放示意</translation></message>
+    <message id="hand_order.pattern.apply"><source>Apply this solution</source><translation>应用此方案</translation></message>
+    <message id="hand_order.pattern.applied"><source>Applied</source><translation>已应用</translation></message>
+    <message id="hand_order.pattern.open"><source>View retained pattern candidates</source><translation>查看保留的配置候选</translation></message>
+    <message id="hand_order.pattern.summary"><source>
+Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</source><translation>
+识别 %1 个配置；%2 个候选；%3 个默认方案会修改标注。</translation></message>
+    <message id="hand_order.optimize.recognized"><source>Pattern rules matched. Review the defaults or choose an alternative in Pattern candidates.</source><translation>已识别配置结构。可应用默认方案，或在“配置候选”中比较并选择其他手法。</translation></message>
+    <message id="hand_order.optimize.no_patterns"><source>No supported pattern structure was detected in this range.</source><translation>此范围未检测到已支持的配置结构。</translation></message>
+    <message id="hand_order.pattern.name.forked_stars"><source>Shared-head forked stars</source><translation>同起点分岔星星</translation></message>
+    <message id="hand_order.pattern.name.umiyuri"><source>Umiyuri triplets</source><translation>海底谭连续组</translation></message>
+    <message id="hand_order.pattern.name.short_jacks"><source>Short jacks</source><translation>短纵连</translation></message>
+    <message id="hand_order.pattern.name.axis"><source>Fixed-axis interaction</source><translation>轴交互</translation></message>
+    <message id="hand_order.pattern.name.trill"><source>Trill</source><translation>交互</translation></message>
+    <message id="hand_order.pattern.name.triangle"><source>Triangle interaction</source><translation>三角交互</translation></message>
+    <message id="hand_order.pattern.name.four_cycle"><source>Four-key interaction cycle</source><translation>四键周期交互</translation></message>
+    <message id="hand_order.pattern.name.sweep"><source>Sweep / staircase alternatives</source><translation>扫键／楼梯候选</translation></message>
+    <message id="hand_order.pattern.name.point_run"><source>Regular scattered interaction alternatives</source><translation>等间隔散点交互候选</translation></message>
+    <message id="hand_order.pattern.strategy.track_sides"><source>Tracks by direction; shared head by near hand</source><translation>轨迹按方向分手，星头由自然侧手击打</translation></message>
+    <message id="hand_order.pattern.strategy.mirror"><source>Mirror / opposite start</source><translation>镜像／反侧起手</translation></message>
+    <message id="hand_order.pattern.strategy.umiyuri_triplets"><source>Head, off-lane tap, launch and trace by one hand; alternate groups</source><translation>星头、隔位 Tap、启动拍与滑动同手，逐组交替</translation></message>
+    <message id="hand_order.pattern.strategy.same_hand"><source>Keep one hand through the gesture</source><translation>保持同手完成这一组</translation></message>
+    <message id="hand_order.pattern.strategy.alternate"><source>Alternate hands without breaking phase</source><translation>保持相位的双手交替</translation></message>
+    <message id="hand_order.pattern.strategy.natural_sides"><source>Natural-side hand assignment</source><translation>按自然侧分手</translation></message>
+    <message id="hand_order.pattern.name.long_jacks"><source>Long jacks</source><translation>长纵连</translation></message>
+    <message id="hand_order.pattern.ignore"><source>Ignore</source><translation>忽略</translation></message>
+    <message id="hand_order.pattern.strategy.hold_constrained"><source>Keep the Hold hand locked</source><translation>保持 Hold 锁手的分工</translation></message>
+    <message id="hand_order.pattern.strategy.paginate"><source>Page into continuous hand groups</source><translation>分页（连续分段）</translation></message>
+    <message id="hand_order.pattern.sort"><source>Sort</source><translation>排序</translation></message>
+    <message id="hand_order.pattern.sort.time"><source>By time</source><translation>按时间</translation></message>
+    <message id="hand_order.pattern.sort.category"><source>By category</source><translation>按分类</translation></message>
+    <message id="hand_order.pattern.category.T"><source>Keys</source><translation>纯键</translation></message>
+    <message id="hand_order.pattern.category.S"><source>Slide</source><translation>Slide</translation></message>
+    <message id="hand_order.pattern.category.H"><source>Hold</source><translation>Hold</translation></message>
+    <message id="hand_order.pattern.category.U"><source>Touch</source><translation>Touch</translation></message>
+    <message id="hand_order.pattern.category.N"><source>Named patterns</source><translation>曲目配置</translation></message>
+    <message id="hand_order.pattern.category.A"><source>Techniques</source><translation>手法</translation></message>
+    <message id="hand_order.pattern.category.G"><source>Chart structure</source><translation>宏观结构</translation></message>
+    <message id="hand_order.pattern.strategy.existing"><source>Keep current assignment</source><translation>保留当前分工</translation></message>
+    <message id="hand_order.pattern.group.trill"><source>Trill</source><translation>交互</translation></message>
+    <message id="hand_order.pattern.group.triangle"><source>Triangle interaction</source><translation>三角交互</translation></message>
+    <message id="hand_order.pattern.group.axis"><source>Axis interaction</source><translation>轴交互</translation></message>
+    <message id="hand_order.pattern.group.four_cycle"><source>Four-key interaction</source><translation>四键交互</translation></message>
+    <message id="hand_order.pattern.group.point_run"><source>Scattered interaction</source><translation>散点交互</translation></message>
+    <message id="hand_order.pattern.group.sweep"><source>Sweep</source><translation>扫键</translation></message>
+    <message id="hand_order.pattern.group.short_jacks"><source>Short jacks</source><translation>短纵连</translation></message>
+    <message id="hand_order.pattern.group.long_jacks"><source>Long jacks</source><translation>长纵连</translation></message>
+    <message id="hand_order.pattern.group.umiyuri"><source>Umiyuri</source><translation>海底谭</translation></message>
+    <message id="hand_order.pattern.group.forked_stars"><source>Forked stars</source><translation>分岔星星</translation></message>
+    <message id="hand_order.pattern.similar_group"><source>Similar shape %1</source><translation>相似形态 %1</translation></message>
+    <message id="hand_order.pattern.select_instance"><source>Select this instance</source><translation>选择此配置</translation></message>
+    <message id="hand_order.pattern.select_similar"><source>Select all %1 similar instances</source><translation>选择全部 %1 个相似配置</translation></message>
+    <message id="hand_order.pattern.selected_count"><source>%1 selected</source><translation>已选择 %1 个</translation></message>
+    <message id="hand_order.pattern.apply_selected"><source>Apply to %1 selected instances</source><translation>应用到所选 %1 个配置</translation></message>
+    <message id="hand_order.pattern.strategy.umiyuri_share"><source>Share the middle tap; keep launch and trace together</source><translation>分担中间 Tap，启动拍与滑动同手</translation></message>
+    <message id="hand_order.pattern.strategy.same_key_return"><source>Keep the Each key hand for its return</source><translation>双押后的同键回击保持同手</translation></message>
+    <message id="hand_order.pattern.strategy.alternate_return"><source>Switch hands on the return</source><translation>回击时换手</translation></message>
+    <message id="hand_order.pattern.strategy.burst_groups"><source>Keep each pair together; share the burst endings</source><translation>连打对保持同手，尾键交给另一手</translation></message>
+    <message id="hand_order.pattern.strategy.continuous_tracks"><source>Keep one track hand through the stroke and dwell</source><translation>一笔画及短暂停顿保持同手滑动</translation></message>
+    <message id="hand_order.pattern.strategy.separate_tracks"><source>Separate track hands (special technique)</source><translation>各轨迹分别用手（特殊解）</translation></message>
+    <message id="hand_order.pattern.strategy.handoff"><source>Handoff at trace launch</source><translation>星头由原手击打，启动时换手；另一手击打旁边 Tap</translation></message>
+    <message id="hand_order.pattern.strategy.launch_track"><source>Match the launch note to the track hand; keep Holds locked</source><translation>启动音符跟随滑动手，Hold 保持锁手</translation></message>
+    <message id="hand_order.pattern.name.moving_interaction"><source>Moving interaction</source><translation>位移交互</translation></message>
+    <message id="hand_order.pattern.name.burst_bullets"><source>Burst bullets</source><translation>爆发子弹</translation></message>
+    <message id="hand_order.pattern.name.each_return"><source>Each with same-key return</source><translation>双押接同键回击</translation></message>
+    <message id="hand_order.pattern.name.one_stroke"><source>One-stroke tracks</source><translation>一笔画</translation></message>
+    <message id="hand_order.pattern.name.launch_beat"><source>Slide launch beat</source><translation>星星启动拍</translation></message>
+    <message id="hand_order.pattern.group.moving_interaction"><source>Moving interaction</source><translation>位移交互</translation></message>
+    <message id="hand_order.pattern.group.burst_bullets"><source>Burst bullets</source><translation>爆发子弹</translation></message>
+    <message id="hand_order.pattern.group.each_return"><source>Each with same-key return</source><translation>双押接同键回击</translation></message>
+    <message id="hand_order.pattern.group.one_stroke"><source>One-stroke tracks</source><translation>一笔画</translation></message>
+    <message id="hand_order.pattern.group.launch_beat"><source>Slide launch beat</source><translation>星星启动拍</translation></message>
     <message id="action.play_selection">
         <source>Play Selection</source>
         <translation>播放选区</translation>
@@ -5835,8 +6560,8 @@ Error: %1</source>
         <translation>时间与试听</translation>
     </message>
     <message id="metadata.advanced.whole_bpm">
-        <source>BPM metadata</source>
-        <translation>BPM 资料</translation>
+        <source>Base BPM</source>
+        <translation>基础 BPM</translation>
     </message>
     <message id="metadata.advanced.demo_start">
         <source>Demo start (seconds)</source>
@@ -5863,12 +6588,12 @@ Error: %1</source>
         <translation>当前 Fanmade Portal 新版表单不支持 seek/wait。按需保留旧值；时间偏移请使用 first。</translation>
     </message>
     <message id="metadata.advanced.catalog">
-        <source>Category and version</source>
-        <translation>分类与版本</translation>
+        <source>Chart classification</source>
+        <translation>曲目分类</translation>
     </message>
     <message id="metadata.advanced.genre">
         <source>Genre</source>
-        <translation>分类</translation>
+        <translation>曲风</translation>
     </message>
     <message id="metadata.advanced.genre_id">
         <source>Genre ID</source>
@@ -6360,6 +7085,14 @@ Held %8 · Slides %9 · Overlap %10</source>
         <source>Select a song to see its details</source>
         <translation>选择一首歌曲查看详情</translation>
         </message>
+<message id="document.sticking_save.title"><source>Save hand-order chart</source><translation>保存手序谱</translation></message>
+<message id="document.sticking_save.message"><source>Save the annotated chart as maidata_sticking.txt? The original chart will stay unchanged.</source><translation>将标有手序的谱面保存为 maidata_sticking.txt？原谱将保持不变。</translation></message>
+<message id="document.sticking_save.exists"><source>maidata_sticking.txt already exists. Save under a different name or open the existing chart to continue editing.</source><translation>已存在 maidata_sticking.txt。请另存为其他文件，或打开已有的手序谱继续编辑。</translation></message>
+<message id="hand_order.solve.syntax"><source>Fix the chart or annotation syntax before assigning hands.</source><translation>请先修正谱面或手序标记中的语法错误。</translation></message>
+<message id="hand_order.solve.empty"><source>No notes need hand assignments.</source><translation>没有需要标记的音符。</translation></message>
+<message id="hand_order.solve.unresolved"><source>The remaining notes need manual assignment.</source><translation>剩余音符需要手动标记。</translation></message>
+<message id="hand_order.solve.partial"><source>Assigned %1. Review %2 unassigned.</source><translation>已标记 %1 处，另有 %2 处需要手动标记。</translation></message>
+<message id="hand_order.solve.done"><source>Assigned hands in %1 places.</source><translation>已标记 %1 处手序。</translation></message>
 </context>
 <context>
     <!-- Qt loads qtbase texts for the system locale; this context keeps the
@@ -6495,6 +7228,43 @@ Movement L %3 / R %4 · Alternation %5</source>
     <message id="editor.transform_review_stale"><source>The document changed. Review and run the operation again.</source><translation>文档已变化，本次更改未应用。请检查后重新执行。</translation></message>
 </context>
 <context><name></name>
+<message id="hand_order.experiment.title"><source>Read-only hand analysis experiment</source><translation>只读手序分析实验</translation></message>
+<message id="hand_order.experiment.disclaimer"><source>Uncalibrated experiment. Existing annotations are protected. Shared contacts are brushing candidates, not verified player outcomes. Timing scenarios sample object groups from segment peaks; they do not replay complete palm trajectories or predict official scores.</source><translation>未做真人标定的实验。现有人工标注受保护；共享接触仅作蹭点候选。时序模拟按片段峰值对对象组采样，不重放完整手掌轨迹，也不预测官方得分。</translation></message>
+<message id="hand_order.experiment.analyze"><source>Analyze current difficulty</source><translation>分析当前难度</translation></message>
+<message id="hand_order.experiment.simulate"><source>Run timing scenario</source><translation>运行时序情景模拟</translation></message>
+<message id="hand_order.experiment.reaction"><source>Response delay</source><translation>反应延迟</translation></message>
+<message id="hand_order.experiment.movement"><source>Movement speed (field radii/s)</source><translation>移动速度（盘面半径/秒）</translation></message>
+<message id="hand_order.experiment.stamina"><source>Stamina capacity</source><translation>耐力容量</translation></message>
+<message id="hand_order.experiment.jitter"><source>Timing jitter range</source><translation>判定时刻扰动范围</translation></message>
+<message id="hand_order.experiment.window"><source>Scenario reference window</source><translation>情景参考时窗</translation></message>
+<message id="hand_order.experiment.trials"><source>Trials per object group</source><translation>每对象组采样轮数</translation></message>
+<message id="hand_order.experiment.seed"><source>Random seed</source><translation>随机种子</translation></message>
+<message id="hand_order.experiment.seed_help"><source>Same analysis, parameters and seed reproduce a scenario. Seed range: 0–4294967295.</source><translation>相同分析结果、参数和种子可复现模拟。种子范围：0–4294967295。</translation></message>
+<message id="hand_order.experiment.segment_title"><source>%1–%2 s · line %3, column %4 · %5 object groups</source><translation>%1–%2 秒 · 第 %3 行，第 %4 列 · %5 个对象组</translation></message>
+<message id="hand_order.experiment.segment_metrics"><source>Peak movement %1 · tap rate %2 · load %3 · shared contacts %4 · unresolved %5 · candidate support %6 (not probability)</source><translation>移动峰值 %1 · 手速 %2 · 负荷 %3 · 共享接触 %4 · 未解决 %5 · 候选支持度 %6（非概率）</translation></message>
+<message id="hand_order.experiment.segment_simulation"><source>Outside reference window: %1 / %2 samples · mean absolute offset %3 ms · P95 %4 ms</source><translation>超出参考时窗：%1 / %2 个样本 · 平均绝对偏移 %3 ms · P95 %4 ms</translation></message>
+<message id="hand_order.experiment.report"><source>Show versioned JSON report (selectable)</source><translation>显示带版本的 JSON 报告（可选择复制）</translation></message>
+<message id="hand_order.experiment.idle"><source>Choose Analyze to create a read-only baseline.</source><translation>点击“分析当前难度”生成只读基线。</translation></message>
+<message id="hand_order.experiment.analyzing"><source>Analyzing with a bounded inference budget…</source><translation>正在使用有限预算分析…</translation></message>
+<message id="hand_order.experiment.simulating"><source>Sampling the timing scenario…</source><translation>正在采样时序情景…</translation></message>
+<message id="hand_order.experiment.ready"><source>%1 segments · %2 search work units. Results are not calibrated player predictions.</source><translation>%1 个片段 · 使用 %2 搜索工作量。结果不是经标定的玩家表现预测。</translation></message>
+<message id="hand_order.experiment.simulated"><source>%1 samples; %2 outside the reference window; seed %3.</source><translation>%1 个样本；%2 个超出参考时窗；种子 %3。</translation></message>
+<message id="hand_order.experiment.failed"><source>Experiment failed: %1</source><translation>实验失败：%1</translation></message>
+<message id="hand_order.experiment.stale"><source>The chart or analysis profile changed. Run analysis again.</source><translation>谱面或分析配置已变化，请重新分析。</translation></message>
+<message id="hand_order.experiment.cancelled"><source>Experiment cancelled; no chart changes were made.</source><translation>实验已取消，谱面未被修改。</translation></message>
+<message id="hand_order.experiment.input_limit"><source>Input exceeds the experimental bound (256 KiB, 10,000 notes or parsing budget).</source><translation>输入超过实验上限（256 KiB、10000 音符或解析预算）。</translation></message>
+<message id="hand_order.experiment.invalid_input"><source>The chart, annotation or player parameters are invalid.</source><translation>谱面、标注或玩家参数无效。</translation></message>
+<message id="hand_order.experiment.worker_failed"><source>The background calculation could not complete.</source><translation>后台计算未能完成。</translation></message>
+<message id="hand_order.experiment.reason.unresolved"><source>Unresolved or unverified assignment</source><translation>分配未解决或未通过回放核验</translation></message>
+<message id="hand_order.experiment.reason.protected_annotation"><source>Existing annotation protected</source><translation>保留已有人工标注</translation></message>
+<message id="hand_order.experiment.reason.shared_contact"><source>Shared-contact brushing candidate</source><translation>共享接触蹭点候选</translation></message>
+<message id="hand_order.experiment.reason.unverified_replay"><source>Candidate replay not verified</source><translation>候选回放未核验</translation></message>
+<message id="hand_order.experiment.reason.tap_rate"><source>Tap rate exceeds profile reference</source><translation>手速超过配置参考值</translation></message>
+<message id="hand_order.experiment.reason.movement"><source>Movement exceeds profile reference</source><translation>移动速度超过配置参考值</translation></message>
+<message id="hand_order.experiment.reason.fatigue"><source>Load exceeds stamina reference</source><translation>负荷超过耐力参考值</translation></message>
+<message id="hand_order.experiment.reason.bounded_search"><source>Search budget reached; evidence is incomplete</source><translation>搜索达到预算，证据不完整</translation></message>
+<message id="hand_order.experiment.reason.uncalibrated"><source>Not calibrated against real players</source><translation>未经过真人标定</translation></message>
+<message id="hand_order.experiment.unlocated"><source>%1 result rows could not be mapped to source time and were excluded.</source><translation>%1 个结果无法映射到源时间，已排除，不参与模拟。</translation></message>
 </context>
 <context><name></name>
 <message id="workspace.manage"><source>Manage workspaces</source><translation>管理工作区</translation></message>
@@ -6526,6 +7296,112 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="preview.heatmap_overlay"><source>Picture overlay</source><translation>画面叠加</translation></message>
 <message id="preview.hand_order_overlay"><source>Manual hand annotation overlay</source><translation>人工手序叠加</translation></message>
 <message id="preview.hand_order_overlay_help"><source>Render existing hand annotations with any rendering mode. Does not generate or change annotations. Video export follows this option unless explicitly overridden.</source><translation>在任意渲染模式下显示已有人工手序；不生成、不修改标注。视频导出默认跟随此选项，也可单独覆盖。</translation></message>
+<message id="preview.simulated_play"><source>Simulated Play</source><translation>模拟游玩</translation></message>
+<message id="preview.simulated_play_help"><source>Follow the current Sticking annotations with two simulated hands and show arm interference.</source><translation>按当前 Sticking 模拟双手动作并显示手臂干扰。</translation></message>
+<message id="preview.simulated_play_left"><source>Left hand</source><translation>左手</translation></message>
+<message id="preview.simulated_play_right"><source>Right hand</source><translation>右手</translation></message>
+<message id="preview.simulated_play_lift"><source>Lifted to pass</source><translation>抬手避让</translation></message>
+<message id="preview.simulated_play_conflict"><source>Interference</source><translation>动作受阻</translation></message>
+<message id="preview.simulated_play_unassigned"><source>Unassigned</source><translation>未标手序</translation></message>
+<message id="preview.simulated_play_palm_radius"><source>Palm radius (shared with Muri)</source><translation>手掌半径（与无理检测共用）</translation></message>
+<message id="window.play_checks"><source>Play Checks</source><translation>游玩检测</translation></message>
+<message id="play.settings.title"><source>Simulated Play Settings</source><translation>模拟游玩参数</translation></message>
+<message id="play.settings.height"><source>Player height</source><translation>玩家身高</translation></message>
+<message id="play.settings.distance"><source>Stand-off from screen center</source><translation>距屏幕圆心的水平站距</translation></message>
+<message id="play.settings.offset"><source>Standing height offset</source><translation>站立高度修正</translation></message>
+<message id="play.settings.reach"><source>Arm length scale</source><translation>手臂长度比例</translation></message>
+<message id="play.settings.heights"><source>Starting height above floor (cm) · shoulders %1 · hands %2 · screen center ≈%3</source><translation>离地起始高度（厘米） · 肩 %1 · 手 %2 · 屏幕圆心约 %3</translation></message>
+<message id="play.settings.auto_height"><source>Adjust body height automatically</source><translation>自动调整身体高度</translation></message>
+<message id="play.settings.lower"><source>Maximum lowering</source><translation>下蹲幅度</translation></message>
+<message id="play.settings.raise"><source>Maximum raising</source><translation>抬升幅度</translation></message>
+<message id="play.settings.speed"><source>Vertical movement speed</source><translation>身体升降速度</translation></message>
+<message id="play.settings.apply"><source>Apply</source><translation>应用</translation></message>
+<message id="play.issues.summary"><source>%1 movement warnings</source><translation>%1 处动作受阻</translation></message>
+<message id="play.issues.empty"><source>No movement interference detected</source><translation>未检出动作受阻</translation></message>
+<message id="play.issue.collision"><source>Arm interference</source><translation>手臂干扰</translation></message>
+<message id="play.issue.reach"><source>Out of reach</source><translation>超出臂展</translation></message>
+<message id="play.issue.occupied"><source>Hand already occupied</source><translation>同手占用</translation></message>
+<message id="play.issue.speed"><source>Insufficient travel time</source><translation>移动时间不足</translation></message>
+<message id="play.issue.both_hands"><source>Both hands</source><translation>双手</translation></message>
+<message id="play.issue.detail"><source>%1 · %2</source><translation>%1 · %2</translation></message>
+<message id="play.settings.rating"><source>Player Rating</source><translation>玩家 Rating</translation></message>
+<message id="play.settings.rating_help"><source>Player Rating sets reaction, timing accuracy, burst movement, and stamina.</source><translation>玩家 Rating 决定反应速度、打击时机精度、爆发位移和体力。</translation></message>
+<message id="play.settings.buttons"><source>Prefer cabinet buttons</source><translation>优先使用框体外键</translation></message>
+<message id="play.settings.adaptive_palm"><source>Adapt palm size to the pattern</source><translation>随配置调整手掌大小</translation></message>
+<message id="play.settings.auto_distance"><source>Automatically adjust standing distance</source><translation>自动调整前后站位</translation></message>
+<message id="play.settings.forward"><source>Maximum forward step</source><translation>最大前移距离</translation></message>
+<message id="play.settings.backward"><source>Maximum backward step</source><translation>最大后移距离</translation></message>
+<message id="play.settings.depth_speed"><source>Forward/backward speed</source><translation>前后移动速度</translation></message>
+<message id="play.issue.crossed"><source>Crossed hands</source><translation>双手交叉</translation></message>
+<message id="play.issue.judgement"><source>Judgement loss</source><translation>判定扣分</translation></message>
+<message id="play.issue.loss"><source>%1 at %2 · −%3%</source><translation>%2 · %1 · 扣 %3%</translation></message>
+<message id="hand_order.play_review"><source>Playability Review</source><translation>游玩复核</translation></message>
+<message id="hand_order.play_review.summary"><source>%1 groups reviewed, %2 improved, %3 annotations changed.</source><translation>复核 %1 组，改善 %2 组，建议修改 %3 处手序。</translation></message>
+<message id="hand_order.play_review.limited"><source>%1 groups reviewed, %2 improved, %3 annotations changed. The simulation reached its replay limit.</source><translation>复核 %1 组，改善 %2 组，建议修改 %3 处手序。已达模拟回放上限。</translation></message>
+<message id="hand_order.play_review.invalid"><source>Fix chart syntax or sticking annotations before reviewing.</source><translation>请先修复谱面语法或手序标注，再运行游玩复核。</translation></message>
+<message id="hand_order.play_review.truncated"><source> The group review reached its search limit.</source><translation> 已达本轮配置组搜索上限。</translation></message>
+<message id="hand_order.play_review.notice"><source>Review existing sticking with the current simulated player settings. Preview the proposed changes before applying.</source><translation>使用当前模拟游玩参数复核已有手序，可预览建议后再应用。</translation></message>
+<message id="hand_order.workflow.stage_normalize"><source>Organize chart for analysis</source><translation>整理谱面</translation></message>
+<message id="hand_order.workflow.stage_patterns"><source>Identify patterns</source><translation>识别配置</translation></message>
+<message id="hand_order.workflow.stage_context"><source>Assign hands</source><translation>安排左右手</translation></message>
+<message id="hand_order.workflow.stage_verify"><source>Check hand movements</source><translation>检查动作冲突</translation></message>
+<message id="hand_order.workflow.stage_conflicts"><source>Validate annotations</source><translation>校验标记</translation></message>
+<message id="hand_order.workflow.total_progress"><source>Overall progress %1%</source><translation>整体进度 %1%</translation></message>
+<message id="hand_order.workflow.total_eta"><source>Estimated time remaining %1 s</source><translation>整体预计剩余 %1 秒</translation></message>
+<message id="hand_order.workflow.combined_summary"><source>%1 patterns selected. %2 overlap intervals checked, %3 affected judgements, %4 edits suspended.</source><translation>选定 %1 组配置。复核 %2 段重叠，%3 个判定受影响，暂缓 %4 处修改。</translation></message>
+<message id="hand_order.workflow.original_grid"><source>The original rhythm grid was used because the organized chart could not be matched safely.</source><translation>整理后的谱面无法逐一映射，本次按原谱节奏网格识别。</translation></message>
+<message id="hand_order.workflow.conflict_limited"><source>Some input schedules could not be verified in the second replay.</source><translation>部分输入序列未完成二次判定回放。</translation></message>
+<message id="hand_order.workflow.combined_help"><source>Organize the chart in memory, rank overlapping patterns, search the assignments, then replay timing and action conflicts.</source><translation>在内存中整理谱面，按优先级识别重叠配置，将配置带入手序搜索，再复核判定与动作冲突。</translation></message>
+<message id="hand_order.auto.reason.hold_conflict"><source>This hand is already holding a note. Conflicting suggestions were withheld.</source><translation>长按期间同一只手另有任务，已保留冲突处原标注。</translation></message>
+<message id="hand_order.auto.reason.physical_conflict_replay"><source>The second replay confirmed a lost judgement or hand responsibility during contact overlap.</source><translation>重叠触点的二次回放确认判定或击打手归属受影响。</translation></message>
+<message id="hand_order.progress.percent"><source>%1%</source><translation>%1%</translation></message>
+<message id="hand_order.pattern.strategy.follow_rails"><source>Follow both rails through the rotation</source><translation>两手分别沿各自轨道转圈</translation></message>
+<message id="hand_order.pattern.strategy.anchor_axis"><source>Keep the axis hand fixed</source><translation>固定轴手，另一只手补位</translation></message>
+<message id="hand_order.pattern.name.each"><source>Each</source><translation>双押</translation></message>
+<message id="hand_order.pattern.group.each"><source>Each</source><translation>双押</translation></message>
+<message id="hand_order.pattern.name.double_jacks"><source>Double jacks</source><translation>双纵</translation></message>
+<message id="hand_order.pattern.group.double_jacks"><source>Double jacks</source><translation>双纵</translation></message>
+<message id="hand_order.pattern.name.each_rotation"><source>Rotating Each</source><translation>双押转圈</translation></message>
+<message id="hand_order.pattern.group.each_rotation"><source>Rotating Each</source><translation>双押转圈</translation></message>
+<message id="hand_order.pattern.name.each_axis"><source>Each with a fixed axis</source><translation>轴叠键</translation></message>
+<message id="hand_order.pattern.group.each_axis"><source>Each with a fixed axis</source><translation>轴叠键</translation></message>
+<message id="hand_order.pattern.name.each_array"><source>Each array</source><translation>双押阵</translation></message>
+<message id="hand_order.pattern.group.each_array"><source>Each array</source><translation>双押阵</translation></message>
+<message id="hand_order.pattern.name.each_overlap"><source>Overlapping keys</source><translation>叠键</translation></message>
+<message id="hand_order.pattern.group.each_overlap"><source>Overlapping keys</source><translation>叠键</translation></message>
+<message id="hand_order.pattern.name.each_run"><source>Consecutive Each</source><translation>连续双押</translation></message>
+<message id="hand_order.pattern.group.each_run"><source>Consecutive Each</source><translation>连续双押</translation></message>
+<message id="hand_order.pattern.name.single_each"><source>Alternating single and Each</source><translation>单双押</translation></message>
+<message id="hand_order.pattern.group.single_each"><source>Alternating single and Each</source><translation>单双押</translation></message>
+<message id="hand_order.pattern.name.cut_keys"><source>Cut keys</source><translation>切键</translation></message>
+<message id="hand_order.pattern.group.cut_keys"><source>Cut keys</source><translation>切键</translation></message>
+<message id="hand_order.pattern.name.touch_sweep"><source>Touch sweep</source><translation>Touch 扫触</translation></message>
+<message id="hand_order.pattern.group.touch_sweep"><source>Touch sweep</source><translation>Touch 扫触</translation></message>
+<message id="hand_order.pattern.name.long_trill"><source>Long trill</source><translation>长交互</translation></message>
+<message id="hand_order.pattern.group.long_trill"><source>Long trill</source><translation>长交互</translation></message>
+<message id="hand_order.pattern.name.fixed_rails"><source>Fixed-rail trill</source><translation>定轨交互</translation></message>
+<message id="hand_order.pattern.group.fixed_rails"><source>Fixed-rail trill</source><translation>定轨交互</translation></message>
+<message id="hand_order.pattern.name.steering_interaction"><source>Steering interaction</source><translation>方向盘交互</translation></message>
+<message id="hand_order.pattern.group.steering_interaction"><source>Steering interaction</source><translation>方向盘交互</translation></message>
+<message id="hand_order.pattern.name.multiple_rotations"><source>Multiple rotations</source><translation>多圈转圈</translation></message>
+<message id="hand_order.pattern.group.multiple_rotations"><source>Multiple rotations</source><translation>多圈转圈</translation></message>
+<message id="hand_order.pattern.name.staircase"><source>Staircase</source><translation>楼梯</translation></message>
+<message id="hand_order.pattern.group.staircase"><source>Staircase</source><translation>楼梯</translation></message>
+<message id="hand_order.pattern.name.moving_burst_pairs"><source>Moving burst pairs</source><translation>位移子弹</translation></message>
+<message id="hand_order.pattern.group.moving_burst_pairs"><source>Moving burst pairs</source><translation>位移子弹</translation></message>
+<message id="hand_order.pattern.name.early_launch"><source>Tap in Slide wait</source><translation>早启动拍</translation></message>
+<message id="hand_order.pattern.group.early_launch"><source>Tap in Slide wait</source><translation>早启动拍</translation></message>
+<message id="hand_order.pattern.name.staircase_interaction"><source>Staircase interaction</source><translation>楼梯交互</translation></message>
+<message id="hand_order.pattern.group.staircase_interaction"><source>Staircase interaction</source><translation>楼梯交互</translation></message>
+<message id="hand_order.pattern.name.rotating_burst_pairs"><source>Rotating burst pairs</source><translation>子弹圈</translation></message>
+<message id="hand_order.pattern.group.rotating_burst_pairs"><source>Rotating burst pairs</source><translation>子弹圈</translation></message>
+<message id="hand_order.pattern.name.return_sweep"><source>Return sweep</source><translation>折返扫键</translation></message>
+<message id="hand_order.pattern.group.return_sweep"><source>Return sweep</source><translation>折返扫键</translation></message>
+<message id="hand_order.auto.quality.miss"><source>Miss</source><translation>漏判</translation></message>
+<message id="hand_order.auto.quality.bad"><source>Bad</source><translation>低判</translation></message>
+<message id="hand_order.pattern.name.variable_rotation"><source>Variable-speed rotation</source><translation>加减速转圈</translation></message>
+<message id="hand_order.pattern.group.variable_rotation"><source>Variable-speed rotation</source><translation>加减速转圈</translation></message>
+<message id="hand_order.workflow.play_review"><source>3. Playability Review</source><translation>3. 游玩复核</translation></message>
 <message id="metadata.reference.optional"><source>Optional field. Leave blank to omit it; unknown fields elsewhere are retained.</source><translation>可选字段，留空时不写入；其他未知字段仍会保留。</translation></message>
 <message id="metadata.reference.meter"><source>Global time signature</source><translation>全局拍号</translation></message>
 <message id="metadata.reference.clock_count"><source>Count-in beats</source><translation>预备拍数</translation></message>
@@ -6604,8 +7480,16 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.batch_queue_done"><source>Queued %1 songs and skipped %2 song–difficulty pairs.</source><translation>已加入 %1 首，跳过 %2 个乐曲难度。</translation></message>
 <message id="library.batch_unlink"><source>Unlink selected songs</source><translation>批量移出谱库</translation></message>
 <message id="library.batch_unlink_prompt"><source>Unlink %1 songs from this library? Their files will be preserved.</source><translation>将 %1 首曲目从谱库解除关联？曲目文件会保留。</translation></message>
-<message id="library.batch_size_limit"><source>The selected charts exceed the 16 MiB batch limit.</source><translation>所选谱面超过单次操作 16 MiB 上限。</translation></message>
-<message id="library.empty_start"><source>Create or open a chart library.</source><translation>新建或打开一个谱库。</translation></message>
+<message id="library.batch_size_limit"><source>Pending edits exceed 256 MiB. Select fewer charts.</source><translation>待修改谱面的原文与修改稿合计超过 256 MiB，请减少本次选择。</translation></message>
+<message id="metadata.choice.unset"><source>Not set</source><translation>未设置</translation></message>
+<message id="metadata.batch_needs_local_file"><source>Save the chart locally to enable batch processing.</source><translation>请先将谱面保存到本地，再进行批处理。</translation></message>
+<message id="metadata.show_raw_fields"><source>Show raw metadata fields</source><translation>显示原始扩展字段</translation></message>
+<message id="library.current_batch_target"><source>Current chart · %1</source><translation>当前谱面 · %1</translation></message>
+<message id="library.batch_current"><source>Batch process current chart</source><translation>批处理当前谱面</translation></message>
+<message id="library.batch_save_first"><source>Save changes to this chart before batch processing.
+%1</source><translation>请先保存这张谱面的修改，再执行批处理。
+%1</translation></message>
+<message id="library.empty_start"><source>Select the folder containing the song folders.</source><translation>选择包含各曲目文件夹的目录。</translation></message>
 <message id="library.empty_import"><source>Import a folder to add charts.</source><translation>选择「批量导入」添加曲包。</translation></message>
 <message id="library.utage"><source>UTAGE</source><translation>宴谱</translation></message>
 <message id="library.untitled"><source>Untitled</source><translation>未命名曲目</translation></message>
@@ -6622,7 +7506,7 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.difficulty"><source>Difficulty</source><translation>难度</translation></message>
 <message id="library.note_count"><source>Notes: %1</source><translation>音符数量　%1</translation></message>
 <message id="library.audition"><source>Audition track</source><translation>试听音轨</translation></message>
-<message id="library.open_difficulty"><source>Open this chart in editor</source><translation>在主编辑器打开此难度</translation></message>
+<message id="library.open_difficulty"><source>Open this song</source><translation>打开此乐曲</translation></message>
 <message id="library.invalid_field"><source>This field cannot be edited here.</source><translation>此字段无法在乐曲资料中更改。</translation></message>
 <message id="library.duplicate_field"><source>Multiple entries for %1. Resolve them in the source editor.</source><translation>%1 出现多次，请先在原文中核对。</translation></message>
 <message id="library.batch"><source>Batch actions</source><translation>批量操作</translation></message>
@@ -6632,9 +7516,7 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.remove_song"><source>Remove from library</source><translation>移出谱库</translation></message>
 <message id="library.remove_prompt"><source>Move the chart for %1 to the library's removed folder? Shared media stays in place.</source><translation>将《%1》的谱面移到谱库的 removed 文件夹吗？共用音轨和曲绘会保留在原位置。</translation></message>
 <message id="library.removed"><source>Chart archived in %1</source><translation>谱面已移至 %1</translation></message>
-<message id="library.remove_failed"><source>Could not remove the selection from the library.</source><translation>移出谱库失败</translation></message>
-<message id="library.delete_pack_failed"><source>Could not delete the pack.</source><translation>删除曲包失败</translation></message>
-<message id="library.delete_library_failed"><source>Could not delete the library.</source><translation>删除谱库失败</translation></message>
+<message id="library.remove_failed"><source>Could not move this chart. Check the library folder.</source><translation>移动谱面失败，请检查谱库目录。</translation></message>
 <message id="library.manage_genres"><source>Manage genres</source><translation>流派管理</translation></message>
 <message id="library.manage_versions"><source>Manage versions</source><translation>版本管理</translation></message>
 <message id="library.category_name"><source>New name</source><translation>新名称</translation></message>
@@ -6658,10 +7540,10 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.target_pack"><source>Destination pack</source><translation>目标曲包</translation></message>
 <message id="library.choose_folders"><source>Choose folders</source><translation>选择乐曲文件夹</translation></message>
 <message id="library.import_to"><source>Import songs into %1</source><translation>选择要导入「%1」的乐曲文件夹</translation></message>
-<message id="library.empty_song_manager"><source>Use Import songs to add charts.</source><translation>使用「导入乐曲」添加谱面。</translation></message>
+<message id="library.empty_song_manager"><source>No songs found. Place maidata.txt in each song folder, or use Import songs.</source><translation>此目录下还没有曲目。将 maidata.txt 放在各曲目的子文件夹中，或使用「导入乐曲」。</translation></message>
 <message id="library.genre"><source>Genre</source><translation>流派</translation></message>
-<message id="library.version_category"><source>Version category</source><translation>版本分类</translation></message>
-<message id="library.all_versions"><source>All version categories</source><translation>全部版本分类</translation></message>
+<message id="library.version_category"><source>Library group</source><translation>谱库分组</translation></message>
+<message id="library.all_versions"><source>All library groups</source><translation>全部谱库分组</translation></message>
 <message id="library.multiline_field"><source>Edit this multiline field in the source editor.</source><translation>此字段含有多行内容，请在原文中编辑。</translation></message>
 <message id="library.discard_edits"><source>Discard edits</source><translation>放弃修改</translation></message>
 <message id="library.discard_song_prompt"><source>Discard all unsaved changes to %1?</source><translation>放弃《%1》尚未保存的修改吗？</translation></message>
@@ -6682,7 +7564,7 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="preview.comparison.mix_audio"><source>Mix preview audio</source><translation>混合预览音频</translation></message>
 <message id="library.normalize_warning"><source>Chart formatting skipped</source><translation>已跳过谱面整理</translation></message>
 <message id="library.title"><source>Chart library</source><translation>谱库管理</translation></message>
-<message id="library.choose_root"><source>Open library</source><translation>打开谱库</translation></message>
+<message id="library.choose_root"><source>Open library folder</source><translation>打开谱库文件夹</translation></message>
 <message id="library.refresh"><source>Refresh</source><translation>刷新</translation></message>
 <message id="library.cancel"><source>Cancel</source><translation>取消</translation></message>
 <message id="library.search"><source>Search title, artist or ID…</source><translation>搜索曲名、曲师或 ID…</translation></message>
@@ -6705,10 +7587,8 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.review_help"><source>Compare the original (left) with the proposed change (right).</source><translation>左侧是原文，右侧是修改后的内容。</translation></message>
 <message id="library.apply"><source>Apply reviewed batch</source><translation>应用已检查的批量更改</translation></message>
 <message id="library.apply_prompt"><source>Apply formatting to %1 files? Original bytes will be backed up and every file checked again.</source><translation>将格式化写入 %1 份文件吗？将备份原始字节，并重新核对每份文件。</translation></message>
-<message id="library.invalid_root"><source>Choose the library’s .miabundle file.</source><translation>请选择谱库的 .miabundle 文件。</translation></message>
+<message id="library.invalid_root"><source>Choose a library folder.</source><translation>请选择谱库文件夹。</translation></message>
 <message id="library.close_sessions_first"><source>Close source sessions before switching library folders.</source><translation>切换谱库目录前请先关闭原文会话。</translation></message>
-<message id="library.delete_library_close_sessions"><source>Close the open source editor tabs in this library before deleting it.</source><translation>删除谱库前，请先关闭谱库中打开的原文编辑页。</translation></message>
-<message id="library.delete_library_recovery_pending"><source>The library contains source edits awaiting recovery and cannot be deleted yet.</source><translation>谱库中有待恢复的原文编辑，暂时无法删除。</translation></message>
 <message id="library.scanning"><source>Refreshing charts…</source><translation>正在刷新谱库…</translation></message>
 <message id="library.canceled"><source>Canceled; existing index and source files are unchanged.</source><translation>已取消，原有索引及源文件未改变。</translation></message>
 <message id="library.indexed"><source>%1 charts · %2 skipped</source><translation>共 %1 首，跳过 %2 项</translation></message>
@@ -6717,10 +7597,31 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.conflict"><source>Content or selection changed; review the files and prepare again.</source><translation>内容或选择已变化，请核对文件并重新准备。</translation></message>
 <message id="library.saved"><source>Saved with a verified original backup.</source><translation>已保存，原文备份已校验。</translation></message>
 <message id="library.save_buffer_first"><source>Save or close this source session before opening its disk file.</source><translation>打开磁盘文件前，请先保存或关闭此原文会话。</translation></message>
-<message id="library.batch_limit"><source>You can format up to 100 charts at a time.</source><translation>每次最多整理 100 份谱面。</translation></message>
-<message id="library.metadata_batch_limit"><source>You can clean up metadata for up to 100 charts at a time.</source><translation>每次最多整理 100 份谱面的元数据。</translation></message>
-<message id="library.preparing"><source>Comparing charts before and after formatting…</source><translation>正在比较整理前后的谱面…</translation></message>
-<message id="library.preparing_metadata"><source>Checking which metadata needs to change…</source><translation>正在检查需要修改的元数据…</translation></message>
+<message id="library.chart_version"><source>Chart version</source><translation>谱面版本</translation></message>
+<message id="library.optional_group"><source>Optional custom group</source><translation>可选，自定义谱库分组</translation></message>
+<message id="library.backup_absolute"><source>An absolute chart path is required for backup.</source><translation>备份需要谱面的绝对路径。</translation></message>
+<message id="library.backup_create"><source>Cannot create the chart backup directory: %1</source><translation>无法创建谱面备份目录：%1</translation></message>
+<message id="library.backup_bad_hash"><source>The existing chart backup failed its checksum: %1</source><translation>已有谱面备份校验失败：%1</translation></message>
+<message id="library.backup_save"><source>Cannot save the original chart backup: %1 (%2)</source><translation>无法保存原始谱面的备份：%1（%2）</translation></message>
+<message id="library.backup_verify"><source>Chart backup verification failed: %1</source><translation>谱面备份校验失败：%1</translation></message>
+<message id="library.backup_read"><source>Cannot read the chart before backup: %1 (%2)</source><translation>备份前无法读取谱面：%1（%2）</translation></message>
+<message id="library.backup_read_end"><source>Cannot finish reading the chart before backup: %1</source><translation>备份前未能完整读取谱面：%1</translation></message>
+<message id="library.fine_subdivision"><source>A measure needs a subdivision finer than {%1}; normalization skipped.</source><translation>小节所需细分超过 {%1}，已跳过整理。</translation></message>
+<message id="library.save_failed"><source>Cannot atomically save %1: %2</source><translation>无法安全保存 %1（%2）。</translation></message>
+<message id="library.read_failed"><source>Cannot read chart (maximum 4 MiB): %1</source><translation>无法读取谱面（单个文件上限 4 MiB）：%1</translation></message>
+<message id="library.read_changed"><source>Chart changed or could not be read: %1</source><translation>谱面已更改或读取失败：%1</translation></message>
+<message id="library.invalid_utf8"><source>Only valid UTF-8 charts are editable; original bytes were preserved.</source><translation>只能编辑 UTF-8 编码的谱面，原文件已保留。</translation></message>
+<message id="library.duplicate_keys"><source>Duplicate fields require manual review: %1</source><translation>字段 %1 重复，请手动核对。</translation></message>
+<message id="library.invalid_chart"><source>Invalid chart syntax: %1</source><translation>谱面字段 %1 的语法有误，请手动核对。</translation></message>
+<message id="library.timing_changed"><source>Normalization would change chart timing in %1. Review manually.</source><translation>整理会改变 %1 的谱面时序，请手动核对。</translation></message>
+<message id="library.unsafe_path"><source>Unsafe or duplicate chart path: %1</source><translation>谱面路径不安全或重复：%1</translation></message>
+<message id="library.changed_externally"><source>External change detected; prepare again: %1</source><translation>文件已被其他程序修改，请重新生成预览：%1</translation></message>
+<message id="library.backup_redirect"><source>Backup directory must not redirect to another location.</source><translation>备份目录不能重定向到其他位置。</translation></message>
+<message id="library.write_canceled"><source>Batch canceled before writing file %1.</source><translation>批量操作已在写入第 %1 个文件前取消。</translation></message>
+<message id="library.batch_stopped"><source>Batch stopped. %1
+%2</source><translation>批量操作已停止。%1
+%2</translation></message>
+<message id="library.preparing"><source>Preparing formatting differences without writing source files…</source><translation>正在生成格式化差异，不写入源文件…</translation></message>
 <message id="library.prepared"><source>%1 files would change. Review the differences before applying.</source><translation>预计更改 %1 份文件，请先检查差异再应用。</translation></message>
 <message id="library.recovered"><source>Recovered independent source sessions; disk conflicts are checked on save.</source><translation>已恢复独立原文会话，保存时会检查磁盘冲突。</translation></message>
 <message id="library.file_limit"><source>This draft exceeds 4 MiB. Reduce its size before saving or switching sessions.</source><translation>草稿超过 4 MiB，请缩小内容后再保存或切换会话。</translation></message>
@@ -6850,14 +7751,14 @@ Movement L %3 / R %4 · Alternation %5</source>
     </message></context>
 
 <context><name></name>
-<message id="hand_order.features.title"><source>Manual hand order</source><translation>人工手序</translation></message>
-<message id="hand_order.features.enable"><source>Enable manual hand order</source><translation>启用人工手序</translation></message>
-<message id="hand_order.features.watermark"><source>Show hand-order watermark</source><translation>显示手序拆解水印</translation></message>
+<message id="hand_order.features.title"><source>Hand-order breakdown</source><translation>手序拆解</translation></message>
+<message id="hand_order.features.watermark"><source>Show Miacode EX watermark</source><translation>显示 Miacode EX 水印</translation></message>
+<message id="hand_order.features.designer"><source>Hand-order annotator</source><translation>拆解人</translation></message>
 <message id="video_watermark.settings.title"><source>Video export watermark</source><translation>视频导出水印</translation></message>
 <message id="video_watermark.settings.enable"><source>Add diagonal watermark</source><translation>添加斜向防盗水印</translation></message>
 <message id="video_watermark.settings.text"><source>Watermark text</source><translation>水印文字</translation></message>
 <message id="video_watermark.settings.font_size"><source>Font size (1080 px)</source><translation>水印字号（1080 基准）</translation></message>
-<message id="hand_order.features.help"><source>Off by default. Enable manual annotations and their rendering in previews and exports. The watermark has its own setting.</source><translation>默认为关闭。开启后可编辑手序标注并在预览与导出中显示手序。水印可单独启用。</translation></message>
+<message id="hand_order.features.help"><source>Choose Hand Order in the preview, then Auto Assign Hands. You’ll be asked to save a separate chart the first time you save.</source><translation>在预览中选择「手序拆解」后，可使用「自动拆解」标记手序。首次保存时会询问是否创建手序谱。</translation></message>
 <message id="library.export"><source>Export library</source><translation>导出谱库</translation></message>
 <message id="library.export_done"><source>Exported to %1</source><translation>已导出到 %1</translation></message>
 <message id="library.export_failed"><source>Cannot export %1. Check the source and destination folder.</source><translation>无法导出到 %1，请检查来源或选择未包含同名谱库的目录。</translation></message>
@@ -6865,9 +7766,9 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.open_failed"><source>Cannot open %1</source><translation>无法打开 %1</translation></message>
 <message id="document.song_tab_owns_path"><source>Another open song uses this file: %1</source><translation>另一张曲目标签正在使用此文件：%1</translation></message>
 <message id="preview.auto_detect"><source>Auto detect</source><translation>自动检测</translation></message>
-<message id="preview.completion_display"><source>Achievement display</source><translation>完成度显示</translation></message>
 <message id="preview.info_style"><source>Information style</source><translation>信息样式</translation></message>
 <message id="preview.info_style_auto"><source>Miacode EX (automatic version)</source><translation>Miacode EX（自动版本）</translation></message>
+<message id="preview.completion_display"><source>Achievement display</source><translation>完成度显示</translation></message>
 <message id="preview.completion_default"><source>Default</source><translation>默认</translation></message>
 <message id="export.zip.without_pv"><source>Also export a copy without PV</source><translation>同步导出不含 pv.mp4 的版本</translation></message>
 <message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>只导出基础元数据</translation></message>

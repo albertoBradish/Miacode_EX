@@ -1,4 +1,5 @@
 #include "app/ui/library/ChartLibraryModel.h"
+#include "app/ui/document/DocumentModel.h"
 
 #include "app/services/ChartNormalizationPreferences.h"
 #include "app/services/ChartZipExport.h"
@@ -8,13 +9,16 @@
 #include "core/chart/ChartAssetPaths.h"
 #include "core/chart/ChartVersion.h"
 #include "core/chart/document/AdvancedMetadata.h"
-#include "core/chart/document/ChartClockCount.h"
+#include <QtMath>
 #include "core/chart/parser/SimaiParser.h"
 
 #include <QDir>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryDir>
+#include <QRegularExpression>
 #include <optional>
 
 namespace miacode::ui {
@@ -22,27 +26,46 @@ namespace {
 QVariantMap metadataEdits(const SimaiDocument& doc)
 {
     QVariantMap fields;
-    bool fillBpm = metadata::fieldValue(doc, "wholebpm").trimmed().isEmpty();
-    const bool fillVersion = metadata::fieldValue(doc, "version").trimmed().isEmpty();
+    const double declaredBpm = metadata::fieldValue(doc, "bpm").trimmed().toDouble();
+    if (metadata::fieldValue(doc, "wholebpm").trimmed().isEmpty() && qIsFinite(declaredBpm) && declaredBpm > 0)
+        fields.insert("wholebpm", QString::number(declaredBpm, 'g', 15));
+    const bool fillBpm = !fields.contains("wholebpm") && metadata::fieldValue(doc, "wholebpm").trimmed().isEmpty();
+    const QString declaredVersion = QJsonDocument::fromJson(metadata::fieldValue(doc, "metadata").toUtf8())
+        .object().value("version").toString().trimmed();
+    if (metadata::fieldValue(doc, "version").trimmed().isEmpty() && !declaredVersion.isEmpty()
+        && !declaredVersion.contains('\n') && !declaredVersion.contains('\r')) {
+        const auto known = chart_version::namedVersion(declaredVersion);
+        fields.insert("version", known ? known->name() : declaredVersion);
+    }
+    const bool fillVersion = !fields.contains("version") && metadata::fieldValue(doc, "version").trimmed().isEmpty();
     const auto timing = simai::buildTimingMetadata(doc);
     std::optional<chart_version::Version> latestVersion;
+    std::optional<double> openingBpm;
+    bool bpmConflict = false;
+    bool versionIncomplete = false;
+    // Only an explicit opening tempo establishes a global reference BPM.
+    static const QRegularExpression openingTempo(
+        QStringLiteral(R"(^(?:\s|\|\|[^\n]*(?:\n|$)|\{\d+\})*\(\s*(\d+(?:\.\d+)?)\s*\))"));
     for (const int slot : doc.difficultyIds()) {
         const auto& difficulty = *doc.difficulty(slot);
         if (difficulty.chart.trimmed().isEmpty()) continue;
-        if (fillBpm) {
-            const double bpm = chart_clock::firstBpmFromChart(difficulty.chart);
-            if (bpm > 0.0) {
-                fields.insert("wholebpm", QString::number(bpm, 'g', 15));
-                fillBpm = false;
-            }
-        }
-        if (fillVersion) {
+        if (fillBpm || fillVersion) {
             const auto parsed = SimaiParser::parseForTimeline(difficulty.chart, timing);
-            if (parsed.ok && !parsed.noteMarkers.isEmpty()) {
-                const auto version = chart_version::detect(doc, parsed.noteMarkers);
-                if (!latestVersion || version.family > latestVersion->family
-                    || (version.family == latestVersion->family && version.plus)) {
-                    latestVersion = version;
+            if (!parsed.ok) {
+                versionIncomplete = true;
+                bpmConflict = true;
+            } else if (!parsed.noteMarkers.isEmpty()) {
+                if (fillBpm) {
+                    const double bpm = openingTempo.match(difficulty.chart).captured(1).toDouble();
+                    if (!qIsFinite(bpm) || bpm <= 0 || (openingBpm && *openingBpm != bpm))
+                        bpmConflict = true;
+                    else openingBpm = bpm;
+                }
+                if (fillVersion) {
+                    const auto version = chart_version::detect(doc, parsed.noteMarkers);
+                    if (!latestVersion || version.family > latestVersion->family
+                        || (version.family == latestVersion->family && version.plus))
+                        latestVersion = version;
                 }
             }
         }
@@ -60,7 +83,8 @@ QVariantMap metadataEdits(const SimaiDocument& doc)
         }
         fields.insert("lv_" + suffix, next);
     }
-    if (latestVersion) fields.insert("version", latestVersion->name());
+    if (openingBpm && !bpmConflict) fields.insert("wholebpm", QString::number(*openingBpm, 'g', 15));
+    if (latestVersion && !versionIncomplete) fields.insert("version", latestVersion->name());
     return fields;
 }
 
@@ -78,42 +102,88 @@ QString availableZip(const QDir& folder, const QString& stem)
 }
 }
 
-QList<ChartLibraryModel::BatchSong> ChartLibraryModel::selectedSongs() const
+QString ChartLibraryModel::currentChartPath() const
+{
+    if (!document_ || !document_->hasDocument() || document_->chartWorkspaceSnapshot().origin != ChartDocumentOrigin::Local)
+        return {};
+    return document_->currentFilePath();
+}
+
+QString ChartLibraryModel::currentChartTitle() const
+{
+    return document_ ? document_->metadataTitle() : QString();
+}
+
+QList<ChartLibraryModel::BatchSong> ChartLibraryModel::batchSongs(const QString& currentPath)
 {
     QList<BatchSong> songs;
+    if (!currentPath.isEmpty()) {
+        if (currentPath != currentChartPath()) {
+            status_ = qtTrId("library.conflict");
+            emit changed();
+        } else if (batchFileReady(currentPath)) {
+            songs.append({currentPath, document_->metadataTitle(), {}});
+        }
+        return songs;
+    }
     songs.reserve(selected_.size());
     for (const auto& entry : entries_) {
-        if (selected_.contains(entry.path))
-            songs.append({entry.path, entry.title, entry.record});
+        if (!selected_.contains(entry.path)) continue;
+        if (!batchFileReady(entry.path)) return {};
+        songs.append({entry.path, entry.title, entry.record});
     }
     return songs;
 }
 
-void ChartLibraryModel::prepareNormalization()
+bool ChartLibraryModel::batchFileReady(const QString& path)
 {
-    prepareBatchChanges(false);
+    const auto* buffer = bufferFor(path);
+    if ((!buffer || !buffer->dirty()) && (!document_ || document_->canUpdateSongFile(path))) return true;
+    status_ = qtTrId("library.batch_save_first").arg(path);
+    emit changed();
+    return false;
 }
 
-void ChartLibraryModel::prepareMetadataCleanup()
+bool ChartLibraryModel::writeBatch(QVector<library::Change>* changes)
 {
-    prepareBatchChanges(true);
+    for (const auto& change : *changes)
+        if (!batchFileReady(change.path)) return false;
+    QString error;
+    if (!writeChartChanges(changes, &error)) {
+        status_ = error;
+        emit changed();
+        return false;
+    }
+    for (const auto& change : *changes) {
+        if (document_) document_->acceptSongFileUpdate(change.path, change.after);
+        if (auto* buffer = bufferFor(change.path)) {
+            QString text;
+            if (library::decode(change.after, &text, nullptr)) {
+                buffer->replaceText(text);
+                buffer->markSaved(change.after);
+            }
+        }
+        if (entryFor(change.path)) pendingSavedCharts_.insert(change.path);
+    }
+    status_ = qtTrId("library.saved");
+    return true;
 }
 
-void ChartLibraryModel::prepareBatchChanges(bool metadataOnly)
+void ChartLibraryModel::prepareNormalization(const QString& currentPath)
 {
-    if (busy_ || selected_.isEmpty()) return;
-    if (selected_.size() > 100) {
-        status_ = metadataOnly ? qtTrId("library.metadata_batch_limit") : qtTrId("library.batch_limit");
-        emit changed();
-        return;
-    }
-    const auto songs = selectedSongs();
-    for (const auto& song : songs) {
-        if (!pathOpen(song.path)) continue;
-        status_ = qtTrId("library.close_editor_first");
-        emit changed();
-        return;
-    }
+    prepareBatchChanges(false, currentPath);
+}
+
+void ChartLibraryModel::prepareMetadataCleanup(const QString& currentPath)
+{
+    prepareBatchChanges(true, currentPath);
+}
+
+void ChartLibraryModel::prepareBatchChanges(bool metadataOnly, const QString& currentPath)
+{
+    if (busy_) return;
+    const auto songs = batchSongs(currentPath);
+    if (songs.isEmpty()) return;
     const auto settings = PreferenceDocument::loadPreferencesObject().value("app").toObject().value("preview").toObject();
     const auto options = app_preferences::chartNormalizationOptionsFromPreferences(
         settings, chart_transform::ChartNormalizationOptions{true, false, true});
@@ -121,10 +191,9 @@ void ChartLibraryModel::prepareBatchChanges(bool metadataOnly)
     const auto canceled = cancel_ = std::make_shared<std::atomic_bool>(false);
     busy_ = true;
     prepared_.clear();
-    const auto message = metadataOnly ? localizedText("library.preparing_metadata") : localizedText("library.preparing");
-    status_ = message.text();
-    progress_.begin(localizedText("library.title"), message, true);
-    progress_.report(0, message);
+    status_ = qtTrId("library.preparing");
+    progress_.begin(localizedText("library.title"), localizedText("library.preparing"), true);
+    progress_.report(0, status_);
     emit changed();
 
     worker_ = QThread::create([this, songs, generation, canceled, metadataOnly, options] {
@@ -140,11 +209,6 @@ void ChartLibraryModel::prepareBatchChanges(bool metadataOnly)
                 if (error.isEmpty()) error = qtTrId("library.conflict");
                 break;
             }
-            total += bytes.size();
-            if (total > 16 * 1024 * 1024) {
-                error = qtTrId("library.batch_size_limit");
-                break;
-            }
             if (!metadataOnly) {
                 if (!library::normalize(bytes, &edited, &error, options)) break;
             } else {
@@ -154,9 +218,21 @@ void ChartLibraryModel::prepareBatchChanges(bool metadataOnly)
                 if (!fields.isEmpty() && !patchFields(text, fields, error)) break;
                 edited = fields.isEmpty() ? bytes : library::encode(text, bytes);
             }
-            if (edited != bytes) changes.append({song.path, bytes, edited, {}});
+            if (edited != bytes) {
+                if (edited.size() > library::kMaximumFileBytes) {
+                    error = qtTrId("library.file_limit");
+                    break;
+                }
+                total += bytes.size() + edited.size();
+                if (total > 256LL * 1024 * 1024) {
+                    error = qtTrId("library.batch_size_limit");
+                    break;
+                }
+                changes.append({song.path, bytes, edited, {}, song.record.isEmpty()});
+            }
             reportProgress(100 * ++processed / songs.size());
         }
+        if (!error.isEmpty() && processed < songs.size()) error = songs.at(processed).path + QLatin1Char('\n') + error;
         QMetaObject::invokeMethod(this, [this, generation, canceled, changes = std::move(changes), error]() mutable {
             if (generation != generation_) return;
             finishThread();
@@ -174,16 +250,18 @@ void ChartLibraryModel::prepareBatchChanges(bool metadataOnly)
     worker_->start();
 }
 
-void ChartLibraryModel::chooseSelectedZipOutput(const QVariantMap& options)
+void ChartLibraryModel::chooseSelectedZipOutput(const QVariantMap& options, const QString& currentPath)
 {
-    if (busy_ || selected_.isEmpty()) return;
+    if (busy_) return;
+    const auto songs = batchSongs(currentPath);
+    if (songs.isEmpty()) return;
     FileRequest request;
     request.selectFolder = true;
     request.title = qtTrId("library.batch_zip");
     QPointer<ChartLibraryModel> guard(this);
-    requests_->requestFile(request, [guard, generation = generation_, songs = selectedSongs(), options](const QString& output) {
+    requests_->requestFile(request, [guard, generation = generation_, songs, options](const QString& output) {
         if (!guard || output.isEmpty() || guard->busy_ || generation != guard->generation_) return;
-        if (songs.isEmpty()) return;
+        for (const auto& song : songs) if (!guard->batchFileReady(song.path)) return;
         const auto root = guard->root_;
         const auto active = ++guard->generation_;
         const auto canceled = guard->cancel_ = std::make_shared<std::atomic_bool>(false);
@@ -199,7 +277,7 @@ void ChartLibraryModel::chooseSelectedZipOutput(const QVariantMap& options)
             const QDir destination(output);
             for (const auto& song : songs) {
                 if (canceled->load()) break;
-                const auto source = library::playbackChartPath(root, song.record, canceled.get());
+                const auto source = song.record.isEmpty() ? song.path : library::playbackChartPath(root, song.record, canceled.get());
                 const auto target = availableZip(destination, zip_export::sanitizedZipStem(song.title));
                 const QTemporaryDir stage(destination.filePath(".miacode-zip-XXXXXX"));
                 const auto stagedZip = QDir(stage.path()).filePath(QFileInfo(target).fileName());
@@ -243,16 +321,17 @@ void ChartLibraryModel::chooseSelectedZipOutput(const QVariantMap& options)
     });
 }
 
-void ChartLibraryModel::queueSelectedForRender(const QVariantList& difficulties)
+void ChartLibraryModel::queueSelectedForRender(const QVariantList& difficulties, const QString& currentPath)
 {
-    if (busy_ || selected_.isEmpty()) return;
+    if (busy_) return;
     QList<int> requested;
     for (const auto& difficulty : difficulties) {
         const int slot = difficulty.toInt();
         if (SimaiDocument::isDifficultyId(slot) && !requested.contains(slot)) requested.append(slot);
     }
     if (requested.isEmpty()) return;
-    const auto songs = selectedSongs();
+    const auto songs = batchSongs(currentPath);
+    if (songs.isEmpty()) return;
     const auto generation = ++generation_;
     const auto canceled = cancel_ = std::make_shared<std::atomic_bool>(false);
     busy_ = true;
@@ -265,7 +344,7 @@ void ChartLibraryModel::queueSelectedForRender(const QVariantList& difficulties)
         int processed = 0, skipped = 0;
         for (const auto& song : songs) {
             if (canceled->load()) break;
-            const auto path = library::playbackChartPath(root, song.record, canceled.get());
+            const auto path = song.record.isEmpty() ? song.path : library::playbackChartPath(root, song.record, canceled.get());
             QByteArray bytes;
             QString text;
             QVariantList matched;

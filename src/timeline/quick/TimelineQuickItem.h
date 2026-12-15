@@ -8,6 +8,7 @@
 #include <QQuickItem>
 #include <QRectF>
 #include <QTimer>
+#include <QVariantMap>
 
 #include <memory>
 
@@ -83,6 +84,7 @@ public:
     Q_INVOKABLE void stepZoomPreset(int deltaSteps);
     Q_INVOKABLE void setZoomScale(qreal scale);
     Q_INVOKABLE void refreshTheme();
+    Q_INVOKABLE QVariantMap chartViewport() const;
 
 signals:
     void stateBridgeChanged();

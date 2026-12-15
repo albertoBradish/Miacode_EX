@@ -66,7 +66,7 @@ Item {
         onChartNormalizationRequested: root.chartNormalizationRequested()
         playbackCommandsEnabled: false
         handOrderCommandsEnabled: root.handOrderCommandsEnabled
-        handOrderCaretCommandEnabled: root.previewSession?.handOrderFeaturesEnabled === true && root.chartEditorActive && root.sourceEditorFocused
+        handOrderAnalyzeEnabled: root.previewSession?.handOrderFeaturesEnabled === true && root.chartEditorActive && root.sourceEditorFocused
         menuOwnsChartTransformShortcuts: root.nativeMenuBar
         ownHandOrderShortcuts: true
         onChartTransformRequested: opId => root.menuCommands.chartTransformRequested(opId)

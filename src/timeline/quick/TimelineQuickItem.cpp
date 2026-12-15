@@ -1409,6 +1409,20 @@ double TimelineQuickItem::clampSceneSecond(double second) const
     return qBound(0.0, second, state.maxNavigableSecond);
 }
 
+QVariantMap TimelineQuickItem::chartViewport() const
+{
+    const QString panel = QStringLiteral("timeline");
+    if (!stateBridge_ || !isVisible() || boundingRect().isEmpty())
+        return {{QStringLiteral("panel"), panel}};
+    const auto state = currentSceneState();
+    if (state.viewportSize.width() <= state.timelineLeft || state.timelineHeight <= 0)
+        return {{QStringLiteral("panel"), panel}};
+    using miacode::timeline::TimelineSceneStateBuilder;
+    return {{QStringLiteral("panel"), panel},
+            {QStringLiteral("start"), TimelineSceneStateBuilder::sceneXToSecond(state, state.timelineLeft)},
+            {QStringLiteral("end"), TimelineSceneStateBuilder::sceneXToSecond(state, state.viewportSize.width())}};
+}
+
 double TimelineQuickItem::viewportCenterSecondForScroll(double horizontalScrollValue) const
 {
     miacode::timeline::TimelineSceneState state = currentSceneState();
@@ -1944,7 +1958,7 @@ void TimelineQuickItem::mouseReleaseEvent(QMouseEvent* event)
             && selectionLayoutRevision_ == stateBridge_->layoutRevision()
             && selectionScroll_ == stateBridge_->horizontalScrollValue();
         cancelNoteSelection();
-        if (current) stateBridge_->requestNoteSelection(locations, true);
+        if (current) stateBridge_->requestNoteSelection(locations, true, chartViewport());
         event->accept(); return;
     }
     if (event != nullptr && event->button() == Qt::LeftButton && dragActive_) {

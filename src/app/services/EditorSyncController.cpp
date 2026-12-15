@@ -158,7 +158,7 @@ bool EditorSyncController::requestNoteSelection(int difficultyId, quint64 revisi
 }
 
 bool EditorSyncController::requestNoteObjects(int difficultyId, quint64 revision,
-    const chart_selection::NoteObjects& objects, bool additive)
+    const chart_selection::NoteObjects& objects, bool additive, const QVariantMap& viewport)
 {
     if (!readinessAccepts(difficultyId, revision) || catalogueDifficulty_ != difficultyId
         || catalogueRevision_ != revision) return false;
@@ -188,7 +188,7 @@ bool EditorSyncController::requestNoteObjects(int difficultyId, quint64 revision
     contextRanges_ = highlights;
     contextNoteObjects_ = next;
     contextNoteSelection_ = true;
-    emit noteSelectionRequested(difficultyId, revision, next);
+    emit noteSelectionRequested(difficultyId, revision, next, viewport);
     scheduleEditorContextDelivery();
     return true;
 }

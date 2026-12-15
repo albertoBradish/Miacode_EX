@@ -39,6 +39,8 @@ class ExportSession final : public QObject, public miacode::ExportPagePort
     Q_PROPERTY(bool exportRunning READ exportRunning NOTIFY exportRunningChanged)
 
     // Output
+    Q_PROPERTY(bool handOrderPackageAvailable READ handOrderPackageAvailable NOTIFY outputChanged)
+    Q_PROPERTY(bool handOrderPackageEnabled READ handOrderPackageEnabled WRITE setHandOrderPackageEnabled NOTIFY outputChanged)
     Q_PROPERTY(QString singleCoverPreset READ singleCoverPreset WRITE setSingleCoverPreset NOTIFY outputChanged)
     Q_PROPERTY(QStringList singleCoverPresets READ singleCoverPresets NOTIFY outputChanged)
     Q_PROPERTY(QStringList batchCoverPresets READ batchCoverPresets NOTIFY batchChanged)
@@ -334,6 +336,9 @@ public:
     Q_INVOKABLE void noteIntroPvSeek();
     Q_INVOKABLE QString setExportEndText(const QString& text);
     Q_INVOKABLE void startExport();
+    bool handOrderPackageAvailable() const;
+    bool handOrderPackageEnabled() const { return handOrderPackageEnabled_ && handOrderPackageAvailable(); }
+    void setHandOrderPackageEnabled(bool enabled);
     Q_INVOKABLE void cancelExport();
 
     void setOutputPath(const QString& path);
@@ -411,7 +416,7 @@ private:
     void stopAudition();
     void applyPreferences();
     void savePreferences() const;
-    void resetIntroSelection();
+    void completeIntroSelection(const QString& style);
     void setUnavailableReason(const QString& reason);
     bool difficultyExists(int difficultyId) const;
     int resolveDefaultDifficultyId(int previousActiveDifficultyId) const;
@@ -461,6 +466,8 @@ private:
     // so a stale tick cannot land after the page is gone.
     quint64 pagePrepareGeneration_ = 0;
     bool batchExportRunning_ = false;
+    bool handOrderPackageEnabled_ = false;
+    bool handOrderPackageRunning_ = false;
     bool batchCancellationRequested_ = false;
     mutable QVariantList fontLibraryOptionsCache_;
     mutable QString fontLibraryOptionsCacheDefaultLabel_;
@@ -500,6 +507,7 @@ private:
     miacode::cover_export::CoverCompanionJob singleCoverJob_;
     bool singleCoverSourceChanged_ = false;
     bool singleCoverVideoLaunched_ = false;
+    QString pendingIntroStyle_;
     QString batchCoverPreset_;
 };
 } // namespace miacode::ui

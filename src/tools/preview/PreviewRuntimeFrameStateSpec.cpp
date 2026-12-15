@@ -91,8 +91,10 @@ bool verifyChartIntroInnerBrightness(QTextStream& err)
 {
     PreviewRuntime runtime;
     runtime.setBackgroundBrightnessOuter(0.4);
+    runtime.setShowTimestamp(true);
+    runtime.setShowChartInfoHud(true);
     runtime.setIntroOverlayData({}, {}, {}, {}, {{QStringLiteral("chartPreviewMode"), true}});
-    runtime.setIntroOverlayFrame(miacode::intro::kPvPreviewHoldFrames - 1, true);
+    runtime.setIntroOverlayFrame(miacode::intro::kPvPreviewCoveredFrame - 1, true);
 
     bool ok = true;
     for (double inner : {0.0, 1.0, 0.2}) {
@@ -100,11 +102,19 @@ bool verifyChartIntroInnerBrightness(QTextStream& err)
         ok &= require(runtime.frameStateSnapshot()->render.backgroundBrightnessInner == inner,
                       QStringLiteral("chart intro hold applies live inner brightness %1").arg(inner), err);
     }
-    runtime.setIntroOverlayFrame(miacode::intro::kPvPreviewHoldFrames, true);
+    runtime.setIntroOverlayFrame(miacode::intro::kPvPreviewCoveredFrame, true);
     const auto cycleTwo = runtime.frameStateSnapshot();
     ok &= require(cycleTwo->render.backgroundBrightnessInner == 0.2
                   && cycleTwo->render.backgroundBrightnessOuter == 0.4,
                   QStringLiteral("chart intro transition uses the configured brightness"), err);
+    runtime.setIntroOverlayFrame(miacode::intro::kChartPreviewHudRevealFrame - 1, true);
+    const auto covered = runtime.frameStateSnapshot();
+    ok &= require(!covered->render.showTimestamp && !covered->render.showChartInfoHud,
+                  QStringLiteral("gameplay HUD stays hidden before the reveal"), err);
+    runtime.setIntroOverlayFrame(miacode::intro::kChartPreviewHudRevealFrame, true);
+    const auto reveal = runtime.frameStateSnapshot();
+    ok &= require(runtime.introOverlayActive() && reveal->render.showTimestamp && reveal->render.showChartInfoHud,
+                  QStringLiteral("gameplay HUD returns while the intro wipe is still active"), err);
     runtime.clearIntroOverlay();
     const auto body = runtime.frameStateSnapshot();
     ok &= require(body->render.backgroundBrightnessInner == 0.2

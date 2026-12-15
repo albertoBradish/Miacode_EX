@@ -56,11 +56,12 @@ int main(int argc, char** argv)
         check(muriRenderModeFromToken(muriRenderModeToken(RenderMode::HandOrderBreakdown)) == RenderMode::HandOrderBreakdown,
               "breakdown mode survives persisted token round trip");
         check(renderModeShowsHandOrder(RenderMode::HandOrderBreakdown)
+              && renderModeShowsHandOrder(RenderMode::SimulatedPlay)
               && !renderModeShowsHandOrder(RenderMode::Native)
               && !renderModeShowsHandOrder(RenderMode::EraseByArea)
               && !renderModeShowsHandOrder(RenderMode::Debug)
               && !renderModeShowsHandOrder(RenderMode::MaimuriDxStyle),
-              "only breakdown mode uses annotated preview");
+              "only breakdown and simulated play use annotated preview");
         QJsonObject store;
         QJsonObject regular = profiles::normalized({});
         regular.insert("showTimestamp", false);

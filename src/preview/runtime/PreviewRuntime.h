@@ -311,7 +311,7 @@ signals:
     void touchPadAuthoringClicked(const QString& pad, QChar separator);
     void noteSelectionStarted();
     void noteSelectionInvalidated();
-    void noteSelectionFinished(const QSet<quint64>& locations, bool additive);
+    void noteSelectionFinished(const QSet<quint64>& locations, bool additive, const QVariantMap& viewport);
 
 private:
     void refreshDebugInfoVisibility();
@@ -350,6 +350,7 @@ private:
     bool introOverlayActive_ = false;
     int introOverlayFrame_ = 0;
     bool introHidesChart_ = false;
+    int introHoldFrames_ = 0;
     bool chartIntroPresentation_ = false;
     std::optional<PreviewOutlineVariant> introOutlineVariant_;
     QString introOutlineImagePath_;

@@ -932,6 +932,19 @@ Item {
             }
             AppMenuSeparator {}
             AppMenuAction {
+                text: qsTrId("extras.simaiNotationJa")
+                onTriggered: Qt.openUrlExternally("https://w.atwiki.jp/simai/pages/1002.html")
+            }
+            AppMenuAction {
+                text: qsTrId("extras.simaiNotationEn")
+                onTriggered: Qt.openUrlExternally("https://w.atwiki.jp/simai/pages/1003.html")
+            }
+            AppMenuAction {
+                text: qsTrId("extras.maidataFields")
+                onTriggered: Qt.openUrlExternally("https://w.atwiki.jp/simai/pages/510.html")
+            }
+            AppMenuSeparator {}
+            AppMenuAction {
                 text: root.pet.visible ? qsTrId("pet.hide") : qsTrId("pet.show")
                 enabled: root.commandsEnabled
                 onTriggered: root.pet.visible = !root.pet.visible

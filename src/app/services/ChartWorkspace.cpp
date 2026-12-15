@@ -124,10 +124,12 @@ ChartWorkspaceResult ChartWorkspace::openSource(
     const int requestedDifficulty = preferredDifficultyId > 0
         ? preferredDifficultyId : activeDifficultyId_;
     activeDifficultyId_ = resolveOpenDifficultyId(document_, requestedDifficulty);
+    const bool sameSong = hasDocument_ && !filePath.isEmpty() && filePath_ == filePath && origin_ == origin;
     filePath_ = filePath;
     origin_ = origin;
     hasDocument_ = true;
-    songIdentity_ = ++documentOpenGeneration_;
+    ++documentOpenGeneration_;
+    if (!sameSong) songIdentity_ = documentOpenGeneration_;
     // A new document arrives with the mode off. Whether the project's stored
     // preference may turn it back on is the application layer's decision, and
     // it is made without writing a single byte into the document.

@@ -33,7 +33,7 @@ void setWindowsAppUserModelId()
         ::GetProcAddress(shell32Module, "SetCurrentProcessExplicitAppUserModelID")
     );
     if (setAppId != nullptr) {
-        setAppId(L"fanfaredash.BetterMiacode");
+        setAppId(L"fanfaredash.MiaCodeSticking");
     }
 }
 

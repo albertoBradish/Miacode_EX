@@ -247,7 +247,7 @@ target_compile_definitions(preview_note_selection_interaction_spec PRIVATE
 )
 set_tests_properties(preview_note_selection_interaction_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-miacode_add_dev_tool(video_export_background_policy_spec TEST
+miacode_add_dev_tool(video_export_background_policy_spec TEST NATIVE_RENDER
     SOURCES src/tools/video_export/VideoExportBackgroundPolicySpec.cpp
     LIBS miacode_export Qt6::Quick Qt6::Gui
     INCLUDES src)

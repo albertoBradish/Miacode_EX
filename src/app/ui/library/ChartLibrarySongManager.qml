@@ -1,13 +1,16 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.impl as ControlsImpl
 import QtQuick.Layouts
 import MiaCode.UI
 
 ColumnLayout {
     id: root
     required property var library
+    required property AppMenu currentMenu
     required property AppMenu batchMenu
     signal reviewRequested()
+    signal currentBatchRequested(Item anchor, string path)
     signal editSourceRequested(string path)
     readonly property Item cornerSourceItem: actions
     property bool batchMode: false
@@ -17,38 +20,54 @@ ColumnLayout {
     readonly property bool narrow: width < 755
     spacing: Theme.settingsRowSpacing
 
+    function openCurrentBatch() {
+        const path = root.library.currentChartPath
+        if (!path || root.library.busy || !stage()) return
+        root.currentBatchRequested(currentBatch, path)
+    }
     function stage() { return form.stage() }
     function resume() {
         if (form.path && root.library.hasSong(form.path)) form.load(form.path, true)
         else reconcile()
     }
     function reconcile() {
-        if (form.path && root.library.rowForPath(form.path) >= 0) {
+        if (form.path && root.library.hasSong(form.path)) {
             if (!form.dirty && !root.library.busy) form.load(form.path, true)
         } else {
             form.load(root.library.pathAt(0), false)
         }
-        const index = root.library.rowForPath(form.path)
-        songs.currentIndex = index
     }
-    function selectSong(path, openDetail) {
-        if (!form.load(path, false)) return
-        songs.currentIndex = root.library.rowForPath(path)
-        if (openDetail) mobileDetail = true
+    function selectSong(index) {
+        if (!form.load(root.library.pathAt(index), false)) return
+        songs.focusRow(index)
+        if (root.narrow) openDetails.restart()
+    }
+    function openSong(path, difficulty) {
+        if (path && form.stage())
+            root.library.openInEditor(path, difficulty)
+    }
+    function setDifficultySelected(difficulty, selected) {
+        const bit = 1 << difficulty
+        root.library.difficultyMask = selected ? root.library.difficultyMask | bit : root.library.difficultyMask & ~bit
+        songs.resetResultPosition()
     }
     Connections {
         target: root.library
         function onModelReset() { Qt.callLater(root.reconcile) }
     }
     Component.onCompleted: Qt.callLater(reconcile)
+    Timer {
+        id: openDetails
+        interval: Qt.styleHints.mouseDoubleClickInterval
+        onTriggered: if (!root.batchMode) root.mobileDetail = true
+    }
 
     Flow {
         id: actions
         Layout.minimumWidth: 0
         Layout.fillWidth: true
         spacing: 6
-        AppButton { visible: !root.ready; text: qsTrId("library.create"); emphasized: true; enabled: !root.library.busy; onClicked: root.library.chooseNewLibrary() }
-        AppButton { visible: !root.ready; text: qsTrId("library.choose_root"); enabled: !root.library.busy; onClicked: root.library.chooseRoot() }
+        AppButton { visible: !root.ready; text: qsTrId("library.choose_root"); emphasized: true; enabled: !root.library.busy; onClicked: root.library.chooseRoot() }
         AppDropDownButton {
             id: libraryMenuButton
             visible: root.ready
@@ -58,7 +77,6 @@ ColumnLayout {
             onClicked: libraryMenu.active ? libraryMenu.close() : libraryMenu.openAt(libraryMenuButton)
             AppMenu {
                 id: libraryMenu
-                AppMenuItem { text: qsTrId("library.create"); onTriggered: if (root.stage()) root.library.chooseNewLibrary() }
                 AppMenuItem { text: qsTrId("library.choose_root"); onTriggered: if (root.stage()) root.library.chooseRoot() }
                 AppMenuItem { text: qsTrId("library.export"); enabled: root.populated; onTriggered: if (root.stage()) root.library.chooseExport() }
                 AppMenuItem { text: qsTrId("library.consolidate"); enabled: root.populated; onTriggered: if (root.stage()) dedupDialog.open() }
@@ -81,6 +99,15 @@ ColumnLayout {
             enabled: !root.library.busy
             onClicked: if (root.stage()) importDialog.open()
         }
+        AppDropDownButton {
+            id: currentBatch
+            objectName: "currentChartBatchButton"
+            visible: !!root.library.currentChartPath
+            enabled: !root.library.busy
+            text: qsTrId("library.batch_current")
+            expanded: root.currentMenu.active
+            onClicked: expanded ? root.currentMenu.close() : root.openCurrentBatch()
+        }
         AppButton {
             objectName: "enterLibraryBatchMode"
             visible: root.populated && !root.batchMode
@@ -101,12 +128,12 @@ ColumnLayout {
             onClicked: expanded ? root.batchMenu.close() : root.batchMenu.openAt(batchActions)
         }
         AppButton {
-            visible: root.batchMode && root.library.proposals.length > 0
-            text: qsTrId("library.review").arg(root.library.proposals.length)
+            visible: root.library.proposalCount > 0
+            text: qsTrId("library.review").arg(root.library.proposalCount)
             onClicked: root.reviewRequested()
         }
         AppButton {
-            visible: root.batchMode && root.library.canUndoBatch
+            visible: root.library.canUndoBatch
             text: qsTrId("library.undo_batch")
             onClicked: root.library.undoBatch()
         }
@@ -153,6 +180,72 @@ ColumnLayout {
             RowLayout {
                 Layout.minimumWidth: 0
                 Layout.fillWidth: true
+                spacing: 6
+                AppTextField {
+                    id: search
+                    objectName: "chartLibrarySearch"
+                    Layout.minimumWidth: 0
+                    Layout.fillWidth: true
+                    outlined: true
+                    leadingIcon: Qt.resolvedUrl("icons/search.svg")
+                    Accessible.name: qsTrId("library.search")
+                    placeholderText: Accessible.name
+                    text: root.library.query
+                    onTextEdited: {
+                        root.library.query = text
+                        songs.resetResultPosition()
+                    }
+                    onAccepted: songs.openCurrent()
+                    Keys.onEscapePressed: focus = false
+                    Keys.onDownPressed: event => {
+                        event.accepted = songs.focusRow(Math.max(0, songs.currentIndex))
+                    }
+                }
+                IconButton {
+                    id: difficultyButton
+                    objectName: "chartLibraryDifficultyFilter"
+                    Layout.preferredWidth: Theme.controlHighlightHeight
+                    Layout.preferredHeight: Theme.controlMinHeight
+                    backgroundFillsWidth: true
+                    active: difficultyMenu.active || root.library.difficultyMask !== 0
+                    iconSource: Qt.resolvedUrl("icons/filter.svg")
+                    filledIconSource: Qt.resolvedUrl("icons/filter-fill.svg")
+                    tooltip: qsTrId("action.filter")
+                    onClicked: difficultyMenu.active ? difficultyMenu.close() : difficultyMenu.openAt(difficultyButton)
+                    AppStickyPopup {
+                        id: difficultyMenu
+                        minimumWidth: 180
+                        onOpened: difficultyRows.itemAt(0)?.forceActiveFocus(Qt.PopupFocusReason)
+                        contentItem: Column {
+                            id: difficultyOptions
+                            objectName: "chartLibraryDifficultyOptions"
+                            Repeater {
+                                id: difficultyRows
+                                model: 7
+                                delegate: AppMenuItem {
+                                    required property int index
+                                    objectName: "chartLibraryDifficultyOption"
+                                    width: difficultyOptions.width
+                                    focusPolicy: Qt.StrongFocus
+                                    difficultyId: index + 1
+                                    text: qsTrId("library.difficulty." + difficultyId)
+                                    checkable: true
+                                    checked: !!(root.library.difficultyMask & (1 << difficultyId))
+                                    KeyNavigation.priority: KeyNavigation.BeforeItem
+                                    KeyNavigation.up: difficultyRows.itemAt((index + 6) % 7)
+                                    KeyNavigation.down: difficultyRows.itemAt((index + 1) % 7)
+                                    Keys.onReturnPressed: root.setDifficultySelected(difficultyId, !checked)
+                                    Keys.onEnterPressed: root.setDifficultySelected(difficultyId, !checked)
+                                    onToggled: root.setDifficultySelected(difficultyId, checked)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.minimumWidth: 0
+                Layout.fillWidth: true
                 AppComboBox {
                     Layout.minimumWidth: 0
                     Layout.fillWidth: true
@@ -185,51 +278,6 @@ ColumnLayout {
             RowLayout {
                 Layout.minimumWidth: 0
                 Layout.fillWidth: true
-                AppTextField {
-                    Layout.minimumWidth: 0
-                    Layout.fillWidth: true
-                    Accessible.name: qsTrId("library.search")
-                    placeholderText: qsTrId("library.search")
-                    text: root.library.query
-                    onTextEdited: root.library.query = text
-                    onAccepted: songs.openCurrent()
-                }
-                IconButton {
-                    id: difficultyButton
-                    objectName: "chartLibraryDifficultyFilter"
-                    active: difficultyMenu.active || root.library.difficultyMask !== 0
-                    iconSource: Qt.resolvedUrl("icons/filter.svg")
-                    filledIconSource: Qt.resolvedUrl("icons/filter-fill.svg")
-                    tooltip: qsTrId("action.filter")
-                    onClicked: difficultyMenu.active ? difficultyMenu.close() : difficultyMenu.openAt(difficultyButton)
-                    AppStickyPopup {
-                        id: difficultyMenu
-                        minimumWidth: 180
-                        contentItem: Column {
-                            id: difficultyOptions
-                            objectName: "chartLibraryDifficultyOptions"
-                            Repeater {
-                                model: 7
-                                delegate: AppMenuItem {
-                                    required property int index
-                                    objectName: "chartLibraryDifficultyOption"
-                                    width: difficultyOptions.width
-                                    difficultyId: index + 1
-                                    text: qsTrId("library.difficulty." + difficultyId)
-                                    checkable: true
-                                    checked: !!(root.library.difficultyMask & (1 << difficultyId))
-                                    onToggled: root.library.difficultyMask = checked
-                                        ? root.library.difficultyMask | (1 << difficultyId)
-                                        : root.library.difficultyMask & ~(1 << difficultyId)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            RowLayout {
-                Layout.minimumWidth: 0
-                Layout.fillWidth: true
                 AppComboBox {
                     Layout.minimumWidth: 0
                     Layout.fillWidth: true
@@ -255,117 +303,241 @@ ColumnLayout {
                 AppButton { text: qsTrId("library.clear_visible"); onClicked: root.library.selectVisible(false) }
                 AppButton { text: qsTrId("library.exit_selection"); onClicked: root.batchMode = false }
             }
-            Label { visible: !songs.count && !root.library.busy; text: qsTrId("library.dock_empty"); color: Theme.colors.text.secondary }
-            ListView {
-                id: songs
-                objectName: "managedLibrarySongList"
+            Item {
                 Layout.minimumWidth: 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                clip: true; spacing: 3
-                function openCurrent() {
-                    if (!root.batchMode && count && form.stage())
-                        root.library.openInEditor(root.library.pathAt(Math.max(0, currentIndex)))
-                }
-                function step(direction) {
-                    if (!count) return
-                    const next = Math.max(0, Math.min(count - 1, currentIndex + direction))
-                    root.selectSong(root.library.pathAt(next), false)
-                    positionViewAtIndex(currentIndex, ListView.Contain)
-                    currentItem?.forceActiveFocus()
-                }
-                model: root.library
-                ScrollBar.vertical: AppScrollBar {}
-                delegate: ChromeRow {
-                    id: songRow
-                    required property string chartPath
-                    required property string chartTitle
-                    required property string songId
-                    required property string chartKind
-                    required property url jacketUrl
-                    required property var difficultyBadges
-                    required property var model
-                    width: Math.max(0, songs.width - 8)
-                    height: Math.max(60, body.implicitHeight + 8)
-                    highlightFillsBounds: true
-                    selected: root.batchMode ? model.selected : form.path === chartPath
-                    Accessible.name: [chartTitle, chartKind, songId].filter(Boolean).join(" · ")
-                    onClicked: {
-                        if (root.batchMode) {
-                            root.library.toggleBatchRow(chartPath, root.library.shiftSelectionHeld())
-                            return
+                ListView {
+                    id: songs
+                    objectName: "managedLibrarySongList"
+                    anchors.fill: parent
+                    anchors.rightMargin: 8
+                    clip: true
+                    spacing: 4
+                    currentIndex: -1
+                    boundsBehavior: Flickable.StopAtBounds
+                    keyNavigationEnabled: false
+                    activeFocusOnTab: true
+                    property real wheelRemainder: 0
+
+                    function openCurrent() {
+                        root.openSong(root.library.pathAt(Math.max(0, currentIndex)), 0)
+                    }
+                    function resetResultPosition() {
+                        currentIndex = -1
+                        wheelRemainder = 0
+                        positionViewAtBeginning()
+                    }
+                    function focusRow(index) {
+                        if (index < 0 || index >= count) return false
+                        currentIndex = index
+                        positionViewAtIndex(index, ListView.Contain)
+                        forceActiveFocus(Qt.OtherFocusReason)
+                        return true
+                    }
+                    function scrollByRows(steps) {
+                        const x = contentX + 1
+                        let first = indexAt(x, contentY)
+                        if (first < 0) first = indexAt(x, contentY + spacing + 1)
+                        if (first < 0) return
+                        cancelFlick()
+                        positionViewAtIndex(Math.max(0, Math.min(count - 1, first + steps)), ListView.Beginning)
+                    }
+                    model: root.library
+                    ScrollBar.vertical: AppScrollBar {
+                        parent: songs.parent
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        anchors.right: parent.right
+                    }
+                    Keys.onUpPressed: event => { event.accepted = focusRow(currentIndex - 1) }
+                    Keys.onDownPressed: event => { event.accepted = focusRow(currentIndex + 1) }
+                    Keys.onReturnPressed: openCurrent()
+                    Keys.onEnterPressed: openCurrent()
+                    Keys.onSpacePressed: event => {
+                        event.accepted = currentIndex >= 0
+                        if (!event.accepted) return
+                        const toggle = root.batchMode || !!(event.modifiers & Qt.ControlModifier)
+                        const extend = !!(event.modifiers & Qt.ShiftModifier)
+                        root.library.selectSongRow(root.library.pathAt(currentIndex), toggle, extend)
+                        if (!toggle && !extend) root.selectSong(currentIndex)
+                    }
+                    delegate: NavRow {
+                        id: songRow
+                        objectName: "chartLibrarySongRow"
+                        required property int index
+                        required property string chartPath
+                        required property string chartTitle
+                        required property string artist
+                        required property string songId
+                        required property string chartKind
+                        required property url jacketUrl
+                        required property var difficultyBadges
+                        required property var model
+                        readonly property string details: [songId ? songId.padStart(6, "0") : "",
+                            chartKind === "UTAGE" ? qsTrId("library.utage") : chartKind].filter(Boolean).join(" · ")
+                        width: songs.width
+                        height: Math.max(60, body.implicitHeight + 12)
+                        leftPadding: 6
+                        rightPadding: leftPadding
+                        focusPolicy: Qt.NoFocus
+                        emphasizedText: true
+                        highlightFillsBounds: true
+                        selected: model.selected
+                        highlighted: songs.activeFocus && index === songs.currentIndex
+                        Accessible.name: [chartTitle, artist, details].filter(Boolean).join(" · ")
+                        ToolTip.visible: hovered && (titleLabel.truncated || artistLabel.truncated || detailsLabel.truncated)
+                        ToolTip.text: [chartTitle, artist, details].filter(Boolean).join("\n")
+                        onClicked: {
+                            const toggle = root.library.controlSelectionHeld()
+                            const extend = root.library.shiftSelectionHeld()
+                            if (!form.stage()) return
+                            root.library.selectSongRow(chartPath, toggle, extend)
+                            if (toggle || extend || root.batchMode) {
+                                openDetails.stop()
+                                songs.focusRow(index)
+                            } else root.selectSong(index)
                         }
-                        if (root.library.additionalOpenModifierHeld()) {
+                        onDoubleClicked: {
                             openDetails.stop()
-                            if (form.stage()) root.library.openFromList(chartPath)
-                            return
+                            if (!root.library.controlSelectionHeld() && !root.library.shiftSelectionHeld())
+                                root.openSong(chartPath, 0)
                         }
-                        root.selectSong(chartPath, false)
-                        if (root.narrow) openDetails.restart()
-                    }
-                    Timer { id: openDetails; interval: Qt.styleHints.mouseDoubleClickInterval; onTriggered: root.mobileDetail = true }
-                    onDoubleClicked: {
-                        openDetails.stop()
-                        if (!root.batchMode && !root.library.additionalOpenModifierHeld() && form.stage()) root.library.openInEditor(chartPath)
-                    }
-                    Keys.onReturnPressed: songs.openCurrent()
-                    Keys.onEnterPressed: songs.openCurrent()
-                    Keys.onDownPressed: songs.step(1)
-                    Keys.onUpPressed: songs.step(-1)
-                    contentItem: RowLayout {
-                        id: body
-                        spacing: 8
-                        AppCheckBox {
-                            visible: root.batchMode
-                            Accessible.name: qsTrId("library.select_chart").arg(songRow.chartTitle)
-                            checked: songRow.model.selected
-                            enabled: !root.library.busy
-                            onClicked: {
-                                root.library.toggleBatchRow(songRow.chartPath, root.library.shiftSelectionHeld())
-                                checked = Qt.binding(() => songRow.model.selected)
+                        contentItem: RowLayout {
+                            id: body
+                            spacing: 9
+                            AppCheckBox {
+                                visible: root.batchMode
+                                Accessible.name: qsTrId("library.select_chart").arg(songRow.chartTitle)
+                                checked: songRow.model.selected
+                                enabled: !root.library.busy
+                                onClicked: {
+                                    root.library.toggleBatchRow(songRow.chartPath, root.library.shiftSelectionHeld())
+                                    checked = Qt.binding(() => songRow.model.selected)
+                                }
                             }
-                        }
-                        Rectangle {
-                            Layout.preferredWidth: 48; Layout.preferredHeight: 48
-                            color: Theme.colors.background.elevated
-                            Image { id: cover; anchors.fill: parent; source: songRow.jacketUrl; sourceSize: Qt.size(96,96); asynchronous: true; fillMode: Image.PreserveAspectCrop; clip: true }
-                            Label { anchors.centerIn: parent; visible: cover.status !== Image.Ready; text: "♪"; color: Theme.colors.text.secondary }
-                        }
-                        ColumnLayout {
-                            Layout.minimumWidth: 0
-                            Layout.fillWidth: true; spacing: 1
-                            Label {
-                                Layout.minimumWidth: 0
-                                Layout.fillWidth: true
-                                text: [songRow.songId ? songRow.songId.padStart(6, "0") : "", songRow.chartKind === "UTAGE" ? qsTrId("library.utage") : songRow.chartKind].filter(Boolean).join("  ·  ")
-                                font.pixelSize: Theme.secondaryFontSize; color: Theme.colors.text.secondary
+                            Rectangle {
+                                Layout.preferredWidth: 48
+                                Layout.preferredHeight: 48
+                                Layout.alignment: Qt.AlignVCenter
+                                visible: songRow.availableWidth >= 105
+                                radius: Theme.compactControlRadius
+                                color: Theme.colors.background.control
+                                ControlsImpl.IconImage {
+                                    anchors.centerIn: parent
+                                    width: 20
+                                    height: 20
+                                    source: Qt.resolvedUrl("icons/image.svg")
+                                    color: Theme.colors.text.secondary
+                                    visible: cover.status !== Image.Ready
+                                }
+                                Image {
+                                    id: cover
+                                    anchors.fill: parent
+                                    source: songRow.jacketUrl
+                                    sourceSize: Qt.size(96, 96)
+                                    asynchronous: true
+                                    fillMode: Image.PreserveAspectCrop
+                                    clip: true
+                                    visible: status === Image.Ready
+                                }
                             }
-                            Label {
+                            ColumnLayout {
                                 Layout.minimumWidth: 0
-                                Layout.fillWidth: true
-                                text: songRow.chartTitle || qsTrId("library.untitled")
-                                textFormat: Text.PlainText; elide: Text.ElideRight
-                                color: Theme.colors.text.primary; font.bold: songRow.selected
-                            }
-                            Flow {
-                                Layout.minimumWidth: 0
-                                Layout.fillWidth: true
-                                spacing: 5
-                                Repeater {
-                                    model: songRow.difficultyBadges
-                                    delegate: Rectangle {
-                                        required property var modelData
-                                        implicitWidth: badge.implicitWidth + 10
-                                        implicitHeight: badge.implicitHeight + 2
-                                        radius: height / 2
-                                        readonly property color badgeColor: Theme.difficultyColor(modelData.slot)
-                                        color: Qt.rgba(badgeColor.r, badgeColor.g, badgeColor.b, 0.24)
-                                        Label {
-                                            id: badge
-                                            anchors.centerIn: parent
-                                            text: modelData.name + " " + (modelData.label || "—")
-                                            color: Theme.colors.text.primary
-                                            font.pixelSize: Theme.secondaryFontSize
+                                Layout.fillWidth: true; spacing: 1
+                                Label {
+                                    id: titleLabel
+                                    Layout.minimumWidth: 0
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: Theme.uiFontSize + 2
+                                    text: songRow.chartTitle || qsTrId("library.untitled")
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    verticalAlignment: Text.AlignVCenter
+                                    color: songRow.contentColor
+                                    font.family: Theme.uiFont
+                                    font.pixelSize: Theme.uiFontSize
+                                    font.weight: Font.DemiBold
+                                }
+                                RowLayout {
+                                    Layout.minimumWidth: 0
+                                    Layout.fillWidth: true
+                                    spacing: 6
+                                    Label {
+                                        id: artistLabel
+                                        Layout.minimumWidth: 0
+                                        Layout.fillWidth: true
+                                        text: songRow.artist
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        color: Theme.colors.text.secondary
+                                        font.family: Theme.uiFont
+                                        font.pixelSize: Theme.secondaryFontSize
+                                    }
+                                    Label {
+                                        id: detailsLabel
+                                        Layout.minimumWidth: 0
+                                        Layout.maximumWidth: parent.width * (songRow.artist ? 0.48 : 1)
+                                        visible: text.length > 0
+                                        text: songRow.details
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        color: Theme.colors.text.secondary
+                                        font.family: Theme.uiFont
+                                        font.pixelSize: Theme.compactFontSize
+                                    }
+                                }
+                                Flow {
+                                    Layout.minimumWidth: 0
+                                    Layout.fillWidth: true
+                                    spacing: 4
+                                    Repeater {
+                                        model: songRow.difficultyBadges
+                                        delegate: AbstractButton {
+                                            id: difficultyBadge
+                                            objectName: "chartLibraryDifficultyBadge"
+                                            required property var modelData
+                                            readonly property int difficultyId: modelData.slot
+                                            readonly property color badgeColor: Theme.difficultyColor(difficultyId)
+                                            implicitWidth: Math.max(30, badgeLabel.implicitWidth)
+                                            implicitHeight: 16
+                                            padding: 0
+                                            hoverEnabled: true
+                                            enabled: !root.batchMode
+                                            focusPolicy: Qt.StrongFocus
+                                            text: modelData.label.trim() || modelData.name
+                                            Accessible.name: qsTrId("action.open") + " " + qsTrId("library.difficulty." + difficultyId)
+                                            ToolTip.visible: hovered
+                                            ToolTip.text: Accessible.name
+                                            function openDifficulty() {
+                                                openDetails.stop()
+                                                root.openSong(songRow.chartPath, difficultyId)
+                                            }
+                                            onClicked: openDifficulty()
+                                            Keys.onReturnPressed: openDifficulty()
+                                            Keys.onEnterPressed: openDifficulty()
+                                            background: Rectangle {
+                                                radius: Theme.smallControlRadius
+                                                color: Qt.alpha(difficultyBadge.badgeColor,
+                                                    Theme.darkTheme ? (difficultyBadge.hovered || difficultyBadge.down ? 0.48 : 0.28)
+                                                        : (difficultyBadge.hovered || difficultyBadge.down ? 0.35 : 0.18))
+                                                border.width: difficultyBadge.visualFocus || Theme.darkTheme ? Theme.controlBorderWidth : 0
+                                                border.color: difficultyBadge.visualFocus ? Theme.colors.accent.focus
+                                                    : Qt.alpha(difficultyBadge.badgeColor, 0.75)
+                                            }
+                                            contentItem: Label {
+                                                id: badgeLabel
+                                                text: difficultyBadge.text
+                                                textFormat: Text.PlainText
+                                                horizontalAlignment: Text.AlignHCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                                color: Theme.colors.text.primary
+                                                font.family: Theme.uiFont
+                                                font.pixelSize: Theme.compactFontSize
+                                                font.weight: Font.Medium
+                                                leftPadding: 2
+                                                rightPadding: 2
+                                            }
                                         }
                                     }
                                 }
@@ -373,6 +545,36 @@ ColumnLayout {
                         }
                     }
                 }
+                MouseArea {
+                    anchors.fill: songs
+                    acceptedButtons: Qt.NoButton
+                    scrollGestureEnabled: false
+                    onWheel: wheel => {
+                        if (wheel.angleDelta.y === 0 || wheel.pixelDelta.y !== 0 || songs.count === 0) {
+                            wheel.accepted = false
+                            return
+                        }
+                        songs.wheelRemainder -= wheel.angleDelta.y
+                        const steps = Math.trunc(songs.wheelRemainder / 120)
+                        songs.wheelRemainder -= steps * 120
+                        if (steps !== 0) songs.scrollByRows(steps)
+                    }
+                }
+                Label {
+                    anchors.centerIn: parent
+                    width: parent.width
+                    visible: !songs.count && !root.library.busy
+                    text: qsTrId("library.dock_empty")
+                    color: Theme.colors.text.secondary
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTrId("library.result_count").arg(songs.count).arg(root.library.totalCount)
+                font.pixelSize: Theme.secondaryFontSize
+                color: Theme.colors.text.secondary
             }
         }
         Rectangle { visible: root.populated && !root.narrow; Layout.fillHeight: true; implicitWidth: 1; color: Theme.separatorColor }

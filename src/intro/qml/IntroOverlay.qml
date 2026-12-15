@@ -1,46 +1,8 @@
 import QtQuick
 import QtQuick.Effects
 
-// Integrated chart-export intro overlay: maimai wipe -> live banner card ->
-// maimai wipe, composited OVER the chart export frame (mounted by the export
-// session in P3). For now it is self-contained (renders over its own backdrop).
-//
-// Difference vs the earlier standalone LvCardIntro prototype:
-//   • the card is the LIVE MaimaiBannerCard (driven by `bannerTrack` from the
-//     chart) rendered transparent and composited here — no pre-rendered PNG.
-//   • P0 micro-tweak: cycle 1 starts already at the held "complete maimai
-//     pattern" pause (MaimaiTransition.enterTrimFrames skips the enter sweep),
-//     then retracts to reveal the card. Cycle 2 plays the full enter→exit.
-//
-// Layering (bottom → top):
-//   1. black base                 — opaque through the intro-only phase, then
-//      cut at hideAbs so the chart underneath shows during cycle 2.
-//   2. blurred 曲绘 backdrop + dim — fade in/out with the card (cardOpacity).
-//   3. MaimaiBannerCard           — transparent card, centered, cardOpacity.
-//   4. MaimaiTransition           — the wipe, on top throughout.
-//
-// Timeline @ 60 fps (DurationFrames = cycle2End = 349 ≈ 5.82s):
-//   0..35     cycle 1: held full pattern -> retract (enter sweep trimmed, ~0.6s)
-//   15..27    card + backdrop dissolve in (ease-out, 0.25s..0.45s)
-//   36..194   card-alone hold (0.6s..3.25s)
-//   195       hideAbs: card HARD-CUT -> whole screen flips to the flat base-plate
-//             colour (transitionBaseColor) in one frame; the cycle-2 wipe begins on it
-//   195..348  cycle 2 (3.25s..5.817s): wipe enters over the flat backing -> hold ->
-//             retract; spans 154 frames = 2.567s (the given 转场.mp4). The backing
-//             stays behind the wipe through the whole cover so the plate seam never
-//             leaks a dark line.
-//   326       revealStart: flat backing + black base drop at the retract onset, so
-//             the chart PLAYFIELD is uncovered as the wipe opens
-//   349       cycle2End == hand-off; chart "曲绘" bg fade (5.6s..6.6s) is applied
-//             DOWNSTREAM in ffmpeg and runs past this point.
-//
-// PV-preview style (pvPreviewMode): no cycle 1. The PV segment fades in from black
-// (pvFadeInFrames) — the export composites it UNDER this overlay
-// (pvPreviewVideoUnderlay), or without a video PV the crisp backdrop image stands
-// in — and the card pops in over it from pvCardRevealStart. The hold lasts pvPreviewHoldFrames;
-// the classic cycle 2 (hard cut → wipe → reveal) then starts at that frame, so
-// durationFrames = pvPreviewHoldFrames + cycle2SpanFrames (IntroConfig.h).
-
+// Both wipes use a 60 fps authoring clock. Keep the outgoing card and its
+// backdrop live during the closing sweep; exchange scenes only at full cover.
 Item {
     id: root
 
@@ -65,7 +27,7 @@ Item {
     property bool pvPreviewMode: false
     property bool chartPreviewMode: false
     property bool backgroundSuppressed: false
-    readonly property bool stagePreviewHold: pvPreviewMode && frame < hideAbs
+    readonly property bool stagePreviewHold: pvPreviewMode && frame < mergeFrame
     // Card + PV window [0, hold); also the cycle-2 start frame.
     property int pvPreviewHoldFrames: 510
     // true -> the caller composites the PV segment under this overlay, so the
@@ -83,7 +45,6 @@ Item {
     // The card pops in (staggered build + scale bump, as in the classic intro)
     // over the PV while the PV is still fading up from black.
     readonly property int pvCardRevealStart: 12
-
     // Banner payload pulled from the chart (title/artist/designer/level/
     // difficulty/bpm/mode), forwarded to the embedded MaimaiBannerCard.
     property var bannerTrack: ({})
@@ -92,11 +53,7 @@ Item {
     // Dim tint over the blurred backdrop so the crisp card reads.
     property color backdropColor: "#000000"
 
-    // Flat fill the maimai wipe composites OVER (its own base-plate colour, sampled
-    // from transition/base_TL.png). Used as the cycle-2 hard-cut colour AND as the
-    // backing behind the wipe in BOTH cycles, so the plate-seam never leaks a dark
-    // line (the 981bdf8 seam-seal only zeroes leak at exact closure; matching the
-    // backdrop to the plate makes any residual leak invisible regardless).
+    // Colour sampled from the transition plate.
     property color transitionBaseColor: "#CEA5FC"
 
     // Animated micro-motion texture on the blurred backdrop (backdrop layer ONLY,
@@ -142,19 +99,10 @@ Item {
     // wipe has nearly retracted so the assembly happens in FULL VIEW (like the maimai
     // reference), not hidden under the cover. ~34..50.
     readonly property int cardRevealStart:  pvPreviewMode ? pvCardRevealStart : 34
-    // At cycle 2 the card is INSTANT-CUT (no dissolve): frame 195 flips the whole
-    // screen to the solid transition bg (backdropColor), the wipe plays on it, and
-    // at the merge (full cover) the solid bg + black base drop to reveal the chart.
-    readonly property int hideAbs:          cycle2Start              // 195, card hard-cut at 3.25s
-    readonly property int mergeFrame:       cycle2Start + 75         // 270, wipe fully covers (merge)
-    // The solid transition bg backs the wipe through the WHOLE cover (no dark seam),
-    // then it + the opaque black base both drop at the cycle-2 retract onset so the
-    // chart PLAYFIELD is uncovered as the wipe opens. Between merge (270) and retract
-    // the wipe fully covers, so the playfield stays hidden either way — keeping the
-    // flat backing to the retract just seals the seam during the hold. The "曲绘"
-    // fade-from-black is DOWNSTREAM in ffmpeg and extends past the hand-off
-    // (KEEP IN SYNC with IntroConfig.h).
-    readonly property int revealStart:      cycle2Start + 131        // 326, wipe retract onset (~5.43s)
+    property int wipeMergeOffsetFrames: 75
+    property int wipeRevealOffsetFrames: 131
+    readonly property int mergeFrame: cycle2Start + wipeMergeOffsetFrames
+    readonly property int revealStart: cycle2Start + wipeRevealOffsetFrames
     readonly property int durationFrames:   cycle2End                // 349 (hand-off == cycle2End)
 
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
@@ -167,15 +115,11 @@ Item {
         if (frame < cardStartAbs) return 0.0
         if (frame < cardStartAbs + cardRevealFrames)
             return easeOutCubic((frame - cardStartAbs) / cardRevealFrames)
-        if (frame < hideAbs) return 1.0
+        if (frame < mergeFrame) return 1.0
         return 0.0
     }
 
-    // The opaque black base fills gaps behind the wipe + card while the screen is
-    // covered, then drops at the cycle-2 retract so the wipe uncovers the chart
-    // playfield (outline + notes + HUD). The background itself is blacked/faded
-    // downstream in the ffmpeg base, so the playfield/HUD here are unaffected.
-    // The PV-preview hold keeps it off so the underlaid PV segment shows through.
+    // Classic uses an opaque backdrop. Preview styles show the live stage below.
     function baseOpacity() {
         if (stagePreviewHold && (pvPreviewVideoUnderlay || chartPreviewMode)) return 0.0
         return frame < revealStart ? 1.0 : 0.0
@@ -184,7 +128,7 @@ Item {
     // PV preview opening: the PV (or its still fallback) fades in from black;
     // the card pops in on top of it.
     function pvFadeCoverOpacity() {
-        if (!pvPreviewMode || stillFrame) return 0.0
+        if (!pvPreviewMode || chartPreviewMode || stillFrame) return 0.0
         return 1.0 - easeOutCubic(frame / pvFadeInFrames)
     }
 
@@ -204,22 +148,13 @@ Item {
         visible: opacity > 0
     }
 
-    // Flat base-plate-coloured backing the wipe composites OVER. It sits ABOVE the
-    // black base but BELOW the card/playfield so it only ever shows THROUGH the wipe
-    // (at the diagonal plate seam) — making any residual seam leak the plate colour
-    // instead of black. Opaque through both wipe COVER phases:
-    //   • cycle 1 [0, cycle1End): card has not dissolved in yet, so frame 0's held
-    //     full-cover composites over lavender, not black (no first-frame seam line).
-    //   • cycle 2 [cycle2Start, revealStart): doubles as the 3.25s HARD-CUT colour
-    //     (card cut to 0 at hideAbs) and seals the seam through the whole hold.
-    // It drops at the cycle-2 retract onset together with the black base.
+    // Seal the plate seam only while it is closed. The moving edges reveal
+    // the actual outgoing/incoming picture on either side of this interval.
     Rectangle {
-        id: transitionBg
         anchors.fill: parent
         color: root.transitionBaseColor
-        opacity: ((root.frame < root.cycle1End)
-                  || (root.frame >= root.cycle2Start && root.frame < root.revealStart)) ? 1.0 : 0.0
-        visible: opacity > 0
+        visible: root.frame < root.cycle1End
+                 || (root.frame >= root.mergeFrame && root.frame < root.revealStart)
     }
 
     // 1) Blurred 曲绘 background filling the whole 16:9 frame, with a subtle ANIMATED
@@ -278,7 +213,7 @@ Item {
             && !root.backgroundSuppressed ? root.effectiveBackdrop : ""
         fillMode: Image.PreserveAspectCrop
         visible: root.pvPreviewMode && !root.pvPreviewVideoUnderlay
-                 && root.frame < root.hideAbs && status === Image.Ready
+                 && root.frame < root.mergeFrame && status === Image.Ready
         asynchronous: false
         smooth: true
         mipmap: true
@@ -332,13 +267,12 @@ Item {
         trackOverrides: root.bannerTrack
         // The card reveals via a STAGGERED per-part fade-in (frame -> jacket ->
         // level -> text), driven internally from cardRevealStart (AFTER the wipe
-        // clears, so it's in view) — the master opacity here only gates presence +
-        // the cycle-2 hard-cut, NOT the fade-in (else the two would multiply). The
-        // blurred backdrop/dim use cardOpacity() (earlier, under the wipe).
+        // clears, so it's in view). The chart-preview card shares the stage fade below.
         revealStartFrame: root.chartPreviewMode || (root.pvPreviewMode && root.stillFrame) ? -1 : root.cardRevealStart
         opacity: ((root.chartPreviewMode || root.frame >= root.cardRevealStart || (root.pvPreviewMode && root.stillFrame))
-                  && root.frame < root.hideAbs)
-                 ? (root.cardDimmed ? 0.3 : 1.0) : 0.0
+                  && root.frame < root.mergeFrame)
+                 ? (root.cardDimmed ? 0.3 : 1.0)
+                 : 0.0
         visible: opacity > 0
         layer.enabled: root.cardShadowEnabled
         layer.effect: MultiEffect {
@@ -349,6 +283,18 @@ Item {
             shadowScale: root.cardShadowValue("scale", 1.02)
             shadowVerticalOffset: root.cardShadowValue("offsetY", 5.3) * root.cardPxPerNative
         }
+    }
+
+    // The chart-preview opening fades up as one scene.
+    Rectangle {
+        anchors.fill: parent
+        color: "black"
+        opacity: {
+            if (!root.chartPreviewMode || root.stillFrame) return 0
+            const t = root.clamp(root.frame / root.pvFadeInFrames, 0, 1)
+            return 1 - t * t * (3 - 2 * t)
+        }
+        visible: opacity > 0
     }
 
     MaimaiTransition {
@@ -362,8 +308,8 @@ Item {
         assetsRoot: "qrc:/intro/assets"
         frame: root.frame
         cycleStartFrame: root.currentCycleStart()
-        enterTrimFrames: root.currentCycleStart() === root.cycle1Start ? root.cycle1EnterTrim : 0
-        cycleSpanFrames: root.currentCycleStart() === root.cycle1Start ? root.cycle1SpanFrames : root.cycle2SpanFrames
+        enterTrimFrames: root.frame < root.cycle1End ? root.cycle1EnterTrim : 0
+        cycleSpanFrames: root.frame < root.cycle1End ? root.cycle1SpanFrames : root.cycle2SpanFrames
         fps: root.fps
     }
 }

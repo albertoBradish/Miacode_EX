@@ -135,6 +135,7 @@ bool SceneFrameRenderer::ensureWindow(QString* errorMessage)
         window_, &QQuickWindow::sceneGraphInitialized, window_, [this]() {
             sceneGraphReady_ = true;
             sceneGraphError_.clear();
+            emit captureSurfaceInitialized();
         });
     sceneGraphInvalidatedConnection_ = QObject::connect(
         window_, &QQuickWindow::sceneGraphInvalidated, window_, [this]() {

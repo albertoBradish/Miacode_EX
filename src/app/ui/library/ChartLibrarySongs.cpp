@@ -230,12 +230,7 @@ QString ChartLibraryModel::createSong(const QString& pack, const QString& title,
         || !metadata::validateField("title", title).isEmpty()) {
         status_ = qtTrId("library.invalid_song"); emit changed(); return {};
     }
-    const QDir packs(QDir(root_).filePath("packs"));
-    if (!packs.exists() && !QDir(root_).mkdir("packs")) return {};
-    QDir target(packs.filePath(name));
-    if (!plainDirectory(packs.path()) || (!target.exists() && !packs.mkdir(name)) || !plainDirectory(target.path())) {
-        status_ = qtTrId("library.create_failed").arg(target.path()); emit changed(); return {};
-    }
+    const QDir target(root_);
     QSet<int> occupied; for (const auto& entry:entries_) occupied.insert(entry.songId.toInt());
     int id=0; while (occupied.contains(id) || target.exists(library::safeFolderName(title)+" - "+QString::number(id))) ++id;
     const auto folder=library::safeFolderName(title)+" - "+QString::number(id);
@@ -292,10 +287,8 @@ bool ChartLibraryModel::deleteCollection(const QString& pack, const QString& typ
         emit changed();
         return false;
     };
-    if (wholeLibrary && !sessions_.isEmpty())
-        return reject(qtTrId("library.delete_library_close_sessions"));
-    if (wholeLibrary && !unavailableRecovery_.isEmpty())
-        return reject(qtTrId("library.delete_library_recovery_pending"));
+    if (wholeLibrary && (!sessions_.isEmpty() || !unavailableRecovery_.isEmpty()))
+        return reject(qtTrId("library.close_sessions_first"));
     if (!wholeLibrary) {
         for (const auto& entry : entries_)
             if (entry.pack == pack && pathOpen(entry.path))
@@ -308,16 +301,14 @@ bool ChartLibraryModel::deleteCollection(const QString& pack, const QString& typ
     for (const auto* session : sessions_)
         protectedPaths.insert(QFileInfo(session->path()).canonicalFilePath());
     const auto result = library::removeCollection(root_, pack, protectedPaths);
-    if (result == library::CollectionRemoval::InUse)
-        return reject(qtTrId("library.close_editor_first"));
     if (result != library::CollectionRemoval::Removed)
-        return reject(wholeLibrary ? qtTrId("library.delete_library_failed") : qtTrId("library.delete_pack_failed"));
+        return reject(result == library::CollectionRemoval::InUse
+                ? qtTrId("library.close_editor_first") : qtTrId("library.remove_failed"));
 
     if (wholeLibrary) {
         refreshTimer_.stop();
         if (!watcher_.directories().isEmpty()) watcher_.removePaths(watcher_.directories());
         if (!watcher_.files().isEmpty()) watcher_.removePaths(watcher_.files());
-        QFile::remove(cachePath());
         QDir().rmdir(root_);
         root_.clear();
         indexedPacks_.clear();
@@ -339,8 +330,10 @@ bool ChartLibraryModel::deleteCollection(const QString& pack, const QString& typ
 
 QStringList ChartLibraryModel::catalogNames(const QString& key) const
 {
-    const QString path = QDir(root_).filePath("categories.json");
-    if (root_.isEmpty() || !library::withinRoot(root_, path)) return {};
+    if (root_.isEmpty()) return {};
+    auto path = library::libraryCategoryFile(root_);
+    if (!QFileInfo::exists(path)) path = QDir(root_).filePath("categories.json");
+    if (!library::withinRoot(QFileInfo(path).absolutePath(), path)) return {};
     QByteArray bytes;
     if (!library::read(path, &bytes, nullptr)) return {};
     return QJsonDocument::fromJson(bytes).object().value(key).toVariant().toStringList();
@@ -368,24 +361,27 @@ void ChartLibraryModel::changeCategory(const QString& key, const QString& from, 
             affected.insert(entry.path, entry.hash);
     }
     if (to.isEmpty() && !affected.isEmpty()) { status_ = qtTrId("library.category_used"); emit changed(); return; }
-    const auto catalog = QDir(root_).filePath("categories.json");
+    const auto catalog = library::libraryCategoryFile(root_);
     if (!QFileInfo::exists(catalog)) {
-        QFile initial(catalog);
-        if (!initial.open(QIODevice::WriteOnly | QIODevice::NewOnly) || initial.write("{}") != 2 || !initial.flush()) {
+        const auto legacy = QDir(root_).filePath("categories.json");
+        QSaveFile initial(catalog);
+        QByteArray bytes = "{}";
+        if (catalog.isEmpty() || !QDir().mkpath(QFileInfo(catalog).absolutePath())
+            || (QFileInfo::exists(legacy) && (!library::withinRoot(root_, legacy) || !library::read(legacy, &bytes, nullptr)))
+            || !initial.open(QIODevice::WriteOnly) || initial.write(bytes) != bytes.size() || !initial.commit()) {
             status_ = qtTrId("library.create_failed").arg(catalog); emit changed(); return;
         }
     }
-    const auto root = root_;
     cancel_ = std::make_shared<std::atomic_bool>(false);
     const auto canceled = cancel_;
     busy_ = true; status_ = qtTrId("library.category_working"); emit changed();
     progress_.begin(localizedText("library.title"), localizedText("library.category_working"), true);
     progress_.reportIndeterminate(localizedText("library.category_working"));
-    worker_ = QThread::create([this, root, catalog, key, from, to, affected, canceled] {
+    worker_ = QThread::create([this, catalog, key, from, to, affected, canceled] {
         QVector<library::Change> changes;
         QByteArray before;
         QString error;
-        if (!library::withinRoot(root, catalog) || !library::read(catalog, &before, &error))
+        if (!library::withinRoot(QFileInfo(catalog).absolutePath(), catalog) || !library::read(catalog, &before, &error))
             error = qtTrId("library.invalid_root");
         const auto json = QJsonDocument::fromJson(before);
         if (!json.isObject()) error = qtTrId("library.conflict");

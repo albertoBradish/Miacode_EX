@@ -26,6 +26,7 @@ Rectangle {
     readonly property real minimumWidth: transport.minimumWidth
     signal detachRequested()
     signal dockRequested()
+    signal playChecksRequested()
     readonly property alias cornerSourceItem: heading
     readonly property Item transportItem: transport
     readonly property Item renderModeItem: renderModeButton
@@ -55,6 +56,8 @@ Rectangle {
 
     color: Theme.surfaceColor(Theme.colors.background.panel)
     clip: true
+
+    function chartViewport() { return previewSurfaceLoader.item?.chartViewport() ?? { panel: "preview" } }
 
     function toggleRenderModeMenu() {
         if (renderModeMenu.active) {
@@ -123,6 +126,7 @@ Rectangle {
         id: renderModeMenu
         previewSession: root.previewSession
         exportPageActive: root.exportPageActive
+        onPlayChecksRequested: root.playChecksRequested()
     }
 
     Item {

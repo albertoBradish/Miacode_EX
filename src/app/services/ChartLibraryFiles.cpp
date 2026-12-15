@@ -5,6 +5,7 @@
 #include "core/chart/document/SimaiTimingMetadata.h"
 #include "core/chart/parser/SimaiParser.h"
 #include "core/chart/transform/ChartNormalization.h"
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -16,28 +17,37 @@
 #include <QSaveFile>
 #include <QSet>
 #include <QStringDecoder>
+#include <QThread>
 #include <cmath>
 
 namespace miacode::library {
 namespace {
 bool fail(QString* error, const QString& message) { if (error) *error = message; return false; }
-bool write(const QString& path, const QByteArray& bytes, QString* error)
+bool write(const QString& path, const QByteArray& bytes, QString* error, bool* commitFailed = nullptr)
 {
     QSaveFile file(path);
     file.setDirectWriteFallback(false);
-    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
-        return fail(error, QStringLiteral("Cannot atomically save %1: %2").arg(path, file.errorString()));
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size())
+        return fail(error, qtTrId("library.save_failed").arg(path, file.errorString()));
+    if (!file.commit()) {
+        if (commitFailed) *commitFailed = true;
+        return fail(error, qtTrId("library.save_failed").arg(path, file.errorString()));
+    }
     return true;
 }
-bool journal(const QString& path, const QVector<Change>& changes, int written, const QString& state, QString* error)
+QJsonArray journalFiles(const QVector<Change>& changes)
 {
     QJsonArray files;
     for (const auto& change : changes) files.append(QJsonObject{{"path", change.path},
         {"before", QString::fromLatin1(digest(change.before).toHex())},
         {"after", QString::fromLatin1(digest(change.after).toHex())}, {"backup", change.backup}});
-    QDir().mkpath(QFileInfo(path).absolutePath());
-    return write(path, QJsonDocument(QJsonObject{{"schema", 1}, {"state", state},
-        {"written", written}, {"files", files}}).toJson(), error);
+    return files;
+}
+bool journal(const QString& path, const QJsonArray& files, int written, const QString& state, QString* error)
+{
+    QJsonObject record{{"schema", 1}, {"state", state}, {"written", written}, {"files", files}};
+    if (state == QLatin1String("prepared")) record.insert("progressFile", path + ".progress");
+    return write(path, QJsonDocument(record).toJson(QJsonDocument::Compact), error);
 }
 }
 QByteArray digest(const QByteArray& bytes) { return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256); }
@@ -59,17 +69,17 @@ bool read(const QString& path, QByteArray* bytes, QString* error)
 {
     QFile file(path);
     if (file.size() > kMaximumFileBytes || !file.open(QIODevice::ReadOnly))
-        return fail(error, QStringLiteral("Cannot read chart (maximum 4 MiB): %1").arg(path));
+        return fail(error, qtTrId("library.read_failed").arg(path));
     *bytes = file.read(kMaximumFileBytes + 1);
     if (bytes->size() > kMaximumFileBytes || file.error() != QFileDevice::NoError)
-        return fail(error, QStringLiteral("Chart changed or could not be read: %1").arg(path));
+        return fail(error, qtTrId("library.read_changed").arg(path));
     return true;
 }
 bool decode(const QByteArray& bytes, QString* text, QString* error)
 {
     QStringDecoder decoder(QStringDecoder::Utf8);
     *text = decoder(bytes);
-    if (decoder.hasError()) return fail(error, QStringLiteral("Only valid UTF-8 charts are editable; original bytes were preserved."));
+    if (decoder.hasError()) return fail(error, qtTrId("library.invalid_utf8"));
     if (text->startsWith(QChar(0xfeff))) text->remove(0, 1);
     text->replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
     return true;
@@ -99,7 +109,7 @@ bool normalize(const QByteArray& original, QByteArray* output, QString* error,
     }
     QSet<QString> seen;
     for (const auto& span : spans) {
-        if (seen.contains(span.key)) return fail(error, QStringLiteral("Duplicate fields require manual review: %1").arg(span.key));
+        if (seen.contains(span.key)) return fail(error, qtTrId("library.duplicate_keys").arg(span.key));
         seen.insert(span.key);
     }
     for (auto it = spans.crbegin(); it != spans.crend(); ++it) {
@@ -108,12 +118,12 @@ bool normalize(const QByteArray& original, QByteArray* output, QString* error,
         if (chart.trimmed().isEmpty()) continue;
         const auto report = SimaiParser::buildValidationReport(chart, SimaiValidationLocale::English, timing);
         const auto before = SimaiParser::parseForTimeline(chart, timing);
-        if (!before.ok || report.errorCount > 0) return fail(error, QStringLiteral("Invalid chart syntax: %1").arg(it->key));
+        if (!before.ok || report.errorCount > 0) return fail(error, qtTrId("library.invalid_chart").arg(it->key));
         const auto result = chart_transform::normalizeChartText(chart, timing, options);
         if (!result.ok) return fail(error, result.errorMessage);
         const auto after = SimaiParser::parseForTimeline(result.text, timing);
         if (!after.ok || !automatic_chart::normalizationPreservesGameplay(before, after))
-            return fail(error, QStringLiteral("Normalization changed chart timing; review manually."));
+            return fail(error, qtTrId("library.timing_changed").arg(it->key));
         QString replacement = result.text;
         if (it->end < text.size() && !replacement.endsWith(QLatin1Char('\n'))) replacement += QLatin1Char('\n');
         text.replace(it->begin, it->end - it->begin, replacement);
@@ -128,40 +138,79 @@ bool apply(const QString& root, QVector<Change>* changes, const QString& journal
     QSet<QString> paths;
     for (const auto& change : *changes) {
         if (!allowed(change.path) || paths.contains(change.path))
-            return fail(error, QStringLiteral("Unsafe or duplicate chart path: %1").arg(change.path));
+            return fail(error, qtTrId("library.unsafe_path").arg(change.path));
         paths.insert(change.path);
         QByteArray current;
         if (!read(change.path, &current, error)) return false;
-        if (current != change.before) return fail(error, QStringLiteral("External change detected; prepare again: %1").arg(change.path));
+        if (current != change.before) return fail(error, qtTrId("library.changed_externally").arg(change.path));
         const QFileInfo backupDir(QFileInfo(change.path).absoluteDir().filePath(QStringLiteral(".autosave")));
         if (backupDir.isSymLink() || (backupDir.exists() && backupDir.canonicalFilePath() != backupDir.absoluteFilePath()))
-            return fail(error, QStringLiteral("Backup directory must not redirect to another location."));
+            return fail(error, qtTrId("library.backup_redirect"));
     }
     for (auto& change : *changes)
         if (!allowed(change.path) || !chart_file_safety::backupBytes(change.path, change.before, &change.backup, error)) return false;
-    if (!journal(journalPath, *changes, 0, QStringLiteral("prepared"), error)) return false;
+    const auto files = journalFiles(*changes);
+    QDir().mkpath(QFileInfo(journalPath).absolutePath());
+    // Keep the manifest immutable during a batch. Each flushed byte records one completed write.
+    QFile progress(journalPath + ".progress");
+    if (!progress.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+        return fail(error, qtTrId("library.save_failed").arg(progress.fileName(), progress.errorString()));
+    if (!journal(journalPath, files, 0, QStringLiteral("prepared"), error)) {
+        progress.remove();
+        return false;
+    }
+    const auto replaceChart = [&](const QString& path, const QByteArray& expected, const QByteArray& next, QString* detail) {
+        for (int attempt = 0; ; ++attempt) {
+            if (!allowed(path)) return fail(detail, qtTrId("library.unsafe_path").arg(path));
+            QByteArray current;
+            if (!read(path, &current, detail)) return false;
+            if (current != expected) return fail(detail, qtTrId("library.changed_externally").arg(path));
+            bool commitFailed = false;
+            if (write(path, next, detail, &commitFailed)) {
+                if (detail) detail->clear();
+                return true;
+            }
+#ifdef Q_OS_WIN
+            // Short-lived file handles can block an atomic replacement on Windows.
+            // Recheck the source path and bytes before every retry, including rollback.
+            if (commitFailed && attempt < 5) {
+                QThread::msleep(20u << attempt);
+                continue;
+            }
+#endif
+            return false;
+        }
+    };
     int written = 0;
     for (const auto& change : *changes) {
         if (canContinue && !canContinue(written)) {
-            fail(error, QStringLiteral("Batch canceled before writing file %1.").arg(written + 1));
+            fail(error, qtTrId("library.write_canceled").arg(written + 1));
             break;
         }
-        QByteArray current;
-        if (!allowed(change.path) || !read(change.path, &current, error) || current != change.before
-            || !write(change.path, change.after, error)) break;
+        if (!replaceChart(change.path, change.before, change.after, error)) break;
         ++written;
-        if (!journal(journalPath, *changes, written, QStringLiteral("applying"), error)) break;
+        if (progress.write("+", 1) != 1 || !progress.flush()) {
+            fail(error, qtTrId("library.save_failed").arg(progress.fileName(), progress.errorString()));
+            break;
+        }
     }
-    if (written == changes->size() && journal(journalPath, *changes, written, QStringLiteral("complete"), error)) return true;
+    const bool progressComplete = progress.error() == QFileDevice::NoError && progress.size() == changes->size();
+    progress.close();
+    if (written == changes->size() && progressComplete
+        && journal(journalPath, files, written, QStringLiteral("complete"), error)) {
+        progress.remove();
+        return true;
+    }
     QString rollbackErrors;
     for (int i = written - 1; i >= 0; --i) {
         const auto& change = changes->at(i);
-        QByteArray current; QString detail;
-        if (!allowed(change.path) || !read(change.path, &current, &detail) || current != change.after || !write(change.path, change.before, &detail))
+        QString detail;
+        if (!replaceChart(change.path, change.after, change.before, &detail))
             rollbackErrors += change.path + QLatin1Char('\n');
     }
-    journal(journalPath, *changes, written, rollbackErrors.isEmpty() ? QStringLiteral("rolled_back") : QStringLiteral("recovery_required"), nullptr);
-    return fail(error, QStringLiteral("Batch stopped. %1\n%2").arg(error ? *error : QString(), rollbackErrors));
+    if (journal(journalPath, files, written, rollbackErrors.isEmpty() ? QStringLiteral("rolled_back") : QStringLiteral("recovery_required"), nullptr))
+        progress.remove();
+    return fail(error, qtTrId("library.batch_stopped").arg(error ? *error : QString(), rollbackErrors));
 }
 bool undo(const QString& root, const QVector<Change>& changes, const QString& journalPath, QString* error)
 {

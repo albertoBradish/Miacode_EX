@@ -11,6 +11,7 @@ AppTabPages {
     required property var previewSettings
     property var structure: null
     property var workbenchSettings: null
+    property var comparisons: null
 
     readonly property var values: root.previewSettings ? root.previewSettings.values : ({})
     readonly property var labels: root.previewSettings ? root.previewSettings.labels : ({})
@@ -31,24 +32,6 @@ AppTabPages {
         Layout.alignment: Qt.AlignTop
         spacing: Theme.settingsRowSpacing
 
-        LabeledCombo {
-            visible: !!root.structure
-            label: qsTrId("preview.heatmap")
-            options: [
-                { value: "overlay", label: qsTrId("preview.heatmap_overlay") },
-                { value: "youtube", label: qsTrId("preview.heatmap_youtube") },
-                { value: "off", label: qsTrId("preview.heatmap_off") }
-            ]
-            currentValue: root.structure?.heatmapStyle ?? "off"
-            onPicked: value => root.structure.heatmapStyle = value
-        }
-        AppSwitch {
-            objectName: "previewNoteStatisticsSwitch"
-            visible: !!root.workbenchSettings
-            text: qsTrId("preview.show_note_statistics")
-            checked: root.workbenchSettings?.previewNoteStatisticsVisible !== false
-            onToggled: root.workbenchSettings.previewNoteStatisticsVisible = checked
-        }
         LabeledSlider {
             objectName: "previewBrightnessOuterSlider"
             label: root.labels.brightnessOuter || ""
@@ -95,42 +78,6 @@ AppTabPages {
             onToggled: root.put("showTimestamp", checked)
         }
         AppSwitch {
-            objectName: "previewShowBpmHudSwitch"
-            text: root.labels.showBpmHud || ""
-            checked: root.values.showBpmHud === true
-            onToggled: root.put("showBpmHud", checked)
-        }
-        AppSwitch {
-            objectName: "previewShowCpsHudSwitch"
-            text: root.labels.showCpsHud || ""
-            checked: root.values.showCpsHud === true
-            onToggled: root.put("showCpsHud", checked)
-        }
-        AppSwitch {
-            objectName: "previewShowMeterHudSwitch"
-            text: root.labels.showMeterHud || ""
-            checked: root.values.showMeterHud === true
-            onToggled: root.put("showMeterHud", checked)
-        }
-        AppSwitch {
-            objectName: "previewShowModsHudSwitch"
-            text: root.labels.showModsHud || ""
-            checked: root.values.showModsHud === true
-            onToggled: root.put("showModsHud", checked)
-        }
-        AppSwitch {
-            objectName: "previewTouchPadAuthoringSwitch"
-            text: root.labels.touchPadAuthoringShortcut || ""
-            checked: root.values.touchPadAuthoringShortcut === true
-            onToggled: root.put("touchPadAuthoringShortcut", checked)
-        }
-        AppSwitch {
-            objectName: "previewShowStageMediaWhenPausedSwitch"
-            text: qsTrId("preview.show_stage_media_when_paused")
-            checked: root.values.showStageMediaWhenPaused === true
-            onToggled: root.put("showStageMediaWhenPaused", checked)
-        }
-        AppSwitch {
             objectName: "previewForceLabeledJudgeLineSwitch"
             text: root.labels.forceLabeledJudgeLineWhenPaused || ""
             checked: root.values.forceLabeledJudgeLineWhenPaused === true
@@ -141,6 +88,73 @@ AppTabPages {
             text: root.labels.showDebugInfo || ""
             checked: root.values.showDebugInfo === true
             onToggled: root.put("showDebugInfo", checked)
+        }
+
+        SettingsSection {
+            Layout.fillWidth: true
+            title: "Miacode EX"
+
+            LabeledCombo {
+                visible: !!root.structure
+                label: qsTrId("preview.heatmap")
+                options: [
+                    { value: "overlay", label: qsTrId("preview.heatmap_overlay") },
+                    { value: "youtube", label: qsTrId("preview.heatmap_youtube") },
+                    { value: "off", label: qsTrId("preview.heatmap_off") }
+                ]
+                currentValue: root.structure?.heatmapStyle ?? "off"
+                onPicked: value => root.structure.heatmapStyle = value
+            }
+            AppSwitch {
+                objectName: "previewNoteStatisticsSwitch"
+                visible: !!root.workbenchSettings
+                text: qsTrId("preview.show_note_statistics")
+                checked: root.workbenchSettings?.previewNoteStatisticsVisible !== false
+                onToggled: root.workbenchSettings.previewNoteStatisticsVisible = checked
+            }
+            AppSwitch {
+                objectName: "previewShowBpmHudSwitch"
+                text: root.labels.showBpmHud || ""
+                checked: root.values.showBpmHud === true
+                onToggled: root.put("showBpmHud", checked)
+            }
+            AppSwitch {
+                objectName: "previewShowCpsHudSwitch"
+                text: root.labels.showCpsHud || ""
+                checked: root.values.showCpsHud === true
+                onToggled: root.put("showCpsHud", checked)
+            }
+            AppSwitch {
+                objectName: "previewShowMeterHudSwitch"
+                text: root.labels.showMeterHud || ""
+                checked: root.values.showMeterHud === true
+                onToggled: root.put("showMeterHud", checked)
+            }
+            AppSwitch {
+                objectName: "previewShowModsHudSwitch"
+                text: root.labels.showModsHud || ""
+                checked: root.values.showModsHud === true
+                onToggled: root.put("showModsHud", checked)
+            }
+            AppSwitch {
+                objectName: "previewTouchPadAuthoringSwitch"
+                text: root.labels.touchPadAuthoringShortcut || ""
+                checked: root.values.touchPadAuthoringShortcut === true
+                onToggled: root.put("touchPadAuthoringShortcut", checked)
+            }
+            AppSwitch {
+                objectName: "previewShowStageMediaWhenPausedSwitch"
+                text: qsTrId("preview.show_stage_media_when_paused")
+                checked: root.values.showStageMediaWhenPaused === true
+                onToggled: root.put("showStageMediaWhenPaused", checked)
+            }
+            AppSwitch {
+                objectName: "synchronizeComparisonPreviews"
+                visible: !!root.comparisons
+                text: qsTrId("preview.comparison.sync")
+                checked: root.comparisons?.synchronize ?? true
+                onToggled: root.comparisons.synchronize = checked
+            }
         }
     }
 
@@ -173,17 +187,6 @@ AppTabPages {
             decimals: 2
             readout: root.flowSpeedLabel(root.values.touchFlowSpeed || 0)
             onMoved: function(v) { root.put("touchFlowSpeed", v) }
-        }
-        LabeledSlider {
-            objectName: "previewStarFadeTimingSlider"
-            label: root.labels.starFadeTiming || ""
-            from: -1
-            to: 1
-            stepSize: 0.1
-            value: root.values.starFadeTiming || 0
-            decimals: 1
-            suffix: ""
-            onMoved: function(v) { root.put("starFadeTiming", v) }
         }
         LabeledCombo {
             objectName: "previewSlideStackOrderCombo"
@@ -228,6 +231,18 @@ AppTabPages {
                 }
             }
             Item { Layout.fillWidth: true }
+        }
+
+        LabeledSlider {
+            objectName: "previewStarFadeTimingSlider"
+            label: root.labels.starFadeTiming || ""
+            from: -1
+            to: 1
+            stepSize: 0.1
+            value: root.values.starFadeTiming || 0
+            decimals: 1
+            suffix: ""
+            onMoved: function(v) { root.put("starFadeTiming", v) }
         }
     }
 
@@ -323,30 +338,6 @@ AppTabPages {
             }
         }
 
-        LabeledCombo {
-            comboObjectName: "previewInfoStyleCombo"
-            label: qsTrId("preview.info_style")
-            options: [
-                {value: "default", label: qsTrId("preview.completion_default")},
-                {value: "auto", label: qsTrId("preview.info_style_auto")}
-            ].concat((root.values.infoStyleVersions || []).map(name => ({value: name, label: "Miacode EX (" + name + ")"})))
-            currentValue: root.values.infoStyle ?? "default"
-            onPicked: value => root.put("infoStyle", value)
-        }
-
-        LabeledCombo {
-            objectName: "previewCompletionDisplayCombo"
-            label: qsTrId("preview.completion_display")
-            options: [
-                {value: 0, label: qsTrId("preview.auto_detect")},
-                {value: 1, label: qsTrId("dialog.skin_settings.firework.standard")},
-                {value: 2, label: qsTrId("dialog.skin_settings.firework.modern")},
-                {value: 3, label: qsTrId("preview.completion_default")}
-            ]
-            currentValue: root.values.completionDisplay ?? 0
-            onPicked: function(value) { root.put("completionDisplay", value) }
-        }
-
         SettingsSection {
             Layout.fillWidth: true
             title: qsTrId("dialog.video_export.option.hud_font")
@@ -415,6 +406,30 @@ AppTabPages {
                 }
                 Item { Layout.fillWidth: true }
             }
+        }
+
+        LabeledCombo {
+            comboObjectName: "previewInfoStyleCombo"
+            label: qsTrId("preview.info_style")
+            options: [
+                {value: "default", label: qsTrId("preview.completion_default")},
+                {value: "auto", label: qsTrId("preview.info_style_auto")}
+            ].concat((root.values.infoStyleVersions || []).map(name => ({value: name, label: "Miacode EX (" + name + ")"})))
+            currentValue: root.values.infoStyle ?? "default"
+            onPicked: value => root.put("infoStyle", value)
+        }
+
+        LabeledCombo {
+            objectName: "previewCompletionDisplayCombo"
+            label: qsTrId("preview.completion_display")
+            options: [
+                {value: 0, label: qsTrId("preview.auto_detect")},
+                {value: 1, label: qsTrId("dialog.skin_settings.firework.standard")},
+                {value: 2, label: qsTrId("dialog.skin_settings.firework.modern")},
+                {value: 3, label: qsTrId("preview.completion_default")}
+            ]
+            currentValue: root.values.completionDisplay ?? 0
+            onPicked: function(value) { root.put("completionDisplay", value) }
         }
     }
 }

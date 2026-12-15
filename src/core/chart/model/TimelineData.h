@@ -19,6 +19,9 @@ struct TimelineTimingPoint {
     int meterNumerator = 4;
     int meterDenominator = 4;
     bool meterExplicit = false;
+    double meterStartQuarterBeat = 0.0;
+
+    bool startsMeter() const { return meterExplicit && quarterBeat == meterStartQuarterBeat; }
 };
 
 struct TimelineBeatMarker {

@@ -1,3 +1,4 @@
+#include "tools/RenderSpecPlatform.h"
 #include "core/scene/PreviewLayerOrder.h"
 #include "export/session/PreviewQuickD3D11ExportSession.h"
 #include "export/session/PreviewQuickExportSession.h"
@@ -117,6 +118,7 @@ bool verify(Session& session, const Step& step, bool pipelined)
 
 int main(int argc, char** argv)
 {
+    if (!miacode::testing::prepareRenderPlatform(false)) return 2;
     QQuickWindow::setDefaultAlphaBuffer(true);
     QGuiApplication app(argc, argv);
     QString error;

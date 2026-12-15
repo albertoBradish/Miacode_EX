@@ -46,7 +46,7 @@ QByteArray gameplaySignature(const SimaiParseResult& parsed)
     out << qint64(parsed.timingPoints.size());
     for (const auto& p : parsed.timingPoints)
         out << time(p.second) << time(p.quarterBeat) << time(p.bpm)
-            << p.meterNumerator << p.meterDenominator << p.meterExplicit;
+            << p.meterNumerator << p.meterDenominator << p.meterExplicit << time(p.meterStartQuarterBeat);
     return bytes;
 }
 

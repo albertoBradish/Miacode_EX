@@ -13,6 +13,8 @@ inline constexpr double kPvPrependOutputToleranceRatio = 1.02;
 
 QStringList audioEncoderArguments(const QString& suffix, bool highPrecision = false);
 
+QStringList sampleRateConversionArguments(const QString& input, const QString& output, const QString& suffix);
+
 QStringList makeAudioPrependArguments(
     const QString& inputPath,
     const QString& outputPath,

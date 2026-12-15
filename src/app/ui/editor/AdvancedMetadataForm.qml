@@ -6,13 +6,14 @@ import MiaCode.UI
 ColumnLayout {
     id: root
     required property var documentSession
-    property int difficultyId: documentSession.currentDifficultyId > 0 ? documentSession.currentDifficultyId : 5
-    property string errorText: ""
+    property int pickedSlot: 0
+    readonly property var slots: documentSession.difficulties
+    readonly property int difficultyId: slots.find(d => d.id === pickedSlot)?.id
+        ?? slots.find(d => d.id === documentSession.currentDifficultyId)?.id ?? slots[0]?.id ?? 0
     property var groups: []
     property var groupsGeneration: -1
     function refreshGroups() {
-        if (!documentSession)
-            return
+        if (!documentSession) return
         groupsGeneration = documentSession.documentOpenGeneration
         groups = documentSession.advancedMetadataGroups(difficultyId)
     }
@@ -21,35 +22,13 @@ ColumnLayout {
     Connections {
         target: root.documentSession
         function onDocumentStateChanged() {
-            if (root.groupsGeneration !== root.documentSession.documentOpenGeneration)
+            if (root.groupsGeneration !== root.documentSession.documentOpenGeneration) {
+                root.pickedSlot = 0
                 root.refreshGroups()
+            }
         }
     }
     spacing: Theme.settingsRowSpacing
-
-    function updateField(key, value) {
-        errorText = documentSession.setAdvancedMetadataField(key, value)
-        return errorText.length === 0
-    }
-
-    LabeledCombo {
-        label: qsTrId("metadata.advanced.difficulty")
-        options: [
-            {value: 1, label: "Easy"}, {value: 2, label: "Basic"},
-            {value: 3, label: "Advanced"}, {value: 4, label: "Expert"},
-            {value: 5, label: "Master"}, {value: 6, label: "Re:Master"},
-            {value: 7, label: "Original"}
-        ]
-        currentValue: root.difficultyId
-        onPicked: value => root.difficultyId = value
-    }
-    Label {
-        Layout.fillWidth: true
-        visible: root.errorText.length > 0
-        text: root.errorText
-        color: Theme.colors.syntax.error
-        wrapMode: Text.WordWrap
-    }
     Label {
         Layout.fillWidth: true
         visible: root.documentSession.metadataConflictText.length > 0
@@ -63,110 +42,66 @@ ColumnLayout {
             id: groupSection
             required property var modelData
             Layout.fillWidth: true
-            title: qsTrId(modelData.titleKey)
-            Label {
-                Layout.fillWidth: true
-                visible: groupSection.modelData.id === "metadata.advanced.compatibility"
-                text: qsTrId("metadata.advanced.legacy_warning")
-                color: Theme.colors.text.secondary
-                wrapMode: Text.WordWrap
+            title: modelData.id === "metadata.advanced.difficulty" && root.slots.length === 1
+                ? qsTrId(modelData.titleKey) + " · " + root.slots[0].name : qsTrId(modelData.titleKey)
+            LabeledCombo {
+                visible: groupSection.modelData.id === "metadata.advanced.difficulty" && root.slots.length > 1
+                label: qsTrId("metadata.advanced.difficulty")
+                options: root.slots.map(d => ({value: d.id, label: d.name}))
+                currentValue: root.difficultyId
+                onPicked: value => root.pickedSlot = value
             }
             Repeater {
                 model: groupSection.modelData.fields
                 delegate: ColumnLayout {
-                    id: fieldRow
+                    id: row
                     required property var modelData
-                    property bool rejectedDraft: false
+                    property string storedValue: modelData.value
                     property string validationError: ""
-                    function submit(value) {
-                        rejectedDraft = !root.updateField(modelData.key, value)
-                        validationError = rejectedDraft ? root.errorText : ""
-                    }
+                    readonly property string caption: qsTrId(modelData.labelKey)
+                    readonly property bool hasChoices: modelData.suggestions.length > 0
                     Layout.fillWidth: true
                     spacing: Theme.settingsLabelSpacing
+                    function submit(value) {
+                        validationError = value === storedValue ? "" : root.documentSession.setAdvancedMetadataField(modelData.key, value)
+                    }
                     Connections {
                         target: root.documentSession
                         function onMetadataChanged() {
-                            if (fieldRow.rejectedDraft) return
-                            const value = root.documentSession.advancedMetadataValue(fieldRow.modelData.key)
-                            if (!singleInput.activeFocus) singleInput.text = value
-                            if (!multilineInput.activeFocus) multilineInput.text = value
+                            row.storedValue = root.documentSession.advancedMetadataValue(row.modelData.key)
+                            if (!input.activeFocus && !row.validationError) input.text = row.storedValue
                         }
                     }
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTrId(fieldRow.modelData.labelKey) + "  (&" + fieldRow.modelData.key + ")"
-                              + (fieldRow.modelData.unit ? " · " + fieldRow.modelData.unit : "")
-                        color: Theme.colors.text.secondary
-                        wrapMode: Text.WordWrap
+                    MetadataChoiceField {
+                        objectName: row.modelData.key
+                        visible: row.hasChoices
+                        caption: row.caption
+                        value: row.storedValue
+                        options: row.modelData.suggestions
+                        editContext: String(root.groupsGeneration) + "/" + row.modelData.key
+                        onChosen: value => row.submit(value)
                     }
                     Label {
-                        Layout.fillWidth: true
-                        visible: !["artistid", "shortid", "wholebpm", "whole_time_signature", "clock_count"].includes(fieldRow.modelData.key)
-                        text: qsTrId(fieldRow.modelData.helpKey)
+                        visible: !row.hasChoices
+                        text: row.caption
                         color: Theme.colors.text.secondary
-                        font.pixelSize: Theme.secondaryFontSize
-                        wrapMode: Text.WordWrap
-                    }
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: Theme.settingsLabelSpacing
-                        visible: !fieldRow.modelData.readOnly && fieldRow.modelData.suggestions.length > 0
-                        Repeater {
-                            model: fieldRow.modelData.suggestions
-                            delegate: AppButton {
-                                required property string modelData
-                                text: modelData
-                                Accessible.name: qsTrId("metadata.reference.use_suggestion").arg(modelData)
-                                onClicked: {
-                                    singleInput.text = modelData
-                                    fieldRow.submit(modelData)
-                                }
-                            }
-                        }
                     }
                     AppTextField {
-                        id: singleInput
+                        id: input
+                        visible: !row.hasChoices
                         Layout.fillWidth: true
+                        Accessible.name: row.caption
                         outlined: true
-                        Accessible.name: qsTrId(fieldRow.modelData.labelKey)
-                        visible: !fieldRow.modelData.multiline
-                        readOnly: fieldRow.modelData.readOnly
-                        placeholderText: fieldRow.modelData.example
-                        text: fieldRow.modelData.value
+                        text: row.storedValue
                         selectByMouse: true
-                        onEditingFinished: {
-                            if (text !== root.documentSession.advancedMetadataValue(fieldRow.modelData.key))
-                                fieldRow.submit(text)
-                        }
+                        onEditingFinished: row.submit(text)
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: fieldRow.validationError
-                        visible: text.length > 0
+                        visible: row.validationError.length > 0
+                        text: row.validationError
                         color: Theme.colors.syntax.error
                         wrapMode: Text.WordWrap
-                    }
-                    ScrollView {
-                        id: multilineScroll
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 110
-                        visible: fieldRow.modelData.multiline
-                        clip: true
-                        AppTextArea {
-                            id: multilineInput
-                            width: multilineScroll.availableWidth
-                            height: Math.max(multilineScroll.availableHeight, implicitHeight)
-                            outlined: true
-                            wrapMode: TextEdit.Wrap
-                            Accessible.name: qsTrId(fieldRow.modelData.labelKey)
-                            readOnly: fieldRow.modelData.readOnly
-                            text: fieldRow.modelData.value
-                            onActiveFocusChanged: {
-                                if (!activeFocus && text !== root.documentSession.advancedMetadataValue(fieldRow.modelData.key))
-                                    fieldRow.submit(text)
-                            }
-                        }
                     }
                 }
             }

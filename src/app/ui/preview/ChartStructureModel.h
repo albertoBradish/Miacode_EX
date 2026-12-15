@@ -125,6 +125,7 @@ private:
         QVector<Edit> undo;
         QVector<Edit> redo;
         Selection overrideValue;
+        QString attemptedAutoFingerprint;
         bool hasOverride = false;
         bool suppressAuto = false;
         bool unsaved = false;
@@ -150,7 +151,6 @@ private:
     std::optional<Result> result_;
     std::unique_ptr<TimelineQuickModel> editorDropTimeline_;
     QHash<int, EditState> edits_;
-    QString attemptedAutoFingerprint_;
     QThreadPool pool_;
     QTimer debounce_;
     QFileSystemWatcher watcher_;

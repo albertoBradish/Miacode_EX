@@ -1,5 +1,6 @@
 #include "app/services/ChartFileSafety.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -31,26 +32,26 @@ bool backupBytes(const QString& chartPath, const QByteArray& bytes,
     if (error) error->clear();
     const QFileInfo source(chartPath);
     if (chartPath.isEmpty() || !source.isAbsolute())
-        return fail(QStringLiteral("An absolute chart path is required for backup."), error);
+        return fail(qtTrId("library.backup_absolute"), error);
     const QString directory = source.absoluteDir().filePath(QStringLiteral(".autosave"));
     if (!QDir().mkpath(directory))
-        return fail(QStringLiteral("Cannot create the chart backup directory: %1").arg(directory), error);
+        return fail(qtTrId("library.backup_create").arg(directory), error);
     const QByteArray digest = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
     const QString target = QDir(directory).filePath(
         source.completeBaseName() + QLatin1Char('.') + QString::fromLatin1(digest.toHex()) + QStringLiteral(".bak"));
     if (QFileInfo::exists(target)) {
         if (fileDigest(target) != digest)
-            return fail(QStringLiteral("The existing chart backup failed its checksum: %1").arg(target), error);
+            return fail(qtTrId("library.backup_bad_hash").arg(target), error);
         if (backupPath) *backupPath = target;
         return true;
     }
     QSaveFile backup(target);
     backup.setDirectWriteFallback(false);
     if (!backup.open(QIODevice::WriteOnly) || backup.write(bytes) != bytes.size() || !backup.commit())
-        return fail(QStringLiteral("Cannot save the original chart backup: %1 (%2)")
+        return fail(qtTrId("library.backup_save")
                     .arg(target, backup.errorString()), error);
     if (fileDigest(target) != digest)
-        return fail(QStringLiteral("Chart backup verification failed: %1").arg(target), error);
+        return fail(qtTrId("library.backup_verify").arg(target), error);
     if (backupPath) *backupPath = target;
     return true;
 }
@@ -59,11 +60,11 @@ bool backupOriginal(const QString& path, QString* backupPath, QString* error)
 {
     QFile source(path);
     if (!source.open(QIODevice::ReadOnly))
-        return fail(QStringLiteral("Cannot read the chart before backup: %1 (%2)")
+        return fail(qtTrId("library.backup_read")
                     .arg(path, source.errorString()), error);
     const QByteArray bytes = source.readAll();
     if (source.error() != QFileDevice::NoError)
-        return fail(QStringLiteral("Cannot finish reading the chart before backup: %1").arg(path), error);
+        return fail(qtTrId("library.backup_read_end").arg(path), error);
     return backupBytes(QFileInfo(path).absoluteFilePath(), bytes, backupPath, error);
 }
 

@@ -8,7 +8,7 @@ Rectangle {
     readonly property var introStyle: runtime ? runtime.introBannerStyle : null
     readonly property bool chartPreviewStyle: !!introStyle && !!introStyle.chartPreviewMode
     readonly property bool chartPreviewSplit: chartPreviewStyle && runtime.introOverlayActive
-        && runtime.introOverlayFrame < introStyle.pvPreviewHoldFrames
+        && runtime.introOverlayFrame < introStyle.pvPreviewHoldFrames + introStyle.wipeMergeOffsetFrames
 
     color: root.chartPreviewSplit ? "black" : "#191A1B"
     implicitWidth: 480

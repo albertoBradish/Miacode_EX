@@ -498,8 +498,10 @@ VideoExportResult VideoExportController::exportPreparedTask(
     const bool hasTrack = !trackPath.isEmpty();
     const QVector<TimelineNoteMarker>& exportMarkers = audioRenderPlan.exportMarkers;
     // Keep notes that began before the selected intro window, including active holds and slides.
-    const QVector<TimelineNoteMarker>& sceneMarkers = chartPreviewIntro ? task.noteMarkers : exportMarkers;
-    const MuriAnalysisReport exportMuriAnalysisReport = sceneMarkers.isEmpty()
+    // A mid-chart cut still needs the movements and posture leading into it.
+    const bool simulatePlay = task.showHandOrderAnnotations && task.muriRenderOptions.renderMode == RenderMode::SimulatedPlay;
+    const QVector<TimelineNoteMarker>& sceneMarkers = chartPreviewIntro || simulatePlay ? task.noteMarkers : exportMarkers;
+    const MuriAnalysisReport exportMuriAnalysisReport = !task.muriAnalysisEnabled || sceneMarkers.isEmpty()
         ? MuriAnalysisReport{}
         : MuriAnalyzer::analyze(
               sceneMarkers,
@@ -530,13 +532,14 @@ VideoExportResult VideoExportController::exportPreparedTask(
     );
     appendVideoExportLog(
         QStringLiteral("render_plan"),
-        QStringLiteral("fps=%1 frameBudgetMs=%2 frameCount=%3 bgm=%4 sfx=%5 touchhold=%6")
+        QStringLiteral("fps=%1 frameBudgetMs=%2 frameCount=%3 bgm=%4 sfx=%5 touchhold=%6 muriAnalysis=%7")
             .arg(task.fps)
             .arg(1000.0 / static_cast<double>(qMax(1, task.fps)), 0, 'f', 4)
             .arg(frameCount)
             .arg(audioRenderPlan.backgroundTrack.enabled ? 1 : 0)
             .arg(audioRenderPlan.scheduledSfxPlaybacks.size())
             .arg(audioRenderPlan.touchholdSpanPlaybacks.size())
+            .arg(task.muriAnalysisEnabled ? 1 : 0)
     );
 
     if (setProgressPercent(0, QStringLiteral("Preparing SFX track..."))) {
@@ -955,7 +958,8 @@ VideoExportResult VideoExportController::exportPreparedTask(
     bool introEnabled = task.intro.enabled
         && task.fullRangeExport
         && audioRenderPlan.introFrameCount > 0;
-    const int introHudRevealFrame = introDurationFrames(task.intro);
+    const auto wipeTiming = introWipeTiming(task.intro);
+    const int chartHudRevealFrame = wipeTiming.holdFrames() + miacode::intro::kCycle2RevealOffsetFrames;
     if (introEnabled) {
         QString introError;
         if (!exportCanvas.setupIntro(task.intro, introPvUnderlay, &introError)) {
@@ -1865,19 +1869,13 @@ VideoExportResult VideoExportController::exportPreparedTask(
                        ? audioRenderPlan.segmentStartSecond
                        : rawChartSecond)
                 : std::numeric_limits<double>::quiet_NaN();
-        // Pre-roll intro: advance the overlay `frame` and suppress the HUD while
-        // it plays. The overlay sits above the HUD, so during cycle 2 (its
-        // transparent centre) the count-down timestamp would otherwise show
-        // through; hiding it keeps the intro clean.
-        const int introAuthoringFrame =
-            miacode::intro::authoringFrameForOutputFrame(frameIndex, task.fps);
+        // In the chart preview intro, the opening wipe reveals the gameplay HUD
+        // alongside the stage. The HUD stays hidden over the opening preview.
+        const int elapsedIntroFrame = miacode::intro::authoringFrameForOutputFrame(frameIndex, task.fps);
+        const int introAuthoringFrame = task.intro.pvPreview ? wipeTiming.overlayFrame(elapsedIntroFrame) : elapsedIntroFrame;
         const bool inIntroWindow =
             introEnabled && frameIndex < audioRenderPlan.introFrameCount;
-        // HUD / timestamp hide only while the maimai wipe still covers the chart;
-        // once it retracts (the end of the intro window) they show over the
-        // black/fading background, unaffected by the bg fade.
-        const bool inIntroCover =
-            introEnabled && introAuthoringFrame < introHudRevealFrame;
+        const bool inIntroCover = inIntroWindow && (!chartPreviewIntro || introAuthoringFrame < chartHudRevealFrame);
         if (introEnabled) {
             exportCanvas.setIntroFrame(introAuthoringFrame, inIntroWindow, outputSecond);
         }

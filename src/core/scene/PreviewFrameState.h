@@ -262,7 +262,7 @@ struct PreviewRenderState {
     bool slideTimingEarlyPerfectFromHead = false;
     bool showTimestamp = true;
     CompletionDisplay completionDisplay = CompletionDisplay::Both;
-    // The original HUD has no version. EX uses a detected or manually selected version.
+    // Present for a video export or its audition, absent in the editing scene.
     std::optional<miacode::chart_version::Version> videoHudVersion;
     bool showObjectStatsHud = false;
     bool showChartInfoHud = false;
@@ -273,7 +273,7 @@ struct PreviewRenderState {
     // Presentation-only switch exposed to extensions. Mine semantics remain
     // intact while their dedicated sprites/guides are replaced by normal art.
     bool useMineSkin = true;
-    bool showHandOrderAnnotations = false;
+    bool showHandOrderAnnotations = true;
     bool showHandOrderWatermark = false;
     miacode::preview_gameplay::CenterDisplayMode centerDisplayMode =
         miacode::preview_gameplay::kDefaultCenterDisplayMode;

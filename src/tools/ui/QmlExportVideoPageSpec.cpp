@@ -101,6 +101,8 @@ ApplicationWindow {
         }
         property string unavailableReason: ""
         property bool exportRunning: false
+        property bool handOrderPackageAvailable: false
+        property bool handOrderPackageEnabled: false
         property var singleCoverPresets: []
         property var batchCoverPresets: []
         property var videoTemplates: []
@@ -245,6 +247,7 @@ ApplicationWindow {
     QtObject {
         id: previewSession
         objectName: "fakePreviewSession"
+        property bool handOrderFeaturesEnabled: true
         property real positionSeconds: 120.0
         property bool playing: true
         property var scrubCalls: []
@@ -683,6 +686,10 @@ bool verifyBatchInputsOwnASettingsTab(QTextStream& err)
     auto* moreOptions = findVisualItem(contentItem,QStringLiteral("exportMoreDisplayOptions"));
     ok &= require(moreDisplay && moreOptions && !moreDisplay->property("checked").toBool()
         && !moreOptions->isVisible(),QStringLiteral("additional export display settings default collapsed"),err);
+    auto* clockCount = findVisualItem(contentItem, QStringLiteral("exportClockCountSwitch"));
+    ok &= require(clockCount && moreDisplay && clockCount->isVisible()
+        && clockCount->mapToScene(QPointF()).y() + clockCount->height() <= moreDisplay->mapToScene(QPointF()).y(),
+        QStringLiteral("clock_count precedes the collapsed More Display section"), err);
     if (moreDisplay) moreDisplay->setProperty("checked",true);
     QCoreApplication::processEvents();
     ok &= require(moreOptions && moreOptions->isVisible(),QStringLiteral("More Display reveals existing export options"),err);
@@ -704,6 +711,25 @@ bool verifyBatchInputsOwnASettingsTab(QTextStream& err)
                   QStringLiteral("the batch settings tab disappears with batch mode"), err);
     ok &= require(!batchPage->isVisible(),
                   QStringLiteral("single-export mode never shows the batch-only inputs"), err);
+    auto* packageCheck = findVisualItem(contentItem, QStringLiteral("exportHandOrderPackageCheck"));
+    auto* handOrderMode = findVisualItem(contentItem, QStringLiteral("exportHandOrderModeCombo"));
+    ok &= require(packageCheck && !packageCheck->isVisible(),
+                  QStringLiteral("ordinary charts do not offer a hand-order archive"), err);
+    session->setProperty("handOrderPackageAvailable", true);
+    QCoreApplication::processEvents();
+    ok &= require(packageCheck && packageCheck->isVisible() && !packageCheck->property("checked").toBool()
+                    && handOrderMode && handOrderMode->isVisible(),
+                  QStringLiteral("the hand-order archive is opt-in for annotated charts"), err);
+    session->setProperty("handOrderPackageEnabled", true);
+    QCoreApplication::processEvents();
+    ok &= require(packageCheck && packageCheck->isVisible() && packageCheck->property("checked").toBool()
+                    && handOrderMode && !handOrderMode->isVisible()
+                    && findVisualItem(contentItem, QStringLiteral("exportSettingsTab_video")) == nullptr,
+                  QStringLiteral("the archive uses its templates instead of individual video controls"), err);
+    session->setProperty("handOrderPackageEnabled", false);
+    QCoreApplication::processEvents();
+    ok &= require(findVisualItem(contentItem, QStringLiteral("exportSettingsTab_video")) != nullptr,
+                  QStringLiteral("clearing the archive option restores the regular settings"), err);
     return ok;
 }
 

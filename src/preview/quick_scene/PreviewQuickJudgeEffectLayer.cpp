@@ -18,7 +18,8 @@ QSGNode* PreviewQuickJudgeEffectLayer::updateNode(
 {
     const miacode::preview::scene::PreviewActiveMarkerView activeMarkers =
         preparedCache != nullptr && cursor != nullptr
-        ? miacode::preview::scene::PreviewActiveMarkerView(state.noteMarkers, preparedCache->judgeEffectLayer(), *cursor)
+        ? miacode::preview::scene::PreviewActiveMarkerView(
+            preparedCache->judgeFeedbackMarkers(state), preparedCache->judgeEffectLayer(), *cursor)
         : miacode::preview::scene::PreviewActiveMarkerView(state.noteMarkers);
     const auto layerState = miacode::preview::scene::buildPreviewJudgeEffectLayerState(
         state,

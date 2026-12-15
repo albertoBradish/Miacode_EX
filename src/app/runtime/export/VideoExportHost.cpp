@@ -24,9 +24,9 @@ miacode::runtime::VideoExportHost::~VideoExportHost()
 // When the engine moves out of the window, these bodies move with it and the
 // page is untouched.
 
-VideoExportTask miacode::runtime::VideoExportHost::buildSeedTask(int difficultyId)
+VideoExportTask miacode::runtime::VideoExportHost::buildSeedTask(int difficultyId, bool muriAnalysisEnabled)
 {
-    return buildVideoExportSeedTaskPublic(difficultyId);
+    return buildVideoExportSeedTask(difficultyId, muriAnalysisEnabled);
 }
 
 void miacode::runtime::VideoExportHost::applySharedTaskSettings(const VideoExportTask& task)

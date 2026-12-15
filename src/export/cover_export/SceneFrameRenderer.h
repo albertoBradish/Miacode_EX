@@ -2,6 +2,7 @@
 
 #include <QImage>
 #include <QMetaObject>
+#include <QObject>
 #include <QSize>
 #include <QString>
 
@@ -42,11 +43,12 @@ namespace miacode::cover_export {
 // composite cleanly as a layer over the cover's own background.
 //
 // GUI-thread only; not thread-safe.
-class SceneFrameRenderer
+class SceneFrameRenderer : public QObject
 {
+    Q_OBJECT
 public:
     SceneFrameRenderer();
-    ~SceneFrameRenderer();
+    ~SceneFrameRenderer() override;
     SceneFrameRenderer(const SceneFrameRenderer&) = delete;
     SceneFrameRenderer& operator=(const SceneFrameRenderer&) = delete;
 
@@ -102,6 +104,9 @@ public:
         return miacode::preview_video::normalizedLayoutSquareScale(frameState_.render.layoutSquareScale)
              * miacode::preview_video::effectiveLayoutRingDiameterRatio(frameState_.assets.layoutRingDiameterRatio);
     }
+
+signals:
+    void captureSurfaceInitialized();
 
 private:
     bool ensureWindow(QString* errorMessage);

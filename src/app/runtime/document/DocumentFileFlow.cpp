@@ -45,6 +45,7 @@ struct PreparedDocumentOpenPayload {
     bool usedSystemEncoding = false;
     QString normalizedPath;
     SimaiDocument document;
+    QByteArray openedBytes;
     QString resolvedTrackPath;
     double trackDurationSeconds = 0.0;
     bool hasTrackDuration = false;
@@ -58,14 +59,14 @@ struct PreparedDocumentOpenPayload {
 PreparedDocumentOpenPayload prepareDocumentOpenPayload(const QString& path, bool probeTrackDuration)
 {
     PreparedDocumentOpenPayload payload;
-    payload.normalizedPath = miacode::sticking::editableChartPath(path);
+    payload.normalizedPath = miacode::sticking::chartPathForOpen(path);
     if (payload.normalizedPath.isEmpty()
         || !miacode::chart_assets::isChartDocumentPath(payload.normalizedPath)) {
         return payload;
     }
 
     QFile file(payload.normalizedPath);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    if (!file.open(QIODevice::ReadOnly)) {
         return payload;
     }
 
@@ -73,12 +74,12 @@ PreparedDocumentOpenPayload prepareDocumentOpenPayload(const QString& path, bool
     totalTimer.start();
     QElapsedTimer phaseTimer;
     phaseTimer.start();
-    const QByteArray bytes = file.readAll();
+    payload.openedBytes = file.readAll();
     payload.readElapsedMs = phaseTimer.elapsed();
 
     phaseTimer.restart();
     const auto text = miacode::ChartWorkspaceFileService::decodeDocumentText(
-        bytes, &payload.usedSystemEncoding);
+        payload.openedBytes, &payload.usedSystemEncoding);
     if (!text || file.error() != QFileDevice::NoError) return payload;
     payload.decodeElapsedMs = phaseTimer.elapsed();
 
@@ -162,6 +163,7 @@ bool miacode::runtime::DocumentSessionHost::openFileAtPath(const QString& path, 
         return false;
     }
 
+    session_.applicationServices_.files().recordWrittenBytes(payload.normalizedPath, payload.openedBytes);
     applyOpenedDocumentState(
         payload.normalizedPath,
         payload.usedSystemEncoding ? Session::TextEncoding::System : Session::TextEncoding::Utf8,
@@ -178,7 +180,7 @@ bool miacode::runtime::DocumentSessionHost::restoreLastSessionFile()
     if (state_.lastSessionFilePath_.isEmpty()) {
         return false;  // not a failure — first run or cleared session
     }
-    const QFileInfo fileInfo(miacode::sticking::editableChartPath(state_.lastSessionFilePath_));
+    const QFileInfo fileInfo(miacode::sticking::chartPathForOpen(state_.lastSessionFilePath_));
     if (!fileInfo.exists() || !fileInfo.isFile()) {
         _mc_op_.fail(QStringLiteral("session_file_missing"));
         state_.lastSessionFilePath_.clear();
@@ -189,6 +191,7 @@ bool miacode::runtime::DocumentSessionHost::restoreLastSessionFile()
         _mc_op_.fail(QStringLiteral("prepareDocumentOpenPayload failed"));
         return false;
     }
+    session_.applicationServices_.files().recordWrittenBytes(payload.normalizedPath, payload.openedBytes);
     applyOpenedDocumentState(
         payload.normalizedPath,
         payload.usedSystemEncoding ? Session::TextEncoding::System : Session::TextEncoding::Utf8,
@@ -205,7 +208,7 @@ void miacode::runtime::DocumentSessionHost::scheduleStartupRestoreLastSessionFil
         return;
     }
 
-    const QFileInfo fileInfo(miacode::sticking::editableChartPath(state_.lastSessionFilePath_));
+    const QFileInfo fileInfo(miacode::sticking::chartPathForOpen(state_.lastSessionFilePath_));
     if (!fileInfo.exists() || !fileInfo.isFile()) {
         state_.lastSessionFilePath_.clear();
         state_.startupRestorePending_ = false;
@@ -242,6 +245,7 @@ void miacode::runtime::DocumentSessionHost::scheduleStartupRestoreLastSessionFil
                 prepared.generation = generation;
                 prepared.normalizedPath = payload.normalizedPath;
                 prepared.document = payload.document;
+                prepared.openedBytes = payload.openedBytes;
                 prepared.encodingUsed = payload.usedSystemEncoding ? Session::TextEncoding::System : Session::TextEncoding::Utf8;
                 prepared.resolvedTrackPath = payload.resolvedTrackPath;
                 prepared.trackDurationSeconds = payload.trackDurationSeconds;
@@ -272,6 +276,7 @@ void miacode::runtime::DocumentSessionHost::applyPreparedStartupRestoreDocument(
 
     QElapsedTimer applyTimer;
     applyTimer.start();
+    session_.applicationServices_.files().recordWrittenBytes(prepared.normalizedPath, prepared.openedBytes);
     applyOpenedDocumentState(
         prepared.normalizedPath,
         prepared.encodingUsed,

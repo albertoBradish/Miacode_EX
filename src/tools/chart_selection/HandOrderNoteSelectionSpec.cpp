@@ -3,6 +3,8 @@
 #include "core/chart/parser/HandOrderAnnotationSyntax.h"
 #include "core/chart/parser/SimaiParser.h"
 #include "core/chart/transform/ChartNoteSelection.h"
+#include "core/chart/transform/HandOrderScreenSplit.h"
+#include "core/chart/transform/HandOrderAlternation.h"
 #include "timeline/TimelineQuickModel.h"
 
 #include <QCoreApplication>
@@ -97,6 +99,8 @@ int main(int argc, char** argv)
     controller.setHandOrderFeaturesEnabled(true);
     controller.activateHandOrderDocument(QStringLiteral("synthetic:selection"), source);
     const auto command = [&](const QString& text, const NoteRanges& ranges, const QString& operation) {
+        if (operation == QStringLiteral("hand_order.screen_split"))
+            return controller.screenSplitHandOrderSelection(text, ranges);
         return miacode::ui::editSelectedNoteRanges(text, ranges, operation,
             [&](const QString& current, int start, int end) {
                 return controller.handOrderCommand(current, start, end, operation);
@@ -113,6 +117,96 @@ int main(int argc, char** argv)
     expect(swap.consumed && swapped.contains(QStringLiteral("1~r/5~r"))
         && swapped.contains(QStringLiteral("1-3-7[1:1]~r")) && swapped.contains(QStringLiteral("2~m"))
         && sameNativeTiming(source, swapped), "multi-range swap changes every selected suffix and preserves native timing");
+    {
+        // A1/A8 share the D1 axis. The unselected A2 Slide would make the
+        // envelope's full start set invalid, so it must not influence the axis.
+        const QString screenSource = QStringLiteral("(120){4}1p4[8:1],2-6[8:1]~m,8q5[8:1],E");
+        TimelineQuickModel screenModel;
+        screenModel.rebuildFromText(screenSource, 0.0);
+        const auto screenRanges = screenModel.noteSourceRanges();
+        const NoteRanges selectedSlides{screenRanges.first(), screenRanges.last()};
+        const auto alone = controller.handOrderCommand(screenSource, selectedSlides.first().start,
+            selectedSlides.first().end, QStringLiteral("hand_order.screen_split"));
+        expect(!alone.transaction.hasEdit, "one Slide alone cannot establish the screen-split reflection axis");
+        const auto plan = miacode::chart_transform::screenSplitHandOrderInSelection(screenSource, selectedSlides);
+        expect(plan.diagnostics.isEmpty() && plan.changed == 2 && plan.patches.size() == 2
+            && plan.patches.first().start == selectedSlides.first().start
+            && plan.patches.last().start == selectedSlides.last().start,
+            "one core screen-split plan derives the axis from exactly the two selected Slide tokens");
+        const auto screen = command(screenSource, selectedSlides, QStringLiteral("hand_order.screen_split"));
+        const auto divided = applied(screenSource, screen);
+        const auto dividedParse = SimaiParser::parseForTimeline(divided);
+        bool commonAxisMatches = dividedParse.ok && dividedParse.annotationErrors.isEmpty();
+        int modifiedSlides = 0;
+        bool middleUntouched = false;
+        for (const auto& marker : dividedParse.noteMarkers) {
+            if (marker.lane == 2) {
+                middleUntouched = marker.handOrderHead == HandOrderHand::Either
+                    && marker.handOrderTrackStops.size() == 1
+                    && marker.handOrderTrackStops.first().hand == HandOrderHand::Either;
+                continue;
+            }
+            ++modifiedSlides;
+            const auto firstHand = marker.lane == 1 ? HandOrderHand::Right : HandOrderHand::Left;
+            const auto otherHand = marker.lane == 1 ? HandOrderHand::Left : HandOrderHand::Right;
+            const auto& stops = marker.handOrderTrackStops;
+            commonAxisMatches &= marker.handOrderHead == firstHand && stops.size() == 3;
+            if (stops.size() == 3)
+                commonAxisMatches &= stops[0].hand == firstHand && stops[1].hand == otherHand
+                    && stops[2].hand == firstHand
+                    && std::abs(stops[1].progress - 0.22099771638446827) < 1e-9
+                    && std::abs(stops[2].progress - 0.7790022836155317) < 1e-9;
+        }
+        expect(screen.consumed && screen.transaction.hasEdit && modifiedSlides == 2 && commonAxisMatches
+            && screen.transaction.anchor == screen.transaction.position,
+            "separated Slides both change with the same D1 axis, real curve crossings and opposite side hands");
+        expect(middleUntouched && divided.contains(QStringLiteral("2-6[8:1]~m"))
+            && miacode::hand_order::stripAnnotations(divided) == miacode::hand_order::stripAnnotations(screenSource)
+            && sameNativeTiming(screenSource, divided),
+            "the intervening unselected Slide retains exact source annotation and all native note timing");
+    }
+    {
+        const QString alternating = QStringLiteral("(120){8}4,5,4,6,4,7,,6,E");
+        const auto tx = controller.handOrderCommand(alternating, 0, alternating.size(), QStringLiteral("hand_order.alternate"));
+        expect(applied(alternating, tx) == QStringLiteral("(120){8}4~r,5~l,4~r,6~l,4~r,7~l,,6~l,E")
+            && sameNativeTiming(alternating, applied(alternating, tx)), "comma slots including rests alternate from the first note half-screen");
+        const QString sparse = QStringLiteral("(120){8}5,1,6,2,7,,8,E");
+        TimelineQuickModel sparseModel; sparseModel.rebuildFromText(sparse,0);
+        const auto spans = sparseModel.noteSourceRanges();
+        const auto selected = controller.alternateHandOrderSelection(sparse, {spans[0],spans[2],spans[5]});
+        expect(applied(sparse,selected) == QStringLiteral("(120){8}5~l,1,6~l,2,7,,8~l,E"),
+            "noncontiguous selected objects share one comma phase while skipped objects and rests consume slots");
+        const QString comment = QStringLiteral("(120){8}5,|| ignore ,,,\n6,7,,8,E");
+        const auto commentTx = controller.handOrderCommand(comment,0,comment.size(),QStringLiteral("hand_order.alternate"));
+        expect(applied(comment,commentTx) == QStringLiteral("(120){8}5~l,|| ignore ,,,\n6~r,7~l,,8~l,E"),
+            "comment commas do not advance the alternating phase");
+        const QString same = QStringLiteral("(150){16}3,4,1,,3,4,1,E");
+        const auto sameTx = controller.handOrderCommand(same, 0, same.size(), QStringLiteral("hand_order.alternate"));
+        expect(applied(same, sameTx) == QStringLiteral("(150){16}3~r,4~l,1~r,,3~r,4~l,1~r,E"),
+            "a repeated triangle across an empty slot can restart with the same hand");
+        const QString mirrored = QStringLiteral("(150){16}3,4,1,|| rest ,,,\n,6,5,8,E");
+        const auto mirroredTx = controller.handOrderCommand(mirrored, 0, mirrored.size(), QStringLiteral("hand_order.alternate"));
+        const auto mirroredText = applied(mirrored, mirroredTx);
+        expect(mirroredText == QStringLiteral("(150){16}3~r,4~l,1~r,|| rest ,,,\n,6~l,5~r,8~l,E")
+            && sameNativeTiming(mirrored, mirroredText), "a reflected triangle restarts with the opposite hand across the same empty slot");
+        const QString locked = QStringLiteral("(150){16}3h[4:1]~r,4,3,5,E");
+        const auto lockedTx = controller.handOrderCommand(locked, locked.indexOf("4,3,5"), locked.size(), QStringLiteral("hand_order.alternate"));
+        expect(applied(locked, lockedTx) == QStringLiteral("(150){16}3h[4:1]~r,4~l,3~r,5~l,E"),
+            "the one-click triangle phase honors an occupied hand outside the selection");
+        const QString mixed = QStringLiteral("(185){16}2,1-5[4:1]~[head=r;track=0:r|0.5:l],3,2,1,3,E");
+        const auto mixedTx = controller.handOrderCommand(mixed, 0, mixed.size(), QStringLiteral("hand_order.alternate"));
+        const auto mixedResult = applied(mixed, mixedTx);
+        const auto parsedMixed = SimaiParser::validateSyntax(mixedResult);
+        bool strictAlternation = parsedMixed.noteMarkers.size() == 6;
+        for (int i = 1; strictAlternation && i < 6; ++i)
+            strictAlternation &= parsedMixed.noteMarkers.at(i - 1).handOrderHead != parsedMixed.noteMarkers.at(i).handOrderHead;
+        expect(strictAlternation && mixedResult.contains("track=0:r|0.5:l"),
+            "one-click alternation counts a star head and preserves its independently annotated track");
+        const QString pair = QStringLiteral("(222){8}5~l,5$~r,E");
+        const auto pairTx = controller.handOrderCommand(pair, 0, pair.size(), QStringLiteral("hand_order.alternate"));
+        expect(applied(pair, pairTx) == QStringLiteral("(222){8}5~l,5$~l,E"),
+            "one-click interaction keeps an isolated eighth-note rebound on one hand");
+    }
     const QString slides = QStringLiteral("(120){4}1-3-7[1:1]~l,2~m,1-5[4:1]~r,E");
     TimelineQuickModel slideModel;
     slideModel.rebuildFromText(slides, 0.0);
@@ -123,7 +217,7 @@ int main(int argc, char** argv)
     expect(bisect.consumed && bisect.transaction.hasEdit && bisected.count(QStringLiteral("0.5:r")) == 2
         && bisected.contains(QStringLiteral("2~m")) && bisectedParse.annotationErrors.isEmpty()
         && sameNativeTiming(slides, bisected), "multi-range bisection updates both complete Slide objects in one transaction");
-    for (const auto& operation : {QStringLiteral("hand_order.split_annotation"),
+    for (const auto& operation : {QStringLiteral("hand_order.analyze"), QStringLiteral("hand_order.split_annotation"),
         QStringLiteral("hand_order.split_native_slide")}) {
         bool called = false;
         const auto blocked = miacode::ui::editSelectedNoteRanges(source, {tap, last}, operation,

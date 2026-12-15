@@ -15,6 +15,7 @@
 
 #include <memory>
 #include <iterator>
+#include <optional>
 
 namespace miacode::cover_export {
 class CoverLayoutModel;
@@ -93,7 +94,7 @@ public:
     static QVariantList batchPresetOptions();
     // Static, non-interactive renderer shared by single video export and CLI.
     // task is already parsed; frameSeconds is the export preview axis (negative
-    // includes intro; NaN uses each preset frame's saved time). Returns a frozen image with no disk write.
+    // includes intro; NaN uses saved manual times). Automatic layers always use this task's densest frame.
     static QImage renderPresetCover(
         miacode::ExportEngine& engine, miacode::UiRequestService& requests,
         const VideoExportTask& task, const QString& presetToken, double frameSeconds,
@@ -188,6 +189,7 @@ public:
     Q_INVOKABLE void setActiveLayerTextBold(bool bold);
     Q_INVOKABLE void setActiveLayerTextEffect(const QString& property, const QVariant& value);
     Q_INVOKABLE void setActiveLayerFrameSeconds(double seconds);
+    Q_INVOKABLE void setActiveLayerFrameTimeAutomatic(bool automatic);
     Q_INVOKABLE void previewActiveLayerFrameSeconds(double seconds);
     Q_INVOKABLE void commitActiveLayerFrameSeconds();
     Q_INVOKABLE void toggleActiveLayerPlayback();
@@ -252,6 +254,9 @@ private:
     int defaultDifficultyId(int preferredDifficultyId) const;
     void seedFromDifficulty(int difficultyId);
     void seedFromTask(const VideoExportTask& task);
+    double automaticFrameSeconds();
+    void refreshChartFrameTimes();
+    void renderMissingPreviewFrames();
     static QVariantList builtinPresetChoices();
     void rebuildDifficultyList();
     void refreshSavedLists();
@@ -263,6 +268,8 @@ private:
     // when the layer is in another mode / the chart has no video PV.
     void requestPvFrame(miacode::cover_export::CoverLayer* layer);
     void refreshPvFrames();
+    double lastSeekablePvSecond();
+    double editorPvSeconds(const miacode::cover_export::CoverLayer& layer);
     void onPlaybackSecondsChanged();
     void onPlaybackReachedEnd();
     void rebindLiveChartScene();
@@ -299,6 +306,7 @@ private:
     std::unique_ptr<miacode::cover_export::CoverPvFrameSource> pvFrames_;
     // The chart's video PV (task_.backgroundMediaPath when it is a video).
     QString pvMediaPath_;
+    std::optional<double> pvSeekEndSeconds_;
     QPointer<QObject> lastLiveChartScene_;
     VideoExportTask task_;
     quint64 sourceGeneration_ = 0;
@@ -329,6 +337,7 @@ private:
     bool busy_ = false;
     double backgroundBrightness_ = 0.45;
     double chartFrameDuration_ = 0.0;
+    std::optional<double> densestFrameSeconds_;
     miacode::cover_export::CoverBackgroundMode backgroundMode_ =
         miacode::cover_export::CoverBackgroundMode::Jacket;
 };

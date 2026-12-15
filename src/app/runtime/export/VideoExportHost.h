@@ -22,7 +22,7 @@ public:
     void launchSelectionGifExport(int difficultyId, double startSecond, double endSecond);
 
     // ---- miacode::ExportEngine ----
-    VideoExportTask buildSeedTask(int difficultyId) override;
+    VideoExportTask buildSeedTask(int difficultyId, bool muriAnalysisEnabled) override;
     void applySharedTaskSettings(const VideoExportTask& task) override;
     bool startAudition(int difficultyId, const VideoExportTask& visualTask) override;
     void clearAudition() override;
@@ -30,6 +30,8 @@ public:
     void setAuditionClockCountEnabled(int difficultyId, bool enabled) override;
     bool launchVideoExport(const VideoExportTask& requestedTask, int difficultyId,
                            QString* errorMessage) override;
+    bool exportHandOrderPackage(const VideoExportTask& requestedTask, int difficultyId,
+                                const QString& outputDirectory, QString* errorMessage) override;
     bool launchBatchExport(const VideoExportTask& templateTask,
                            const QStringList& chartDirectories,
                            const QList<int>& selectedDifficultyIds,
@@ -67,7 +69,6 @@ public:
                               const miacode::LocalizedText& dialogTitle,
                               const QString& pickedPath, const QVariantMap& options);
     // ---- QML export shell (v2) ----
-    VideoExportTask buildVideoExportSeedTaskPublic(int difficultyId = 0);
     bool startQmlExportAudition(int difficultyId, const VideoExportTask& visualTask);
     void stopQmlExportAudition();
     bool launchQmlVideoExport(const VideoExportTask& requestedTask, int difficultyId, QString* errorMessage);
@@ -87,7 +88,7 @@ public:
         int difficultyId = 0
     );
     bool buildVideoExportSnapshotForChartDirectory(
-        const QString& chartDirectory,
+        const QString& chartPath,
         int difficultyId,
         const QString& difficultyToken,
         const VideoExportTask& requestedTask,
@@ -115,6 +116,7 @@ public:
     void handleVideoExportWorkerEvent(const QJsonObject& eventObject);
     void handleVideoExportWorkerProcessFinished(int exitCode, int exitStatus);
     void cancelVideoExportWorker();
+    void cancelHandOrderPackage();
     void clearVideoExportWorkerState();
     bool exportPreviewVideoFromCli(
         const Session::CliVideoExportRequest& request,
@@ -136,7 +138,7 @@ private:
     // that difficulty's chart directly (the live timeline belongs to the
     // active one). Callers validate the difficulty/scene_ and pause
     // playback first.
-    VideoExportTask buildVideoExportSeedTask(int difficultyId = 0);
+    VideoExportTask buildVideoExportSeedTask(int difficultyId, bool muriAnalysisEnabled);
     // Parse a difficulty, stamp lastTimelineParse*, and return its markers.
     QVector<TimelineNoteMarker> parseAndPublishTimelineForDifficulty(int difficultyId);
     bool liveTimelineCoversDifficulty(int difficultyId) const;
@@ -177,6 +179,7 @@ private:
     RuntimeContext::Ui& ui_;
     RuntimeContext::State& state_;
     QThread* gifExportThread_ = nullptr;
+    quint64 handOrderPackageToken_ = 0;
     // The page's clock_count choice; scene reinstalls reapply it.
     bool auditionClockCountEnabled_ = false;
 };

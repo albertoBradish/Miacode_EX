@@ -229,7 +229,6 @@ void ChartStructureModel::refresh(bool audioChanged)
     }
     if (input_.generation != next.generation) {
         edits_.clear();
-        attemptedAutoFingerprint_.clear();
     }
     if (!input_.hasSameContent(next) || audioChanged) {
         stopCurrentTask();
@@ -371,10 +370,11 @@ void ChartStructureModel::acceptResult(const Input& input, quint64 sequence, Res
     const bool manual = (existing && existing->source == DropSource::Manual)
         || (!edit.hasOverride && hasManualDropMarker(workspace_.document(), input_.difficulty));
     if (!manual && !edit.suppressAuto && !readDropSelection(workspace_.document(), input_.difficulty,
-        inputFingerprint(), mediaDuration()) && !result_->candidates.isEmpty() && result_->candidates.first().confident) {
+        inputFingerprint(), mediaDuration()) && !result_->candidates.isEmpty()
+        && (result_->candidates.first().confident || !hasDemoMetadata(workspace_.document()))) {
         const Selection selected = DropSelection{result_->candidates.first().range, DropSource::Auto, inputFingerprint()};
-        if (attemptedAutoFingerprint_ != inputFingerprint()) {
-            attemptedAutoFingerprint_ = inputFingerprint();
+        if (edit.attemptedAutoFingerprint != inputFingerprint()) {
+            edit.attemptedAutoFingerprint = inputFingerprint();
             persist(selected);
         }
     }
@@ -670,7 +670,7 @@ void ChartStructureModel::startAnalysis()
     result_.reset();
     auto& state = edits_[input_.difficulty];
     state.suppressAuto = false;
-    attemptedAutoFingerprint_.clear();
+    state.attemptedAutoFingerprint.clear();
     stopCurrentTask();
     schedule();
     emit changed();

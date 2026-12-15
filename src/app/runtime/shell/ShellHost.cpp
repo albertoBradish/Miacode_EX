@@ -147,6 +147,7 @@ bool miacode::runtime::ShellHost::finishShellClose(QElapsedTimer totalTimer)
 
     QElapsedTimer exportCleanupTimer;
     exportCleanupTimer.start();
+    session_.videoExport_->cancelHandOrderPackage();
     session_.videoExport_->clearVideoExportWorkerState();
     miacode::debug_log::appendTimingLine(
         miacode::debug_log::Channel::Runtime,

@@ -751,13 +751,15 @@ SimaiParseResult parseInternal(
     state.strictMode = strictMode;
     applyInitialTimingMetadata(&state, timingMetadata);
 
-    const auto recordTiming = [&state]() {
+    double meterStartQuarterBeat = 0.0;
+    const auto recordTiming = [&]() {
         const TimelineTimingPoint point{state.second, state.quarterBeat, state.bpm,
-            state.meterNumerator, state.meterDenominator, state.meterExplicit};
+            state.meterNumerator, state.meterDenominator, state.meterExplicit, meterStartQuarterBeat};
         const auto sameState = [](const auto& left, const auto& right) {
             return left.bpm == right.bpm && left.meterNumerator == right.meterNumerator
                 && left.meterDenominator == right.meterDenominator
-                && left.meterExplicit == right.meterExplicit;
+                && left.meterExplicit == right.meterExplicit
+                && left.meterStartQuarterBeat == right.meterStartQuarterBeat;
         };
         auto& points = state.result.timingPoints;
         if (!points.isEmpty() && points.last().second == state.second) {
@@ -935,6 +937,7 @@ SimaiParseResult parseInternal(
                     state.meterExplicit = true;
                     state.meterNumerator = numerator;
                     state.meterDenominator = denominator;
+                    meterStartQuarterBeat = state.quarterBeat;
                     recordTiming();
                     state.currentMeasureStartSecond = state.second;
                     appendDistinctSecond(&state.result.measureLineSeconds, state.currentMeasureStartSecond);

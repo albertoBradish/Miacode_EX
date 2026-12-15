@@ -31,8 +31,8 @@ bool verifyPreferencesAndDifficultyReseed(QTextStream& err)
         {{QStringLiteral("intro_pv_brightness"), 0.35},
          {QStringLiteral("add_intro"), false},
          {QStringLiteral("intro_style"), QStringLiteral("pv_preview")}}, &edited);
-    ok &= require(edited.intro.enabled && !edited.intro.pvPreview,
-                      QStringLiteral("intro defaults to enabled classic mode regardless of saved selections"), err);
+    ok &= require(edited.intro.enabled && edited.intro.pvPreview && !edited.intro.chartPreview,
+                  QStringLiteral("new exports enable the intro and restore the last successful style"), err);
     edited.intro.enabled = true;
     edited.intro.pvPreview = true;
     edited.intro.previewWindowSource = miacode::chart_preview::IntroWindowSource::Explicit;
@@ -41,11 +41,11 @@ bool verifyPreferencesAndDifficultyReseed(QTextStream& err)
     // The intro volume belongs to the audio settings now; the export
     // preferences no longer carry a copy of it.
     QJsonObject preferences{{QStringLiteral("add_intro"), true},
-                            {QStringLiteral("intro_style"), QStringLiteral("pv_preview")}};
+                            {QStringLiteral("intro_style"), QStringLiteral("classic")}};
     miacode::video_export::appendVideoExportPreferences(&preferences, edited);
     ok &= require(!preferences.contains(QStringLiteral("add_intro"))
-                      && !preferences.contains(QStringLiteral("intro_style")),
-                  QStringLiteral("intro selections are removed from saved preferences"), err);
+                      && preferences.value(QStringLiteral("intro_style")).toString() == QStringLiteral("classic"),
+                  QStringLiteral("editing export settings preserves the last successful style and clears the old enable flag"), err);
     ok &= require(
         !preferences.contains(QStringLiteral("intro_sound_volume")),
         QStringLiteral("shared export preferences do not serialize an intro volume"),
@@ -161,6 +161,10 @@ bool verifySnapshotAndWorkerRoundTrip(QTextStream& err)
             && workerTask.intro.previewWindowSource == miacode::chart_preview::IntroWindowSource::Drop,
         QStringLiteral("worker task receives the resolved chart intro and clips the selected window"),
         err);
+    auto fullWindow = workerTask.intro;
+    fullWindow.pvPreviewEndSeconds = fullWindow.pvPreviewStartSeconds + miacode::intro::kPvPreviewHoldSeconds;
+    ok &= require(nearlyEqual(introPreviewMediaSecond(fullWindow, 9.0), 51.5),
+        QStringLiteral("a full excerpt keeps moving underneath the closing wipe"), err);
     ok &= require(
         nearlyEqual(introBannerStyleMap(workerTask.intro)
                         .value(QStringLiteral("pvPreviewBrightness")).toDouble(), 0.4)

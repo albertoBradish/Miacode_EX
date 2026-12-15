@@ -4,6 +4,7 @@
 #include <QVector>
 
 #include "core/analysis/MuriTypes.h"
+#include "core/analysis/hand_order/HandPlaySimulation.h"
 #include "core/scene/PreviewChartReviewLayerState.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewSlideTiming.h"
@@ -32,6 +33,10 @@ struct PreviewPreparedSceneCacheKey {
     bool showChartReviewTapJudgeOverlay = false;
     bool showChartReviewBreakJudgeOverlay = false;
     bool showChartReviewTouchJudgeOverlay = false;
+    int playSimulationHandRadiusPx = 0;
+    hand_order::PlayProfile playProfile;
+    bool showSimulatedPlay = false;
+    bool playWifiNeedsCenterRelease = false;
 
     bool operator==(const PreviewPreparedSceneCacheKey& other) const
     {
@@ -52,7 +57,11 @@ struct PreviewPreparedSceneCacheKey {
             && showChartReviewSlideJudgeOverlay == other.showChartReviewSlideJudgeOverlay
             && showChartReviewTapJudgeOverlay == other.showChartReviewTapJudgeOverlay
             && showChartReviewBreakJudgeOverlay == other.showChartReviewBreakJudgeOverlay
-            && showChartReviewTouchJudgeOverlay == other.showChartReviewTouchJudgeOverlay;
+            && showChartReviewTouchJudgeOverlay == other.showChartReviewTouchJudgeOverlay
+            && showSimulatedPlay == other.showSimulatedPlay
+            && playSimulationHandRadiusPx == other.playSimulationHandRadiusPx
+            && playWifiNeedsCenterRelease == other.playWifiNeedsCenterRelease
+            && playProfile == other.playProfile;
     }
 };
 
@@ -145,6 +154,8 @@ public:
 
     const PreviewPreparedLayerWindow<PreviewPreparedIntervalBlock>& muriPadLayer() const { return muriPadLayer_; }
     const PreviewPreparedLayerWindow<PreviewPreparedIntervalBlock>& muriActionLayer() const { return muriActionLayer_; }
+    const hand_order::HandPlaySimulation* playSimulation() const { return playSimulation_.get(); }
+    const QVector<TimelineNoteMarker>& judgeFeedbackMarkers(const PreviewFrameState& state) const;
 
     void collectMuriPadIndices(const PreviewFrameState& state,
         const QVector<int>& activeBlocks, QVector<int>* indices) const;
@@ -172,8 +183,12 @@ public:
 
 private:
     void rebuild(const PreviewFrameState& state);
+    void appendJudgeFeedback(const TimelineNoteMarker& marker, int markerIndex);
 
     PreviewPreparedSceneCacheKey key_;
+    std::unique_ptr<hand_order::HandPlaySimulation> playSimulation_;
+    QVector<TimelineNoteMarker> playSimulationMarkers_;
+    QVector<TimelineNoteMarker> simulatedHitMarkers_;
     PreviewPreparedLayerWindow<PreviewPreparedIntervalBlock> muriPadLayer_;
     PreviewPreparedLayerWindow<PreviewPreparedIntervalBlock> muriActionLayer_;
     PreviewPreparedLayerWindow<PreviewPreparedMarkerEntry> guideLayer_;

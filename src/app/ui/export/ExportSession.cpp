@@ -94,7 +94,8 @@ ExportSession::ExportSession(miacode::ShellNotifications& notifications,
                 emit batchChanged();
             });
     connect(&notifications, &miacode::ShellNotifications::videoExportWorkerRunningChanged, this, [this](bool running) {
-        if (batchExportRunning_ || exportRunning_ == running) {
+        if (!running) pendingIntroStyle_.clear();
+        if (batchExportRunning_ || handOrderPackageRunning_ || exportRunning_ == running) {
             return;
         }
         exportRunning_ = running;
@@ -136,8 +137,9 @@ ExportSession::ExportSession(miacode::ShellNotifications& notifications,
         });
     });
     connect(&notifications, &miacode::ShellNotifications::videoExportCompleted, this, [this]() {
-        if (!batchExportRunning_ && exportRunning_) {
-            resetIntroSelection();
+        if (!pendingIntroStyle_.isEmpty()) {
+            const QString style = std::exchange(pendingIntroStyle_, QString());
+            completeIntroSelection(style);
         }
     });
     connect(&notifications, &miacode::ShellNotifications::previewRenderSettingsChanged, this, [this]() {
@@ -236,8 +238,9 @@ void ExportSession::refreshIntroWindow(bool requestPreview)
         introExplicitRange_.reset();
     }
     IntroWindow window;
-    if (context.document && context.chartPath == task_.chartPath) {
-        const double duration = context.mediaDuration > 0.0 ? context.mediaDuration : chartDurationSeconds_;
+    const bool currentChart = context.document && context.chartPath == task_.chartPath;
+    const double duration = currentChart && context.mediaDuration > 0.0 ? context.mediaDuration : chartDurationSeconds_;
+    if (currentChart) {
         window = resolveIntroWindow(*context.document, selectedDifficultyId_, introExplicitRange_,
             task_.intro.previewWindowMode, duration, context.dropFingerprint, context.drop, true);
     } else {
@@ -246,8 +249,9 @@ void ExportSession::refreshIntroWindow(bool requestPreview)
     }
     if (!window.range.isValid()) return;
     const bool changed = task_.intro.pvPreviewStartSeconds != window.range.startSeconds
-        || task_.intro.pvPreviewEndSeconds != window.range.endSeconds || task_.intro.previewWindowSource != window.source;
-    freezeIntroPreviewWindow(task_.intro, window);
+        || task_.intro.pvPreviewEndSeconds != window.range.endSeconds || task_.intro.pvPreviewMediaDuration != duration
+        || task_.intro.previewWindowSource != window.source;
+    freezeIntroPreviewWindow(task_.intro, window, duration);
     if (changed && requestPreview) {
         emit introChanged();
         if (pageSessionActive_ && engine()) engine()->refreshIntroState();
@@ -585,6 +589,7 @@ void ExportSession::enter(int previousActiveDifficultyId)
 
 void ExportSession::leave()
 {
+    setHandOrderPackageEnabled(false);
     invalidateSingleCoverPreparation();
     // Idle no-op: must not tear down the v1 Widgets export audition/session.
     if (!pageSessionActive_) {
@@ -608,6 +613,7 @@ void ExportSession::leave()
 
 void ExportSession::replaceDocument(int preferredDifficultyId)
 {
+    setHandOrderPackageEnabled(false);
     invalidateSingleCoverPreparation();
     setRangePlaybackEnabled(false);
     ++pagePrepareGeneration_;
@@ -619,7 +625,11 @@ void ExportSession::replaceDocument(int preferredDifficultyId)
     task_ = VideoExportTask();
     if (retainUserSettings) {
         miacode::video_export::copyVideoExportUserSettings(previousTask, &task_);
+        const auto settings = miacode::app_preferences::loadDialogPreferences();
+        miacode::video_export::applyVideoExportIntroStyle(
+            settings.value(QStringLiteral("intro_style")).toString(), task_.intro);
     }
+    introExplicitRange_.reset();
     chartDurationSeconds_ = 0.0;
     task_.exportStartSeconds = 0.0;
     task_.contentDurationSeconds = 0.0;
@@ -680,6 +690,7 @@ void ExportSession::setActiveTab(const QString& tabId)
     }
     invalidateSingleCoverPreparation();
     activeTab_ = next;
+    setHandOrderPackageEnabled(false);
     if (!rangePreviewAvailable()) {
         setRangePlaybackEnabled(false);
     }
@@ -689,6 +700,7 @@ void ExportSession::setActiveTab(const QString& tabId)
         setSettingsTab(QStringLiteral("output"));
     }
     emit activeTabChanged();
+    emit outputChanged();
     emit batchChanged();
     emit rangePlaybackStateChanged();
     if (pageSessionActive_) {
@@ -792,6 +804,7 @@ void ExportSession::seedFromDifficulty(int difficultyId)
             miacode::video_export::copyVideoExportUserSettings(task_, &emptyTask);
         }
         task_ = std::move(emptyTask);
+        setHandOrderPackageEnabled(false);
         detectedIntroMode_ = QStringLiteral("Standard");
         chartDurationSeconds_ = 0.0;
         if (!hasSeededTask_) {
@@ -810,12 +823,13 @@ void ExportSession::seedFromDifficulty(int difficultyId)
         return;
     }
     setUnavailableReason(QString());
-    VideoExportTask seededTask = engine()->buildSeedTask(difficultyId);
+    VideoExportTask seededTask = engine()->buildSeedTask(difficultyId, task_.muriAnalysisEnabled);
     detectedIntroMode_ = normalizedIntroBannerMode(seededTask.intro.mode);
     if (hasSeededTask_) {
         miacode::video_export::copyVideoExportUserSettings(task_, &seededTask);
     }
     task_ = std::move(seededTask);
+    if (!handOrderPackageAvailable()) setHandOrderPackageEnabled(false);
     chartDurationSeconds_ = qMax(0.0, task_.contentDurationSeconds);
     if (!hasSeededTask_) {
         applyPreferences();
@@ -955,7 +969,7 @@ void ExportSession::applyOwnerLiveFields(VideoExportTask* task) const
     task->tapJudgeTextDistance = appearance_->tapJudgeTextDistance();
     task->judgeEffectStyle = appearance_->judgeEffectStyle();
     task->centerDisplayMode = appearance_->centerDisplayMode();
-    task->muriRenderOptions = engine()->muriRenderOptions();
+    task->muriRenderOptions = videoExportMuriOptions(task->muriAnalysisEnabled, engine()->muriRenderOptions());
 }
 
 VideoExportTask ExportSession::requestedTaskSettings() const
@@ -972,8 +986,26 @@ VideoExportTask ExportSession::buildRequestedTask() const
 {
     VideoExportTask task = requestedTaskSettings();
     applyOwnerLiveFields(&task);
+    task.showHandOrderAnnotations = activeTab_ == QLatin1String("batch")
+        ? task.handOrderExportMode == HandOrderExportMode::Annotated
+        : task.showHandOrderAnnotations && miacode::video_export::hasHandOrderAnnotations(task_.noteMarkers);
     miacode::hand_order_features::applyExportPolicy(task);
     return task;
+}
+
+bool ExportSession::handOrderPackageAvailable() const
+{
+    return activeTab_ == QLatin1String("export") && !task_.chartPath.isEmpty()
+        && miacode::hand_order_features::enabled()
+        && miacode::video_export::hasHandOrderAnnotations(task_.noteMarkers);
+}
+
+void ExportSession::setHandOrderPackageEnabled(bool enabled)
+{
+    enabled = enabled && handOrderPackageAvailable();
+    if (handOrderPackageEnabled_ == enabled) return;
+    handOrderPackageEnabled_ = enabled;
+    emit outputChanged();
 }
 
 void ExportSession::startExport()
@@ -995,6 +1027,36 @@ void ExportSession::startExport()
         syncAudition();
     }
     adoptPreviewRenderSettings();
+    if (handOrderPackageEnabled()) {
+        const int difficultyId = selectedDifficultyId_;
+        const auto selectionGeneration = pagePrepareGeneration_;
+        const VideoExportTask task = requestedTaskSettings();
+        miacode::FileRequest request;
+        request.title = miacode::localizedText("dialog.batch_export.select_folder");
+        request.startPath = QFileInfo(task.chartPath).absolutePath();
+        request.selectFolder = true;
+        const QPointer guard(this);
+        uiRequests_->requestFile(request, [guard, selectionGeneration, difficultyId, task](const QString& path) {
+            if (!guard || path.isEmpty() || guard->exportRunning_ || !guard->pageSessionActive_
+                || guard->pagePrepareGeneration_ != selectionGeneration || !guard->handOrderPackageEnabled()) return;
+            guard->handOrderPackageRunning_ = true;
+            guard->exportRunning_ = true;
+            emit guard->exportRunningChanged();
+            QString error;
+            const bool ok = guard->engine()->exportHandOrderPackage(task, difficultyId, path, &error);
+            if (!guard) return;
+            guard->handOrderPackageRunning_ = false;
+            guard->exportRunning_ = false;
+            emit guard->exportRunningChanged();
+            if (!ok) {
+                guard->uiRequests_->postNotice(miacode::NoticeSeverity::Error,
+                    miacode::localizedText("video_export.hand_order_package"),
+                    error.isEmpty() ? miacode::localizedText("dialog.video_export.error.failed")
+                                    : miacode::LocalizedText(error));
+            }
+        });
+        return;
+    }
     if (activeTab_ == QLatin1String("batch")) {
         if (batchOutputDirectory_.isEmpty() || !QDir::isAbsolutePath(batchOutputDirectory_)) {
             browseBatchOutputDirectory();
@@ -1075,7 +1137,7 @@ void ExportSession::startExport()
         exportRunning_ = false;
         emit exportRunningChanged();
         if (launched && result.successCount > 0) {
-            resetIntroSelection();
+            completeIntroSelection(miacode::video_export::videoExportIntroStyleToken(batchTask.intro));
         }
         const miacode::LocalizedText batchTitle = miacode::localizedText("action.batch_export");
         if (!launched) {
@@ -1164,10 +1226,12 @@ void ExportSession::startExport()
     bool launched = false;
     {
         const QScopedValueRollback pushing(pushingSharedSettings_, true);
+        pendingIntroStyle_ = miacode::video_export::videoExportIntroStyleToken(requestedTask.intro);
         launched = engine()->launchVideoExport(requestedTask, difficultyId, &error);
         singleCoverVideoLaunched_ = launched;
     }
     if (!launched) {
+        pendingIntroStyle_.clear();
         singleCoverJob_.cancel();
         exportRunning_ = false;
         emit exportRunningChanged();
@@ -1189,6 +1253,10 @@ void ExportSession::invalidateSingleCoverPreparation()
 void ExportSession::cancelExport()
 {
     if (engine() == nullptr) {
+        return;
+    }
+    if (handOrderPackageRunning_) {
+        if (jobProgress_ != nullptr) jobProgress_->requestCancel();
         return;
     }
     if (batchExportRunning_) {
@@ -2030,11 +2098,13 @@ void ExportSession::setIntroAuditionLoop(bool loop)
     emit introPreviewStateChanged();
 }
 
-void ExportSession::resetIntroSelection()
+void ExportSession::completeIntroSelection(const QString& style)
 {
+    auto settings = miacode::app_preferences::loadDialogPreferences();
+    settings.insert(QStringLiteral("intro_style"), style);
+    miacode::app_preferences::saveDialogPreferences(settings);
+    miacode::video_export::applyVideoExportIntroStyle(style, task_.intro);
     task_.intro.enabled = true;
-    task_.intro.pvPreview = false;
-    task_.intro.chartPreview = false;
     introExplicitRange_.reset();
     refreshIntroWindow(false);
     introPvSegmentDragging_ = false;
@@ -2209,6 +2279,7 @@ bool ExportSession::applyTemplateSettings(const QJsonObject& settings)
         candidate.showHandOrderAnnotations = preview()->renderSettings()
             .value(QStringLiteral("showHandOrderAnnotations"), candidate.showHandOrderAnnotations).toBool();
     }
+    const QScopedValueRollback pushing(pushingSharedSettings_, true);
     task_ = std::move(candidate);
     introExplicitRange_.reset();
     refreshIntroWindow(false);
@@ -2236,10 +2307,7 @@ bool ExportSession::applyTemplateSettings(const QJsonObject& settings)
     appearance_->setTapJudgeTextDistance(task_.tapJudgeTextDistance);
     appearance_->setSlideEarlierSecondAndTextOnTop(task_.slideEarlierSecondAndTextOnTop);
     appearance_->setCenterDisplayMode(task_.centerDisplayMode);
-    {
-        const QScopedValueRollback pushing(pushingSharedSettings_, true);
-        if (engine()) engine()->applySharedTaskSettings(task_);
-    }
+    if (engine()) engine()->applySharedTaskSettings(task_);
     savePreferences();
     emit outputChanged(); emit videoChanged(); emit introChanged(); emit batchChanged();
     if (pageSessionActive_) syncAudition();

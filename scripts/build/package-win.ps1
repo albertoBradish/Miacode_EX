@@ -4,10 +4,9 @@
     [ValidateSet("x64", "arm64")]
     [string]$Arch = "x64",
     [string]$QtRoot = "",
-    [string]$BuildDir = "build",
+    [string]$BuildDir = "",
     [string]$DistDir = "",
     [switch]$IncludeDevTools,
-    [ValidateRange(1, 4)]
     [int]$BuildJobs = 4
 )
 
@@ -165,6 +164,9 @@ function Ensure-PackageBuildReady {
         [object]$ExpectedVersionInfo
     )
 
+    if ($BuildJobs -lt 1 -or $BuildJobs -gt 4) {
+        throw "BuildJobs must be between 1 and 4 in this workspace."
+    }
     $cmakeFilePath = Join-Path $RepoRoot "CMakeLists.txt"
     $appVersionTemplatePath = Join-Path $RepoRoot "src\\app\\AppVersion.h.in"
     $cachePath = Join-Path $BuildDir "CMakeCache.txt"
@@ -214,10 +216,16 @@ function Ensure-PackageBuildReady {
             Write-Host "  - $reason"
         }
         Invoke-MiaCodeConfigure -RepoRoot $RepoRoot -BuildDir $BuildDir
-        Invoke-MiaCodeBuild -BuildDir $BuildDir -Config $Config -BuildJobs $BuildJobs
     } else {
-        Write-Host "Precheck: package build is up to date."
+        Write-Host "Precheck: version metadata matches; checking incremental build inputs."
     }
+
+    # Version equality cannot establish source/QML/resource freshness.
+    # Let the configured build system check all dependencies on every package.
+    Invoke-MiaCodeBuild -BuildDir $BuildDir -Config $Config -BuildJobs $BuildJobs
+    $buildOutputDir = Resolve-BuildOutputDir -BuildDir $BuildDir -Config $Config
+    $exePath = Join-Path $buildOutputDir "MiaCode.exe"
+    $launcherExePath = Join-Path $buildOutputDir "MiaCodeLauncher.exe"
 
     if (!(Test-Path $exePath)) {
         throw "Executable not found after precheck build: $exePath"
@@ -322,7 +330,21 @@ function Remove-PackagedDllIfPresent {
 }
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$BuildDir = Resolve-RepoPath -RepoRoot $repoRoot -PathValue $BuildDir
+$workspace = [System.IO.Path]::GetFullPath((Split-Path -Parent $repoRoot))
+if ((Split-Path -Leaf $workspace) -eq 'worktrees' -and
+    (Test-Path -LiteralPath (Join-Path $workspace '..\baseline.json'))) {
+    $workspace = [System.IO.Path]::GetFullPath((Split-Path -Parent $workspace))
+} else {
+    $workspace = $repoRoot
+}
+if ($BuildJobs -lt 1 -or $BuildJobs -gt 4) {
+    throw "BuildJobs must be between 1 and 4 in this workspace."
+}
+if ([string]::IsNullOrWhiteSpace($BuildDir)) {
+    $BuildDir = if ($workspace -eq $repoRoot) { Join-Path $workspace 'build' } else { Join-Path $workspace "build\windows_$Arch" }
+} else {
+    $BuildDir = Resolve-RepoPath -RepoRoot $repoRoot -PathValue $BuildDir
+}
 if (![string]::IsNullOrWhiteSpace($QtRoot)) {
     $QtRoot = Resolve-RepoPath -RepoRoot $repoRoot -PathValue $QtRoot
 }
@@ -352,19 +374,28 @@ if ([string]::IsNullOrWhiteSpace($distNamePattern)) {
 if ([string]::IsNullOrWhiteSpace($DistDir)) {
     $channelSegment = if ($packageChannel) { "_$packageChannel" } else { "" }
     $distName = $distNamePattern.Replace("{version}", $version).Replace("{channel}", $channelSegment).Replace("{arch}", $archName)
-    $DistDir = Join-Path (Join-Path $repoRoot "dist") $distName
+    $DistDir = Join-Path (Join-Path $workspace "dist") $distName
 } else {
     $DistDir = Resolve-RepoPath -RepoRoot $repoRoot -PathValue $DistDir
 }
 
-$packageBoundary = [IO.Path]::GetFullPath((Join-Path $repoRoot '../..'))
-if (-not (Test-Path (Join-Path $packageBoundary 'baseline.json'))) {
-    $packageBoundary = $repoRoot
+$allowedBuildRoot = [System.IO.Path]::GetFullPath((Join-Path $workspace "build"))
+$allowedDistRoot = [System.IO.Path]::GetFullPath((Join-Path $workspace "dist"))
+$standaloneBuild = $workspace -eq $repoRoot -and
+    (Split-Path -Parent $BuildDir) -eq $repoRoot -and (Split-Path -Leaf $BuildDir) -match '^build(?:-[A-Za-z0-9_-]+)?$'
+if (!$standaloneBuild -and !$BuildDir.StartsWith($allowedBuildRoot + [System.IO.Path]::DirectorySeparatorChar,
+        [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "BuildDir must be inside this Sticking workspace build directory: $allowedBuildRoot"
 }
-$allowedDist = [IO.Path]::GetFullPath((Join-Path $packageBoundary 'dist')).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
-$DistDir = [IO.Path]::GetFullPath($DistDir)
-if (-not $DistDir.StartsWith($allowedDist, [StringComparison]::OrdinalIgnoreCase)) {
-    throw "Package destination must be a child of $allowedDist"
+if (!$DistDir.StartsWith($allowedDistRoot + [System.IO.Path]::DirectorySeparatorChar,
+        [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "DistDir must be a child of this Sticking workspace dist directory: $allowedDistRoot"
+}
+foreach ($candidate in @($allowedBuildRoot, $BuildDir, $allowedDistRoot, $DistDir)) {
+    if ((Test-Path -LiteralPath $candidate) -and
+        ((Get-Item -LiteralPath $candidate).Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+        throw "Workspace output path must not be a junction or symlink: $candidate"
+    }
 }
 
 $exePath = Ensure-PackageBuildReady `
@@ -415,10 +446,9 @@ if (Test-Path $DistDir) {
     Remove-Item -Recurse -Force $DistDir
 }
 New-Item -ItemType Directory -Path $DistDir | Out-Null
-[IO.File]::WriteAllText((Join-Path $DistDir '.better-miacode-package'), 'BetterMiacode.package.v1')
 
 # All runtime DLLs and Qt plugin/QML subtrees live in app/ so the dist
-# root only exposes the user-facing entry points (launcher exe + .bat
+# root only exposes the user-facing entry points (launcher exe + PowerShell
 # files + assets/ + logs/).
 $appDir = Join-Path $DistDir "app"
 New-Item -ItemType Directory -Path $appDir | Out-Null
@@ -434,16 +464,10 @@ if (!(Test-Path $launcherExe)) {
 }
 Copy-Item $launcherExe (Join-Path $DistDir "MiaCode.exe") -Force
 
-$debugLauncherSrc = Join-Path $repoRoot "scripts\\debug\\Start_MiaCode_Debug.bat"
-if (!(Test-Path $debugLauncherSrc)) {
-    throw "Missing required launcher script: $debugLauncherSrc"
-}
-Copy-Item $debugLauncherSrc (Join-Path $DistDir "Start_MiaCode_Debug.bat") -Force
+Copy-Item (Join-Path $PSScriptRoot "Start_Sticking.ps1") (Join-Path $DistDir "Start_Sticking.ps1") -Force
 
-# Start_MiaCode_Debug.bat is the only launcher shipped in the Windows package.
-# Focused diagnostic launchers may exist in the repository for support work,
-# but they stay out of DistDir and are asserted absent below so testers have
-# one obvious entry point.
+# Both launch entries use the package-local runtime root; the launcher is the
+# normal double-click entry and Start_Sticking.ps1 also accepts CLI arguments.
 
 New-Item -ItemType Directory -Path (Join-Path $DistDir "logs") -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $DistDir "logs\\worker-hwnd") -Force | Out-Null
@@ -641,6 +665,45 @@ foreach ($releaseDoc in $releaseDocs) {
     Copy-Item $releaseDocSrc (Join-Path $DistDir $releaseDoc) -Force
 }
 
+# Record the identity of the executable being packaged, without hard-coding a
+# commit in the source README. Configure again after committing to refresh it.
+$packagedVersionHeader = Get-Content -LiteralPath $versionHeader -Raw
+$packagedRevision = [regex]::Match($packagedVersionHeader,
+    '#define MIACODE_GIT_REVISION "([^"]+)"').Groups[1].Value
+$packagedDirty = [regex]::Match($packagedVersionHeader,
+    '#define MIACODE_GIT_DIRTY "([^"]+)"').Groups[1].Value
+$buildIdentity = @"
+
+## Build identity
+
+- Version: $($versionInfo.DisplayVersion)
+- Channel: $releaseChannel
+- Git revision: $packagedRevision
+- Git dirty: $packagedDirty
+
+The identity above comes from the packaged build's generated AppVersion.h.
+"@
+Add-Content -LiteralPath (Join-Path $DistDir 'README_STICKING_ZH.md') -Value $buildIdentity -Encoding UTF8
+foreach ($unifiedDocRelative in @('docs/specs/preview/BETTER_HANDORDER_UNIFIED_ZH.md',
+    'docs/specs/architecture/UPSTREAM_DEV_INTEGRATION_20261114_ZH.md',
+    'docs/specs/preview/HAND_ORDER_FEATURE_OPT_IN_ZH.md')) {
+    $unifiedDocTarget = Join-Path $DistDir $unifiedDocRelative
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $unifiedDocTarget) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $repoRoot $unifiedDocRelative) -Destination $unifiedDocTarget -Force
+}
+
+
+$acceptanceSrc = Join-Path $repoRoot 'docs\qa\hand_order'
+foreach ($acceptanceFile in @('MANUAL_CHECKLIST_ZH.md', 'maidata.txt')) {
+    if (!(Test-Path -LiteralPath (Join-Path $acceptanceSrc $acceptanceFile) -PathType Leaf)) {
+        throw "Missing synthetic acceptance file: $acceptanceFile"
+    }
+}
+Copy-Item -LiteralPath $acceptanceSrc -Destination (Join-Path $DistDir 'acceptance') -Recurse -Force
+
+New-Item -ItemType Directory -Path (Join-Path $DistDir 'runtime') -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $DistDir 'exports') -Force | Out-Null
+
 $ffmpegExportDir = Join-Path $repoRoot $toolchainData.FFmpeg.ExportDirByArch.$Arch
 $ffmpegSrc = Join-Path $ffmpegExportDir $toolchainData.FFmpeg.ExportBinary
 if (Test-Path $ffmpegSrc) {
@@ -656,20 +719,9 @@ if (Test-Path $ffmpegSrc) {
 }
 
 # Required package contents come from the toolchain data file.
-$betterDocs = Join-Path $DistDir 'docs'
-New-Item -ItemType Directory -Path $betterDocs -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $repoRoot 'docs/MIACODE_EX_ZH.md') -Destination $betterDocs
-$slideTimingDocs = Join-Path $betterDocs 'specs/preview'
+$slideTimingDocs = Join-Path $DistDir 'docs/specs/preview'
 New-Item -ItemType Directory -Path $slideTimingDocs -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $repoRoot 'docs/specs/preview/SLIDE_JUDGEMENT_TIMING_ZH.md') -Destination $slideTimingDocs
-$betterReleaseDocs = Join-Path $betterDocs 'releases'
-New-Item -ItemType Directory -Path $betterReleaseDocs -Force | Out-Null
-Get-ChildItem -LiteralPath (Join-Path $repoRoot 'docs/releases') -File | Where-Object Name -Match '^(better|ex)_\d+\.md$' | Copy-Item -Destination $betterReleaseDocs
-Copy-Item -LiteralPath (Join-Path $repoRoot 'README.md') -Destination $DistDir
-$betterDemoParent = Join-Path $DistDir 'resources/demos'
-New-Item -ItemType Directory -Path $betterDemoParent -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $repoRoot 'resources/demos/better10') -Destination $betterDemoParent -Recurse -Force
-
 
 $archiveFormats = $toolchainData.Package.ArchiveFormats
 if (!$archiveFormats -or $archiveFormats.Count -eq 0) {
@@ -700,7 +752,7 @@ foreach ($archiveFormat in $archiveFormats) {
                 Push-Location $archiveParentDir
                 try {
                     Invoke-NativeCommand -FilePath $sevenZip.Source -Arguments @(
-                        "a", "-t7z", "-mx=9", "-mmt=4", "-bso0", "-bsp0", $archivePath, $archiveFolderName
+                        "a", "-t7z", "-mx=9", "-mmt=$BuildJobs", "-bso0", "-bsp0", $archivePath, $archiveFolderName
                     ) | Out-Host
                 } finally {
                     Pop-Location

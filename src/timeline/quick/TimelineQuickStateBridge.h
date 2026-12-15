@@ -10,6 +10,7 @@
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QVector>
 
 #include <memory>
@@ -117,7 +118,8 @@ public:
     void notifyRenderCadenceTick(double presentationLeadSeconds = 0.0);
     // Measured from this window's completed frames; zero while playback is paused.
     double presentationLeadSeconds() const;
-    void requestNoteSelection(const QSet<quint64>& locations, bool additive) { emit noteSelectionRequested(locations, additive); }
+    void requestNoteSelection(const QSet<quint64>& locations, bool additive, const QVariantMap& viewport)
+    { emit noteSelectionRequested(locations, additive, viewport); }
     // True while preview playback is driving the timeline. The item uses this to keep the
     // render loop spinning (QQuickWindow::update) so afterAnimating keeps arriving; without
     // it the cadence would depend on whether an update() issued during afterAnimating also
@@ -149,7 +151,7 @@ public:
     quint64 overlayDynamicRevision() const { return overlayDynamicRevision_; }
 
 signals:
-    void noteSelectionRequested(const QSet<quint64>& locations, bool additive);
+    void noteSelectionRequested(const QSet<quint64>& locations, bool additive, const QVariantMap& viewport);
     void renderStateChanged();
     void playheadChanged(double second);
     void axisModeChanged();
@@ -213,7 +215,7 @@ private:
     double playheadSeconds_ = 0.0;
     double cursorSeconds_ = 0.0;
     bool showSlideTracks_ = true;
-    bool showHandOrderAnnotations_ = false;
+    bool showHandOrderAnnotations_ = true;
     bool followPreviewEnabled_ = true;
     bool viewportLockEnabled_ = false;
     bool followProgressEnabled_ = true;

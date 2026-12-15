@@ -54,6 +54,7 @@ Item {
     readonly property bool chartEditorActive: documentSession.hasDocument
         && documentSession.currentDifficultyId > 0 && !pages.overlayActive && !beginnerGuideActive
     readonly property bool chartNormalizationAvailable: chartEditorActive && splitView.canNormalizeChart()
+    readonly property bool chartPanelFocused: splitView.chartPanelWithFocus.length > 0
     readonly property alias mainMenuCommands: menuCommands
     readonly property string windowTitle: titleBar.titleText
     readonly property real minimumWidth: Math.max(splitView.minimumWorkspaceWidth,
@@ -65,6 +66,11 @@ Item {
 
     ViewState {
         id: state
+        overlayActive: root.pages.overlayActive
+        onMetadataOverlayExitRequested: {
+            root.pendingMetadataActivation = true
+            if (!root.pages.leaveOverlayPage()) root.pendingMetadataActivation = false
+        }
         netUploadEnabled: root.pages.netUploadEnabled
     }
 
@@ -206,6 +212,7 @@ Item {
     }
 
     function runMediaTool(toolId) {
+        if (toolId === "currentChartBatch") { splitView.showCurrentChartBatch(); return }
         if (toolId === "chartLibrary") { splitView.showLibrary(); return }
         if (!root.documentSession.hasDocument)
             return
@@ -422,6 +429,13 @@ Item {
                 windowChrome: root.applicationContext.windowChrome
                 integratedInTitleBar: root.platform.nativeMenuBar
                 titleBarLeadingInset: titleBar.leadingInset
+                shortcuts: root.shortcutModel
+                handOrderRows: root.documentSession.handOrderFeaturesEnabled ? root.documentSession.handOrderMenu() : []
+                handOrderBreakdown: !splitView.exportVideoActive && root.previewSession.handOrderBreakdown
+                handOrderAnalyzeEnabled: root.chartEditorActive && !root.shortcutModel.captureActive
+                    && !root.applicationContext.handOrderAnalysis.pending
+                handOrderEnabled: menuCommands.canTransform && !root.shortcutModel.captureActive
+                onHandOrderRequested: command => root.applyChartTransform(command)
                 previewSettingsVisible: !splitView.previewDetached
                 workspaceSlotTitles: splitView.workspace.slotKeys.map(key => splitView.workspace.layoutTitle(key))
                 saveEnabled: root.currentEditorSaveEnabled
@@ -464,6 +478,7 @@ Item {
                 analysisSession: root.analysisSession
                 preferences: root.preferences
                 shortcuts: root.shortcutModel
+                handOrderService: root.applicationContext.handOrderAnalysis
                 previewSession: root.previewSession
                 previewSettings: root.applicationContext.previewSettings
                 commands: root.commands
@@ -538,6 +553,7 @@ Item {
             cursorColumn: state.editorCursorColumn
             selectionBeatText: splitView.selectionBeatStatusText
             selectionBeatTooltip: splitView.selectionBeatTooltipText
+            handOrderService: root.applicationContext.handOrderAnalysis
             metadataActive: state.metadataEditorActive && !root.pages.overlayActive
             difficultyActive: state.difficultyEditorActive && !root.pages.overlayActive
             updateAvailable: root.updates ? root.updates.updateAvailable : false
@@ -697,6 +713,7 @@ Item {
         }
     }
 
+    property bool pendingMetadataActivation: false
     property int pendingDifficultyActivation: 0
 
     Connections {
@@ -716,6 +733,12 @@ Item {
         }
 
         function onOverlayPageLeft() {
+            if (root.pendingMetadataActivation) {
+                root.pendingMetadataActivation = false
+                state.openEditor(state.metadataEditorKey)
+                root.pages.activateMetadataPage()
+                return
+            }
             if (root.pendingDifficultyActivation <= 0)
                 return
             const difficultyId = root.pendingDifficultyActivation
@@ -727,6 +750,7 @@ Item {
         }
 
         function onNavigationRejected() {
+            root.pendingMetadataActivation = false
             state.cancelApplicationEditorActivation()
             root.pendingDifficultyActivation = 0
             root.syncSidebarViewToPage()

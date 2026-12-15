@@ -10,7 +10,7 @@ Item {
     readonly property var introStyle: runtime ? runtime.introBannerStyle : null
     readonly property bool chartPreviewStyle: !!introStyle && !!introStyle.chartPreviewMode
     readonly property bool chartPreviewSplit: chartPreviewStyle && runtime.introOverlayActive
-        && runtime.introOverlayFrame < introStyle.pvPreviewHoldFrames
+        && runtime.introOverlayFrame < introStyle.pvPreviewHoldFrames + introStyle.wipeMergeOffsetFrames
     property var mediaHost: null
     property var logger: null
     property string surfaceRole: "unknown"
@@ -27,6 +27,8 @@ Item {
     readonly property bool stageMediaVisible: root.mediaHost
         && root.mediaHost.mediaVisible
         && root.mediaHost.hasResolvedMedia
+
+    function chartViewport() { return sceneRoot.chartViewport() }
 
     function surfaceGeometryPayload() {
         let payload = "item_x=" + x
@@ -199,6 +201,7 @@ Item {
     }
 
     PreviewQuickSceneRoot {
+        id: sceneRoot
         innerBrightnessOnly: root.chartPreviewSplit
         x: root.chartPreviewSplit ? parent.width * 0.5 : 0
         width: parent.width - x

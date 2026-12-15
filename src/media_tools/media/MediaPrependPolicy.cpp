@@ -44,6 +44,12 @@ QStringList audioEncoderArguments(const QString& suffix, bool highPrecision)
     return {};
 }
 
+QStringList sampleRateConversionArguments(const QString& input, const QString& output, const QString& suffix)
+{
+    return QStringList{"-hide_banner", "-nostdin", "-y", "-i", input, "-vn", "-ar", "44100"}
+        + audioEncoderArguments(suffix, true) + QStringList{output};
+}
+
 QStringList makeAudioPrependArguments(
     const QString& inputPath,
     const QString& outputPath,

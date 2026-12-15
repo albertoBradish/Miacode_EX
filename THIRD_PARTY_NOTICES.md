@@ -38,7 +38,6 @@ MiaCode project-owned source code and build/maintenance scripts use [GNU GPLv3](
 | Skin textures | [assets/skin](assets/skin) | Distributed with MiaCode's non-commercial repository and release package. |
 | SFX clips | [assets/SFX](assets/SFX) | Distributed with MiaCode's non-commercial repository and release package. |
 | Background outlines and noteguide images | [assets/background](assets/background), [assets/noteguide](assets/noteguide) | Distributed with MiaCode's non-commercial repository and release package. |
-| maimai version logos | 28 edition marks in the EX information overlay. [Sources and SHA-256 hashes](https://github.com/albertoBradish/Miacode_EX/blob/v2.1.0-ex.18/resources/video-hud-logos/sources.json) | © SEGA. The logos identify game versions. They remain the property of their respective owners and are excluded from the source code license. |
 | Intro templates and generated visual assets | [src/intro](src/intro) | Distributed with MiaCode's non-commercial repository and release package. Intro transition behavior references gfdfdxc/maimai-transition. |
 
 ## Reference Implementations

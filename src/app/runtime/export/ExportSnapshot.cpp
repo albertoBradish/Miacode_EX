@@ -1,7 +1,7 @@
 #include "app/services/HandOrderFeaturePreferences.h"
 #include "app/runtime/export/VideoExportHost.h"
 #include "app/runtime/Shared.h"
-#include "app/services/VideoExportFileName.h"
+#include "app/services/StickingPublicationMetadata.h"
 
 #include "app/services/PlaybackStateAuthority.h"
 #include "app/services/ChartBannerData.h"
@@ -56,7 +56,7 @@ void resolveFileIntroWindow(IntroBannerSpec& intro, const SimaiDocument& documen
         }
     }
     freezeIntroPreviewWindow(intro, resolveIntroWindow(
-        document, difficultyId, explicitRange, intro.previewWindowMode, duration, fingerprint));
+        document, difficultyId, explicitRange, intro.previewWindowMode, duration, fingerprint), duration);
 }
 
 // Deliberately NOT named parsedFirstSeconds: the sections in this file are nested types of
@@ -110,7 +110,7 @@ int difficultyIdFromCliToken(const QString& rawToken)
     return 0;
 }
 
-QString resolveChartPathFromCliInput(const QString& inputPath)
+QString resolveChartPathFromCliInput(const QString& inputPath, bool annotated)
 {
     const QString cleaned = QDir::cleanPath(inputPath.trimmed());
     if (cleaned.isEmpty()) {
@@ -126,8 +126,7 @@ QString resolveChartPathFromCliInput(const QString& inputPath)
     }
 
     const QDir dir(info.absoluteFilePath());
-    const QStringList preferredNames{
-        QStringLiteral("maidata_sticking.txt"),
+    QStringList preferredNames{
         QStringLiteral("majdata.txt"),
         QStringLiteral("maidata.txt"),
         QStringLiteral("majdata.simai"),
@@ -135,6 +134,8 @@ QString resolveChartPathFromCliInput(const QString& inputPath)
         QStringLiteral("chart.txt"),
         QStringLiteral("chart.simai"),
     };
+    if (annotated) preferredNames.prepend(QStringLiteral("maidata_sticking.txt"));
+    else preferredNames.append(QStringLiteral("maidata_sticking.txt"));
     for (const QString& name : preferredNames) {
         const QString candidate = dir.filePath(name);
         if (QFileInfo::exists(candidate)) {
@@ -508,6 +509,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
     built.tapJudgeTextDistance = requestedTask.tapJudgeTextDistance;
     built.judgeEffectStyle = requestedTask.judgeEffectStyle;
     built.muriRenderOptions = requestedTask.muriRenderOptions;
+    built.muriAnalysisEnabled = requestedTask.muriAnalysisEnabled;
     built.staticTapOnSlideThresholdSeconds = requestedTask.staticTapOnSlideThresholdSeconds;
     built.exportStartSeconds = requestedTask.exportStartSeconds;
     built.contentDurationSeconds = requestedTask.contentDurationSeconds;
@@ -519,7 +521,9 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
     built.encoding = requestedTask.encoding;
     built.includePv = requestedTask.includePv;
     built.fullRangeExport = requestedTask.fullRangeExport;
-    const QString defaultOutputName = miacode::defaultVideoExportFileName(session_.applicationServices_.workspace().document(), resolvedDifficultyId);
+    const QString defaultOutputName = QStringLiteral("%1_%2.mp4").arg(
+        miacode::sticking::publicationFileComponent(session_.applicationServices_.workspace().document().title, QStringLiteral("out")),
+            SimaiDocument::difficultyShortName(resolvedDifficultyId).replace(':', '_'));
     built.outputPath = resolveVideoExportOutputPath(
         requestedTask.outputPath,
         built.projectDir,
@@ -527,6 +531,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
     );
     built.showTimestamp = requestedTask.showTimestamp;
     built.showHandOrderAnnotations = requestedTask.showHandOrderAnnotations;
+    built.allowHandOrderWatermark = requestedTask.allowHandOrderWatermark;
     built.videoWatermark = requestedTask.videoWatermark;
     built.showMeasureLines = requestedTask.showMeasureLines;
     built.showJudgementSkeleton = requestedTask.showJudgementSkeleton;
@@ -575,7 +580,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
 }
 
 bool miacode::runtime::VideoExportHost::buildVideoExportSnapshotForChartDirectory(
-    const QString& chartDirectory,
+    const QString& chartPath,
     int difficultyId,
     const QString& difficultyToken,
     const VideoExportTask& requestedTask,
@@ -591,16 +596,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshotForChartDirector
         errorMessage->clear();
     }
 
-    const QFileInfo sourceInfo(QDir::cleanPath(chartDirectory));
-    if (!sourceInfo.exists()) {
-        if (errorMessage != nullptr) {
-            *errorMessage = qtTrId("dialog.batch_export.error.invalid_folder");
-        }
-        return false;
-    }
-
-    const QString chartPath = resolveChartPathFromCliInput(sourceInfo.absoluteFilePath());
-    if (chartPath.isEmpty()) {
+    if (!QFileInfo(chartPath).isFile()) {
         if (errorMessage != nullptr) {
             *errorMessage = qtTrId("dialog.batch_export.error.missing_chart_file");
         }
@@ -714,7 +710,10 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshotForChartDirector
         return false;
     }
 
-    const QString defaultOutputName = miacode::defaultVideoExportFileName(document, difficultyId);
+    const QString defaultOutputName = requestedTask.showHandOrderAnnotations
+        ? miacode::sticking::publicationVideoName(document, difficultyId)
+        : QStringLiteral("%1_%2.mp4").arg(miacode::sticking::publicationFileComponent((document).title, QStringLiteral("out")),
+            SimaiDocument::difficultyShortName(difficultyId).replace(':', '_'));
 
     VideoExportSnapshot built;
     built.hudFontSettings = miacode::hud_preferences::load();
@@ -760,6 +759,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshotForChartDirector
     built.tapJudgeTextDistance = requestedTask.tapJudgeTextDistance;
     built.judgeEffectStyle = requestedTask.judgeEffectStyle;
     built.muriRenderOptions = requestedTask.muriRenderOptions;
+    built.muriAnalysisEnabled = requestedTask.muriAnalysisEnabled;
     built.staticTapOnSlideThresholdSeconds = requestedTask.staticTapOnSlideThresholdSeconds;
     built.exportStartSeconds = 0.0;
     built.contentDurationSeconds = contentDurationSeconds;
@@ -778,6 +778,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshotForChartDirector
     );
     built.showTimestamp = requestedTask.showTimestamp;
     built.showHandOrderAnnotations = requestedTask.showHandOrderAnnotations;
+    built.allowHandOrderWatermark = requestedTask.allowHandOrderWatermark;
     built.videoWatermark = requestedTask.videoWatermark;
     built.showMeasureLines = requestedTask.showMeasureLines;
     built.showJudgementSkeleton = requestedTask.showJudgementSkeleton;
@@ -859,7 +860,7 @@ bool miacode::runtime::VideoExportHost::exportPreviewVideoFromCli(
         return fail(qtTrId("cli.export.size_aspect"));
     }
 
-    const QString chartPath = resolveChartPathFromCliInput(request.chartPathOrDirectory);
+    const QString chartPath = resolveChartPathFromCliInput(request.chartPathOrDirectory, request.showHandOrderAnnotations);
     if (chartPath.isEmpty()) {
         return fail(
             qtTrId("cli.export.chart_path_invalid"),
@@ -936,7 +937,10 @@ bool miacode::runtime::VideoExportHost::exportPreviewVideoFromCli(
     }
 
     const QFileInfo chartInfo(session_.currentFilePath_);
-    const QString defaultOutputName = miacode::defaultVideoExportFileName(session_.applicationServices_.workspace().document(), difficultyId);
+    const QString defaultOutputName = request.showHandOrderAnnotations
+        ? miacode::sticking::publicationVideoName(session_.applicationServices_.workspace().document(), difficultyId)
+        : QStringLiteral("%1_%2.mp4").arg(miacode::sticking::publicationFileComponent((session_.applicationServices_.workspace().document()).title, QStringLiteral("out")),
+            SimaiDocument::difficultyShortName(difficultyId).replace(':', '_'));
 
     QString outputPath = resolveVideoExportOutputPath(
         request.outputPath,
@@ -1033,7 +1037,7 @@ bool miacode::runtime::VideoExportHost::exportPreviewVideoFromCli(
     }
     task.showTimestamp = request.showTimestamp;
     task.showHandOrderAnnotations = request.showHandOrderAnnotations;
-    task.showHandOrderWatermark = miacode::hand_order_features::enabled() && miacode::hand_order_features::watermark();
+    task.showHandOrderWatermark = miacode::hand_order_features::watermark();
     task.handOrderExportMode = request.showHandOrderAnnotations
         ? HandOrderExportMode::Annotated : HandOrderExportMode::Original;
     task.showObjectStatsHud = request.showObjectStatsHud;

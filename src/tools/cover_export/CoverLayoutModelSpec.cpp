@@ -98,9 +98,13 @@ bool testMultiFrameModel(QTextStream& err)
     second->setFrameBgBrightness(0.42);
     second->setFrameBgTransparency(0.73);
     second->setOpacity(0.55);
+    second->setAutomaticFrameSeconds(19.25);
     CoverLayer* copy = model.duplicateLayer(second->key());
     if (!require(copy != nullptr, QStringLiteral("duplicates frame layer"), err)) return false;
     if (!require(copy->frameSeconds() == second->frameSeconds(), QStringLiteral("duplicate keeps frame time"), err)) return false;
+    if (!require(copy->frameTimeAutomatic(), QStringLiteral("duplicate keeps automatic selection"), err)) return false;
+    copy->setAutomaticFrameSeconds(std::nullopt);
+    if (!require(copy->frameSeconds() == 65.2, QStringLiteral("duplicate retains independent manual time"), err)) return false;
     if (!require(copy->frameBgEnabled() == second->frameBgEnabled(), QStringLiteral("duplicate keeps frame bg toggle"), err)) return false;
     if (!require(copy->frameBgMode() == QStringLiteral("transparent"), QStringLiteral("duplicate keeps frame bg mode"), err)) return false;
     if (!require(qAbs(copy->frameBgBrightness() - 0.42) < 0.001, QStringLiteral("duplicate keeps brightness"), err)) return false;
@@ -143,6 +147,17 @@ bool testRoundTrip(QTextStream& err)
     if (!require(qAbs(restoredFrame->frameBgBrightness() - 0.33) < 0.001, QStringLiteral("round-trip keeps brightness"), err)) return false;
     if (!require(qAbs(restoredFrame->frameBgTransparency() - 0.25) < 0.001, QStringLiteral("round-trip keeps transparency"), err)) return false;
     if (!require(qAbs(restoredFrame->opacity() - 0.66) < 0.001, QStringLiteral("round-trip keeps opacity"), err)) return false;
+    const QJsonObject legacyLayout = model.toJson();
+    frame->setAutomaticFrameSeconds(32.0);
+    frame->setFrameSeconds(99.0);
+    restored.fromJson(model.toJson());
+    if (!require(restoredFrame->frameTimeAutomatic(), QStringLiteral("layout stores automatic mode"), err)) return false;
+    restoredFrame->setAutomaticFrameSeconds(std::nullopt);
+    if (!require(restoredFrame->frameSeconds() == 7.5, QStringLiteral("layout preserves the original manual time"), err)) return false;
+    restoredFrame->setAutomaticFrameSeconds(10.0);
+    restored.fromJson(legacyLayout);
+    if (!require(!restoredFrame->frameTimeAutomatic() && restoredFrame->frameSeconds() == 7.5,
+                 QStringLiteral("legacy layout resets an existing automatic layer to manual"), err)) return false;
     return true;
 }
 
@@ -161,9 +176,13 @@ bool testTemplatedChartFrameKeepsSettingsExceptPosition(QTextStream& err)
     source->setFrameBgBrightness(0.37);
     source->setFrameBgTransparency(0.64);
     source->setFrameStyle(QStringLiteral("round"));
+    source->setAutomaticFrameSeconds(40.0);
 
     CoverLayer* added = model.addChartFrameLayerFromTemplate(source, 99.0);
     if (!require(added != nullptr, QStringLiteral("template add creates frame"), err)) return false;
+    if (!require(added->frameTimeAutomatic() && added->frameSeconds() == 40.0,
+                 QStringLiteral("template add keeps automatic mode and current peak"), err)) return false;
+    added->setAutomaticFrameSeconds(std::nullopt);
     if (!require(qAbs(added->frameSeconds() - 12.5) < 0.001,
                  QStringLiteral("template add keeps frame time"), err)) return false;
     if (!require(qAbs(added->sizeFraction() - 0.61) < 0.001,

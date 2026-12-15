@@ -14,6 +14,7 @@ Item {
     required property var documentSession
     required property var analysisSession
     property var shortcuts: null
+    property var handOrderService: null
     required property var preferences
     required property var previewSession
     required property var previewSettings
@@ -37,6 +38,11 @@ Item {
             window.raise()
             window.requestActivate()
         }
+    }
+    function showCurrentChartBatch() {
+        if (!libraryModel?.currentChartPath) return
+        showLibrary()
+        Qt.callLater(() => libraryBrowser.item?.openCurrentBatch())
     }
     function flushLibrary() { return !libraryBrowser.item || libraryBrowser.item.flush() }
     property bool compact: false
@@ -80,6 +86,12 @@ Item {
     readonly property bool canCopy: editorPane.canCopy
     readonly property bool canPaste: editorPane.canPaste
     readonly property bool canTransform: editorPane.canTransform
+    readonly property string chartPanelWithFocus: {
+        const focus = root.inputContext?.activeWindow?.activeFocusItem
+        if (workspaceDock.isWithin(focus, preview)) return "preview"
+        if (workspaceDock.isWithin(focus, timelinePanel)) return "timeline"
+        return ""
+    }
     readonly property bool normalizationAvailable: editorPane.normalizationAvailable
     readonly property string selectionBeatStatusText: editorPane.selectionBeatStatusText
     readonly property string selectionBeatTooltipText: editorPane.selectionBeatTooltipText
@@ -88,9 +100,10 @@ Item {
         && timelineSession.validationTabVisible
     readonly property bool muriVisible: chartPanelMode && workspaceDock.panelShown("muri")
         && timelineSession.muriTabVisible
+    readonly property bool playChecksVisible: workspaceDock.panelShown("play_checks")
     readonly property bool timelineVisible: chartPanelMode && workspaceDock.panelShown("timeline")
         && timelineSession.timelineTabVisible
-    readonly property bool bottomPanelEffectivelyVisible: timelineVisible || syntaxVisible || muriVisible
+    readonly property bool bottomPanelEffectivelyVisible: timelineVisible || syntaxVisible || muriVisible || playChecksVisible
     readonly property bool verticalTimeline: preferences.timelineLayoutMode !== "horizontal"
     readonly property bool previewOnLeft: preferencesModel.previewOnLeft
     readonly property bool previewPanelShown: workspaceDock.panelShown("preview")
@@ -162,8 +175,11 @@ Item {
         return editorPane.applyNormalization(options)
     }
 
-    function applyChartTransform(opId) {
-        return editorPane.applyChartTransform(opId)
+    function applyChartTransform(opId, sourcePanel) {
+        const panel = sourcePanel || root.chartPanelWithFocus || editorPane.noteSelectionPanel()
+        const viewport = panel === "preview" && preview.visible ? preview.chartViewport()
+            : panel === "timeline" && timelinePanel.visible ? timelinePanel.chartViewport() : undefined
+        return editorPane.applyChartTransform(opId, viewport)
     }
 
     function showDetachedPreview() {
@@ -269,6 +285,11 @@ Item {
                        && root.pages.activePageId === "latency"
         onDetachRequested: root.detachPreview(null)
         onDockRequested: root.dockPreview()
+        onPlayChecksRequested: {
+            root.preferences.bottomPanelVisible = true
+            workspaceDock.setPanelShown("play_checks", true)
+            workspaceDock.activate("play_checks")
+        }
     }
 
     WorkbenchPreviewPane {
@@ -487,12 +508,16 @@ Item {
             onActivated: workspaceDock.togglePanelMaximization("preview", detachedPreviewWindow)
         }
 
-        PreviewShortcuts {
+        ShortcutBindings {
             shortcuts: root.Window.window.applicationContext.shortcuts
+            commands: root.commands
             previewSession: root.previewSession
             inputContext: root.Window.window.inputContext
             commandsEnabled: root.Window.window.windowCommandsEnabled && root.Window.window.workbenchCommandsAllowed
             playbackCommandsEnabled: root.Window.window.playbackCommandsEnabled
+            chartCommandsEnabled: root.viewState.difficultyEditorActive && !root.exportVideoActive
+            handOrderCommandsEnabled: root.previewSession.handOrderFeaturesEnabled && root.canTransform
+            onChartTransformRequested: opId => root.applyChartTransform(opId, "preview")
         }
 
         UiScaleShortcuts {
@@ -564,9 +589,14 @@ Item {
         issueCounts: ({
             validation: { errors: root.documentSession.syntaxErrorCount, warnings: root.documentSession.syntaxWarningCount },
             muri: { errors: root.analysisSession.muriIssueCount, warnings: root.analysisSession.muriWarningCount },
+            play_checks: { errors: 0, warnings: root.analysisSession.playIssueCount }
         })
+        simulatedPlay: root.previewSession.simulatedPlay
         defaultTree: builtinTree("default")
         libraryAvailable: !!root.libraryModel
+        exportVideoActive: root.exportVideoActive
+        playChecksAvailable: root.viewState.difficultyEditorActive && root.previewSession.simulatedPlay
+            && root.previewSession.handOrderOverlayEnabled
         floatPreview: root.detachPreview
         dockPreview: root.dockPreview
         previewGeometry: root.previewGeometry
@@ -581,11 +611,12 @@ Item {
             if (root.timelineVisible) panels.push("timeline")
             if (root.syntaxVisible) panels.push("validation")
             if (root.muriVisible) panels.push("muri")
+            if (root.playChecksVisible) panels.push("play_checks")
             if (root.viewState.sidebarVisible && (!root.compact || isFloating("sidebar"))) panels.push("sidebar")
             return panels.concat(comparisonPanels.map(p => p.panelId))
         }
         onPanelActivated: panelId => {
-            if (panelId === "timeline" || panelId === "validation" || panelId === "muri")
+            if (panelId === "timeline" || panelId === "validation" || panelId === "muri" || panelId === "play_checks")
                 root.timelineSession.setCurrentTabId(panelId)
         }
         onPanelVisibilityChanged: (panelId, shown) => {
@@ -642,6 +673,8 @@ Item {
 
         EditorPane {
             id: editorPane
+            libraryModel: root.libraryModel
+            onCurrentChartBatchRequested: root.showCurrentChartBatch()
             anchors.fill: parent
             visible: !root.pages.overlayActive && !root.exportVideoActive
             editorController: root.editorController
@@ -653,6 +686,7 @@ Item {
             preferences: root.preferences
             preferencesModel: root.preferencesModel
             shortcuts: root.shortcuts
+            handOrderService: root.handOrderService
             latency: root.latency
             previewSession: root.previewSession
             net: root.net
@@ -690,12 +724,21 @@ Item {
         documentSession: root.documentSession
     }
 
+    BottomPanel {
+        panelId: "play_checks"
+        parent: workspaceDock.hostFor("play_checks")
+        anchors.fill: parent
+        visible: root.playChecksVisible
+        analysisSession: root.analysisSession
+        documentSession: root.documentSession
+    }
+
     Connections {
         target: root.analysisSession
-        function onRowActivated(difficultyId, revision, line, column, endColumn, second) {
+        function onRowActivated(difficultyId, revision, line, column, endColumn, second, playCheck) {
             workspaceDock.setPanelShown("editor", true)
             workspaceDock.activate("editor")
-            editorPane.revealAnalysisRow(difficultyId, revision, line, column, endColumn, second, root.analysisSession)
+            editorPane.revealAnalysisRow(difficultyId, revision, line, column, endColumn, second, root.analysisSession, playCheck)
         }
     }
 
@@ -708,7 +751,12 @@ Item {
         sourceComponent: ChartLibraryPage {
             library: root.libraryModel
             normalizeZipDefault: root.preferences.autoNormalizeEnabled === true
-            onEditorRequested: { workspaceDock.setPanelShown("editor", true); workspaceDock.activate("editor") }
+            onEditorRequested: wholeSong => {
+                if (wholeSong) root.viewState.openSongDifficulties(root.documentSession.difficulties, root.documentSession.currentDifficultyId)
+                else root.viewState.openDifficultyEditor(root.documentSession.currentDifficultyId)
+                workspaceDock.setPanelShown("editor", true)
+                workspaceDock.activate("editor")
+            }
             onRenderRequested: charts => {
                 root.pages.exportSession?.appendLibraryBatch(charts)
                 if (root.pages.openVideoExportPage("batch")) {
@@ -729,5 +777,18 @@ Item {
         preferences: root.preferences
         timelineSession: root.timelineSession
         previewSession: root.previewSession
+
+        ShortcutBindings {
+            shortcuts: root.shortcuts
+            commands: root.commands
+            previewSession: root.previewSession
+            inputContext: root.inputContext
+            commandsEnabled: timelinePanel.Window.window !== root.Window.window
+                && root.Window.window.windowCommandsEnabled && root.Window.window.workbenchCommandsAllowed
+            playbackCommandsEnabled: false
+            chartCommandsEnabled: root.viewState.difficultyEditorActive && !root.exportVideoActive
+            handOrderCommandsEnabled: root.previewSession.handOrderFeaturesEnabled && root.canTransform
+            onChartTransformRequested: opId => root.applyChartTransform(opId, "timeline")
+        }
     }
 }

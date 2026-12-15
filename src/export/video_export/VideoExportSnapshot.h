@@ -45,6 +45,7 @@ struct VideoExportSnapshot {
     bool slideEarlierSecondAndTextOnTop = miacode::preview_gameplay::kPreviewSlideEarlierSecondAndTextOnTop;
     PreviewTapJudgeTextDistance tapJudgeTextDistance = PreviewTapJudgeTextDistance::Inner;
     PreviewJudgeEffectStyle judgeEffectStyle = PreviewJudgeEffectStyle::Standard;
+    bool muriAnalysisEnabled = true;
     MuriRenderOptions muriRenderOptions;
     double staticTapOnSlideThresholdSeconds =
         static_cast<double>(miacode::muri::kStaticTapOnSlideThresholdDefaultMs) / 1000.0;
@@ -60,8 +61,9 @@ struct VideoExportSnapshot {
     QString outputPath;
     VideoExportOutputMode outputMode = VideoExportOutputMode::Mp4;
     bool showTimestamp = true;
-    bool showHandOrderAnnotations = false;
+    bool showHandOrderAnnotations = true;
     bool showHandOrderWatermark = false;
+    bool allowHandOrderWatermark = true;
     miacode::video_export::VideoWatermarkSettings videoWatermark;
     bool showMeasureLines = false;
     bool showJudgementSkeleton = false;

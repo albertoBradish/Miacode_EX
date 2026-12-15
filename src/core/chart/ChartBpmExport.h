@@ -35,16 +35,10 @@ inline QString exportChartBpm(const SimaiParseResult& parsed, double first, BpmE
         .arg(QString::number(first, 'g', 17));
     double bpm = -1.0;
     int subdivision = -1;
-    int numerator = 4, denominator = 4;
-    bool explicitMeter = false;
     qsizetype timingIndex = 0;
     const auto emitTiming = [&](const TimelineTimingPoint& point) {
-        if (point.meterExplicit && (!explicitMeter || numerator != point.meterNumerator
-            || denominator != point.meterDenominator)) {
+        if (point.startsMeter()) {
             output += QStringLiteral("\n|| %1/%2\n").arg(point.meterNumerator).arg(point.meterDenominator);
-            numerator = point.meterNumerator;
-            denominator = point.meterDenominator;
-            explicitMeter = true;
         }
         if (bpm != point.bpm) {
             output += QStringLiteral("(%1)").arg(QString::number(point.bpm, 'g', 17));

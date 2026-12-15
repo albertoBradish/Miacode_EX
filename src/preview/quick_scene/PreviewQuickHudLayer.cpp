@@ -821,7 +821,7 @@ void PreviewQuickHudLayer::paint(QPainter* painter)
     }
     miacode::preview::hud::paintPreviewHudOverlay(
         *painter, *state, canvasSize, layerFlags_, graphicsInfo_, textColor_, shadowColor_, informationLayoutCache_.get());
-    if (!canvasSize.isEmpty() && state->render.showHandOrderAnnotations && state->render.showHandOrderWatermark) {
+    if (!canvasSize.isEmpty() && state->render.showHandOrderWatermark) {
         QPainterStateGuard attributionState(painter);
         QFont font = painter->font();
         font.setPixelSize(qMax(8, qRound(canvasSize.height() * 0.016)));
@@ -831,7 +831,7 @@ void PreviewQuickHudLayer::paint(QPainter* painter)
         const QRectF footer(0.0, canvasSize.height() * 0.95,
             canvasSize.width(), canvasSize.height() * 0.05);
         painter->drawText(footer, Qt::AlignHCenter | Qt::AlignVCenter,
-            QStringLiteral("由@albertoBradish 开发的Miacode手序拓展拆解并渲染，V%1")
+            QStringLiteral("Miacode EX · V%1")
                 .arg(miacode::chart::handOrderFeatureVersion));
     }
     appendHudPaintDiag(
@@ -923,6 +923,7 @@ void paintPreviewHudOverlay(
     if (canvasSize.isEmpty()) return;
     QPainterStateGuard painterState(&painter);
     const QRectF stageRect = hudReferenceStage(painter, canvasSize);
+
     constexpr qreal kHudReferenceShortSide = 1024.0;
     constexpr qreal kHudReferencePadding = 18.0;
     constexpr int kHudReferenceDebugFontPointSize = 13;
@@ -1164,7 +1165,7 @@ void paintPreviewHudOverlay(
             lines.append(QStringLiteral("Meter: %1/%2").arg(timing.meterNumerator).arg(timing.meterDenominator));
         if (state->render.showModsHud)
             lines.append(QStringLiteral("Mods: %1").arg(state->muriRenderOptions.renderMode == RenderMode::MaimuriDxStyle
-                ? QStringLiteral("DJAUTO") : QStringLiteral("NONE")));
+                ? QStringLiteral("MaiMuriDX") : QStringLiteral("NONE")));
         // The top-right corner leaves chart metadata and bottom-right totals independent.
         for (int pointSize = qMax(1, qRound(kHudReferenceStatsFontPointSize * hudScale));
              pointSize >= key.minimumPointSize && !lines.isEmpty(); --pointSize) {

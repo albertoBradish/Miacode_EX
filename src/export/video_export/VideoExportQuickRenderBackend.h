@@ -148,7 +148,7 @@ private:
 
     QString stageMediaPath_;
     VideoExportStageMediaSource stageMedia_;
-    bool backgroundFade_ = false;
+    bool hasIntroPreroll_ = false;
     IntroBannerSpec intro_;
     QImage chartIntroStill_;
     miacode::video_export::VideoWatermarkSettings watermark_;

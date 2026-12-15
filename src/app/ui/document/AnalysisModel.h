@@ -39,6 +39,9 @@ class AnalysisModel final : public QObject
     Q_PROPERTY(int muriRowCount READ muriRowCount NOTIFY changed)
     Q_PROPERTY(int muriWarningCount READ muriWarningCount NOTIFY changed)
     Q_PROPERTY(int muriIssueCount READ muriIssueCount NOTIFY changed)
+    Q_PROPERTY(QVariantList playRows READ playRows NOTIFY playChanged)
+    Q_PROPERTY(int playIssueCount READ playIssueCount NOTIFY playChanged)
+    Q_PROPERTY(bool playPending READ playPending NOTIFY playChanged)
     Q_PROPERTY(bool pending READ pending NOTIFY changed)
     Q_PROPERTY(bool validationPending READ validationPending NOTIFY changed)
     Q_PROPERTY(bool available READ available NOTIFY changed)
@@ -57,6 +60,9 @@ public:
     int muriWarningCount() const { return muriRows_.warningCount(); }
     int muriIssueCount() const { return muriRows_.issueCount(); }
     QVector<AnalysisDecoration> muriDecorationRows() const { return muriRows_.decorationRows(); }
+    QVariantList playRows() const;
+    int playIssueCount() const;
+    bool playPending() const;
     bool pending() const;
     bool validationPending() const;
     bool available() const;
@@ -72,17 +78,21 @@ public:
 
 signals:
     void changed();
-    void rowActivated(int difficultyId, qulonglong revision, int line, int column, int endColumn, double second);
+    void playChanged();
+    void rowActivated(int difficultyId, qulonglong revision, int line, int column, int endColumn, double second, bool playCheck);
 
 private:
     void refresh();
     bool rowIsCurrent(const AnalysisRow& row, int muriIndex) const;
+    bool playRowIsCurrent(const AnalysisRow& row, int index, quint64 generation) const;
     QVariantList rowsToVariantList(const QVector<miacode::ui::AnalysisRow>& rows) const;
 
     miacode::ChartWorkspace* workspace_ = nullptr;
     miacode::AnalysisService* analysisService_ = nullptr;
     MuriRowsModel muriRows_;
     int activationMuriIndex_ = -1;
+    int activationPlayIndex_ = -1;
+    quint64 activationPlayGeneration_ = 0;
     miacode::ui::AnalysisProjection projection_;
     miacode::ui::AnalysisActivationState activationState_;
 };

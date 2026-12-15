@@ -4,10 +4,10 @@
 
 namespace miacode::runtime_paths {
 
-// Miacode EX only runs with a dedicated workspace or package runtime root.
+// The hand-order build only runs with a dedicated workspace or package runtime root.
 // Initialize this before startup diagnostics or any preference access.
 bool initializeFromEnvironment(QString* error = nullptr);
-// macOS marked bundles may bootstrap their own user-owned Miacode EX runtime.
+// macOS marked bundles may bootstrap their own user-owned Sticking runtime.
 // Other platforms retain the explicit environment/root validation above.
 bool initializePackagedRuntime(QString* error = nullptr);
 // Applies the same isolated identity, settings, log and temporary paths to GUI,

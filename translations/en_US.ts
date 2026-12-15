@@ -55,6 +55,38 @@
         <source>The subdivision value exceeds the supported range</source>
         <translation>The subdivision value exceeds the supported range</translation>
     </message>
+    <message id="hand_order.auto.adjusted_slide_input_timing"><source>This local candidate uses slightly early or late slide input within the judge window; chart timing remains unchanged</source><translation>This local candidate uses slightly early or late slide input within the judge window; chart timing remains unchanged</translation></message>
+    <message id="hand_order.auto.player_effort"><source>Local candidate estimate: peak single-hand taps %1/s · load %2 times reference capacity</source><translation>Local candidate estimate: peak single-hand taps %1/s · load %2 times reference capacity</translation></message>
+    <message id="preferences.hand_order_player.title"><source>Player ability and technique</source><translation>Player ability and technique</translation></message>
+    <message id="preferences.hand_order_style.title"><source>Sticking style</source><translation>Sticking style</translation></message>
+    <message id="preferences.hand_order_style.comprehensive"><source>Comprehensive</source><translation>Comprehensive</translation></message>
+    <message id="preferences.hand_order_style.hard"><source>Hard carry</source><translation>Hard carry</translation></message>
+    <message id="preferences.hand_order_style.pagination"><source>Phrase paging</source><translation>Phrase paging</translation></message>
+    <message id="preferences.hand_order_style.decomposition"><source>Hand decomposition</source><translation>Hand decomposition</translation></message>
+    <message id="preferences.hand_order_style.custom"><source>Custom</source><translation>Custom</translation></message>
+    <message id="preferences.hand_order_style.help"><source>Presets adjust player estimates together. Moving a slider switches to Custom; judgement and hand occupancy stay fixed.</source><translation>Presets adjust player estimates together. Moving a slider switches to Custom; judgement and hand occupancy stay fixed.</translation></message>
+    <message id="preferences.hand_order_budget.title"><source>Sticking search budget</source><translation>Sticking search budget</translation></message>
+    <message id="preferences.hand_order_budget.low"><source>Low (50 million)</source><translation>Low (50 million)</translation></message>
+    <message id="preferences.hand_order_budget.standard"><source>Standard (300 million)</source><translation>Standard (300 million)</translation></message>
+    <message id="preferences.hand_order_budget.high"><source>High (600 million)</source><translation>High (600 million)</translation></message>
+    <message id="preferences.hand_order_budget.custom"><source>Custom</source><translation>Custom</translation></message>
+    <message id="preferences.hand_order_budget.custom_millions"><source>Budget (millions of work units)</source><translation>Budget (millions of work units)</translation></message>
+    <message id="preferences.hand_order_budget.help"><source>Limits Sticking search work, not RAM or CPU use. Higher values can resolve more complex charts but take longer.</source><translation>Limits Sticking search work, not RAM or CPU use. Higher values can resolve more complex charts but take longer.</translation></message>
+    <message id="preferences.hand_order_player.description"><source>Tap rate and movement speed are reference limits for comfortable play, not hard limits. Stamina and recovery are model estimates; adjust them to your playing style.</source><translation>Tap rate and movement speed are reference limits for comfortable play, not hard limits. Stamina and recovery are model estimates; adjust them to your playing style.</translation></message>
+    <message id="preferences.hand_order_player.tap_rate"><source>Comfortable BPM per hand (16th notes)</source><translation>Comfortable BPM per hand (16th notes)</translation></message>
+    <message id="preferences.hand_order_player.move_speed"><source>Comfortable screen-diameter moves/s</source><translation>Comfortable screen-diameter moves/s</translation></message>
+    <message id="preferences.hand_order_player.stamina"><source>Sustained-action stamina multiplier</source><translation>Sustained-action stamina multiplier</translation></message>
+    <message id="preferences.hand_order_player.recovery"><source>Rest needed to halve load (s)</source><translation>Rest needed to halve load (s)</translation></message>
+    <message id="preferences.hand_order_player.technique"><source>Movement/splitting ↔ repeated-hit preference</source><translation>Movement/splitting ↔ repeated-hit preference</translation></message>
+    <message id="preferences.hand_order_player.technique_help"><source>Negative values favor movement and splitting patterns between hands; 0 is balanced; positive values favor repeated hits in place. Occupancy and judgement requirements still apply.</source><translation>Negative values favor movement and splitting patterns between hands; 0 is balanced; positive values favor repeated hits in place. Occupancy and judgement requirements still apply.</translation></message>
+    <message id="preferences.hand_order_player.reset"><source>Reset player parameters</source><translation>Reset player parameters</translation></message>
+    <message id="preferences.hand_order_player.posture_weight"><source>Natural-side preference strength</source><translation>Natural-side preference strength</translation></message>
+    <message id="preferences.hand_order_player.posture_help"><source>0 disables this natural-side weight. Higher values prefer each hand’s natural side more strongly. Hand occupancy and path safety still apply.</source><translation>0 disables this natural-side weight. Higher values prefer each hand’s natural side more strongly. Hand occupancy and path safety still apply.</translation></message>
+    <message id="dialog.preferences.group.hand_order"><source>Sticking</source><translation>Sticking</translation></message>
+    <message id="preferences.hand_order_return_speed"><source>Idle hand return speed</source><translation>Idle hand return speed</translation></message>
+    <message id="preferences.hand_order_return_speed_unit"><source>field radii/s</source><translation>field radii/s</translation></message>
+    <message id="preferences.hand_order_sweep_threshold"><source>Sweep threshold (16th BPM equivalent)</source><translation>Sweep threshold (16th BPM equivalent)</translation></message>
+    <message id="preferences.hand_order_sweep_threshold_help"><source>160 = 16th notes at 160 BPM; 300 = 32nd notes at 150 BPM. Higher values require faster spacing.</source><translation>160 = 16th notes at 160 BPM; 300 = 32nd notes at 150 BPM. Higher values require faster spacing.</translation></message>
     <message id="setup.completion_hint">
         <source>Customize completion candidates in Preferences.</source>
         <translation>Customize completion candidates in Preferences.</translation>
@@ -807,6 +839,10 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>Frame time</source>
         <translation>Frame time</translation>
     </message>
+    <message id="cover.frame_time_automatic">
+        <source>Auto-select</source>
+        <translation>Auto-select</translation>
+    </message>
     <message id="cover.hide">
         <source>Hide</source>
         <translation>Hide</translation>
@@ -1112,8 +1148,8 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <translation>Requested difficulty is missing.</translation>
     </message>
     <message id="dialog.batch_export.error.missing_track_file">
-        <source>Could not find the audio track. Check for track.mp3, track.wav, track.flac, or track.ogg.</source>
-        <translation>Could not find the audio track. Check for track.mp3, track.wav, track.flac, or track.ogg.</translation>
+        <source>Missing track.mp3.</source>
+        <translation>Missing track.mp3.</translation>
     </message>
     <message id="dialog.batch_export.error.no_chart_dirs">
         <source>Please add at least one chart folder.</source>
@@ -1985,6 +2021,22 @@ Restore the backup from %1?</translation>
         <source>Export canceled.</source>
         <translation>Export canceled.</translation>
     </message>
+    <message id="video_export.hand_order_package">
+        <source>Export Hand-Order Breakdown</source>
+        <translation>Export Hand-Order Breakdown</translation>
+    </message>
+    <message id="video_export.hand_order_package.styled">
+        <source>Styled</source>
+        <translation>Styled</translation>
+    </message>
+    <message id="video_export.hand_order_package.simple">
+        <source>Simple Hand Order</source>
+        <translation>Simple Hand Order</translation>
+    </message>
+    <message id="video_export.hand_order_package.no_annotations">
+        <source>This difficulty has no hand-order annotations.</source>
+        <translation>This difficulty has no hand-order annotations.</translation>
+    </message>
     <message id="dialog.video_export.message.completed">
         <source>Export completed.</source>
         <translation>Export completed.</translation>
@@ -2292,6 +2344,26 @@ File: </translation>
     <message id="document.no_chart_yet_records_des">
         <source>No chart yet — records &amp;des_%1 only.</source>
         <translation>No chart yet — records &amp;des_%1 only.</translation>
+    </message>
+    <message id="document.external_change.title">
+        <source>File Changed</source>
+        <translation>File Changed</translation>
+    </message>
+    <message id="document.external_change.message">
+        <source>%1 was modified outside Miacode. Reload it?</source>
+        <translation>%1 was modified outside Miacode. Reload it?</translation>
+    </message>
+    <message id="document.external_change.dirty">
+        <source>%1 was modified outside Miacode. Reloading will discard unsaved changes.</source>
+        <translation>%1 was modified outside Miacode. Reloading will discard unsaved changes.</translation>
+    </message>
+    <message id="document.external_change.keep">
+        <source>Keep Current Version</source>
+        <translation>Keep Current Version</translation>
+    </message>
+    <message id="document.external_change.reload">
+        <source>Reload</source>
+        <translation>Reload</translation>
     </message>
     <message id="document.open_failed">
         <source>Open Failed</source>
@@ -2960,6 +3032,18 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
     <message id="menu.clear_elements">
         <source>Clear Elements</source>
         <translation>Clear Elements</translation>
+    </message>
+    <message id="extras.simaiNotationJa">
+        <source>simai Notation Wiki (Japanese)</source>
+        <translation>simai Notation Wiki (Japanese)</translation>
+    </message>
+    <message id="extras.simaiNotationEn">
+        <source>simai Notation Wiki (English)</source>
+        <translation>simai Notation Wiki (English)</translation>
+    </message>
+    <message id="extras.maidataFields">
+        <source>maidata.txt Field Reference (Japanese)</source>
+        <translation>maidata.txt Field Reference (Japanese)</translation>
     </message>
     <message id="menu.extras">
         <source>Extras(&amp;A)</source>
@@ -5214,6 +5298,8 @@ Error: %1</translation>
     <message id="video_template.export"><source>Export current template…</source><translation>Export current template…</translation></message>
     <message id="video_template.import"><source>Import and apply template…</source><translation>Import and apply template…</translation></message>
     <message id="video_template.invalid"><source>This video template is invalid or uses an unsupported version.</source><translation>This video template is invalid or uses an unsupported version.</translation></message>
+    <message id="video_cover.selected_count"><source>Cover templates selected: %1</source><translation>Cover templates selected: %1</translation></message>
+    <message id="video_export.include_intro"><source>Export intro</source><translation>Export intro</translation></message>
     <message id="video_cover.multiple"><source>Companion covers</source><translation>Companion covers</translation></message>
     <message id="video_size.target30">
         <source>30 MB (video %1 kbps, audio %2 kbps)</source>
@@ -5320,6 +5406,14 @@ Error: %1</translation>
         <source>Swap Left and Right Hands in Selection</source>
         <translation>Swap Left and Right Hands in Selection</translation>
     </message>
+    <message id="hand_order.alternate">
+        <source>Alternate Sticking by Beat Slots</source>
+        <translation>Alternate Sticking by Beat Slots</translation>
+    </message>
+    <message id="hand_order.screen_split">
+        <source>Split Sticking by Common Screen Axis (Experimental)</source>
+        <translation>Split Sticking by Common Screen Axis (Experimental)</translation>
+    </message>
     <message id="hand_order.selection_scope">
         <source>Edit complete notes in the source selection, including slide heads and all branches</source>
         <translation>Edit complete notes in the source selection, including slide heads and all branches</translation>
@@ -5361,10 +5455,13 @@ Error: %1</translation>
         <translation>Right</translation>
     </message>
     <message id="hand_order.either">
-        <source>Either</source>
-        <translation>Either</translation>
+        <source>Either (Two colors)</source>
+        <translation>Either (Two colors)</translation>
     </message>
-    <message id="hand_order.either_white"><source>Either hand (white)</source><translation>Either hand (white)</translation></message>
+    <message id="hand_order.either_white">
+        <source>Either (Gray)</source>
+        <translation>Either (Gray)</translation>
+    </message>
     <message id="hand_order.apply_intervals">
         <source>Write to Chart</source>
         <translation>Write to Chart</translation>
@@ -5374,10 +5471,308 @@ Error: %1</translation>
         <translation>Sticking intervals written; undo restores them in one step.</translation>
     </message>
 
+<message id="hand_order.analyze"><source>Auto Assign Hands</source><translation>Auto Assign Hands</translation></message>
+    <message id="hand_order.auto.notice"><source>Review before applying. Context optimization may rearrange existing labels inside the range; enable protection to keep them. Outside annotations stay locked. Confidence is experimental, not a correctness or playability guarantee.</source><translation>Review before applying. Context optimization may rearrange existing labels inside the range; enable protection to keep them. Outside annotations stay locked. Confidence is experimental, not a correctness or playability guarantee.</translation>
+    </message>
+    <message id="hand_order.auto.selection"><source>Calculate Selection (Empty: Current Difficulty)</source><translation>Calculate Selection (Empty: Current Difficulty)</translation>
+    </message>
+    <message id="hand_order.auto.difficulty"><source>Calculate Current Difficulty</source><translation>Calculate Current Difficulty</translation>
+    </message>
+    <message id="hand_order.auto.cancel"><source>Exit Calculation</source><translation>Exit Calculation</translation>
+    </message>
+    <message id="hand_order.auto.apply">
+        <source>Apply Writable Suggestions (Review Required)</source>
+        <translation>Apply Writable Suggestions (Review Required)</translation>
+    </message>
+    <message id="hand_order.auto.running"><source>Assigning hands…</source><translation>Assigning hands…</translation></message>
+    <message id="hand_order.auto.cancelled">
+        <source>Analysis cancelled.</source>
+        <translation>Analysis cancelled.</translation>
+    </message>
+    <message id="hand_order.auto.stale">
+        <source>Document, difficulty or parameters changed; analyze again.</source>
+        <translation>Document, difficulty or parameters changed; analyze again.</translation>
+    </message>
+    <message id="hand_order.auto.summary">
+        <source>Writable %1; preserved %2; conflicts %3; unresolved %4; unsupported/invalid/partial %5; read-only context %6.</source>
+        <translation>Writable %1; preserved %2; conflicts %3; unresolved %4; unsupported/invalid/partial %5; read-only context %6.</translation>
+    </message>
+    <message id="hand_order.auto.truncated">
+        <source> The search beam was pruned; a failed bounded search does not prove impossibility.</source>
+        <translation> The search beam was pruned; a failed bounded search does not prove impossibility.</translation>
+    </message>
+    <message id="hand_order.auto.invalid_parameters">
+        <source>Parameters exceed the basic model limits; no suggestions generated.</source>
+        <translation>Parameters exceed the basic model limits; no suggestions generated.</translation>
+    </message>
+    <message id="hand_order.auto.invalid_output">
+        <source>Suggested output failed strict syntax validation; chart unchanged.</source>
+        <translation>Suggested output failed strict syntax validation; chart unchanged.</translation>
+    </message>
+    <message id="hand_order.auto.suggestion">
+        <source>Head: %1; track: %2. Block peak speed estimate %3 radii/s; block cost %4.</source>
+        <translation>Head: %1; track: %2. Block peak speed estimate %3 radii/s; block cost %4.</translation>
+    </message>
+    <message id="hand_order.auto.motion_metrics">
+        <source>Block peak speed estimate %1 radii/s; block cost %2.</source>
+        <translation>Block peak speed estimate %1 radii/s; block cost %2.</translation>
+    </message>
+    <message id="hand_order.auto.counterfactual">
+        <source> Reverse-hand component %1: signed complete-block cost gap %2, peak-tier gap %3 (not a probability).</source>
+        <translation> Reverse-hand component %1: signed complete-block cost gap %2, peak-tier gap %3 (not a probability).</translation>
+    </message>
+    <message id="hand_order.auto.no_counterfactual">
+        <source> No usable reverse-hand evidence; this does not prove the other hand infeasible.</source>
+        <translation> No usable reverse-hand evidence; this does not prove the other hand infeasible.</translation>
+    </message>
+    <message id="hand_order.auto.status.review">
+        <source>Suggestion: review required</source>
+        <translation>Suggestion: review required</translation>
+    </message>
+    <message id="hand_order.auto.status.heuristic">
+        <source>Default hand color: unverified</source>
+        <translation>Default hand color: unverified</translation>
+    </message>
+    <message id="hand_order.auto.reason.layout_fallback_unverified">
+        <source>Unresolved note colored with its default hand by request; no full replay verification.</source>
+        <translation>Unresolved note colored with its default hand by request; no full replay verification.</translation>
+    </message>
+    <message id="hand_order.auto.status.preserved">
+        <source>Existing annotation preserved</source>
+        <translation>Existing annotation preserved</translation>
+    </message>
+    <message id="hand_order.auto.status.unsupported">
+        <source>Unsupported</source>
+        <translation>Unsupported</translation>
+    </message>
+    <message id="hand_order.auto.status.invalid">
+        <source>Invalid input</source>
+        <translation>Invalid input</translation>
+    </message>
+    <message id="hand_order.auto.status.skipped">
+        <source>Partial selection: skipped</source>
+        <translation>Partial selection: skipped</translation>
+    </message>
+    <message id="hand_order.auto.status.conflict">
+        <source>Candidate constraint conflict</source>
+        <translation>Candidate constraint conflict</translation>
+    </message>
+    <message id="hand_order.auto.status.not_found">
+        <source>No candidate found</source>
+        <translation>No candidate found</translation>
+    </message>
+    <message id="hand_order.auto.status.undecided">
+        <source>Resource/search unresolved</source>
+        <translation>Resource/search unresolved</translation>
+    </message>
+    <message id="hand_order.auto.reason.partial_token">
+        <source>Partial token is read as context and not written</source>
+        <translation>Partial token is read as context and not written</translation>
+    </message>
+    <message id="hand_order.auto.reason.invalid_native">
+        <source>Native chart errors make timing untrusted</source>
+        <translation>Native chart errors make timing untrusted</translation>
+    </message>
+    <message id="hand_order.auto.reason.invalid_annotation">
+        <source>Invalid annotation preserved; repair it first</source>
+        <translation>Invalid annotation preserved; repair it first</translation>
+    </message>
+    <message id="hand_order.auto.reason.unsupported_object">
+        <source>Touch, Touch Hold, Wifi or another object is not modeled</source>
+        <translation>Touch, Touch Hold, Wifi or another object is not modeled</translation>
+    </message>
+    <message id="hand_order.auto.reason.mine_unsupported">
+        <source>Mine is not inferred as an ordinary strike</source>
+        <translation>Mine is not inferred as an ordinary strike</translation>
+    </message>
+    <message id="hand_order.auto.reason.shared_action_unsupported">
+        <source>Shared contact, joins or overlapping paths require validation</source>
+        <translation>Shared contact, joins or overlapping paths require validation</translation>
+    </message>
+    <message id="hand_order.auto.reason.branches_unsupported">
+        <source>Shared-head branches require a joint action model</source>
+        <translation>Shared-head branches require a joint action model</translation>
+    </message>
+    <message id="hand_order.auto.reason.handoff_unsupported">
+        <source>Existing track handoffs exceed this basic model</source>
+        <translation>Existing track handoffs exceed this basic model</translation>
+    </message>
+    <message id="hand_order.auto.reason.geometry_unsupported">
+        <source>Native path or duration is unavailable</source>
+        <translation>Native path or duration is unavailable</translation>
+    </message>
+    <message id="hand_order.auto.reason.unsupported_context">
+        <source>Associated with an unsupported risk window or spanning occupancy</source>
+        <translation>Associated with an unsupported risk window or spanning occupancy</translation>
+    </message>
+    <message id="hand_order.auto.reason.resource_limit">
+        <source>Dependency block exceeds task budget; no partial fragment applied</source>
+        <translation>Dependency block exceeds task budget; no partial fragment applied</translation>
+    </message>
+    <message id="hand_order.auto.reason.button_down_conflict">
+        <source>Exterior button remains down; no fresh DOWN is available</source>
+        <translation>Exterior button remains down; no fresh DOWN is available</translation>
+    </message>
+    <message id="hand_order.auto.reason.candidate_search_failed">
+        <source>No independent two-hand fixed-event candidate found; this is not proof of unplayability</source>
+        <translation>No independent two-hand fixed-event candidate found; this is not proof of unplayability</translation>
+    </message>
+    <message id="hand_order.auto.reason.counterfactual_unstable">
+        <source>Reverse-hand search still improves the complete plan; unresolved</source>
+        <translation>Reverse-hand search still improves the complete plan; unresolved</translation>
+    </message>
+    <message id="hand_order.auto.reason.existing_annotation">
+        <source>Source preserved exactly; existing labels constrain occupancy</source>
+        <translation>Source preserved exactly; existing labels constrain occupancy</translation>
+    </message>
+    <message id="hand_order.auto.reason.fixed_event_candidate">
+        <source>Exterior buttons, full occupancy and natural-path candidate; real judging and stray contact unverified</source>
+        <translation>Exterior buttons, full occupancy and natural-path candidate; real judging and stray contact unverified</translation>
+    </message>
 
+<message id="hand_order.auto.status.context">
+        <source>Read-only Context Candidate</source>
+        <translation>Read-only Context Candidate</translation>
+    </message>
+    <message id="hand_order.auto.reason.context_hypothesis">
+        <source>Context assignment used by this complete candidate; not written</source>
+        <translation>Context assignment used by this complete candidate; not written</translation>
+    </message>
+    <message id="hand_order.auto.context_notice">
+        <source>Context hypothesis: not written. Only participating action components are shown.</source>
+        <translation>Context hypothesis: not written. Only participating action components are shown.</translation>
+    </message>
+    <message id="hand_order.auto.original_annotation">
+        <source>Original annotation retained: %1. The hands below belong to this conditional plan and do not replace it.</source>
+        <translation>Original annotation retained: %1. The hands below belong to this conditional plan and do not replace it.</translation>
+    </message>
+    <message id="hand_order.auto.original_unannotated">
+        <source>Source is unannotated; the context assignment below is for reviewing the complete plan.</source>
+        <translation>Source is unannotated; the context assignment below is for reviewing the complete plan.</translation>
+    </message>
 
+<message id="hand_order.auto.interval">
+        <source>Branch %1: %2–%3% %4</source>
+        <translation>Branch %1: %2–%3% %4</translation>
+    </message>
+    <message id="hand_order.auto.both_contributors">
+        <source>Left and right contributors</source>
+        <translation>Left and right contributors</translation>
+    </message>
+    <message id="hand_order.auto.cause">
+        <source>Source @%1 branch %2 (%3), %4 at %5s, motion %6%, %7</source>
+        <translation>Source @%1 branch %2 (%3), %4 at %5s, motion %6%, %7</translation>
+    </message>
+    <message id="hand_order.auto.judgement">
+        <source>%1 · %2 · %3s · target margin %4ms</source>
+        <translation>%1 · %2 · %3s · target margin %4ms</translation>
+    </message>
+    <message id="hand_order.auto.handoffs">
+        <source>Track transfers: %1 · %2 · at-most-one baseline peak %3, cost %4 (zero means no baseline found)</source>
+        <translation>Track transfers: %1 · %2 · at-most-one baseline peak %3, cost %4 (zero means no baseline found)</translation>
+    </message>
+    <message id="hand_order.auto.conditions">
+        <source>Execution conditions:</source>
+        <translation>Execution conditions:</translation>
+    </message>
+    <message id="hand_order.auto.conditions_text">
+        <source>Community profile v2; high-quality target; finite contacts; combined candidate-scope replay; rolling local choices with committed inputs. Scores are experimental.</source>
+        <translation>Community profile v2; high-quality target; finite contacts; combined candidate-scope replay; rolling local choices with committed inputs. Scores are experimental.</translation>
+    </message>
+    <message id="hand_order.auto.reason.joint_action_candidate">
+        <source>Joint motion and contact candidate</source>
+        <translation>Joint motion and contact candidate</translation>
+    </message>
+    <message id="hand_order.auto.reason.slide_cover">
+        <source>Triggered by a real slide contact; no extra press</source>
+        <translation>Triggered by a real slide contact; no extra press</translation>
+    </message>
+    <message id="hand_order.auto.reason.direct_touch">
+        <source>Independent screen contact</source>
+        <translation>Independent screen contact</translation>
+    </message>
+    <message id="hand_order.auto.reason.group_carry">
+        <source>Touchgroup threshold reached; no extra contact</source>
+        <translation>Touchgroup threshold reached; no extra contact</translation>
+    </message>
+    <message id="hand_order.auto.reason.mixed_touch_responsibility">
+        <source>Multiple contributors; current notation cannot express sole responsibility</source>
+        <translation>Multiple contributors; current notation cannot express sole responsibility</translation>
+    </message>
+    <message id="hand_order.auto.reason.one_handoff_candidate_not_found">
+        <source>At-most-one transfer search found no candidate in this model</source>
+        <translation>At-most-one transfer search found no candidate in this model</translation>
+    </message>
+    <message id="hand_order.auto.reason.significant_context_improvement">
+        <source>Per-track counterfactual shows significant context improvement</source>
+        <translation>Per-track counterfactual shows significant context improvement</translation>
+    </message>
 
+<message id="hand_order.auto.reason.touch_slide_side_effect_unverified">
+        <source>Screen contact may advance an active slide before its natural judging pad; review required</source>
+        <translation>Screen contact may advance an active slide before its natural judging pad; review required</translation>
+    </message>
+    <message id="hand_order.auto.reason.unstable_touch_responsibility">
+        <source>Near-optimal candidates disagree on carry responsibility; review required</source>
+        <translation>Near-optimal candidates disagree on carry responsibility; review required</translation>
+    </message>
+    <message id="hand_order.auto.reason.single_handoff_occupation">
+        <source>One transfer with verified preparation and brief joint occupation; first-transfer cost included</source>
+        <translation>One transfer with verified preparation and brief joint occupation; first-transfer cost included</translation>
+    </message>
+    <message id="hand_order.auto.reason.existing_handoff_constraint">
+        <source>Transfers follow the preserved original interval constraints</source>
+        <translation>Transfers follow the preserved original interval constraints</translation>
+    </message>
+    <message id="hand_order.auto.quality.critical">
+        <source>Target quality</source>
+        <translation>Target quality</translation>
+    </message>
+    <message id="hand_order.auto.quality.late_bad">
+        <source>Late / expired</source>
+        <translation>Late / expired</translation>
+    </message>
+    <message id="hand_order.auto.quality.outside_target">
+        <source>Outside target quality</source>
+        <translation>Outside target quality</translation>
+    </message>
+    <message id="hand_order.auto.evidence_truncated">
+        <source> Optional reverse-hand evidence stopped at its work budget; the validated candidate is retained for review.</source>
+        <translation> Optional reverse-hand evidence stopped at its work budget; the validated candidate is retained for review.</translation>
+    </message>
 
+<message id="hand_order.auto.handoff_branch">
+        <source>Branch %1: %2 transfers · %3</source>
+        <translation>Branch %1: %2 transfers · %3</translation>
+    </message>
+    <message id="hand_order.auto.handoff_baseline">
+        <source> · at-most-one baseline peak %1, cost %2</source>
+        <translation> · at-most-one baseline peak %1, cost %2</translation>
+    </message>
+    <message id="hand_order.auto.action.slide">
+        <source>Slide motion</source>
+        <translation>Slide motion</translation>
+    </message>
+    <message id="hand_order.auto.action.touch">
+        <source>Screen touch</source>
+        <translation>Screen touch</translation>
+    </message>
+    <message id="hand_order.auto.action.touch_hold">
+        <source>Sustained screen contact</source>
+        <translation>Sustained screen contact</translation>
+    </message>
+    <message id="hand_order.auto.component.head">
+        <source>Slide head</source>
+        <translation>Slide head</translation>
+    </message>
+    <message id="hand_order.auto.component.note">
+        <source>Note %1</source>
+        <translation>Note %1</translation>
+    </message>
+    <message id="hand_order.auto.reason.expired">
+        <source>No valid contact before expiry</source>
+        <translation>No valid contact before expiry</translation>
+    </message>
     <message id="hand_order.wifi_mode_notice">
         <source>Wifi sectors 1/2 follow the native sides and exchange on reflection. Single mode selects one hand for the whole track; the circled 1 marks explicit single-hand execution. Either still means one selected hand.</source>
         <translation>Wifi sectors 1/2 follow the native sides and exchange on reflection. Single mode selects one hand for the whole track; the circled 1 marks explicit single-hand execution. Either still means one selected hand.</translation>
@@ -5401,6 +5796,158 @@ Error: %1</translation>
     <message id="hand_order.wifi_single">
         <source>Explicit single hand</source>
         <translation>Explicit single hand</translation>
+    </message>
+    <message id="hand_order.auto.wifi_sector">
+        <source>Wifi sector %1 · %2</source>
+        <translation>Wifi sector %1 · %2</translation>
+    </message>
+    <message id="hand_order.auto.wifi_single">
+        <source>Explicit single-hand Wifi · %1</source>
+        <translation>Explicit single-hand Wifi · %1</translation>
+    </message>
+    <message id="hand_order.auto.full_replay_verified">
+        <source>Full judgement replay verified</source>
+        <translation>Full judgement replay verified</translation>
+    </message>
+    <message id="hand_order.auto.reason.full_replay_target_failed">
+        <source>No searched physical candidate met the full replay target</source>
+        <translation>No searched physical candidate met the full replay target</translation>
+    </message>
+    <message id="hand_order.auto.action.button">
+        <source>Exterior button press</source>
+        <translation>Exterior button press</translation>
+    </message>
+    <message id="hand_order.auto.action.screen_button">
+        <source>A-pad screen press</source>
+        <translation>A-pad screen press</translation>
+    </message>
+    <message id="hand_order.auto.reason.tap">
+        <source>Tap judgement</source>
+        <translation>Tap judgement</translation>
+    </message>
+    <message id="hand_order.auto.reason.hold">
+        <source>Complete Hold judgement</source>
+        <translation>Complete Hold judgement</translation>
+    </message>
+    <message id="hand_order.auto.reason.slide">
+        <source>Complete slide judgement</source>
+        <translation>Complete slide judgement</translation>
+    </message>
+    <message id="hand_order.auto.reason.wifi">
+        <source>All three Wifi queues verified</source>
+        <translation>All three Wifi queues verified</translation>
+    </message>
+    <message id="hand_order.auto.reason.star_head">
+        <source>Star head judgement</source>
+        <translation>Star head judgement</translation>
+    </message>
+    <message id="hand_order.auto.reason.direct_input">
+        <source>Direct physical input</source>
+        <translation>Direct physical input</translation>
+    </message>
+    <message id="hand_order.auto.input_preference">
+        <source>Input preference</source>
+        <translation>Input preference</translation>
+    </message>
+    <message id="hand_order.auto.input_buttons">
+        <source>Exterior preferred</source>
+        <translation>Exterior preferred</translation>
+    </message>
+    <message id="hand_order.auto.input_screen">
+        <source>Screen preferred</source>
+        <translation>Screen preferred</translation>
+    </message>
+    <message id="hand_order.auto.input_mixed">
+        <source>Mixed channels</source>
+        <translation>Mixed channels</translation>
+    </message>
+    <message id="hand_order.auto.overwrite_existing">
+        <source>Recompute existing annotations within the selection; keep outside annotations locked</source>
+        <translation>Recompute existing annotations within the selection; keep outside annotations locked</translation>
+    </message>
+    <message id="hand_order.auto.high_confidence_only">
+        <source>Apply only high-confidence complete dependency units</source>
+        <translation>Apply only high-confidence complete dependency units</translation>
+    </message>
+    <message id="hand_order.auto.color_unresolved">
+        <source>Color unresolved notes with default Sticking</source>
+        <translation>Color unresolved notes with default Sticking</translation>
+    </message>
+    <message id="hand_order.auto.color_unresolved_help">
+        <source>Off by default. Default colors are unverified and disabled in high-confidence mode. Existing annotations are preserved.</source>
+        <translation>Off by default. Default colors are unverified and disabled in high-confidence mode. Existing annotations are preserved.</translation>
+    </message>
+    <message id="hand_order.auto.high_confidence_closed">
+        <source> Only complete high-confidence dependency units are writable.</source>
+        <translation> Only complete high-confidence dependency units are writable.</translation>
+    </message>
+    <message id="hand_order.auto.confidence_text">
+        <source>Heuristic score %1/100 · %2 (not a probability)</source>
+        <translation>Heuristic score %1/100 · %2 (not a probability)</translation>
+    </message>
+    <message id="hand_order.auto.confidence.high">
+        <source>High</source>
+        <translation>High</translation>
+    </message>
+    <message id="hand_order.auto.confidence.medium">
+        <source>Medium</source>
+        <translation>Medium</translation>
+    </message>
+    <message id="hand_order.auto.confidence.low">
+        <source>Low</source>
+        <translation>Low</translation>
+    </message>
+    <message id="hand_order.auto.confidence.insufficient_evidence">
+        <source>Insufficient evidence</source>
+        <translation>Insufficient evidence</translation>
+    </message>
+    <message id="hand_order.auto.component.touch">
+        <source>Touch responsibility</source>
+        <translation>Touch responsibility</translation>
+    </message>
+    <message id="hand_order.auto.component.track">
+        <source>Branch %1 at movement %2%</source>
+        <translation>Branch %1 at movement %2%</translation>
+    </message>
+    <message id="hand_order.auto.evidence_limited">
+        <source>Evidence limited by the candidate or work budget</source>
+        <translation>Evidence limited by the candidate or work budget</translation>
+    </message>
+    <message id="hand_order.auto.evidence_alternative">
+        <source>Opposite hand replayed in the full dependency unit</source>
+        <translation>Opposite hand replayed in the full dependency unit</translation>
+    </message>
+    <message id="hand_order.auto.evidence_no_alternative">
+        <source>No opposite-hand candidate in the unpruned discrete search</source>
+        <translation>No opposite-hand candidate in the unpruned discrete search</translation>
+    </message>
+    <message id="hand_order.auto.evidence_gap">
+        <source> · risk tier %1, peak tier %2, cost gap %3</source>
+        <translation> · risk tier %1, peak tier %2, cost gap %3</translation>
+    </message>
+    <message id="hand_order.auto.pressure.low">
+        <source>Low motion pressure</source>
+        <translation>Low motion pressure</translation>
+    </message>
+    <message id="hand_order.auto.pressure.medium">
+        <source>Moderate motion pressure</source>
+        <translation>Moderate motion pressure</translation>
+    </message>
+    <message id="hand_order.auto.pressure.high">
+        <source>High motion pressure</source>
+        <translation>High motion pressure</translation>
+    </message>
+    <message id="hand_order.auto.pressure.extreme">
+        <source>Extreme motion pressure; requires review</source>
+        <translation>Extreme motion pressure; requires review</translation>
+    </message>
+    <message id="hand_order.auto.locate">
+        <source>Locate</source>
+        <translation>Locate</translation>
+    </message>
+    <message id="hand_order.auto.reason.touch_hold">
+        <source>Complete Touch Hold replay</source>
+        <translation>Complete Touch Hold replay</translation>
     </message>
     <message id="hand_order.split_native_slide">
         <source>Split into Independent Slides</source>
@@ -5554,6 +6101,184 @@ Error: %1</translation>
         <source>Split native Break segments retain Break, which may change Break counts and scoring.</source>
         <translation>Split native Break segments retain Break, which may change Break counts and scoring.</translation>
     </message>
+    <message id="hand_order.auto.search_scope">
+        <source> Solve %1 objects; audit %6 native judgements; %2 rolling windows; largest window %3 tasks; work %4/%5.</source>
+        <translation> Solve %1 objects; audit %6 native judgements; %2 rolling windows; largest window %3 tasks; work %4/%5.</translation>
+    </message>
+    <message id="hand_order.auto.reason.task_limit">
+        <source>The inseparable local window exceeds the task limit; no candidate was validated</source>
+        <translation>The inseparable local window exceeds the task limit; no candidate was validated</translation>
+    </message>
+    <message id="hand_order.auto.reason.work_limit">
+        <source>The request work budget was exhausted; no candidate was validated for this window</source>
+        <translation>The request work budget was exhausted; no candidate was validated for this window</translation>
+    </message>
+    <message id="hand_order.auto.reason.boundary_replay_failed">
+        <source>Combined inputs changed an earlier judgement; this dependent scope cannot be applied</source>
+        <translation>Combined inputs changed an earlier judgement; this dependent scope cannot be applied</translation>
+    </message>
+    <message id="hand_order.auto.reason.window_work_limit">
+        <source>This local window reached its work share; independent later windows can still be checked</source>
+        <translation>This local window reached its work share; independent later windows can still be checked</translation>
+    </message>
+    <message id="hand_order.basic_layout">
+        <source>Basic Layout</source>
+        <translation>Basic Layout</translation>
+    </message>
+    <message id="hand_order.basic_layout_scope">
+        <source>Use complete selected notes, or the current difficulty when none is selected. Recognized local patterns may revise simple existing labels; complex annotations stay protected.</source>
+        <translation>Use complete selected notes, or the current difficulty when none is selected. Recognized local patterns may revise simple existing labels; complex annotations stay protected.</translation>
+    </message>
+    <message id="hand_order.basic_layout_feedback">
+        <source>Basic layout: %1 changed; %2 existing annotations kept; %3 partial tokens skipped; %4 unsupported; %5 diagnostics.</source>
+        <translation>Basic layout: %1 changed; %2 existing annotations kept; %3 partial tokens skipped; %4 unsupported; %5 diagnostics.</translation>
+    </message>
+    <message id="hand_order.basic_layout_notice">
+        <source>Fast sixteenth-note or finer repeats may alternate hands; eighth-note rebounds stay together even at high BPM. Paired winding taps stay on one hand per pair; complete fast circles favour one sweeping hand, with the opposite final each key on the other. Adjacent Touchgroup pairs and short Touch sweeps may share a hand; other each pairs use two. Slides and holds reserve hands, and overlapping alternating stars use alternating full tracks. No playability replay is performed.</source>
+        <translation>Fast sixteenth-note or finer repeats may alternate hands; eighth-note rebounds stay together even at high BPM. Paired winding taps stay on one hand per pair; complete fast circles favour one sweeping hand, with the opposite final each key on the other. Adjacent Touchgroup pairs and short Touch sweeps may share a hand; other each pairs use two. Slides and holds reserve hands, and overlapping alternating stars use alternating full tracks. No playability replay is performed.</translation>
+    </message>
+    <message id="hand_order.basic_layout_next_step">
+        <source>Basic layout writes normal annotations. To optimize them, enable “Recompute existing annotations in selection” and analyze again.</source>
+        <translation>Basic layout writes normal annotations. To optimize them, enable “Recompute existing annotations in selection” and analyze again.</translation>
+    </message>
+    <message id="hand_order.basic_layout_unverified_defaults">
+        <source>%1 unresolved notes used default hand colors without playability verification.</source>
+        <translation>%1 unresolved notes used default hand colors without playability verification.</translation>
+    </message>
+    <message id="hand_order.optimize"><source>Pattern Optimization</source><translation>Pattern Optimization</translation></message>
+    <message id="hand_order.optimize.notice"><source>Detect registry-defined pattern structures and propose their standard hand assignments. Definite structures have reviewable defaults; ambiguous patterns have two or three alternatives in Pattern candidates. Full-chart baseline search is not required. Only complete selected tokens are changed.</source><translation>Detect registry-defined pattern structures and propose their standard hand assignments. Definite structures have reviewable defaults; ambiguous patterns have two or three alternatives in Pattern candidates. Full-chart baseline search is not required. Only complete selected tokens are changed.</translation></message>
+    <message id="hand_order.optimize.preserve_existing"><source>Lock all existing annotations (no rearrangement)</source><translation>Lock all existing annotations (no rearrangement)</translation></message>
+    <message id="hand_order.optimize.needs_annotations"><source>Complete left/right annotations first using Basic Layout or automatic Sticking. Unspecified and Either labels cannot form a fixed baseline.</source><translation>Complete left/right annotations first using Basic Layout or automatic Sticking. Unspecified and Either labels cannot form a fixed baseline.</translation></message>
+    <message id="hand_order.optimize.invalid_chart"><source>Resolve native syntax and annotation errors before optimization.</source><translation>Resolve native syntax and annotation errors before optimization.</translation></message>
+    <message id="hand_order.optimize.size_limit"><source>This difficulty exceeds the structural scan limit of 100,000 markers.</source><translation>This difficulty exceeds the structural scan limit of 100,000 markers.</translation></message>
+    <message id="hand_order.optimize.locked"><source>All existing annotations are locked; no changes were made. To protect individual manual labels, exclude them from the selected range.</source><translation>All existing annotations are locked; no changes were made. To protect individual manual labels, exclude them from the selected range.</translation></message>
+    <message id="hand_order.optimize.baseline_unverified"><source>The original assignment could not pass a complete physical and judgement replay within the budget. It was kept unchanged.</source><translation>The original assignment could not pass a complete physical and judgement replay within the budget. It was kept unchanged.</translation></message>
+    <message id="hand_order.optimize.improved"><source>A safer lower-cost assignment is ready for review.</source><translation>A safer lower-cost assignment is ready for review.</translation></message>
+    <message id="hand_order.optimize.unchanged"><source>No strictly improving safe candidate was found; original annotations were kept.</source><translation>No strictly improving safe candidate was found; original annotations were kept.</translation></message>
+    <message id="hand_order.optimize.summary"><source>
+Segments: %1; candidates checked: %2; accepted: %3. Estimated cost: %4 → %5.</source><translation>
+Segments: %1; candidates checked: %2; accepted: %3. Estimated cost: %4 → %5.</translation></message>
+    <message id="hand_order.optimize.limited"><source>
+The retained candidate-list limit was reached.</source><translation>
+The retained candidate-list limit was reached.</translation></message>
+    <message id="preferences.hand_order_return_speed_help"><source>When idle, moving one field radius takes about %1 ms at this speed.</source><translation>When idle, moving one field radius takes about %1 ms at this speed.</translation></message>
+    <message id="preferences.hand_order_player.tap_rate_help"><source>16th notes played by one hand: BPM = hits/s × 15. With even alternating hands, the same per-hand rate corresponds to about twice this chart BPM. This is a comfortable reference, not an absolute limit.</source><translation>16th notes played by one hand: BPM = hits/s × 15. With even alternating hands, the same per-hand rate corresponds to about twice this chart BPM. This is a comfortable reference, not an absolute limit.</translation></message>
+    <message id="preferences.hand_order_player.move_speed_help"><source>One screen-diameter move takes about %1 ms. This is a distance/speed reference; actual moves need not cross the whole screen.</source><translation>One screen-diameter move takes about %1 ms. This is a distance/speed reference; actual moves need not cross the whole screen.</translation></message>
+    <message id="preferences.hand_order_player.stamina_help"><source>1.0 is the reference. Higher values reduce the cost of sustained dense movement; they do not increase the comfortable hit or movement speed.</source><translation>1.0 is the reference. Higher values reduce the cost of sustained dense movement; they do not increase the comfortable hit or movement speed.</translation></message>
+    <message id="hand_order.progress.baseline"><source>Checking original assignment</source><translation>Checking original assignment</translation></message>
+    <message id="hand_order.progress.candidate"><source>Checking candidate %1</source><translation>Checking candidate %1</translation></message>
+    <message id="hand_order.progress.preparing"><source>Parsing and preparing the calculation…</source><translation>Parsing and preparing the calculation…</translation></message>
+    <message id="hand_order.progress.windows"><source>Calculation windows completed: %1/%2 (stage progress)</source><translation>Calculation windows completed: %1/%2 (stage progress)</translation></message>
+    <message id="hand_order.progress.decisions"><source>Window %1/%2 · search %3
+Decisions completed: %4/%5 (stage progress)</source><translation>Window %1/%2 · search %3
+Decisions completed: %4/%5 (stage progress)</translation></message>
+    <message id="hand_order.progress.replay"><source>Replaying and verifying complete inputs… Duration is not yet predictable.</source><translation>Replaying and verifying complete inputs… Duration is not yet predictable.</translation></message>
+    <message id="hand_order.progress.complete"><source>This calculation stage is complete.</source><translation>This calculation stage is complete.</translation></message>
+    <message id="hand_order.progress.eta"><source>Estimated time left in this stage: about %1 s (rough estimate)</source><translation>Estimated time left in this stage: about %1 s (rough estimate)</translation></message>
+    <message id="hand_order.progress.estimating"><source>Estimating remaining time for this stage…</source><translation>Estimating remaining time for this stage…</translation></message>
+    <message id="hand_order.workflow.basic"><source>1. Basic Layout</source><translation>1. Basic Layout</translation></message>
+    <message id="hand_order.workflow.context"><source>2. Hand Order Optimization</source><translation>2. Hand Order Optimization</translation></message>
+    <message id="hand_order.workflow.pattern"><source>3. Pattern Optimization</source><translation>3. Pattern Optimization</translation></message>
+    <message id="hand_order.workflow.context_help"><source>Assign hands to the selection or, if empty, the current difficulty. Keep existing annotations.</source><translation>Assign hands to the selection or, if empty, the current difficulty. Keep existing annotations.</translation></message>
+    <message id="hand_order.workflow.overview"><source>1. Basic Layout → 2. Hand Order Optimization → 3. Playability Review. Review and apply each result.</source><translation>1. Basic Layout → 2. Hand Order Optimization → 3. Playability Review. Review and apply each result.</translation></message>
+    <message id="hand_order.workflow.settings"><source>Choose settings, then calculate the selection or current difficulty. Exact cached results may already be available for review.</source><translation>Choose settings, then calculate the selection or current difficulty. Exact cached results may already be available for review.</translation></message>
+    <message id="hand_order.workflow.protect_existing"><source>Protect existing annotations; only fill unlabelled notes</source><translation>Protect existing annotations; only fill unlabelled notes</translation></message>
+    <message id="hand_order.background.running"><source>Background…</source><translation>Background…</translation></message>
+    <message id="hand_order.background.progress"><source>Background %1%</source><translation>Background %1%</translation></message>
+    <message id="hand_order.background.cached"><source>Context cached</source><translation>Context cached</translation></message>
+    <message id="hand_order.background.failed"><source>Background unavailable</source><translation>Background unavailable</translation></message>
+    <message id="hand_order.background.yielded"><source>Background yielded</source><translation>Background yielded</translation></message>
+    <message id="hand_order.background.promoted"><source>Continuing in foreground</source><translation>Continuing in foreground</translation></message>
+    <message id="hand_order.background.reused"><source>Reused an exact cached calculation; no new calculation was started.</source><translation>Reused an exact cached calculation; no new calculation was started.</translation></message>
+    <message id="hand_order.background.stopped"><source>Calculation stopped</source><translation>Calculation stopped</translation></message>
+    <message id="hand_order.compute.paused"><source>Pause requested; current state is retained. Continue resumes this calculation.</source><translation>Pause requested; current state is retained. Continue resumes this calculation.</translation></message>
+    <message id="hand_order.compute.pause"><source>Pause</source><translation>Pause</translation></message>
+    <message id="hand_order.compute.resume"><source>Continue</source><translation>Continue</translation></message>
+    <message id="hand_order.compute.exit"><source>Exit Calculation</source><translation>Exit Calculation</translation></message>
+    <message id="hand_order.background.paused"><source>Background paused</source><translation>Background paused</translation></message>
+    <message id="hand_order.context_guard.retained"><source>The verified original assignment was retained; no strictly better serialized candidate was proved within the shared budget.</source><translation>The verified original assignment was retained; no strictly better serialized candidate was proved within the shared budget.</translation></message>
+    <message id="hand_order.context_guard.unverified"><source>The original assignment could not be completely verified within its reference allowance. Context search continued; no non-regression guarantee is implied.</source><translation>The original assignment could not be completely verified within its reference allowance. Context search continued; no non-regression guarantee is implied.</translation></message>
+    <message id="hand_order.auto.reason.safe_baseline_retained"><source>Verified original assignment retained by the shared-budget comparison</source><translation>Verified original assignment retained by the shared-budget comparison</translation></message>
+    <message id="hand_order.pattern.tab"><source>Pattern candidates</source><translation>Pattern candidates</translation></message>
+    <message id="hand_order.pattern.count"><source>%1 patterns have candidates</source><translation>%1 patterns have candidates</translation></message>
+    <message id="hand_order.pattern.scan"><source>Detect this difficulty</source><translation>Detect this difficulty</translation></message>
+    <message id="hand_order.pattern.default"><source>Default</source><translation>Default</translation></message>
+    <message id="hand_order.pattern.choose"><source>Choose a solution</source><translation>Choose a solution</translation></message>
+    <message id="hand_order.pattern.notice"><source>Compare the same native notes and syntax. Applying a solution changes hand annotations and supports Undo. These are structural recommendations; uncertain patterns require your choice.</source><translation>Compare the same native notes and syntax. Applying a solution changes hand annotations and supports Undo. These are structural recommendations; uncertain patterns require your choice.</translation></message>
+    <message id="hand_order.pattern.empty"><source>No candidates.</source><translation>No candidates.</translation></message>
+    <message id="hand_order.pattern.pause"><source>Pause example</source><translation>Pause example</translation></message>
+    <message id="hand_order.pattern.play"><source>Play example</source><translation>Play example</translation></message>
+    <message id="hand_order.pattern.apply"><source>Apply this solution</source><translation>Apply this solution</translation></message>
+    <message id="hand_order.pattern.applied"><source>Applied</source><translation>Applied</translation></message>
+    <message id="hand_order.pattern.open"><source>View retained pattern candidates</source><translation>View retained pattern candidates</translation></message>
+    <message id="hand_order.pattern.summary"><source>
+Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</source><translation>
+Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</translation></message>
+    <message id="hand_order.optimize.recognized"><source>Pattern rules matched. Review the defaults or choose an alternative in Pattern candidates.</source><translation>Pattern rules matched. Review the defaults or choose an alternative in Pattern candidates.</translation></message>
+    <message id="hand_order.optimize.no_patterns"><source>No supported pattern structure was detected in this range.</source><translation>No supported pattern structure was detected in this range.</translation></message>
+    <message id="hand_order.pattern.name.forked_stars"><source>Shared-head forked stars</source><translation>Shared-head forked stars</translation></message>
+    <message id="hand_order.pattern.name.umiyuri"><source>Umiyuri triplets</source><translation>Umiyuri triplets</translation></message>
+    <message id="hand_order.pattern.name.short_jacks"><source>Short jacks</source><translation>Short jacks</translation></message>
+    <message id="hand_order.pattern.name.axis"><source>Fixed-axis interaction</source><translation>Fixed-axis interaction</translation></message>
+    <message id="hand_order.pattern.name.trill"><source>Trill</source><translation>Trill</translation></message>
+    <message id="hand_order.pattern.name.triangle"><source>Triangle interaction</source><translation>Triangle interaction</translation></message>
+    <message id="hand_order.pattern.name.four_cycle"><source>Four-key interaction cycle</source><translation>Four-key interaction cycle</translation></message>
+    <message id="hand_order.pattern.name.sweep"><source>Sweep / staircase alternatives</source><translation>Sweep / staircase alternatives</translation></message>
+    <message id="hand_order.pattern.name.point_run"><source>Regular scattered interaction alternatives</source><translation>Regular scattered interaction alternatives</translation></message>
+    <message id="hand_order.pattern.strategy.track_sides"><source>Tracks by direction; shared head by near hand</source><translation>Tracks by direction; shared head by near hand</translation></message>
+    <message id="hand_order.pattern.strategy.mirror"><source>Mirror / opposite start</source><translation>Mirror / opposite start</translation></message>
+    <message id="hand_order.pattern.strategy.umiyuri_triplets"><source>Head, off-lane tap, launch and trace by one hand; alternate groups</source><translation>Head, off-lane tap, launch and trace by one hand; alternate groups</translation></message>
+    <message id="hand_order.pattern.strategy.same_hand"><source>Keep one hand through the gesture</source><translation>Keep one hand through the gesture</translation></message>
+    <message id="hand_order.pattern.strategy.alternate"><source>Alternate hands without breaking phase</source><translation>Alternate hands without breaking phase</translation></message>
+    <message id="hand_order.pattern.strategy.natural_sides"><source>Natural-side hand assignment</source><translation>Natural-side hand assignment</translation></message>
+    <message id="hand_order.pattern.name.long_jacks"><source>Long jacks</source><translation>Long jacks</translation></message>
+    <message id="hand_order.pattern.ignore"><source>Ignore</source><translation>Ignore</translation></message>
+    <message id="hand_order.pattern.strategy.hold_constrained"><source>Keep the Hold hand locked</source><translation>Keep the Hold hand locked</translation></message>
+    <message id="hand_order.pattern.strategy.paginate"><source>Page into continuous hand groups</source><translation>Page into continuous hand groups</translation></message>
+    <message id="hand_order.pattern.sort"><source>Sort</source><translation>Sort</translation></message>
+    <message id="hand_order.pattern.sort.time"><source>By time</source><translation>By time</translation></message>
+    <message id="hand_order.pattern.sort.category"><source>By category</source><translation>By category</translation></message>
+    <message id="hand_order.pattern.category.T"><source>Keys</source><translation>Keys</translation></message>
+    <message id="hand_order.pattern.category.S"><source>Slide</source><translation>Slide</translation></message>
+    <message id="hand_order.pattern.category.H"><source>Hold</source><translation>Hold</translation></message>
+    <message id="hand_order.pattern.category.U"><source>Touch</source><translation>Touch</translation></message>
+    <message id="hand_order.pattern.category.N"><source>Named patterns</source><translation>Named patterns</translation></message>
+    <message id="hand_order.pattern.category.A"><source>Techniques</source><translation>Techniques</translation></message>
+    <message id="hand_order.pattern.category.G"><source>Chart structure</source><translation>Chart structure</translation></message>
+    <message id="hand_order.pattern.strategy.existing"><source>Keep current assignment</source><translation>Keep current assignment</translation></message>
+    <message id="hand_order.pattern.group.trill"><source>Trill</source><translation>Trill</translation></message>
+    <message id="hand_order.pattern.group.triangle"><source>Triangle interaction</source><translation>Triangle interaction</translation></message>
+    <message id="hand_order.pattern.group.axis"><source>Axis interaction</source><translation>Axis interaction</translation></message>
+    <message id="hand_order.pattern.group.four_cycle"><source>Four-key interaction</source><translation>Four-key interaction</translation></message>
+    <message id="hand_order.pattern.group.point_run"><source>Scattered interaction</source><translation>Scattered interaction</translation></message>
+    <message id="hand_order.pattern.group.sweep"><source>Sweep</source><translation>Sweep</translation></message>
+    <message id="hand_order.pattern.group.short_jacks"><source>Short jacks</source><translation>Short jacks</translation></message>
+    <message id="hand_order.pattern.group.long_jacks"><source>Long jacks</source><translation>Long jacks</translation></message>
+    <message id="hand_order.pattern.group.umiyuri"><source>Umiyuri</source><translation>Umiyuri</translation></message>
+    <message id="hand_order.pattern.group.forked_stars"><source>Forked stars</source><translation>Forked stars</translation></message>
+    <message id="hand_order.pattern.similar_group"><source>Similar shape %1</source><translation>Similar shape %1</translation></message>
+    <message id="hand_order.pattern.select_instance"><source>Select this instance</source><translation>Select this instance</translation></message>
+    <message id="hand_order.pattern.select_similar"><source>Select all %1 similar instances</source><translation>Select all %1 similar instances</translation></message>
+    <message id="hand_order.pattern.selected_count"><source>%1 selected</source><translation>%1 selected</translation></message>
+    <message id="hand_order.pattern.apply_selected"><source>Apply to %1 selected instances</source><translation>Apply to %1 selected instances</translation></message>
+    <message id="hand_order.pattern.strategy.umiyuri_share"><source>Share the middle tap; keep launch and trace together</source><translation>Share the middle tap; keep launch and trace together</translation></message>
+    <message id="hand_order.pattern.strategy.same_key_return"><source>Keep the Each key hand for its return</source><translation>Keep the Each key hand for its return</translation></message>
+    <message id="hand_order.pattern.strategy.alternate_return"><source>Switch hands on the return</source><translation>Switch hands on the return</translation></message>
+    <message id="hand_order.pattern.strategy.burst_groups"><source>Keep each pair together; share the burst endings</source><translation>Keep each pair together; share the burst endings</translation></message>
+    <message id="hand_order.pattern.strategy.continuous_tracks"><source>Keep one track hand through the stroke and dwell</source><translation>Keep one track hand through the stroke and dwell</translation></message>
+    <message id="hand_order.pattern.strategy.separate_tracks"><source>Separate track hands (special technique)</source><translation>Separate track hands (special technique)</translation></message>
+    <message id="hand_order.pattern.strategy.handoff"><source>Handoff at trace launch</source><translation>Strike the star, then hand off the launch and trace; take the adjacent tap with the free hand</translation></message>
+    <message id="hand_order.pattern.strategy.launch_track"><source>Match the launch note to the track hand; keep Holds locked</source><translation>Match the launch note to the track hand; keep Holds locked</translation></message>
+    <message id="hand_order.pattern.name.moving_interaction"><source>Moving interaction</source><translation>Moving interaction</translation></message>
+    <message id="hand_order.pattern.name.burst_bullets"><source>Burst bullets</source><translation>Burst bullets</translation></message>
+    <message id="hand_order.pattern.name.each_return"><source>Each with same-key return</source><translation>Each with same-key return</translation></message>
+    <message id="hand_order.pattern.name.one_stroke"><source>One-stroke tracks</source><translation>One-stroke tracks</translation></message>
+    <message id="hand_order.pattern.name.launch_beat"><source>Slide launch beat</source><translation>Slide launch beat</translation></message>
+    <message id="hand_order.pattern.group.moving_interaction"><source>Moving interaction</source><translation>Moving interaction</translation></message>
+    <message id="hand_order.pattern.group.burst_bullets"><source>Burst bullets</source><translation>Burst bullets</translation></message>
+    <message id="hand_order.pattern.group.each_return"><source>Each with same-key return</source><translation>Each with same-key return</translation></message>
+    <message id="hand_order.pattern.group.one_stroke"><source>One-stroke tracks</source><translation>One-stroke tracks</translation></message>
+    <message id="hand_order.pattern.group.launch_beat"><source>Slide launch beat</source><translation>Slide launch beat</translation></message>
     <message id="action.play_selection">
         <source>Play Selection</source>
         <translation>Play Selection</translation>
@@ -5835,8 +6560,8 @@ Error: %1</translation>
         <translation>Timing and demo</translation>
     </message>
     <message id="metadata.advanced.whole_bpm">
-        <source>BPM metadata</source>
-        <translation>BPM metadata</translation>
+        <source>Base BPM</source>
+        <translation>Base BPM</translation>
     </message>
     <message id="metadata.advanced.demo_start">
         <source>Demo start (seconds)</source>
@@ -5863,8 +6588,8 @@ Error: %1</translation>
         <translation>The current Fanmade Portal form does not support seek/wait. Keep existing values when needed; use first for timing adjustment.</translation>
     </message>
     <message id="metadata.advanced.catalog">
-        <source>Category and version</source>
-        <translation>Category and version</translation>
+        <source>Chart classification</source>
+        <translation>Chart classification</translation>
     </message>
     <message id="metadata.advanced.genre">
         <source>Genre</source>
@@ -6360,6 +7085,14 @@ Held %8 · Slides %9 · Overlap %10</translation>
         <source>Select a song to see its details</source>
         <translation>Select a song to see its details</translation>
         </message>
+<message id="document.sticking_save.title"><source>Save hand-order chart</source><translation>Save hand-order chart</translation></message>
+<message id="document.sticking_save.message"><source>Save the annotated chart as maidata_sticking.txt? The original chart will stay unchanged.</source><translation>Save the annotated chart as maidata_sticking.txt? The original chart will stay unchanged.</translation></message>
+<message id="document.sticking_save.exists"><source>maidata_sticking.txt already exists. Save under a different name or open the existing chart to continue editing.</source><translation>maidata_sticking.txt already exists. Save under a different name or open the existing chart to continue editing.</translation></message>
+<message id="hand_order.solve.syntax"><source>Fix the chart or annotation syntax before assigning hands.</source><translation>Fix the chart or annotation syntax before assigning hands.</translation></message>
+<message id="hand_order.solve.empty"><source>No notes need hand assignments.</source><translation>No notes need hand assignments.</translation></message>
+<message id="hand_order.solve.unresolved"><source>The remaining notes need manual assignment.</source><translation>The remaining notes need manual assignment.</translation></message>
+<message id="hand_order.solve.partial"><source>Assigned %1. Review %2 unassigned.</source><translation>Assigned %1. Review %2 unassigned.</translation></message>
+<message id="hand_order.solve.done"><source>Assigned hands in %1 places.</source><translation>Assigned hands in %1 places.</translation></message>
 </context>
 <context>
     <!-- Qt loads qtbase texts for the system locale; this context keeps the
@@ -6476,6 +7209,43 @@ Movement L %3 / R %4 · Alternation %5</translation>
     <message id="editor.transform_review_stale"><source>The document changed. Review and run the operation again.</source><translation>The document changed. Review and run the operation again.</translation></message>
 </context>
 <context><name></name>
+<message id="hand_order.experiment.title"><source>Read-only hand analysis experiment</source><translation>Read-only hand analysis experiment</translation></message>
+<message id="hand_order.experiment.disclaimer"><source>Uncalibrated experiment. Existing annotations are protected. Shared contacts are brushing candidates, not verified player outcomes. Timing scenarios sample object groups from segment peaks; they do not replay complete palm trajectories or predict official scores.</source><translation>Uncalibrated experiment. Existing annotations are protected. Shared contacts are brushing candidates, not verified player outcomes. Timing scenarios sample object groups from segment peaks; they do not replay complete palm trajectories or predict official scores.</translation></message>
+<message id="hand_order.experiment.analyze"><source>Analyze current difficulty</source><translation>Analyze current difficulty</translation></message>
+<message id="hand_order.experiment.simulate"><source>Run timing scenario</source><translation>Run timing scenario</translation></message>
+<message id="hand_order.experiment.reaction"><source>Response delay</source><translation>Response delay</translation></message>
+<message id="hand_order.experiment.movement"><source>Movement speed (field radii/s)</source><translation>Movement speed (field radii/s)</translation></message>
+<message id="hand_order.experiment.stamina"><source>Stamina capacity</source><translation>Stamina capacity</translation></message>
+<message id="hand_order.experiment.jitter"><source>Timing jitter range</source><translation>Timing jitter range</translation></message>
+<message id="hand_order.experiment.window"><source>Scenario reference window</source><translation>Scenario reference window</translation></message>
+<message id="hand_order.experiment.trials"><source>Trials per object group</source><translation>Trials per object group</translation></message>
+<message id="hand_order.experiment.seed"><source>Random seed</source><translation>Random seed</translation></message>
+<message id="hand_order.experiment.seed_help"><source>Same analysis, parameters and seed reproduce a scenario. Seed range: 0–4294967295.</source><translation>Same analysis, parameters and seed reproduce a scenario. Seed range: 0–4294967295.</translation></message>
+<message id="hand_order.experiment.segment_title"><source>%1–%2 s · line %3, column %4 · %5 object groups</source><translation>%1–%2 s · line %3, column %4 · %5 object groups</translation></message>
+<message id="hand_order.experiment.segment_metrics"><source>Peak movement %1 · tap rate %2 · load %3 · shared contacts %4 · unresolved %5 · candidate support %6 (not probability)</source><translation>Peak movement %1 · tap rate %2 · load %3 · shared contacts %4 · unresolved %5 · candidate support %6 (not probability)</translation></message>
+<message id="hand_order.experiment.segment_simulation"><source>Outside reference window: %1 / %2 samples · mean absolute offset %3 ms · P95 %4 ms</source><translation>Outside reference window: %1 / %2 samples · mean absolute offset %3 ms · P95 %4 ms</translation></message>
+<message id="hand_order.experiment.report"><source>Show versioned JSON report (selectable)</source><translation>Show versioned JSON report (selectable)</translation></message>
+<message id="hand_order.experiment.idle"><source>Choose Analyze to create a read-only baseline.</source><translation>Choose Analyze to create a read-only baseline.</translation></message>
+<message id="hand_order.experiment.analyzing"><source>Analyzing with a bounded inference budget…</source><translation>Analyzing with a bounded inference budget…</translation></message>
+<message id="hand_order.experiment.simulating"><source>Sampling the timing scenario…</source><translation>Sampling the timing scenario…</translation></message>
+<message id="hand_order.experiment.ready"><source>%1 segments · %2 search work units. Results are not calibrated player predictions.</source><translation>%1 segments · %2 search work units. Results are not calibrated player predictions.</translation></message>
+<message id="hand_order.experiment.simulated"><source>%1 samples; %2 outside the reference window; seed %3.</source><translation>%1 samples; %2 outside the reference window; seed %3.</translation></message>
+<message id="hand_order.experiment.failed"><source>Experiment failed: %1</source><translation>Experiment failed: %1</translation></message>
+<message id="hand_order.experiment.stale"><source>The chart or analysis profile changed. Run analysis again.</source><translation>The chart or analysis profile changed. Run analysis again.</translation></message>
+<message id="hand_order.experiment.cancelled"><source>Experiment cancelled; no chart changes were made.</source><translation>Experiment cancelled; no chart changes were made.</translation></message>
+<message id="hand_order.experiment.input_limit"><source>Input exceeds the experimental bound (256 KiB, 10,000 notes or parsing budget).</source><translation>Input exceeds the experimental bound (256 KiB, 10,000 notes or parsing budget).</translation></message>
+<message id="hand_order.experiment.invalid_input"><source>The chart, annotation or player parameters are invalid.</source><translation>The chart, annotation or player parameters are invalid.</translation></message>
+<message id="hand_order.experiment.worker_failed"><source>The background calculation could not complete.</source><translation>The background calculation could not complete.</translation></message>
+<message id="hand_order.experiment.reason.unresolved"><source>Unresolved or unverified assignment</source><translation>Unresolved or unverified assignment</translation></message>
+<message id="hand_order.experiment.reason.protected_annotation"><source>Existing annotation protected</source><translation>Existing annotation protected</translation></message>
+<message id="hand_order.experiment.reason.shared_contact"><source>Shared-contact brushing candidate</source><translation>Shared-contact brushing candidate</translation></message>
+<message id="hand_order.experiment.reason.unverified_replay"><source>Candidate replay not verified</source><translation>Candidate replay not verified</translation></message>
+<message id="hand_order.experiment.reason.tap_rate"><source>Tap rate exceeds profile reference</source><translation>Tap rate exceeds profile reference</translation></message>
+<message id="hand_order.experiment.reason.movement"><source>Movement exceeds profile reference</source><translation>Movement exceeds profile reference</translation></message>
+<message id="hand_order.experiment.reason.fatigue"><source>Load exceeds stamina reference</source><translation>Load exceeds stamina reference</translation></message>
+<message id="hand_order.experiment.reason.bounded_search"><source>Search budget reached; evidence is incomplete</source><translation>Search budget reached; evidence is incomplete</translation></message>
+<message id="hand_order.experiment.reason.uncalibrated"><source>Not calibrated against real players</source><translation>Not calibrated against real players</translation></message>
+<message id="hand_order.experiment.unlocated"><source>%1 result rows could not be mapped to source time and were excluded.</source><translation>%1 result rows could not be mapped to source time and were excluded.</translation></message>
 </context>
 <context><name></name>
 <message id="workspace.manage"><source>Manage workspaces</source><translation>Manage workspaces</translation></message>
@@ -6507,6 +7277,112 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="preview.heatmap_overlay"><source>Picture overlay</source><translation>Picture overlay</translation></message>
 <message id="preview.hand_order_overlay"><source>Manual hand annotation overlay</source><translation>Manual hand annotation overlay</translation></message>
 <message id="preview.hand_order_overlay_help"><source>Render existing hand annotations with any rendering mode. Does not generate or change annotations. Video export follows this option unless explicitly overridden.</source><translation>Render existing hand annotations with any rendering mode. Does not generate or change annotations. Video export follows this option unless explicitly overridden.</translation></message>
+<message id="preview.simulated_play"><source>Simulated Play</source><translation>Simulated Play</translation></message>
+<message id="preview.simulated_play_help"><source>Follow the current Sticking annotations with two simulated hands and show arm interference.</source><translation>Follow the current Sticking annotations with two simulated hands and show arm interference.</translation></message>
+<message id="preview.simulated_play_left"><source>Left hand</source><translation>Left hand</translation></message>
+<message id="preview.simulated_play_right"><source>Right hand</source><translation>Right hand</translation></message>
+<message id="preview.simulated_play_lift"><source>Lifted to pass</source><translation>Lifted to pass</translation></message>
+<message id="preview.simulated_play_conflict"><source>Interference</source><translation>Interference</translation></message>
+<message id="preview.simulated_play_unassigned"><source>Unassigned</source><translation>Unassigned</translation></message>
+<message id="preview.simulated_play_palm_radius"><source>Palm radius (shared with Muri)</source><translation>Palm radius (shared with Muri)</translation></message>
+<message id="window.play_checks"><source>Play Checks</source><translation>Play Checks</translation></message>
+<message id="play.settings.title"><source>Simulated Play Settings</source><translation>Simulated Play Settings</translation></message>
+<message id="play.settings.height"><source>Player height</source><translation>Player height</translation></message>
+<message id="play.settings.distance"><source>Stand-off from screen center</source><translation>Stand-off from screen center</translation></message>
+<message id="play.settings.offset"><source>Standing height offset</source><translation>Standing height offset</translation></message>
+<message id="play.settings.reach"><source>Arm length scale</source><translation>Arm length scale</translation></message>
+<message id="play.settings.heights"><source>Starting height above floor (cm) · shoulders %1 · hands %2 · screen center ≈%3</source><translation>Starting height above floor (cm) · shoulders %1 · hands %2 · screen center ≈%3</translation></message>
+<message id="play.settings.auto_height"><source>Adjust body height automatically</source><translation>Adjust body height automatically</translation></message>
+<message id="play.settings.lower"><source>Maximum lowering</source><translation>Maximum lowering</translation></message>
+<message id="play.settings.raise"><source>Maximum raising</source><translation>Maximum raising</translation></message>
+<message id="play.settings.speed"><source>Vertical movement speed</source><translation>Vertical movement speed</translation></message>
+<message id="play.settings.apply"><source>Apply</source><translation>Apply</translation></message>
+<message id="play.issues.summary"><source>%1 movement warnings</source><translation>%1 movement warnings</translation></message>
+<message id="play.issues.empty"><source>No movement interference detected</source><translation>No movement interference detected</translation></message>
+<message id="play.issue.collision"><source>Arm interference</source><translation>Arm interference</translation></message>
+<message id="play.issue.reach"><source>Out of reach</source><translation>Out of reach</translation></message>
+<message id="play.issue.occupied"><source>Hand already occupied</source><translation>Hand already occupied</translation></message>
+<message id="play.issue.speed"><source>Insufficient travel time</source><translation>Insufficient travel time</translation></message>
+<message id="play.issue.both_hands"><source>Both hands</source><translation>Both hands</translation></message>
+<message id="play.issue.detail"><source>%1 · %2</source><translation>%1 · %2</translation></message>
+<message id="play.settings.rating"><source>Player Rating</source><translation>Player Rating</translation></message>
+<message id="play.settings.rating_help"><source>Player Rating sets reaction, timing accuracy, burst movement, and stamina.</source><translation>Player Rating sets reaction, timing accuracy, burst movement, and stamina.</translation></message>
+<message id="play.settings.buttons"><source>Prefer cabinet buttons</source><translation>Prefer cabinet buttons</translation></message>
+<message id="play.settings.adaptive_palm"><source>Adapt palm size to the pattern</source><translation>Adapt palm size to the pattern</translation></message>
+<message id="play.settings.auto_distance"><source>Automatically adjust standing distance</source><translation>Automatically adjust standing distance</translation></message>
+<message id="play.settings.forward"><source>Maximum forward step</source><translation>Maximum forward step</translation></message>
+<message id="play.settings.backward"><source>Maximum backward step</source><translation>Maximum backward step</translation></message>
+<message id="play.settings.depth_speed"><source>Forward/backward speed</source><translation>Forward/backward speed</translation></message>
+<message id="play.issue.crossed"><source>Crossed hands</source><translation>Crossed hands</translation></message>
+<message id="play.issue.judgement"><source>Judgement loss</source><translation>Judgement loss</translation></message>
+<message id="play.issue.loss"><source>%1 at %2 · −%3%</source><translation>%1 at %2 · −%3%</translation></message>
+<message id="hand_order.play_review"><source>Playability Review</source><translation>Playability Review</translation></message>
+<message id="hand_order.play_review.summary"><source>%1 groups reviewed, %2 improved, %3 annotations changed.</source><translation>%1 groups reviewed, %2 improved, %3 annotations changed.</translation></message>
+<message id="hand_order.play_review.limited"><source>%1 groups reviewed, %2 improved, %3 annotations changed. The simulation reached its replay limit.</source><translation>%1 groups reviewed, %2 improved, %3 annotations changed. The simulation reached its replay limit.</translation></message>
+<message id="hand_order.play_review.invalid"><source>Fix chart syntax or sticking annotations before reviewing.</source><translation>Fix chart syntax or sticking annotations before reviewing.</translation></message>
+<message id="hand_order.play_review.truncated"><source> The group review reached its search limit.</source><translation> The group review reached its search limit.</translation></message>
+<message id="hand_order.play_review.notice"><source>Review existing sticking with the current simulated player settings. Preview the proposed changes before applying.</source><translation>Review existing sticking with the current simulated player settings. Preview the proposed changes before applying.</translation></message>
+<message id="hand_order.workflow.stage_normalize"><source>Organize chart for analysis</source><translation>Organize chart for analysis</translation></message>
+<message id="hand_order.workflow.stage_patterns"><source>Identify patterns</source><translation>Identify patterns</translation></message>
+<message id="hand_order.workflow.stage_context"><source>Assign hands</source><translation>Assign hands</translation></message>
+<message id="hand_order.workflow.stage_verify"><source>Check hand movements</source><translation>Check hand movements</translation></message>
+<message id="hand_order.workflow.stage_conflicts"><source>Validate annotations</source><translation>Validate annotations</translation></message>
+<message id="hand_order.workflow.total_progress"><source>Overall progress %1%</source><translation>Overall progress %1%</translation></message>
+<message id="hand_order.workflow.total_eta"><source>Estimated time remaining %1 s</source><translation>Estimated time remaining %1 s</translation></message>
+<message id="hand_order.workflow.combined_summary"><source>%1 patterns selected. %2 overlap intervals checked, %3 affected judgements, %4 edits suspended.</source><translation>%1 patterns selected. %2 overlap intervals checked, %3 affected judgements, %4 edits suspended.</translation></message>
+<message id="hand_order.workflow.original_grid"><source>The original rhythm grid was used because the organized chart could not be matched safely.</source><translation>The original rhythm grid was used because the organized chart could not be matched safely.</translation></message>
+<message id="hand_order.workflow.conflict_limited"><source>Some input schedules could not be verified in the second replay.</source><translation>Some input schedules could not be verified in the second replay.</translation></message>
+<message id="hand_order.workflow.combined_help"><source>Organize the chart in memory, rank overlapping patterns, search the assignments, then replay timing and action conflicts.</source><translation>Organize the chart in memory, rank overlapping patterns, search the assignments, then replay timing and action conflicts.</translation></message>
+<message id="hand_order.auto.reason.hold_conflict"><source>This hand is already holding a note. Conflicting suggestions were withheld.</source><translation>This hand is already holding a note. Conflicting suggestions were withheld.</translation></message>
+<message id="hand_order.auto.reason.physical_conflict_replay"><source>The second replay confirmed a lost judgement or hand responsibility during contact overlap.</source><translation>The second replay confirmed a lost judgement or hand responsibility during contact overlap.</translation></message>
+<message id="hand_order.progress.percent"><source>%1%</source><translation>%1%</translation></message>
+<message id="hand_order.pattern.strategy.follow_rails"><source>Follow both rails through the rotation</source><translation>Follow both rails through the rotation</translation></message>
+<message id="hand_order.pattern.strategy.anchor_axis"><source>Keep the axis hand fixed</source><translation>Keep the axis hand fixed</translation></message>
+<message id="hand_order.pattern.name.each"><source>Each</source><translation>Each</translation></message>
+<message id="hand_order.pattern.group.each"><source>Each</source><translation>Each</translation></message>
+<message id="hand_order.pattern.name.double_jacks"><source>Double jacks</source><translation>Double jacks</translation></message>
+<message id="hand_order.pattern.group.double_jacks"><source>Double jacks</source><translation>Double jacks</translation></message>
+<message id="hand_order.pattern.name.each_rotation"><source>Rotating Each</source><translation>Rotating Each</translation></message>
+<message id="hand_order.pattern.group.each_rotation"><source>Rotating Each</source><translation>Rotating Each</translation></message>
+<message id="hand_order.pattern.name.each_axis"><source>Each with a fixed axis</source><translation>Each with a fixed axis</translation></message>
+<message id="hand_order.pattern.group.each_axis"><source>Each with a fixed axis</source><translation>Each with a fixed axis</translation></message>
+<message id="hand_order.pattern.name.each_array"><source>Each array</source><translation>Each array</translation></message>
+<message id="hand_order.pattern.group.each_array"><source>Each array</source><translation>Each array</translation></message>
+<message id="hand_order.pattern.name.each_overlap"><source>Overlapping keys</source><translation>Overlapping keys</translation></message>
+<message id="hand_order.pattern.group.each_overlap"><source>Overlapping keys</source><translation>Overlapping keys</translation></message>
+<message id="hand_order.pattern.name.each_run"><source>Consecutive Each</source><translation>Consecutive Each</translation></message>
+<message id="hand_order.pattern.group.each_run"><source>Consecutive Each</source><translation>Consecutive Each</translation></message>
+<message id="hand_order.pattern.name.single_each"><source>Alternating single and Each</source><translation>Alternating single and Each</translation></message>
+<message id="hand_order.pattern.group.single_each"><source>Alternating single and Each</source><translation>Alternating single and Each</translation></message>
+<message id="hand_order.pattern.name.cut_keys"><source>Cut keys</source><translation>Cut keys</translation></message>
+<message id="hand_order.pattern.group.cut_keys"><source>Cut keys</source><translation>Cut keys</translation></message>
+<message id="hand_order.pattern.name.touch_sweep"><source>Touch sweep</source><translation>Touch sweep</translation></message>
+<message id="hand_order.pattern.group.touch_sweep"><source>Touch sweep</source><translation>Touch sweep</translation></message>
+<message id="hand_order.pattern.name.long_trill"><source>Long trill</source><translation>Long trill</translation></message>
+<message id="hand_order.pattern.group.long_trill"><source>Long trill</source><translation>Long trill</translation></message>
+<message id="hand_order.pattern.name.fixed_rails"><source>Fixed-rail trill</source><translation>Fixed-rail trill</translation></message>
+<message id="hand_order.pattern.group.fixed_rails"><source>Fixed-rail trill</source><translation>Fixed-rail trill</translation></message>
+<message id="hand_order.pattern.name.steering_interaction"><source>Steering interaction</source><translation>Steering interaction</translation></message>
+<message id="hand_order.pattern.group.steering_interaction"><source>Steering interaction</source><translation>Steering interaction</translation></message>
+<message id="hand_order.pattern.name.multiple_rotations"><source>Multiple rotations</source><translation>Multiple rotations</translation></message>
+<message id="hand_order.pattern.group.multiple_rotations"><source>Multiple rotations</source><translation>Multiple rotations</translation></message>
+<message id="hand_order.pattern.name.staircase"><source>Staircase</source><translation>Staircase</translation></message>
+<message id="hand_order.pattern.group.staircase"><source>Staircase</source><translation>Staircase</translation></message>
+<message id="hand_order.pattern.name.moving_burst_pairs"><source>Moving burst pairs</source><translation>Moving burst pairs</translation></message>
+<message id="hand_order.pattern.group.moving_burst_pairs"><source>Moving burst pairs</source><translation>Moving burst pairs</translation></message>
+<message id="hand_order.pattern.name.early_launch"><source>Tap in Slide wait</source><translation>Tap in Slide wait</translation></message>
+<message id="hand_order.pattern.group.early_launch"><source>Tap in Slide wait</source><translation>Tap in Slide wait</translation></message>
+<message id="hand_order.pattern.name.staircase_interaction"><source>Staircase interaction</source><translation>Staircase interaction</translation></message>
+<message id="hand_order.pattern.group.staircase_interaction"><source>Staircase interaction</source><translation>Staircase interaction</translation></message>
+<message id="hand_order.pattern.name.rotating_burst_pairs"><source>Rotating burst pairs</source><translation>Rotating burst pairs</translation></message>
+<message id="hand_order.pattern.group.rotating_burst_pairs"><source>Rotating burst pairs</source><translation>Rotating burst pairs</translation></message>
+<message id="hand_order.pattern.name.return_sweep"><source>Return sweep</source><translation>Return sweep</translation></message>
+<message id="hand_order.pattern.group.return_sweep"><source>Return sweep</source><translation>Return sweep</translation></message>
+<message id="hand_order.auto.quality.miss"><source>Miss</source><translation>Miss</translation></message>
+<message id="hand_order.auto.quality.bad"><source>Bad</source><translation>Bad</translation></message>
+<message id="hand_order.pattern.name.variable_rotation"><source>Variable-speed rotation</source><translation>Variable-speed rotation</translation></message>
+<message id="hand_order.pattern.group.variable_rotation"><source>Variable-speed rotation</source><translation>Variable-speed rotation</translation></message>
+<message id="hand_order.workflow.play_review"><source>3. Playability Review</source><translation>3. Playability Review</translation></message>
 <message id="metadata.reference.optional"><source>Optional field. Leave blank to omit it; unknown fields elsewhere are retained.</source><translation>Optional field. Leave blank to omit it; unknown fields elsewhere are retained.</translation></message>
 <message id="metadata.reference.meter"><source>Global time signature</source><translation>Global time signature</translation></message>
 <message id="metadata.reference.clock_count"><source>Count-in beats</source><translation>Count-in beats</translation></message>
@@ -6585,8 +7461,16 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="library.batch_queue_done"><source>Queued %1 songs and skipped %2 song–difficulty pairs.</source><translation>Queued %1 songs and skipped %2 song–difficulty pairs.</translation></message>
 <message id="library.batch_unlink"><source>Unlink selected songs</source><translation>Unlink selected songs</translation></message>
 <message id="library.batch_unlink_prompt"><source>Unlink %1 songs from this library? Their files will be preserved.</source><translation>Unlink %1 songs from this library? Their files will be preserved.</translation></message>
-<message id="library.batch_size_limit"><source>The selected charts exceed the 16 MiB batch limit.</source><translation>The selected charts exceed the 16 MiB batch limit.</translation></message>
-<message id="library.empty_start"><source>Create or open a chart library.</source><translation>Create or open a chart library.</translation></message>
+<message id="library.batch_size_limit"><source>Pending edits exceed 256 MiB. Select fewer charts.</source><translation>Pending edits exceed 256 MiB. Select fewer charts.</translation></message>
+<message id="metadata.choice.unset"><source>Not set</source><translation>Not set</translation></message>
+<message id="metadata.batch_needs_local_file"><source>Save the chart locally to enable batch processing.</source><translation>Save the chart locally to enable batch processing.</translation></message>
+<message id="metadata.show_raw_fields"><source>Show raw metadata fields</source><translation>Show raw metadata fields</translation></message>
+<message id="library.current_batch_target"><source>Current chart · %1</source><translation>Current chart · %1</translation></message>
+<message id="library.batch_current"><source>Batch process current chart</source><translation>Batch process current chart</translation></message>
+<message id="library.batch_save_first"><source>Save changes to this chart before batch processing.
+%1</source><translation>Save changes to this chart before batch processing.
+%1</translation></message>
+<message id="library.empty_start"><source>Select the folder containing the song folders.</source><translation>Select the folder containing the song folders.</translation></message>
 <message id="library.empty_import"><source>Import a folder to add charts.</source><translation>Import a folder to add charts.</translation></message>
 <message id="library.utage"><source>UTAGE</source><translation>UTAGE</translation></message>
 <message id="library.untitled"><source>Untitled</source><translation>Untitled</translation></message>
@@ -6603,7 +7487,7 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="library.difficulty"><source>Difficulty</source><translation>Difficulty</translation></message>
 <message id="library.note_count"><source>Notes: %1</source><translation>Notes: %1</translation></message>
 <message id="library.audition"><source>Audition track</source><translation>Audition track</translation></message>
-<message id="library.open_difficulty"><source>Open this chart in editor</source><translation>Open this chart in editor</translation></message>
+<message id="library.open_difficulty"><source>Open this song</source><translation>Open this song</translation></message>
 <message id="library.invalid_field"><source>This field cannot be edited here.</source><translation>This field cannot be edited here.</translation></message>
 <message id="library.duplicate_field"><source>Multiple entries for %1. Resolve them in the source editor.</source><translation>Multiple entries for %1. Resolve them in the source editor.</translation></message>
 <message id="library.batch"><source>Batch actions</source><translation>Batch actions</translation></message>
@@ -6613,9 +7497,7 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="library.remove_song"><source>Remove from library</source><translation>Remove from library</translation></message>
 <message id="library.remove_prompt"><source>Move the chart for %1 to the library's removed folder? Shared media stays in place.</source><translation>Move the chart for %1 to the library's removed folder? Shared media stays in place.</translation></message>
 <message id="library.removed"><source>Chart archived in %1</source><translation>Chart archived in %1</translation></message>
-<message id="library.remove_failed"><source>Could not remove the selection from the library.</source><translation>Could not remove the selection from the library.</translation></message>
-<message id="library.delete_pack_failed"><source>Could not delete the pack.</source><translation>Could not delete the pack.</translation></message>
-<message id="library.delete_library_failed"><source>Could not delete the library.</source><translation>Could not delete the library.</translation></message>
+<message id="library.remove_failed"><source>Could not move this chart. Check the library folder.</source><translation>Could not move this chart. Check the library folder.</translation></message>
 <message id="library.manage_genres"><source>Manage genres</source><translation>Manage genres</translation></message>
 <message id="library.manage_versions"><source>Manage versions</source><translation>Manage versions</translation></message>
 <message id="library.category_name"><source>New name</source><translation>New name</translation></message>
@@ -6639,10 +7521,10 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="library.target_pack"><source>Destination pack</source><translation>Destination pack</translation></message>
 <message id="library.choose_folders"><source>Choose folders</source><translation>Choose folders</translation></message>
 <message id="library.import_to"><source>Import songs into %1</source><translation>Import songs into %1</translation></message>
-<message id="library.empty_song_manager"><source>Use Import songs to add charts.</source><translation>Use Import songs to add charts.</translation></message>
+<message id="library.empty_song_manager"><source>No songs found. Place maidata.txt in each song folder, or use Import songs.</source><translation>No songs found. Place maidata.txt in each song folder, or use Import songs.</translation></message>
 <message id="library.genre"><source>Genre</source><translation>Genre</translation></message>
-<message id="library.version_category"><source>Version category</source><translation>Version category</translation></message>
-<message id="library.all_versions"><source>All version categories</source><translation>All version categories</translation></message>
+<message id="library.version_category"><source>Library group</source><translation>Library group</translation></message>
+<message id="library.all_versions"><source>All library groups</source><translation>All library groups</translation></message>
 <message id="library.multiline_field"><source>Edit this multiline field in the source editor.</source><translation>Edit this multiline field in the source editor.</translation></message>
 <message id="library.discard_edits"><source>Discard edits</source><translation>Discard edits</translation></message>
 <message id="library.discard_song_prompt"><source>Discard all unsaved changes to %1?</source><translation>Discard all unsaved changes to %1?</translation></message>
@@ -6663,7 +7545,7 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="preview.comparison.mix_audio"><source>Mix preview audio</source><translation>Mix preview audio</translation></message>
 <message id="library.normalize_warning"><source>Chart formatting skipped</source><translation>Chart formatting skipped</translation></message>
 <message id="library.title"><source>Chart library</source><translation>Chart library</translation></message>
-<message id="library.choose_root"><source>Open library</source><translation>Open library</translation></message>
+<message id="library.choose_root"><source>Open library folder</source><translation>Open library folder</translation></message>
 <message id="library.refresh"><source>Refresh</source><translation>Refresh</translation></message>
 <message id="library.cancel"><source>Cancel</source><translation>Cancel</translation></message>
 <message id="library.search"><source>Search title, artist or ID…</source><translation>Search title, artist or ID…</translation></message>
@@ -6686,10 +7568,8 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="library.review_help"><source>Compare the original (left) with the proposed change (right).</source><translation>Compare the original (left) with the proposed change (right).</translation></message>
 <message id="library.apply"><source>Apply reviewed batch</source><translation>Apply reviewed batch</translation></message>
 <message id="library.apply_prompt"><source>Apply formatting to %1 files? Original bytes will be backed up and every file checked again.</source><translation>Apply formatting to %1 files? Original bytes will be backed up and every file checked again.</translation></message>
-<message id="library.invalid_root"><source>Choose the library’s .miabundle file.</source><translation>Choose the library’s .miabundle file.</translation></message>
+<message id="library.invalid_root"><source>Choose a library folder.</source><translation>Choose a library folder.</translation></message>
 <message id="library.close_sessions_first"><source>Close source sessions before switching library folders.</source><translation>Close source sessions before switching library folders.</translation></message>
-<message id="library.delete_library_close_sessions"><source>Close the open source editor tabs in this library before deleting it.</source><translation>Close the open source editor tabs in this library before deleting it.</translation></message>
-<message id="library.delete_library_recovery_pending"><source>The library contains source edits awaiting recovery and cannot be deleted yet.</source><translation>The library contains source edits awaiting recovery and cannot be deleted yet.</translation></message>
 <message id="library.scanning"><source>Refreshing charts…</source><translation>Refreshing charts…</translation></message>
 <message id="library.canceled"><source>Canceled; existing index and source files are unchanged.</source><translation>Canceled; existing index and source files are unchanged.</translation></message>
 <message id="library.indexed"><source>%1 charts · %2 skipped</source><translation>%1 charts · %2 skipped</translation></message>
@@ -6698,10 +7578,31 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="library.conflict"><source>Content or selection changed; review the files and prepare again.</source><translation>Content or selection changed; review the files and prepare again.</translation></message>
 <message id="library.saved"><source>Saved with a verified original backup.</source><translation>Saved with a verified original backup.</translation></message>
 <message id="library.save_buffer_first"><source>Save or close this source session before opening its disk file.</source><translation>Save or close this source session before opening its disk file.</translation></message>
-<message id="library.batch_limit"><source>You can format up to 100 charts at a time.</source><translation>You can format up to 100 charts at a time.</translation></message>
-<message id="library.metadata_batch_limit"><source>You can clean up metadata for up to 100 charts at a time.</source><translation>You can clean up metadata for up to 100 charts at a time.</translation></message>
-<message id="library.preparing"><source>Comparing charts before and after formatting…</source><translation>Comparing charts before and after formatting…</translation></message>
-<message id="library.preparing_metadata"><source>Checking which metadata needs to change…</source><translation>Checking which metadata needs to change…</translation></message>
+<message id="library.chart_version"><source>Chart version</source><translation>Chart version</translation></message>
+<message id="library.optional_group"><source>Optional custom group</source><translation>Optional custom group</translation></message>
+<message id="library.backup_absolute"><source>An absolute chart path is required for backup.</source><translation>An absolute chart path is required for backup.</translation></message>
+<message id="library.backup_create"><source>Cannot create the chart backup directory: %1</source><translation>Cannot create the chart backup directory: %1</translation></message>
+<message id="library.backup_bad_hash"><source>The existing chart backup failed its checksum: %1</source><translation>The existing chart backup failed its checksum: %1</translation></message>
+<message id="library.backup_save"><source>Cannot save the original chart backup: %1 (%2)</source><translation>Cannot save the original chart backup: %1 (%2)</translation></message>
+<message id="library.backup_verify"><source>Chart backup verification failed: %1</source><translation>Chart backup verification failed: %1</translation></message>
+<message id="library.backup_read"><source>Cannot read the chart before backup: %1 (%2)</source><translation>Cannot read the chart before backup: %1 (%2)</translation></message>
+<message id="library.backup_read_end"><source>Cannot finish reading the chart before backup: %1</source><translation>Cannot finish reading the chart before backup: %1</translation></message>
+<message id="library.fine_subdivision"><source>A measure needs a subdivision finer than {%1}; normalization skipped.</source><translation>A measure needs a subdivision finer than {%1}; normalization skipped.</translation></message>
+<message id="library.save_failed"><source>Cannot atomically save %1: %2</source><translation>Cannot atomically save %1: %2</translation></message>
+<message id="library.read_failed"><source>Cannot read chart (maximum 4 MiB): %1</source><translation>Cannot read chart (maximum 4 MiB): %1</translation></message>
+<message id="library.read_changed"><source>Chart changed or could not be read: %1</source><translation>Chart changed or could not be read: %1</translation></message>
+<message id="library.invalid_utf8"><source>Only valid UTF-8 charts are editable; original bytes were preserved.</source><translation>Only valid UTF-8 charts are editable; original bytes were preserved.</translation></message>
+<message id="library.duplicate_keys"><source>Duplicate fields require manual review: %1</source><translation>Duplicate fields require manual review: %1</translation></message>
+<message id="library.invalid_chart"><source>Invalid chart syntax: %1</source><translation>Invalid chart syntax: %1</translation></message>
+<message id="library.timing_changed"><source>Normalization would change chart timing in %1. Review manually.</source><translation>Normalization would change chart timing in %1. Review manually.</translation></message>
+<message id="library.unsafe_path"><source>Unsafe or duplicate chart path: %1</source><translation>Unsafe or duplicate chart path: %1</translation></message>
+<message id="library.changed_externally"><source>External change detected; prepare again: %1</source><translation>External change detected; prepare again: %1</translation></message>
+<message id="library.backup_redirect"><source>Backup directory must not redirect to another location.</source><translation>Backup directory must not redirect to another location.</translation></message>
+<message id="library.write_canceled"><source>Batch canceled before writing file %1.</source><translation>Batch canceled before writing file %1.</translation></message>
+<message id="library.batch_stopped"><source>Batch stopped. %1
+%2</source><translation>Batch stopped. %1
+%2</translation></message>
+<message id="library.preparing"><source>Preparing formatting differences without writing source files…</source><translation>Preparing formatting differences without writing source files…</translation></message>
 <message id="library.prepared"><source>%1 files would change. Review the differences before applying.</source><translation>%1 files would change. Review the differences before applying.</translation></message>
 <message id="library.recovered"><source>Recovered independent source sessions; disk conflicts are checked on save.</source><translation>Recovered independent source sessions; disk conflicts are checked on save.</translation></message>
 <message id="library.file_limit"><source>This draft exceeds 4 MiB. Reduce its size before saving or switching sessions.</source><translation>This draft exceeds 4 MiB. Reduce its size before saving or switching sessions.</translation></message>
@@ -6831,14 +7732,14 @@ Movement L %3 / R %4 · Alternation %5</translation>
     </message></context>
 
 <context><name></name>
-<message id="hand_order.features.title"><source>Manual hand order</source><translation>Manual hand order</translation></message>
-<message id="hand_order.features.enable"><source>Enable manual hand order</source><translation>Enable manual hand order</translation></message>
-<message id="hand_order.features.watermark"><source>Show hand-order watermark</source><translation>Show hand-order watermark</translation></message>
+<message id="hand_order.features.title"><source>Hand-order breakdown</source><translation>Hand-order breakdown</translation></message>
+<message id="hand_order.features.watermark"><source>Show Miacode EX watermark</source><translation>Show Miacode EX watermark</translation></message>
+<message id="hand_order.features.designer"><source>Hand-order annotator</source><translation>Hand-order annotator</translation></message>
 <message id="video_watermark.settings.title"><source>Video export watermark</source><translation>Video export watermark</translation></message>
 <message id="video_watermark.settings.enable"><source>Add diagonal watermark</source><translation>Add diagonal watermark</translation></message>
 <message id="video_watermark.settings.text"><source>Watermark text</source><translation>Watermark text</translation></message>
 <message id="video_watermark.settings.font_size"><source>Font size (1080 px)</source><translation>Font size (1080 px)</translation></message>
-<message id="hand_order.features.help"><source>Off by default. Enable manual annotations and their rendering in previews and exports. The watermark has its own setting.</source><translation>Off by default. Enable manual annotations and their rendering in previews and exports. The watermark has its own setting.</translation></message>
+<message id="hand_order.features.help"><source>Choose Hand Order in the preview, then Auto Assign Hands. You’ll be asked to save a separate chart the first time you save.</source><translation>Choose Hand Order in the preview, then Auto Assign Hands. You’ll be asked to save a separate chart the first time you save.</translation></message>
 <message id="library.export"><source>Export library</source><translation>Export library</translation></message>
 <message id="library.export_done"><source>Exported to %1</source><translation>Exported to %1</translation></message>
 <message id="library.export_failed"><source>Cannot export %1. Check the source and destination folder.</source><translation>Cannot export %1. Check the source and destination folder.</translation></message>
@@ -6846,9 +7747,9 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="library.open_failed"><source>Cannot open %1</source><translation>Cannot open %1</translation></message>
 <message id="document.song_tab_owns_path"><source>Another open song uses this file: %1</source><translation>Another open song uses this file: %1</translation></message>
 <message id="preview.auto_detect"><source>Auto detect</source><translation>Auto detect</translation></message>
-<message id="preview.completion_display"><source>Achievement display</source><translation>Achievement display</translation></message>
 <message id="preview.info_style"><source>Information style</source><translation>Information style</translation></message>
 <message id="preview.info_style_auto"><source>Miacode EX (automatic version)</source><translation>Miacode EX (automatic version)</translation></message>
+<message id="preview.completion_display"><source>Achievement display</source><translation>Achievement display</translation></message>
 <message id="preview.completion_default"><source>Default</source><translation>Default</translation></message>
 <message id="export.zip.without_pv"><source>Also export a copy without PV</source><translation>Also export a copy without PV</translation></message>
 <message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>Export basic metadata only</translation></message>

@@ -110,13 +110,6 @@ AppStickyPopup {
 
     contentItem: Column {
         spacing: 0
-        AppButton {
-            width: parent.width
-            text: qsTrId("timeline.reset_zoom")
-            enabled: root.stateBridge !== null
-            onClicked: root.stateBridge.applyZoomPreset(1.0)
-        }
-
         ParameterItem {
             width: parent.width
             text: qsTrId("shell.timeline_waveform_brightness")
@@ -141,18 +134,6 @@ AppStickyPopup {
             onEdited: value => root.stateBridge.measureLineBrightness = value / 100
         }
 
-        ParameterItem {
-            width: parent.width
-            text: qsTrId("timeline.note_scale")
-            readonly property int percent: Math.round(root.preferences.timelineNoteScale * 100)
-            valueText: qsTrId("qml.1").arg(percent)
-            from: 50
-            to: 300
-            stepSize: 5
-            value: percent
-            onEdited: value => root.preferences.timelineNoteScale = value / 100
-        }
-
         AppMenuSeparator { width: parent.width }
 
         AppSwitch {
@@ -174,6 +155,27 @@ AppStickyPopup {
                     followSwitch.checked = root.stateBridge.followPreviewEnabled
                 }
             }
+        }
+
+        AppMenuSeparator { width: parent.width }
+
+        ParameterItem {
+            width: parent.width
+            text: qsTrId("timeline.note_scale")
+            readonly property int percent: Math.round(root.preferences.timelineNoteScale * 100)
+            valueText: qsTrId("qml.1").arg(percent)
+            from: 50
+            to: 300
+            stepSize: 5
+            value: percent
+            onEdited: value => root.preferences.timelineNoteScale = value / 100
+        }
+
+        AppButton {
+            width: parent.width
+            text: qsTrId("timeline.reset_zoom")
+            enabled: root.stateBridge !== null
+            onClicked: root.stateBridge.applyZoomPreset(1.0)
         }
     }
 }

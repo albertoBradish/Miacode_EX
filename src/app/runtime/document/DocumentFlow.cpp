@@ -149,9 +149,9 @@ bool Session::openStartupTarget(const QString& path)
 
     const QFileInfo info(normalizedPath);
     if (info.isDir()) {
-        const QString stickingPath = miacode::sticking::editableChartPath(info.absoluteFilePath());
-        if (QFileInfo(stickingPath).isFile()) {
-            return openFileAtPath(stickingPath, true);
+        const QString chartPath = miacode::sticking::chartPathForOpen(info.absoluteFilePath());
+        if (QFileInfo(chartPath).isFile()) {
+            return openFileAtPath(chartPath, true);
         }
 
         setCurrentFilePath(QString(), true);

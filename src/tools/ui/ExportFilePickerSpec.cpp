@@ -45,7 +45,7 @@ public:
     BatchResult batchResult;
     int seeds = 0;
     std::function<void()> onStartAudition;
-    VideoExportTask buildSeedTask(int) override { ++seeds; return task; }
+    VideoExportTask buildSeedTask(int, bool) override { ++seeds; return task; }
     QList<int> difficultyIds() const override { return {4, 5}; }
     QString difficultyChartText(int) const override { return {}; }
     int lastOpenedDifficultyId() const override { return 5; }
@@ -143,8 +143,8 @@ int main(int argc, char** argv)
         || !ownerDir.mkpath(QStringLiteral("fixtures")) || !QDir().mkpath(runtime)
         || !writeFixture(ownerDir.filePath(QStringLiteral("baseline.json")), "{}")
         || !writeFixture(ownerDir.filePath(QStringLiteral("source/AGENTS.md")), "Synthetic test workspace.\n")
-        || !writeFixture(QDir(runtime).filePath(QStringLiteral(".better-miacode-runtime")), "BetterMiacode.runtime.v1\n")
-        || !qputenv("BETTER_MIACODE_RUNTIME_ROOT", runtime.toUtf8())) {
+        || !writeFixture(QDir(runtime).filePath(QStringLiteral(".sticking-runtime")), "MiaCodeSticking.runtime.v1\n")
+        || !qputenv("MIACODE_HAND_ORDER_RUNTIME_ROOT", runtime.toUtf8())) {
         err << "FAIL: could not create the isolated export picker runtime" << Qt::endl;
         return 1;
     }
@@ -521,10 +521,20 @@ ApplicationWindow {
                 "completion display and outline detection round-trip in portable templates");
         }
         auto oldSettings = saved;
+        displayTask.intro.enabled = false;
+        displayTask.allowHandOrderWatermark = false;
+        const auto annotatedTemplate = miacode::video_export::videoExportTemplateSettings(displayTask);
+        auto restoredHandOrderTask = seed.task;
+        expect(miacode::video_export::applyVideoExportTemplateSettings(annotatedTemplate, &restoredHandOrderTask)
+            && !restoredHandOrderTask.intro.enabled && !restoredHandOrderTask.allowHandOrderWatermark,
+            "a portable template can omit its intro and its hand-order watermark");
+        oldSettings.remove("intro_enabled");
+        oldSettings.remove("allow_hand_order_watermark");
         oldSettings.remove("completionDisplay");
         oldSettings.remove("outlineAutomatic");
         expect(miacode::video_export::applyVideoExportTemplateSettings(oldSettings, &displayTask)
-            && displayTask.completionDisplay == CompletionDisplay::Both && !displayTask.outlineAutomatic,
+            && displayTask.completionDisplay == CompletionDisplay::Both && !displayTask.outlineAutomatic
+            && displayTask.intro.enabled && displayTask.allowHandOrderWatermark,
             "legacy templates retain both rates and the concrete outline variant");
         auto invalid = saved; invalid.insert("outlineVariant", 99);
         auto task = seed.task;
@@ -596,64 +606,69 @@ ApplicationWindow {
         miacode::ui::ExportSession session(notifications, historyRequests, progress, appearance, seedSlot, preview);
         session.enter(5);
         wait();
-        expect(session.introEnabled() && !session.introPvPreview()
+        expect(session.introEnabled() && session.introStyleIndex() == 1
                    && session.introPvStartSeconds() == 0.0,
-               "new export defaults to enabled classic intro and clears the PV range");
-        const auto selectIntro = [&] {
-            session.setIntroEnabled(true);
-            session.setIntroPvPreview(true);
-            session.setIntroPvStartSeconds(42.5);
-        };
-        selectIntro();
+               "a new export restores the saved PV style and resolves its own range");
+        session.setIntroStyleIndex(2);
+        session.setIntroPvStartSeconds(42.5);
         session.selectDifficulty(4);
-        expect(session.introEnabled() && session.introPvPreview() && session.introPvStartSeconds() == 42.5,
+        expect(session.introEnabled() && session.introStyleIndex() == 2 && session.introPvStartSeconds() == 42.5,
                "changing difficulty preserves the pending intro selection");
         session.startExport();
-        expect(session.introEnabled() && session.introPvPreview() && session.introPvStartSeconds() == 42.5,
+        expect(session.introStyleIndex() == 2 && session.introPvStartSeconds() == 42.5,
                "launch failure preserves the intro selection for retry");
         seed.launchSucceeds = true;
         session.startExport();
-        expect(seed.launchedTask.intro.enabled && seed.launchedTask.intro.pvPreview
+        expect(seed.launchedTask.intro.enabled && seed.launchedTask.intro.chartPreview
                    && seed.launchedTask.intro.pvPreviewStartSeconds == 42.5,
                "export receives the selected intro and PV segment");
         emit notifications.videoExportWorkerRunningChanged(false);
-        expect(session.introEnabled() && session.introPvStartSeconds() == 42.5,
-               "cancelled or failed worker preserves the intro selection");
+        expect(session.introPvStartSeconds() == 42.5
+                   && miacode::app_preferences::loadDialogPreferences().value("intro_style").toString() == "pv_preview",
+               "an unsuccessful worker retains the previous successful style in preferences");
         session.startExport();
+        session.setIntroStyleIndex(0);
         emit notifications.videoExportCompleted();
         emit notifications.videoExportWorkerRunningChanged(false);
-        expect(session.introEnabled() && !session.introPvPreview() && session.introPvStartSeconds() == 0.0,
-               "successful export enables classic intro and resets PV mode and range");
+        expect(session.introEnabled() && session.introStyleIndex() == 2 && session.introPvStartSeconds() == 0.0,
+               "successful export stores the launched style and releases the manual range");
         expect(qAbs(session.introPvBrightness() - 0.35) < 1e-6,
                "successful export retains PV brightness");
-        session.startExport();
-        expect(seed.launchedTask.intro.enabled && !seed.launchedTask.intro.pvPreview
-                   && seed.launchedTask.intro.pvPreviewStartSeconds == 0.0,
-               "next export defaults to classic intro and requires a new PV selection");
-        emit notifications.videoExportWorkerRunningChanged(false);
+        session.setIntroStyleIndex(1);
+        session.setIntroPvStartSeconds(23);
+        session.replaceDocument(5);
+        expect(session.introStyleIndex() == 2 && session.introPvStartSeconds() == 0.0,
+               "replacing the chart restores the last exported style and resolves the new chart range");
+        session.leave();
+        session.enter(5);
+        wait();
+        expect(session.introStyleIndex() == 2, "reopening export restores the successfully exported style");
         session.setIntroEnabled(false);
         session.startExport();
         expect(!seed.launchedTask.intro.enabled, "intro can still be disabled for the current export");
         emit notifications.videoExportCompleted();
         emit notifications.videoExportWorkerRunningChanged(false);
-        expect(session.introEnabled(), "successful export re-enables intro even when it was manually disabled");
+        expect(session.introEnabled(), "successful export re-enables a manually disabled intro");
+
         session.setActiveTab("batch");
         seed.batchLaunchSucceeds = true;
         seed.batchResult.canceled = true;
-        selectIntro();
+        session.setIntroStyleIndex(1);
+        session.setIntroPvStartSeconds(42.5);
         session.startExport();
-        expect(session.introEnabled() && session.introPvStartSeconds() == 42.5,
-               "batch cancellation before any success preserves intro selection");
+        expect(session.introEnabled() && session.introPvStartSeconds() == 42.5
+                   && miacode::app_preferences::loadDialogPreferences().value("intro_style").toString() == "chart_preview",
+               "batch cancellation before any success does not replace the saved style");
         seed.batchResult.canceled = false;
         seed.batchResult.successCount = 2;
         session.startExport();
         expect(seed.launchedTask.intro.pvPreviewStartSeconds == 42.5
-                   && session.introEnabled() && !session.introPvPreview()
+                   && session.introEnabled() && session.introStyleIndex() == 1
                    && session.introPvStartSeconds() == 0.0,
-               "batch uses the chosen segment and resets intro selection after completion");
+               "successful batch remembers its style and resets its segment override");
         const auto saved = miacode::app_preferences::loadDialogPreferences();
-        expect(!saved.contains("add_intro") && !saved.contains("intro_style"),
-               "export does not persist intro enablement or PV mode");
+        expect(!saved.contains("add_intro") && saved.value("intro_style").toString() == "pv_preview",
+               "the last successful style is persistent and the enable switch remains per export");
     }
     miacode::FileRequest save;
     save.saveMode = true;

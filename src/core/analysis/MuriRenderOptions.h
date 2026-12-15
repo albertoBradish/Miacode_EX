@@ -3,6 +3,7 @@
 #include <QString>
 
 #include "core/analysis/MuriConfig.h"
+#include "core/analysis/hand_order/HandPlaySettings.h"
 #include "core/video/PreviewRenderSettings.h"
 #include "core/video/PreviewGameplayConfig.h"
 
@@ -11,17 +12,18 @@ enum class RenderMode {
     MaimuriDxStyle,
     EraseByArea,
     Debug,
-    HandOrderBreakdown = 5,
+    SimulatedPlay,
+    HandOrderBreakdown,
 };
 
 constexpr bool renderModeShowsHandOrder(RenderMode mode)
 {
-    return mode == RenderMode::HandOrderBreakdown;
+    return mode == RenderMode::HandOrderBreakdown || mode == RenderMode::SimulatedPlay;
 }
 
 constexpr bool renderModeUsesMaimuri(RenderMode mode)
 {
-    return mode == RenderMode::MaimuriDxStyle;
+    return mode == RenderMode::MaimuriDxStyle || mode == RenderMode::SimulatedPlay;
 }
 
 // Normal presentation never exposes diagnostic contacts, including when an
@@ -48,8 +50,12 @@ struct MuriRenderOptions {
     bool showChartReviewTouchJudgeOverlay = false;
     bool wifiNeedC = false;
     bool excludeTouchFromMultiTouch = true;
+    bool playAnalysisEnabled = true;
     // 手部半径 in the 1080 px reference playfield; see MuriConfig.h.
     int handRadiusPx = miacode::muri::kHandRadiusDefaultPx;
+    miacode::hand_order::PlayProfile playProfile;
+    double playTapFlowSpeed = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
+    double playTouchFlowSpeed = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
 };
 
 namespace miacode::muri {
@@ -75,6 +81,8 @@ inline QString muriRenderModeToken(RenderMode mode)
             return QStringLiteral("erase_by_area");
         case RenderMode::Debug:
             return QStringLiteral("debug");
+        case RenderMode::SimulatedPlay:
+            return QStringLiteral("simulated_play");
         case RenderMode::HandOrderBreakdown:
             return QStringLiteral("hand_order_breakdown");
         case RenderMode::Native:
@@ -97,6 +105,9 @@ inline RenderMode muriRenderModeFromToken(const QString& token)
     }
     if (normalized.compare(QStringLiteral("debug"), Qt::CaseInsensitive) == 0) {
         return RenderMode::Debug;
+    }
+    if (normalized.compare(QStringLiteral("simulated_play"), Qt::CaseInsensitive) == 0) {
+        return RenderMode::SimulatedPlay;
     }
     return RenderMode::Native;
 }

@@ -151,6 +151,7 @@ public:
     bool synchronize() const { return synchronize_; }
     void setSynchronize(bool value);
     Q_INVOKABLE void addCurrent();
+    void closeForSong(quint64 songIdentity, int difficultyId = 0);
 signals:
     void countChanged();
     void mixAudioChanged();

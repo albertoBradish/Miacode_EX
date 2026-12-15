@@ -6,6 +6,7 @@
 #include <QImage>
 
 #include <functional>
+#include <QFileSystemWatcher>
 #include <QStringList>
 #include <QTimer>
 #include <QUrl>
@@ -51,6 +52,8 @@ class DocumentModel final : public QObject
     Q_PROPERTY(QString metadataResolvedVideoPath READ metadataResolvedVideoPath NOTIFY metadataMediaChanged)
     Q_PROPERTY(bool metadataHasVideo READ metadataHasVideo NOTIFY metadataMediaChanged)
     Q_PROPERTY(QString metadataClockCount READ metadataClockCount WRITE setMetadataClockCount NOTIFY metadataChanged)
+    Q_PROPERTY(QString metadataVersion READ metadataVersion NOTIFY metadataChanged)
+    Q_PROPERTY(QStringList officialChartVersions READ officialChartVersions CONSTANT)
     Q_PROPERTY(QString metadataExtraText READ metadataExtraText WRITE setMetadataExtraText NOTIFY metadataChanged)
     Q_PROPERTY(QString metadataConflictText READ metadataConflictText NOTIFY metadataChanged)
     Q_PROPERTY(QString metadataExtraError READ metadataExtraError NOTIFY metadataChanged)
@@ -116,6 +119,8 @@ public:
     QString metadataResolvedVideoPath() const;
     bool metadataHasVideo() const;
     QString metadataClockCount() const;
+    QString metadataVersion() const;
+    QStringList officialChartVersions() const;
     QString metadataExtraText() const;
     QString takeNormalizationOriginalChart(int difficultyId, const QString& normalized);
     void scheduleFirstOpenPreparation();
@@ -201,7 +206,10 @@ public:
     Q_INVOKABLE void requestCloseSongTab(int index);
     void requestLeaveAllSongs(std::function<void(bool)> decided);
     QStringList openSongPaths() const;
+    bool canUpdateSongFile(const QString& path);
+    void acceptSongFileUpdate(const QString& path, const QByteArray& bytes);
     bool openChartFile(const QUrl& fileUrl, int preferredDifficultyId = 0);
+    void checkForExternalChartChange(bool reopen = false);
     QJsonObject documentIdentity() const;
     net::NetEnginePort::Cancel openNetPreview(const QString& path, const QJsonObject& expected,
                                              net::NetEnginePort::Done done);
@@ -246,6 +254,7 @@ public:
                                       const QString& canonicalName);
 
     // The editor applies DSL replacements through its native undo history.
+    bool beginHandOrderEdit();
     miacode::editor::SimaiTextEditResult normalizeChartSelection(
         const QString& text, int anchor, int position, const QVariantMap& options) const;
     miacode::editor::SimaiTextEditResult transformChartSelection(
@@ -290,6 +299,7 @@ signals:
     void currentDifficultyFieldsChanged();
     void syntaxIssuesChanged();
     void dirtyChanged();
+    void songTabClosed(quint64 songIdentity);
     void difficultyCloseAccepted(int difficultyId);
     void wholeSourceEditorActiveChanged();
     void dirtyEditorKeysChanged();
@@ -306,7 +316,9 @@ private:
     bool canSaveToSongPath(const QString& path);
     int parkedIndexForPath(const QString& path) const;
     bool handOrderFeaturesEnabled_ = false;
-    bool openFileWithOrigin(const QUrl& fileUrl, ChartDocumentOrigin origin, int preferredDifficultyId = 0);
+    bool openFileWithOrigin(const QUrl& fileUrl, ChartDocumentOrigin origin, int preferredDifficultyId = 0,
+                            const QByteArray& expectedDiskDigest = {});
+    void updateChartFileWatch();
     mutable QString workspaceId_;
     enum class WorkspaceCommitKind {
         Incremental,
@@ -390,6 +402,11 @@ private:
     bool wholeSourceEditorActive_ = false;
     bool suppressWorkspaceChanged_ = false;
     QTimer metadataSaveTimer_;
+    QFileSystemWatcher chartFileWatcher_;
+    QTimer chartFileCheckTimer_;
+    QString watchedChartPath_;
+    QHash<QString, QByteArray> acknowledgedChartChanges_;
+    bool externalChartChoicePending_ = false;
     // Saving needs a path. A document that has never been written has none, so
     // the save asks for one first — through the shell's file request, which
     // makes it a continuation like the rest of this flow. Without this, 保存 on
@@ -403,6 +420,10 @@ private:
                                      std::function<void()> finished);
     void createDroppedChartInNewFolder(const QString& audioPath, const QString& targetDirectory,
                                        std::function<void()> finished);
+    bool saveSectionToPath(const QString& path, int difficultyId, std::function<void(bool)> onSaved = {});
+    void requestSavePath(const QString& startPath, int difficultyId, std::function<void(bool)> onSaved);
+    void confirmHandOrderCopy(const QString& path, int difficultyId, std::function<void(bool)> onSaved);
+    bool handOrderSavePending_ = false;
     void saveSectionOrAskForPath(int difficultyId, std::function<void(bool)> onSaved);
     void requestLeaveSection(int difficultyId, std::function<void(bool)> onDecided);
     bool closeDecisionPending_ = false;

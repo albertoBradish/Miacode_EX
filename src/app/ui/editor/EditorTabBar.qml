@@ -454,9 +454,10 @@ Item {
             root.pages.openLatencyPage()
             return
         }
-        if (key === viewState.metadataEditorKey && root.pages.activePageId === "latency"
-                && !root.pages.activateMetadataPage())
+        if (key === viewState.metadataEditorKey) {
+            viewState.openMetadataEditor()
             return
+        }
         viewState.activateEditor(key)
     }
 

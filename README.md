@@ -1,8 +1,16 @@
 # Miacode EX
 
-Miacode EX 是基于 [MiaCode](https://github.com/Team-MiaCode/MiaCode) 的舞萌谱面编辑器，支持实时预览、人工手序标注、谱库管理和视频导出。
+Miacode EX 是基于 [MiaCode](https://github.com/Team-MiaCode/MiaCode) 的舞萌谱面编辑器，支持实时预览、手序拆解、模拟游玩、谱库管理和视频导出。
 
 [English](README_EN.md) · [最新发布](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [本版源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.18) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
+
+## 开发版里的手序拆解
+
+在预览的渲染模式中选择「手序拆解」，点击「自动拆解」或按 Ctrl+Alt+H。选中一段时只标记该段，没有选区时处理当前难度。已有手序会保留，按 Ctrl+Z 可撤销整次标记。
+
+切换到「模拟游玩」可检查双手动作。首次保存时，确认将带手序的谱面保存为同目录的 `maidata_sticking.txt`。原谱保持不变。[使用说明](README_STICKING_ZH.md)
+
+以下是已发布版本的下载，尚不包含本轮开发内容。
 
 ## 下载 2.1.0-ex.18
 
@@ -343,7 +351,7 @@ Windows 用户请将整个压缩包解压到可写目录，启动根目录的 `M
 
 预览支持自由比例；视频预设为 1:1、4:3、16:9，命令行导出的视频宽度不能小于高度。压力估算供编排参考，不等同于官方定数。
 
-手序拆解默认关闭。在「首选项 → 高级」开启后，可人工设置、拆分和交换手序，在手序拆解模式预览颜色，并按需导出标注画面。
+开发版的手序工具无需口令。内置水印可在「首选项 → 高级」独立开启。
 
 ## 来源与许可
 

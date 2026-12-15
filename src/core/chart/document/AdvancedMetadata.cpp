@@ -9,80 +9,26 @@
 #include <cmath>
 
 namespace miacode::metadata {
+QStringList genreNames()
+{
+    return {QStringLiteral("POPS＆アニメ"), QStringLiteral("niconico＆ボーカロイド"), QStringLiteral("東方Project"),
+            QStringLiteral("ゲーム＆バラエティ"), QStringLiteral("オンゲキ＆CHUNITHM"), QStringLiteral("maimai"),
+            QStringLiteral("宴会場"), QStringLiteral("SEGA"), QStringLiteral("オリジナル＆ジョイポリス")};
+}
+
 QVector<Field> advancedFields(int difficultyId)
 {
-    QVector<Field> result{
-        {QStringLiteral("artistid"), "metadata.advanced.artist_id", "metadata.advanced.song"},
-        {QStringLiteral("shortid"), "metadata.advanced.song_id", "metadata.advanced.song"},
-        {QStringLiteral("wholebpm"), "metadata.advanced.whole_bpm", "metadata.advanced.timing"},
-        {QStringLiteral("whole_time_signature"), "metadata.reference.meter", "metadata.advanced.timing"},
-        {QStringLiteral("clock_count"), "metadata.reference.clock_count", "metadata.advanced.timing"},
-        {QStringLiteral("demo_seek"), "metadata.advanced.demo_start", "metadata.advanced.timing"},
-        {QStringLiteral("demo_len"), "metadata.advanced.demo_length", "metadata.advanced.timing"},
-        {QStringLiteral("seek"), "metadata.advanced.legacy_seek", "metadata.advanced.compatibility"},
-        {QStringLiteral("wait"), "metadata.advanced.legacy_wait", "metadata.advanced.compatibility"},
-        {QStringLiteral("genre"), "metadata.advanced.genre", "metadata.advanced.catalog"},
-        {QStringLiteral("genreid"), "metadata.advanced.genre_id", "metadata.advanced.catalog"},
-        {QStringLiteral("cabinet"), "metadata.advanced.cabinet", "metadata.advanced.catalog"},
-        {QStringLiteral("version"), "metadata.advanced.version", "metadata.advanced.catalog"},
-        {QStringLiteral("videourl"), "metadata.advanced.video_url", "metadata.advanced.author"},
-        {QStringLiteral("create_date"), "metadata.advanced.created", "metadata.advanced.author"},
-        {QStringLiteral("creatorscomment"), "metadata.advanced.comment", "metadata.advanced.author", true},
+    QVector<Field> fields{
+        {"wholebpm", "metadata.advanced.whole_bpm", "metadata.advanced.timing"},
+        {"whole_time_signature", "metadata.reference.meter", "metadata.advanced.timing", {"4/4", "3/4", "6/8", "7/8"}},
+        {"demo_seek", "metadata.advanced.demo_start", "metadata.advanced.timing"},
+        {"demo_len", "metadata.advanced.demo_length", "metadata.advanced.timing"},
+        {"genre", "metadata.advanced.genre", "metadata.advanced.catalog", genreNames()},
+        {"cabinet", "metadata.advanced.cabinet", "metadata.advanced.catalog", {"SD", "DX"}},
     };
-    if (SimaiDocument::isDifficultyId(difficultyId)) {
-        const QString suffix = QString::number(difficultyId);
-        result.append({QStringLiteral("desid_") + suffix, "metadata.advanced.creator_id", "metadata.advanced.difficulty"});
-        result.append({QStringLiteral("level_constant_") + suffix, "metadata.advanced.constant", "metadata.advanced.difficulty"});
-        result.append({QStringLiteral("regulation_") + suffix, "metadata.advanced.regulation", "metadata.advanced.difficulty"});
-        for (const char* property : {"start", "end", "source", "version", "fingerprint"}) {
-            Field field{QStringLiteral("miacode_drop_%1_%2").arg(QString::fromLatin1(property), suffix),
-                "metadata.reference.drop", "metadata.reference.extensions"};
-            field.help = "metadata.reference.drop_help";
-            field.readOnly = true;
-            if (QLatin1String(property) == QLatin1String("start") || QLatin1String(property) == QLatin1String("end")) field.unit = QStringLiteral("s");
-            result.append(field);
-        }
-    }
-    result.append({QStringLiteral("miacode_demo_source"), "metadata.reference.demo_source", "metadata.reference.extensions"});
-    result.append({QStringLiteral("miacode_bookmarks"), "metadata.reference.bookmarks", "metadata.reference.extensions", true});
-    for (auto& field : result) {
-        const auto& key = field.key;
-        if (key == QLatin1String("artistid") || key == QLatin1String("shortid") || key == QLatin1String("genreid") || key.startsWith(QLatin1String("desid_"))) {
-            field.help = "metadata.reference.ids";
-            field.example = key.startsWith(QLatin1String("desid_")) ? QStringLiteral("001, 002") : QStringLiteral("001");
-        } else if (key == QLatin1String("wholebpm")) {
-            field.help = "metadata.reference.bpm"; field.unit = QStringLiteral("BPM"); field.example = QStringLiteral("180");
-        } else if (key == QLatin1String("whole_time_signature")) {
-            field.help = "metadata.reference.meter_help"; field.example = QStringLiteral("4/4");
-            field.suggestions = {QStringLiteral("4/4"), QStringLiteral("3/4"), QStringLiteral("6/8"), QStringLiteral("7/8")};
-        } else if (key == QLatin1String("clock_count")) {
-            field.help = "metadata.reference.clock_help"; field.example = QStringLiteral("4");
-            field.suggestions = {QStringLiteral("0"), QStringLiteral("4"), QStringLiteral("8"), QStringLiteral("16")};
-        } else if (key == QLatin1String("demo_seek") || key == QLatin1String("demo_len")) {
-            field.help = key == QLatin1String("demo_seek") ? "metadata.reference.demo_start_help" : "metadata.reference.demo_length_help";
-            field.unit = QStringLiteral("s"); field.example = key == QLatin1String("demo_seek") ? QStringLiteral("45.5") : QStringLiteral("10");
-        } else if (key == QLatin1String("seek") || key == QLatin1String("wait")) {
-            field.help = "metadata.reference.legacy_help"; field.unit = QStringLiteral("s"); field.example = QStringLiteral("0");
-        } else if (key.startsWith(QLatin1String("level_constant_"))) {
-            field.help = "metadata.reference.constant_help"; field.example = QStringLiteral("13.7");
-        } else if (key == QLatin1String("create_date")) {
-            field.help = "metadata.reference.date_help"; field.example = QStringLiteral("20261112");
-        } else if (key == QLatin1String("videourl")) {
-            field.help = "metadata.reference.url_help"; field.example = QStringLiteral("https://example.com/video");
-        } else if (key == QLatin1String("cabinet")) {
-            field.help = "metadata.reference.catalog_help";
-            field.suggestions = {QStringLiteral("SD"), QStringLiteral("DX")};
-        } else if (key == QLatin1String("genre") || key == QLatin1String("version") || key.startsWith(QLatin1String("regulation_"))) {
-            field.help = "metadata.reference.catalog_help";
-        } else if (key == QLatin1String("creatorscomment")) {
-            field.help = "metadata.reference.comment_help";
-        } else if (key == QLatin1String("miacode_demo_source")) {
-            field.help = "metadata.reference.demo_source_help"; field.readOnly = true;
-        } else if (key == QLatin1String("miacode_bookmarks")) {
-            field.help = "metadata.reference.bookmarks_help"; field.readOnly = true;
-        }
-    }
-    return result;
+    if (SimaiDocument::isDifficultyId(difficultyId))
+        fields.append({"level_constant_" + QString::number(difficultyId), "metadata.advanced.constant", "metadata.advanced.difficulty"});
+    return fields;
 }
 
 QString fieldValue(const SimaiDocument& document, const QString& key)

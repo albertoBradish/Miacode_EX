@@ -42,8 +42,11 @@ class PreviewModel final : public QObject
     Q_PROPERTY(QString renderModeLabel READ renderModeLabel NOTIFY renderModeChanged)
     Q_PROPERTY(bool muriCheckEnabled READ muriCheckEnabled NOTIFY renderModeChanged)
     Q_PROPERTY(bool debugRendering READ debugRendering NOTIFY renderModeChanged)
+    Q_PROPERTY(bool simulatedPlay READ simulatedPlay NOTIFY renderModeChanged)
     Q_PROPERTY(bool handOrderFeaturesEnabled READ handOrderFeaturesEnabled NOTIFY renderModeChanged)
     Q_PROPERTY(bool handOrderBreakdown READ handOrderBreakdown NOTIFY renderModeChanged)
+    Q_PROPERTY(QVariantMap playProfile READ playProfile NOTIFY canvasSettingsChanged)
+    Q_PROPERTY(QStringList playRatingLabels READ playRatingLabels CONSTANT)
     Q_PROPERTY(int debugDisplayPreset READ debugDisplayPreset NOTIFY canvasSettingsChanged)
     Q_PROPERTY(bool smoothStarErase READ smoothStarErase NOTIFY renderModeChanged)
     Q_PROPERTY(bool handOrderOverlayEnabled READ handOrderOverlayEnabled NOTIFY canvasSettingsChanged)
@@ -84,9 +87,14 @@ public:
     QString renderModeLabel() const;
     bool muriCheckEnabled() const;
     bool debugRendering() const { return renderMode_ == QLatin1String("debug"); }
+    bool simulatedPlay() const { return renderMode_ == QLatin1String("simulated_play"); }
     bool handOrderFeaturesEnabled() const { return handOrderFeaturesEnabled_; }
     void setHandOrderFeaturesEnabled(bool enabled);
     bool handOrderBreakdown() const { return renderMode_ == QLatin1String("hand_order_breakdown"); }
+    QVariantMap playProfile() const;
+    QStringList playRatingLabels() const;
+    Q_INVOKABLE void setPlayRatingTier(int tier);
+    Q_INVOKABLE QVariantMap playStartingHeights(const QVariantMap& settings) const;
     bool smoothStarErase() const;
     int muriHandRadiusPx() const;
     int muriTapOnSlideThresholdMs() const;
@@ -108,6 +116,7 @@ public:
     Q_INVOKABLE void toggleRenderMode();
     Q_INVOKABLE void setMuriCheckEnabled(bool enabled);
     Q_INVOKABLE void setDebugRendering();
+    Q_INVOKABLE void setSimulatedPlay();
     Q_INVOKABLE void setHandOrderBreakdown();
     int debugDisplayPreset() const;
     Q_INVOKABLE void applyDebugDisplayPreset(int preset);

@@ -374,11 +374,16 @@ def verify_specs(env):
     targets = ["runtime_isolation_spec", "cli_integration_spec", "cli_request_spec", "chart_note_selection_spec",
                "preview_note_hit_test_spec", "preview_note_selection_interaction_spec", "chart_tools_spec", "cover_layout_model_spec",
                "editor_sync_controller_spec", "video_export_intro_mode_spec", "video_export_visual_aids_spec", "cover_export_session_spec",
-               "qml_export_video_page_spec", "qml_scintilla_editor_spec", "hand_order_feature_policy_spec"]
+               "qml_export_video_page_spec", "qml_scintilla_editor_spec", "hand_order_feature_policy_spec",
+               "hand_order_pattern_rules_spec", "hand_order_analysis_service_spec", "document_model_save_spec"]
     run(["cmake", "--build", BUILD_DIR, "--config", "Release", "--target", *targets,
          "--parallel", cpu_jobs()], env=env)
     test_env = env.copy()
-    test_env["QT_QPA_PLATFORM"] = "offscreen"
+    if os.name == "nt":
+        test_env["QT_QPA_PLATFORM"] = "windows"
+    else:
+        test_env["QT_QPA_PLATFORM"] = "offscreen"
+    test_env["QT_QUICK_CONTROLS_STYLE"] = "Basic"
     for name in targets:
         run(["ctest", "--test-dir", BUILD_DIR, "-C", "Release", "--output-on-failure",
              "--no-tests=error", "--timeout", "120", "-R", f"^{name}$"], env=test_env)

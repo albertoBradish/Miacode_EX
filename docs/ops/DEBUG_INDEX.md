@@ -1,5 +1,25 @@
 # Debug Index
 
+## Hand Order workspace runtime
+
+This fork requires `MIACODE_HAND_ORDER_RUNTIME_ROOT` before any GUI, CLI export,
+or export worker starts. The value must be the absolute `runtime` directory
+beside the workspace `baseline.json`. `scripts/run-hand-order.ps1` sets it for
+a build or package executable inside this workspace; a packaged build also
+ships `Start_HandOrder.ps1` at its root. Startup refuses a missing
+or invalid root before writing its beacon.
+
+Preferences, encoder probe state, net cache, project state, recovery snapshots,
+and export temporary files use subdirectories of this runtime root. Logs and
+crash breadcrumbs use `runtime/logs`; inherited `MIACODE_*_LOG_PATH` overrides
+are cleared at startup. `TEMP`, `TMP`, and `TMPDIR` are set to `runtime/temp`
+for the process and its workers. Default user output goes to workspace
+`exports`. This path contract is currently implemented in source and awaits
+a Release build and runtime verification.
+
+The log fallback and project-local paths below document the upstream baseline;
+the hand-order runtime path takes precedence in this fork.
+
 ## Debug Entry Points
 
 - Preferred CLI switch: `--debug`
@@ -47,6 +67,12 @@ Default filenames:
 - fatal: `miacode_fatal.log`
 - preview profile: `miacode_preview_profile_summary.txt`
 - PV memory: `miacode_pv_memory_debug.log`
+
+Net download events use the `net/download` scope in the runtime log in debug mode. They record
+the chart ID, batch position, resource, attempt, whether the request uses a fresh connection pool,
+HTTP status, HTTP/2 usage, bytes received, request duration, and the start and finish of saving each chart.
+Transfer progress is logged on the first data
+and then at most once every five seconds per request.
 
 Crash breadcrumb path note:
 
@@ -173,19 +199,14 @@ Encoder selection/tuning:
 
 - `MIACODE_EXPORT_SKIP_ENCODER_RUNTIME_PROBE`
 - `MIACODE_EXPORT_FORCE_ENCODER`
-- `MIACODE_EXPORT_ENCODER_MODE`
 - `MIACODE_EXPORT_ENCODER_THREADS`
 - `MIACODE_EXPORT_FILTER_THREADS`
-- `MIACODE_EXPORT_X264_PRESET`
-- `MIACODE_EXPORT_X264_CRF`
-- `MIACODE_EXPORT_X264_BFRAMES`
 
 FFmpeg binary + extra readback toggle:
 
 - `MIACODE_FFMPEG` / `MIACODE_FFMPEG_PATH` — override the ffmpeg executable path used by export (and the dialog's ffmpeg probe).
 - `MIACODE_EXPORT_VAAPI_DEVICE` — Linux VAAPI encode DRM render node (`/dev/dri/renderD*`). Unset uses `renderD128`, then `renderD129`, then the first `renderD*` node.
 - `MIACODE_EXPORT_DISABLE_PBO_READBACK=1` — extra PBO-readback opt-out, narrower than `MIACODE_EXPORT_DISABLE_OFFSCREEN_PBO`.
-- `MIACODE_EXPORT_PREMULTIPLIED_PIPE=0` — restore straight-RGBA CPU conversion for Fast D3D11 export. Unset/default keeps premultiplied RGBA and uses FFmpeg `overlay alpha=premultiplied`; HighQuality and OpenGL remain straight RGBA.
 
 Render-session backend (P5 — hidden, diagnostic):
 
@@ -381,9 +402,3 @@ Enable the Windows fixed-FPS timer-resolution A/B path:
   - `src/export/session/PreviewQuickExportSession.cpp`
 
 For architecture details, see `docs/specs/preview/CURRENT_RENDER_EXPORT_CONTRACT_ZH.md`.
-
-## Firework Layer Capture
-
-`miacode_firework_render --component N` selects a diagnostic layer: 0 full composition, 1 large ball, 2 small ball, 3 outer halo, 4 sectors, 5 central rays, 6 stars, 7 composed coverage (grayscale). `--brightness` accepts 50–120 percent; `--times` uses absolute frame seconds (the synthetic touch triggers at 0.5 s).
-
-The tool sets `MIACODE_FIREWORK_DIAGNOSTIC_LAYER` before the first scene render. Its default is 0; launch a fresh process when changing this environment value. Captures use the production shader and postprocess chain.

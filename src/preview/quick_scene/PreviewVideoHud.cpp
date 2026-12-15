@@ -1,10 +1,13 @@
 #include "preview/quick_scene/PreviewVideoHud.h"
 
+#include "common/RuntimePaths.h"
 #include "core/chart/ChartTiming.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewSceneGeometry.h"
 
 #include <QCache>
+#include <QDir>
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QFontMetricsF>
 #include <QImageReader>
@@ -705,8 +708,11 @@ namespace miacode::preview::hud {
 
 QImage loadVideoHudLogo(Version version)
 {
-    if (!version.officialSortKey()) return {};
-    const QString path = QStringLiteral(":/video-hud-logos/%1.png").arg(version.name());
+    const QString dataRoot = miacode::runtime_paths::dataDirectory();
+    if (dataRoot.isEmpty() || !version.officialSortKey()) return {};
+    const QDir directory(QDir(dataRoot).filePath(QStringLiteral("video-hud-logos")));
+    const QString path = directory.filePath(version.name() + QStringLiteral(".png"));
+    if (!QFileInfo::exists(path)) return {};
     QImageReader reader(path, "png");
     const QSize size = reader.size();
     if (!size.isValid() || size.width() > 4096 || size.height() > 4096) return {};

@@ -20,6 +20,8 @@ Item {
     readonly property var structure: root.previewSession?.structure ?? null
     readonly property string dropLabel: qsTrId("timeline.drop_region")
 
+    function chartViewport() { return timelineItem.chartViewport() }
+
     function syncDropRegion() {
         const bridge = root.timelineSession?.stateBridge
         if (!bridge)

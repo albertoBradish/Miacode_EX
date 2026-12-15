@@ -12,6 +12,7 @@ Rectangle {
     property int cursorColumn: 1
     property string selectionBeatText: ""
     property string selectionBeatTooltip: ""
+    property var handOrderService: null
     property bool metadataActive: false
     property bool difficultyActive: false
     property bool updateAvailable: false
@@ -59,6 +60,18 @@ Rectangle {
             }
         }
 
+        StatusText {
+            objectName: "statusBarHandOrder"
+            visible: root.difficultyActive && text.length > 0
+            text: root.handOrderService?.message ?? ""
+            tooltipText: text
+            elide: Text.ElideRight
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: Math.min(implicitWidth, Math.max(0, root.width - 100
+                - cursorStatus.implicitWidth - beatStatus.implicitWidth - formatStatus.implicitWidth
+                - (updateStatus.visible ? updateStatus.implicitWidth : 0)
+                - (metadataStatus.visible ? metadataStatus.implicitWidth : 0)))
+        }
         StatusText {
             id: metadataStatus
             text: qsTrId("dialog.unsaved_field_changes.field.metadata")

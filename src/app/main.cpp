@@ -258,16 +258,16 @@ int main(int argc, char* argv[])
     if (!miacode::runtime_paths::initializePackagedRuntime(&runtimePathError)
         || !miacode::runtime_paths::initializeFromEnvironment(&runtimePathError)
         || !miacode::runtime_paths::configureProcessEnvironment(&runtimePathError)) {
-        std::fprintf(stderr, "Miacode EX runtime initialization failed: %s\n",
+        std::fprintf(stderr, "Sticking runtime initialization failed: %s\n",
                      runtimePathError.toUtf8().constData());
         return 78;
     }
     if (wantsCliVideoExport(earlyArguments) && !wantsCliVideoExportWorker(earlyArguments)
         && !miacode::CliIntegration::tasksEnabled()) {
-        std::fputs("CLI tasks are disabled. Enable command-line integration in Preferences → Advanced.\n", stderr);
+        std::fputs("CLI tasks are disabled. Enable command-line integration in Settings > About.\n", stderr);
         return 77;
     }
-    // Every GUI, legacy CLI and worker role has validated the Miacode EX root
+    // Every GUI, legacy CLI and worker role has validated the Sticking root
     // and replaced inherited official-build log/temp overrides before logging.
     miacode::oplog::writeStartupBeacon(MIACODE_DISPLAY_VERSION_STRING);
 
@@ -517,9 +517,9 @@ int main(int argc, char* argv[])
     QGuiApplication app(argc, argv);
     // All roles share this entry point. Establish the development identity
     // before any configuration or cache is read.
-    app.setOrganizationName(QStringLiteral("BetterMiacode"));
-    app.setOrganizationDomain(QStringLiteral("better-miacode.local"));
-    app.setApplicationName(QStringLiteral("BetterMiacode"));
+    app.setOrganizationName(QStringLiteral("MiaCodeSticking"));
+    app.setOrganizationDomain(QStringLiteral("handorder.miacode.local"));
+    app.setApplicationName(QStringLiteral("MiaCodeSticking"));
     app.setApplicationDisplayName(QStringLiteral("Miacode EX"));
     app.setApplicationVersion(MIACODE_DISPLAY_VERSION_STRING);
 #ifdef Q_OS_WIN

@@ -68,10 +68,19 @@ miacode_add_module(miacode_chart
         src/core/chart/document/SimaiDocument.h
         src/core/chart/document/SimaiTimingMetadata.cpp
         src/core/chart/document/SimaiTimingMetadata.h
+        src/core/chart/model/HandOrderRestPosition.h
+        src/core/chart/model/HandOrderHoldLock.h
+        src/core/chart/model/HandOrderRhythm.h
         src/core/chart/model/TimelineData.h
         src/core/chart/model/TimelineMarkerOffset.h
         src/core/chart/parser/HandOrderAnnotationSyntax.cpp
         src/core/chart/parser/HandOrderAnnotationSyntax.h
+        src/core/chart/transform/HandOrderPatternRules.cpp
+        src/core/chart/transform/HandOrderPatternRules.h
+        src/core/chart/transform/HandOrderPatternPriority.cpp
+        src/core/chart/transform/HandOrderPatternPriority.h
+        src/core/chart/transform/HandOrderInteraction.cpp
+        src/core/chart/transform/HandOrderInteraction.h
         src/core/chart/parser/SimaiCommentScan.cpp
         src/core/chart/parser/SimaiCommentScan.h
         src/core/chart/parser/SimaiParser.Driver.cpp
@@ -91,6 +100,11 @@ miacode_add_module(miacode_chart
         src/core/chart/transform/ChartBatchTransform.h
         src/core/chart/transform/HandOrderEdit.cpp
         src/core/chart/transform/HandOrderEdit.h
+        src/core/chart/transform/HandOrderAlternation.cpp
+        src/core/chart/transform/HandOrderScreenSplit.cpp
+        src/core/chart/transform/HandOrderScreenSplit.h
+        src/core/chart/transform/BasicHandOrderLayout.cpp
+        src/core/chart/transform/BasicHandOrderLayout.h
         src/core/chart/transform/NativeSlideSplit.cpp
         src/core/chart/transform/NativeSlideSplit.h
         src/core/chart/transform/ChartNormalization.cpp
@@ -118,6 +132,29 @@ set_source_files_properties(
 # ---- analysis: Muri and the analysis pipeline -----------------------------
 miacode_add_module(miacode_analysis
     SOURCES
+        src/core/analysis/hand_order/BasicHandOrder.h
+        src/core/analysis/hand_order/HandOrderProgress.h
+        src/core/analysis/hand_order/PatternHandOrderOptimization.cpp
+        src/core/analysis/hand_order/PatternHandOrderOptimization.h
+        src/core/analysis/hand_order/HandOrderJudge.cpp
+        src/core/analysis/hand_order/HandOrderJudge.h
+        src/core/analysis/hand_order/HandOrderFullReplay.cpp
+        src/core/analysis/hand_order/HandOrderFullReplay.h
+        src/core/analysis/hand_order/BasicHandOrderActions.cpp
+        src/core/analysis/hand_order/BasicHandOrderActions.h
+        src/core/analysis/hand_order/CombinedHandOrder.cpp
+        src/core/analysis/hand_order/CombinedHandOrder.h
+        src/core/analysis/hand_order/HandOrderPhrases.cpp
+        src/core/analysis/hand_order/HandOrderPhrases.h
+        src/core/analysis/hand_order/BasicHandOrderWifi.cpp
+        src/core/analysis/hand_order/BasicHandOrderWifi.h
+        src/core/analysis/hand_order/HandPlayContacts.cpp
+        src/core/analysis/hand_order/HandPlayContacts.h
+        src/core/analysis/hand_order/HandPlayPose.cpp
+        src/core/analysis/hand_order/HandPlayPose.h
+        src/core/analysis/hand_order/HandPlaySettings.h
+        src/core/analysis/hand_order/HandPlaySimulation.cpp
+        src/core/analysis/hand_order/HandPlaySimulation.h
         src/core/analysis/HandOrderPressureAdapter.cpp
         src/core/analysis/HandOrderPressureAdapter.h
         src/core/analysis/ChartStructureAnalysis.cpp
@@ -461,8 +498,12 @@ miacode_add_module(miacode_preview_quick
         src/preview/quick_scene/PreviewQuickMuriActionLayer.h
         src/preview/quick_scene/PreviewQuickMuriPadLayer.cpp
         src/preview/quick_scene/PreviewQuickMuriPadLayer.h
+        src/preview/quick_scene/PreviewQuickSimulatedPlayLayer.cpp
+        src/preview/quick_scene/PreviewQuickSimulatedPlayLayer.h
         src/preview/quick_scene/PreviewQuickSceneRoot.cpp
         src/preview/quick_scene/PreviewQuickSceneRoot.h
+        src/preview/quick_scene/PatternCandidatePreview.cpp
+        src/preview/quick_scene/PatternCandidatePreview.h
         src/preview/quick_scene/PreviewQuickSectorNodes.cpp
         src/preview/quick_scene/PreviewQuickSectorNodes.h
         src/preview/quick_scene/PreviewQuickSlideMotionLayer.cpp
@@ -494,7 +535,7 @@ miacode_add_module(miacode_preview_quick
         src/preview/runtime/PreviewSceneAssetRepository.cpp
         src/preview/runtime/PreviewSceneAssetRepository.h
     PUBLIC miacode_scene Qt6::Quick Qt6::Qml
-    QRC resources/preview_judge_effects.qrc resources/video_hud_logos.qrc
+    QRC resources/preview_judge_effects.qrc
 )
 if(MIACODE_PREVIEW_MULTIMEDIA)
     target_link_libraries(miacode_preview_quick PUBLIC Qt6::Multimedia)
@@ -605,6 +646,8 @@ miacode_add_module(miacode_export
         src/export/cover_export/CoverFramePlaybackController.h
         src/export/cover_export/CoverFrameSceneBinder.cpp
         src/export/cover_export/CoverFrameSceneBinder.h
+        src/export/cover_export/CoverFrameSelection.cpp
+        src/export/cover_export/CoverFrameSelection.h
         src/export/cover_export/CoverLayoutModel.cpp
         src/export/cover_export/CoverLayoutModel.h
         src/export/cover_export/CoverPvFrameSource.cpp
@@ -693,6 +736,7 @@ miacode_add_module(miacode_media_tools
         src/media_tools/media/MediaPrependPolicy.h
         src/media_tools/media/PvCompressionPolicy.cpp
         src/media_tools/media/PvCompressionPolicy.h
+        src/media_tools/media/FfmpegProcess.cpp
         src/media_tools/media/AudioVolumeBalance.cpp
         src/media_tools/media/AudioVolumeBalance.h
         src/media_tools/media/VideoAudioAlignment.cpp
@@ -725,4 +769,16 @@ miacode_add_module(miacode_media_tools
     PUBLIC miacode_chart
     PRIVATE Qt6::Network Qt6::Concurrent miniz
 )
+endif()
+
+# Keep the legacy optimizer and comparison tools out of application-only builds.
+if(MIACODE_BUILD_DEV_TOOLS)
+    target_sources(miacode_analysis PRIVATE
+        src/core/analysis/hand_order/BasicHandOrder.cpp
+        src/core/analysis/hand_order/HandOrderConflictReview.cpp
+        src/core/analysis/hand_order/HandOrderConflictReview.h
+        src/core/analysis/hand_order/HandPlayReview.cpp
+        src/core/analysis/hand_order/HandPlayReview.h
+        src/core/analysis/hand_order/HandOrderExperiment.cpp
+        src/core/analysis/hand_order/HandOrderExperiment.h)
 endif()

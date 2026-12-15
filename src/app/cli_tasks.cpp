@@ -21,8 +21,9 @@
 #include "core/chart/ChartAssetPaths.h"
 #include "core/chart/ChartBpmExport.h"
 #include "core/chart/ChartScoreLoss.h"
-#include "core/scene/PreviewPreparedSceneCache.h"
+#include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewOpacityCurves.h"
+#include "export/cover_export/CoverFrameSelection.h"
 #include "core/chart/model/TimelineMarkerOffset.h"
 #include "core/video/AssetPaths.h"
 #include "export/video_export/VideoExportSnapshot.h"
@@ -43,6 +44,11 @@
 #include <csignal>
 #include <memory>
 #include <optional>
+
+static void initializeCliGuiResources()
+{
+    Q_INIT_RESOURCE(fonts);
+}
 
 namespace {
 using namespace miacode::app::entry;
@@ -74,6 +80,8 @@ int result(const CliRequest& request, int code, QJsonObject data = {}, const QSt
 QJsonObject capabilities()
 {
     return {{QStringLiteral("name"), miacode::CliIntegration::commandName()}, {QStringLiteral("version"), QStringLiteral(MIACODE_DISPLAY_VERSION_STRING)},
+        {QStringLiteral("templateWatermarkOptOut"), true},
+        {QStringLiteral("exportMuriAnalysisOptOut"), true},
         {QStringLiteral("schemaVersion"), 1}, {QStringLiteral("commands"), QJsonArray{QStringLiteral("help"), QStringLiteral("version"),
             QStringLiteral("capabilities"), QStringLiteral("stats"), QStringLiteral("presets"), QStringLiteral("export video"),
             QStringLiteral("export cover"), QStringLiteral("export bpm")}},
@@ -161,72 +169,6 @@ bool readChart(const CliRequest& request, ChartInput* chart, QString* error)
     return true;
 }
 
-// Estimate frame density from the renderer's own per-object visibility windows.
-// Merge a marker's overlapping layers so its head and track do not count twice.
-QJsonObject densestCoverFrame(const ChartInput& chart)
-{
-    using namespace miacode::preview::scene;
-    PreviewFrameState state;
-    state.sceneContentRevision = 1;
-    state.noteMarkers = chart.parsed.noteMarkers;
-    PreviewPreparedSceneCache cache;
-    cache.sync(state);
-    QVector<QVector<QPair<double, double>>> windows(state.noteMarkers.size());
-    const auto collect = [&](const auto& layer, int kind) {
-        for (const auto& entry : layer.entries) {
-            if (entry.markerIndex < 0 || entry.markerIndex >= windows.size()) continue;
-            const auto& marker = state.noteMarkers[entry.markerIndex];
-            double lead = 0.0;
-            if (kind == 0) {
-                lead = 0.7 * previewTapTimingForEffectiveFlowSpeed(
-                    state.render.tapFlowSpeed * marker.hsMultiplier).spawnDurationSeconds;
-            } else if (kind == 1) {
-                const auto timing = previewSlideTrackTimingForMarker(marker, state.render.tapFlowSpeed, state.render.starFadeTiming);
-                lead = 0.5 * qMax<qreal>(0, timing.appearLeadInSeconds - timing.fullBrightLeadInSeconds);
-            } else {
-                lead = 0.5 * previewTouchTimingForEffectiveFlowSpeed(
-                    state.render.touchFlowSpeed * qAbs(marker.hsMultiplier)).showDurationSeconds;
-            }
-            windows[entry.markerIndex].append({entry.activeStart + lead + chart.first, entry.activeEnd + chart.first});
-        }
-    };
-    collect(cache.headLayer(), 0);
-    collect(cache.slideLikeLayer(), 1);
-    collect(cache.touchLayer(), 2);
-    collect(cache.touchHoldLayer(), 2);
-    QVector<QPair<double, int>> events;
-    for (auto& ranges : windows) {
-        std::sort(ranges.begin(), ranges.end());
-        double start = 0, end = 0;
-        bool active = false;
-        const auto flushRange = [&] {
-            if (active && end > start && end > 0) {
-                events.append({qMax(0.0, start), 1});
-                events.append({end, -1});
-            }
-        };
-        for (const auto& range : ranges) {
-            if (!active) { start = range.first; end = range.second; active = true; }
-            else if (range.first <= end) end = qMax(end, range.second);
-            else { flushRange(); start = range.first; end = range.second; }
-        }
-        flushRange();
-    }
-    std::sort(events.begin(), events.end());
-    int count = 0, best = 0;
-    double chosen = 0;
-    for (qsizetype i = 0; i < events.size();) {
-        const double time = events[i].first;
-        while (i < events.size() && events[i].first == time) count += events[i++].second;
-        if (i < events.size() && events[i].first > time && count > best) {
-            best = count;
-            chosen = (time + events[i].first) / 2.0;
-        }
-    }
-    return {{QStringLiteral("seconds"), chosen}, {QStringLiteral("visibleObjects"), best},
-        {QStringLiteral("method"), QStringLiteral("renderer-visibility-windows")}};
-}
-
 QJsonObject chartStats(const ChartInput& chart, bool includeSlideTiming, bool fromLaunchBeat)
 {
     const auto version = miacode::chart_version::detect(chart.document, chart.parsed.noteMarkers);
@@ -246,7 +188,13 @@ QJsonObject chartStats(const ChartInput& chart, bool includeSlideTiming, bool fr
         {QStringLiteral("calculable"), score.calculable}, {QStringLiteral("hasUnofficialExtensions"), score.hasUnofficialExtensions},
         {QStringLiteral("scoreLoss"), rows}, {QStringLiteral("durationSeconds"), chart.parsed.durationSeconds},
         {QStringLiteral("firstSeconds"), chart.first}, {QStringLiteral("bpmSequence"), miacode::chart::exportChartBpm(chart.parsed, chart.first, miacode::chart::BpmExportFormat::Sequence)}};
-    result.insert(QStringLiteral("coverFrame"), densestCoverFrame(chart));
+    miacode::preview::scene::PreviewFrameState scene;
+    scene.sceneContentRevision = 1;
+    scene.noteMarkers = chart.parsed.noteMarkers;
+    const auto frame = miacode::cover_export::densestCoverFrame(scene, chart.first);
+    result.insert(QStringLiteral("coverFrame"), QJsonObject{
+        {QStringLiteral("seconds"), frame.seconds}, {QStringLiteral("visibleObjects"), frame.visibleObjects},
+        {QStringLiteral("method"), QStringLiteral("renderer-visibility-windows")}});
     if (includeSlideTiming) {
         QJsonArray timings;
         const miacode::slide_judge::LaunchBeatIndex launchBeats(chart.parsed.noteMarkers);
@@ -322,7 +270,7 @@ class TaskEngine final : public miacode::ExportEngine {
 public:
     VideoExportTask task;
     ChartInput chart;
-    VideoExportTask buildSeedTask(int) override { return task; }
+    VideoExportTask buildSeedTask(int, bool) override { return task; }
     void applySharedTaskSettings(const VideoExportTask&) override {}
     bool startAudition(int, const VideoExportTask&) override { return false; }
     void setAuditionClockCountEnabled(int, bool) override {}
@@ -427,7 +375,8 @@ bool prepareTask(const CliRequest& request, const ChartInput& chart, const QStri
                 fingerprint = dropInputFingerprint(chart.document, chart.difficulty, QString::fromLatin1(hash.toHex()));
         }
         freezeIntroPreviewWindow(snapshot.intro, resolveIntroWindow(chart.document, chart.difficulty,
-            requestedRange, snapshot.intro.previewWindowMode, musicDuration > 0.0 ? musicDuration : contentEnd, fingerprint));
+            requestedRange, snapshot.intro.previewWindowMode, musicDuration > 0.0 ? musicDuration : contentEnd, fingerprint),
+            musicDuration > 0.0 ? musicDuration : contentEnd);
     }
     miacode::hand_order_features::applyExportPolicy(snapshot);
     snapshot.videoWatermark = miacode::video_watermark_preferences::load();
@@ -462,10 +411,11 @@ int runPublicCli(int argc, char** argv, const QStringList& arguments)
         QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 #endif
         application = std::make_unique<QGuiApplication>(argc, argv);
+        initializeCliGuiResources();
     } else application = std::make_unique<QCoreApplication>(argc, argv);
-    application->setOrganizationName(QStringLiteral("BetterMiacode"));
-    application->setOrganizationDomain(QStringLiteral("better-miacode.local"));
-    application->setApplicationName(QStringLiteral("BetterMiacode"));
+    application->setOrganizationName(QStringLiteral("MiaCodeSticking"));
+    application->setOrganizationDomain(QStringLiteral("handorder.miacode.local"));
+    application->setApplicationName(QStringLiteral("MiaCodeSticking"));
     application->setApplicationVersion(QStringLiteral(MIACODE_DISPLAY_VERSION_STRING));
     const QString command = request.values.value(QStringLiteral("command")).toString();
     if (command == QLatin1String("version")) return result(request, 0, {{QStringLiteral("version"), QStringLiteral(MIACODE_DISPLAY_VERSION_STRING)}, {QStringLiteral("text"), QStringLiteral("Miacode EX ") + QStringLiteral(MIACODE_DISPLAY_VERSION_STRING)}});
@@ -484,7 +434,7 @@ int runPublicCli(int argc, char** argv, const QStringList& arguments)
         "Video: --rate-mode quality|file_size|bitrate, --quality high|standard|small, --size-limit-mb 5..1000, --video-bitrate 0.1..100, --no-pv, --debug-render.\n"
         "Intro: --intro-style classic|pv|chart, --intro-window automatic|drop|default, --intro-pv-start seconds.\n"
         "JSON file paths are relative to the request file; stdin/command flag paths are relative to the current directory.\n"
-        "Tasks require command-line integration enabled in Preferences → Advanced and an isolated marked runtime.\n"
+        "Tasks require command-line integration enabled in Preferences > Advanced and an isolated marked runtime.\n"
         "Existing outputs require --overwrite. Completed files replace the exact output atomically.\n"
         "--json/--ndjson: video/cover emit NDJSON progress and a final result; other commands emit one result.\n"
         "Exit codes: 0 success, 1 task failure, 2 invalid request, 3 output conflict, 77 disabled, 78 runtime, 130 canceled.")}});
@@ -509,7 +459,7 @@ int runPublicCli(int argc, char** argv, const QStringList& arguments)
     if ((type == QLatin1String("video") && suffix != QLatin1String("mp4"))
         || (type == QLatin1String("cover") && suffix != QLatin1String("png") && suffix != QLatin1String("jpg") && suffix != QLatin1String("jpeg")))
         return result(request, 2, {}, QStringLiteral("Video output requires .mp4; cover output requires .png, .jpg or .jpeg."), QStringLiteral("output_format"));
-    QTemporaryDir staging(QDir(QFileInfo(output).absolutePath()).filePath(QStringLiteral(".better-cli-XXXXXX")));
+    QTemporaryDir staging(QDir(QFileInfo(output).absolutePath()).filePath(QStringLiteral(".sticking-cli-XXXXXX")));
     if (!staging.isValid()) return result(request, 1, {}, QStringLiteral("Cannot create task staging directory."), QStringLiteral("output_io"));
     const QString staged = QDir(staging.path()).filePath(QFileInfo(output).fileName());
     canceled = 0;

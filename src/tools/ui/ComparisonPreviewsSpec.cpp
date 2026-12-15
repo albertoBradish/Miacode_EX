@@ -60,8 +60,10 @@ int main(int argc, char** argv)
         QFile file(root.filePath(relative));
         return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
     };
+    if (!put("StickingPackage.marker", "MiaCodeSticking portable package v1") || !put("app/MiaCode.exe", "fixture")) return 2;
+    qputenv("MIACODE_HAND_ORDER_RUNTIME_ROOT", root.filePath("runtime").toUtf8());
     qputenv("BETTER_MIACODE_RUNTIME_ROOT", root.filePath("runtime").toUtf8());
-    if (!put("runtime/.better-miacode-runtime", "BetterMiacode.runtime.v1")) return 2;
+    put("runtime/.sticking-runtime", "MiaCodeSticking.runtime.v1");
     QString error;
     if (!runtime_paths::initializeFromEnvironment(&error) || !runtime_paths::configureProcessEnvironment(&error)) {
         QTextStream(stderr) << error << Qt::endl;
@@ -348,6 +350,18 @@ Window {
     put("Copy2/track.wav", "matching audio contents");
     open("Copy2", chart, 6);
     check(settled([&] { return copy->linked(); }), "identical tracks in different folders synchronize");
+    const auto copy2Identity = workspace.songIdentity();
+    views.addCurrent();
+    views.addCurrent();
+    workspace.selectDifficulty(5);
+    views.addCurrent();
+    auto* retained = get(3);
+    views.closeForSong(copy2Identity, 6);
+    check(views.count() == 2 && get(0) == copy && get(1) == retained,
+        "difficulty close removes every matching tile and preserves the other song and difficulty");
+    views.closeForSong(copy2Identity);
+    check(views.count() == 1 && get(0) == copy,
+        "song close preserves tiles from another tab with identical audio");
     root.mkpath("Different");
     put("Different/track.wav", "unrelated audio contents");
     open("Different", chart, 6);

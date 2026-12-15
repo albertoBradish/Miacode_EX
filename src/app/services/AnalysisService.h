@@ -15,6 +15,7 @@
 #include "core/chart/parser/SimaiParser.h"
 #include "core/chart/model/TimelineData.h"
 #include "core/analysis/TimelineSlowRefresh.h"
+#include "core/analysis/hand_order/HandPlaySimulation.h"
 
 namespace miacode {
 
@@ -47,6 +48,15 @@ struct AnalysisSnapshot {
     QVector<miacode::muri::MuriPanelEntrySource> muriPanelEntries;
 };
 
+struct PlayAnalysisSnapshot {
+    quint64 revision = 0;
+    quint64 generation = 0;
+    int difficultyId = 0;
+    bool enabled = false;
+    bool pending = false;
+    QVector<hand_order::PlayIssue> issues;
+};
+
 class AnalysisService final : public QObject
 {
     Q_OBJECT
@@ -62,6 +72,8 @@ public:
 
     AnalysisSnapshot snapshot() const;
     const ParsedChartSnapshot& parsedSnapshot() const { return parsedSnapshot_; }
+    const PlayAnalysisSnapshot& playSnapshot() const { return playSnapshot_; }
+    MuriRenderOptions playOptions() const { return renderOptions_; }
     void requestAnalysis();
     void shutdown();
     void setDiagnosticsDeferred(bool deferred);
@@ -84,6 +96,7 @@ signals:
     // complete diagnostics; validationReady also permits syntax-only results.
     void snapshotChanged(int difficultyId, quint64 revision);
     void analysisReady(int difficultyId, quint64 revision);
+    void playSnapshotChanged();
 
 private:
     void cancelPendingAnalysis();
@@ -96,6 +109,8 @@ private:
     void dispatchPendingParse();
     void requestDiagnostics();
     void dispatchDiagnostics();
+    void refreshPlayAnalysis(const ParsedChartSnapshot& request);
+    void dispatchPlayAnalysis();
     bool identityIsCurrent(int difficultyId, quint64 revision) const;
 
     ChartWorkspace* workspace_ = nullptr;
@@ -104,13 +119,17 @@ private:
     double staticTapOnSlideThresholdSeconds_ = -1.0;
     ParsedChartSnapshot parsedSnapshot_;
     AnalysisSnapshot snapshot_;
+    PlayAnalysisSnapshot playSnapshot_;
     std::optional<ParsedChartSnapshot> pendingParse_;
     QTimer diagnosticsTimer_;
+    QTimer playTimer_;
     miacode::task::CancellationFlag parseCancellation_;
     miacode::task::CancellationFlag diagnosticsCancellation_;
+    miacode::task::CancellationFlag playCancellation_;
     quint64 diagnosticsGeneration_ = 0;
     bool parseWorkerRunning_ = false;
     bool diagnosticsWorkerRunning_ = false;
+    bool playWorkerRunning_ = false;
     bool diagnosticsRequested_ = false;
     bool diagnosticsDeferred_ = false;
     bool shuttingDown_ = false;

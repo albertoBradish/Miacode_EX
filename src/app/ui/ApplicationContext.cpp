@@ -15,6 +15,7 @@ ApplicationContext::ApplicationContext(miacode::ApplicationServices& services,
                 services.uiRequests(), services.documentBridgeSlot(),
                 services.previewSurfaceSlot(), this)
     , analysis_(services.workspace(), services.analysis(), this)
+    , handOrderAnalysis_(services.workspace(), &services.analysis(), this)
     , preview_(services.shellNotifications(), services.previewSurfaceSlot(), services.playbackControlSlot(), this)
     , comparisons_(services.workspace(), preview_, this)
     , chartStructure_(services.workspace(), services.files(), this)
@@ -40,8 +41,15 @@ ApplicationContext::ApplicationContext(miacode::ApplicationServices& services,
     , chartLibrary_(services.uiRequests(), document_, this)
     , lifecycle_(services.editorPageRouterSlot(), this)
 {
+    handOrderAnalysis_.setJobProgress(&services.jobProgress());
+    connect(&miacode::LocaleService::instance(), &miacode::LocaleService::languageChanged,
+            &handOrderAnalysis_, &miacode::HandOrderAnalysisService::retranslate);
     connect(&miacode::LocaleService::instance(), &miacode::LocaleService::languageChanged,
             &editor_, &EditorController::retranslate);
+    connect(&document_, &DocumentModel::songTabClosed, &comparisons_,
+            [this](quint64 identity) { comparisons_.closeForSong(identity); });
+    connect(&document_, &DocumentModel::difficultyCloseAccepted, &comparisons_,
+            [this](int difficulty) { comparisons_.closeForSong(services_.workspace().songIdentity(), difficulty); });
     preview_.setComparisons(&comparisons_);
     preview_.setStructure(&chartStructure_);
     const auto syncStructureTransport = [this] {

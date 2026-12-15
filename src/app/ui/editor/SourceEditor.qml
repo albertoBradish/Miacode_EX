@@ -14,6 +14,7 @@ Rectangle {
     property var preferences: null
     property var preferencesModel: null
     property var shortcuts: null
+    property var handOrderService: null
     property var chartStructure: null
     readonly property bool overviewRulerEnabled: preferences ? preferences.editorOverviewRulerEnabled : false
     readonly property var sceneWindow: root.Window.window
@@ -157,15 +158,18 @@ Rectangle {
     function openFindReplace() { findReplaceBar.show() }
     function exportSelectionRange() { sourceArea.exportSelectionRange() }
     function playSelection() { syncController.playSelection() }
-    function applyChartTransform(operation) {
+    function noteSelectionPanel() { return sourceArea.noteSelectionPanel() }
+    function applyChartTransform(operation, viewport) {
         if (operation.startsWith("hand_order.") && !root.editorController.handOrderFeaturesEnabled) return false
-        sourceArea.forceActiveFocus()
+        if (!viewport || viewport.panel === "editor") sourceArea.forceActiveFocus()
         if (operation === "hand_order.split_native_slide") {
             const prepared = sourceArea.prepareNativeSlideSplit()
             if (prepared) nativeSlideSplitDialog.open()
             return prepared
         }
-        const applied = sourceArea.applyChartTransform(operation)
+        if (operation === "hand_order.analyze")
+            return sourceArea.requestHandOrderAnalysis()
+        const applied = sourceArea.applyChartTransform(operation, viewport ?? {})
         if (operation === "hand_order.split_annotation" && editorController.handOrderSplitAvailable)
             handOrderIntervals.open()
         return applied
@@ -359,6 +363,8 @@ Rectangle {
                 action("qml.normalize_whole_chart", "normalize")
             if (normalize && !transform && root.editorController.handOrderFeaturesEnabled)
                 action("hand_order.bisect_annotation", "hand_order.bisect_annotation")
+            if (normalize && root.editorController.handOrderFeaturesEnabled)
+                action("hand_order.analyze", "hand_order.analyze")
             if (transform && root.editorController.handOrderFeaturesEnabled)
                 rows.push({ kind: "handOrder", labelKey: "hand_order.title", operation: "" })
             if (transform)
@@ -393,7 +399,7 @@ Rectangle {
                 break
             case "export_gif": root.exportSelectionGif(); break
             case "normalize": root.normalizeChartRequested(); break
-            default: root.applyChartTransform(operation); break
+            default: root.applyChartTransform(operation, { panel: "editor" }); break
             }
         }
 
@@ -529,6 +535,7 @@ Rectangle {
         anchors.bottom: horizontalBar.top
         documentSession: root.documentSession
         controller: root.editorController
+        handOrderService: root.handOrderService
         syncController: root.syncController
         analysisSession: root.analysisSession
         navigationVisible: root.navigationVisible
@@ -769,6 +776,10 @@ Rectangle {
             cancelText: qsTrId("action.close")
             onRejected: handOrderDetails.close()
         }
+    }
+    Connections {
+        target: root.handOrderService
+        function onSolutionReady() { sourceArea.applyHandOrderAnalysis() }
     }
     HandOrderIntervalsDialog {
         id: handOrderIntervals

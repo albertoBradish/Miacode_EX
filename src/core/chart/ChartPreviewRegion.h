@@ -48,6 +48,7 @@ std::optional<DropSelection> readDropSelection(const SimaiDocument& document, in
     const QString& currentFingerprint, double mediaDuration);
 bool writeDropSelection(SimaiDocument& document, int difficultyId,
     std::optional<DropSelection> selection);
+bool hasDemoMetadata(const SimaiDocument& document);
 bool seedDemoWindow(SimaiDocument& document, MediaRange range, double mediaDuration);
 
 IntroWindow resolveIntroWindow(const SimaiDocument& document, int difficultyId,

@@ -13,6 +13,7 @@ Rectangle {
     required property var previewSession
     required property var previewSettings
     readonly property var session: pages && pages.exportSession ? pages.exportSession : null
+    readonly property bool handOrderPackage: root.session?.handOrderPackageEnabled === true
     readonly property bool settingsAvailable: !!root.session && (root.session.unavailableReason.length === 0
         || (root.session.activeTab === "batch" && root.session.hasLibraryBatch))
     readonly property var libraryBatchLabels: root.session ? root.session.libraryBatchLabels : ({})
@@ -30,6 +31,7 @@ Rectangle {
         if (root.session && root.session.activeTab === "batch")
             tabs.push({ id: "batch", label: qsTrId("qml.batch") })
         tabs.push({ id: "output", label: qsTrId("video_export.output") })
+        if (root.handOrderPackage) return tabs
         tabs.push({ id: "video", label: qsTrId("dialog.render_settings.visual_group") })
         tabs.push({ id: "gameplay", label: qsTrId("dialog.render_settings.gameplay_group") })
         tabs.push({ id: "skin", label: qsTrId("dialog.render_settings.skin_group") })
@@ -82,18 +84,40 @@ Rectangle {
             checked: coverChecks.presets.length > 0
             onToggled: root.session.setCompanionCoversEnabled(checked, coverChecks.batch)
         }
-        Flow {
+        AppDropDownButton {
+            id: presetButton
             Layout.fillWidth: true
-            visible: coverChecks.presets.length > 0
-            spacing: 12
-            Repeater {
-                model: root.session ? root.session.singleCoverPresetOptions : []
-                delegate: AppCheckBox {
-                    required property var modelData
-                    visible: modelData.value !== ""
-                    text: modelData.label
-                    checked: coverChecks.presets.indexOf(modelData.value) >= 0
-                    onToggled: root.session.setCoverPresetChecked(modelData.value, checked, coverChecks.batch)
+            expanded: presetPopup.active
+            text: qsTrId("video_cover.selected_count").arg(coverChecks.presets.length)
+            onClicked: presetPopup.active ? presetPopup.close() : presetPopup.openAt(presetButton)
+
+            AppStickyPopup {
+                id: presetPopup
+                width: presetButton.width
+                height: Math.min(presetList.contentHeight, 8 * 28) + topPadding + bottomPadding
+                contentItem: ListView {
+                    id: presetList
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: root.session ? root.session.singleCoverPresetOptions.filter(option => option.value !== "") : []
+                    ScrollBar.vertical: AppScrollBar {}
+                    delegate: AppCheckBox {
+                        required property var modelData
+                        width: presetList.width
+                        height: 28
+                        rightPadding: Theme.menuPadding
+                        text: modelData.label
+                        contentItem: Text {
+                            text: parent.text
+                            font: parent.font
+                            rightPadding: parent.indicator.width + parent.spacing
+                            color: Theme.colors.text.primary
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideMiddle
+                        }
+                        checked: coverChecks.presets.indexOf(modelData.value) >= 0
+                        onToggled: root.session.setCoverPresetChecked(modelData.value, checked, coverChecks.batch)
+                    }
                 }
             }
         }
@@ -265,8 +289,6 @@ Rectangle {
                             }
                         }
 
-                        CoverChecks { batch: true }
-
                         SettingsSection {
                             title: qsTrId("dialog.batch_export.chart_folders")
 
@@ -398,6 +420,8 @@ Rectangle {
 
 
                         }
+
+                        CoverChecks { batch: true }
                     }
 
                     // Output (single-export range lives on this tab)
@@ -409,13 +433,14 @@ Rectangle {
 
                         LabeledCombo {
                             Layout.fillWidth: true
+                            visible: !root.handOrderPackage
                             label: qsTrId("dialog.video_export.output_mode")
                             options: root.session ? root.session.outputModeOptions : []
                             currentValue: root.session ? root.session.outputModeIndex : 0
                             onPicked: function(value) { if (root.session) root.session.outputModeIndex = value }
                         }
                         ColumnLayout {
-                            visible: root.session && root.session.activeTab === "export"
+                            visible: !root.handOrderPackage && root.session && root.session.activeTab === "export"
                             spacing: Theme.settingsLabelSpacing
                             Layout.fillWidth: true
 
@@ -439,10 +464,9 @@ Rectangle {
                             }
                         }
 
-                        CoverChecks { visible: root.session && root.session.activeTab === "export" }
-
                         GridLayout {
                             id: mediaGrid
+                            visible: !root.handOrderPackage
                             Layout.fillWidth: true
                             columns: width >= resolutionMinimum + 230 ? 3 : 2
                             columnSpacing: 12
@@ -535,6 +559,7 @@ Rectangle {
 
                         LabeledCombo {
                             Layout.fillWidth: true
+                            visible: !root.handOrderPackage
                             label: qsTrId("dialog.video_export.rate_mode")
                             enabled: !!root.session && root.session.outputModeIndex !== 1
                             options: root.session ? root.session.rateModeOptions : []
@@ -543,7 +568,7 @@ Rectangle {
                         }
                         LabeledCombo {
                             Layout.fillWidth: true
-                            visible: !!root.session && root.session.rateModeIndex === 0
+                            visible: !root.handOrderPackage && !!root.session && root.session.rateModeIndex === 0
                             label: qsTrId("dialog.video_export.quality_level")
                             enabled: !!root.session && root.session.outputModeIndex !== 1
                             options: root.session ? root.session.qualityLevelOptions : []
@@ -552,7 +577,7 @@ Rectangle {
                         }
                         LabeledFocusSlider {
                             Layout.fillWidth: true
-                            visible: !!root.session && root.session.rateModeIndex === 1
+                            visible: !root.handOrderPackage && !!root.session && root.session.rateModeIndex === 1
                             label: qsTrId("dialog.video_export.size_limit")
                             enabled: !!root.session && root.session.outputModeIndex !== 1
                             from: root.session ? root.session.sizeLimitMinMb : 5
@@ -565,7 +590,7 @@ Rectangle {
                         }
                         LabeledFocusSlider {
                             Layout.fillWidth: true
-                            visible: !!root.session && root.session.rateModeIndex === 2
+                            visible: !root.handOrderPackage && !!root.session && root.session.rateModeIndex === 2
                             label: qsTrId("dialog.video_export.video_bitrate")
                             enabled: !!root.session && root.session.outputModeIndex !== 1
                             from: root.session ? root.session.videoBitrateMinMbps : 0.1
@@ -581,20 +606,13 @@ Rectangle {
                         // exports have one size per chart, so they show none.
                         Text {
                             readonly property real bytes: root.session ? root.session.estimatedSizeBytes : -1
-                            visible: !!root.session && root.session.activeTab === "export"
+                            visible: !root.handOrderPackage && !!root.session && root.session.activeTab === "export"
                                      && root.session.outputModeIndex !== 1
                             text: qsTrId("dialog.video_export.estimated_size")
                                 .arg(bytes >= 0 ? (bytes / 1e6).toFixed(1) + " MB" : "—")
                             color: bytes >= 0 ? Theme.colors.text.secondary : Theme.colors.danger.primary
                             font.family: Theme.uiFont
                             font.pixelSize: Theme.secondaryFontSize
-                        }
-
-                        AppCheckBox {
-                            text: qsTrId("video_export.include_pv")
-                            enabled: root.session && root.session.outputModeIndex !== 1
-                            checked: root.session ? root.session.includePv : true
-                            onToggled: if (root.session) root.session.includePv = checked
                         }
 
                         SettingsSection {
@@ -611,28 +629,6 @@ Rectangle {
                                 highlightRange: root.session && root.session.dropAvailable
                                 highlightStartSeconds: root.session ? root.session.dropStartSeconds : 0
                                 highlightEndSeconds: root.session ? root.session.dropEndSeconds : 0
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                visible: root.session && root.session.dropAvailable
-                                Text {
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.WordWrap
-                                    text: root.session ? qsTrId("video_export.drop_range")
-                                        .arg(exportRangeSelector.formatSecond(root.session.dropStartSeconds))
-                                        .arg(exportRangeSelector.formatSecond(root.session.dropEndSeconds)) : ""
-                                    color: Theme.colors.text.secondary
-                                    font.family: Theme.uiFont
-                                    font.pixelSize: Theme.uiFontSize
-                                }
-                                AppButton {
-                                    text: qsTrId("video_export.use_drop_range")
-                                    enabled: root.settingsAvailable && root.session.rangePreviewAvailable
-                                    onClicked: {
-                                        root.session.adoptDropRange()
-                                        exportRangeSelector.seekToSelectedStart()
-                                    }
-                                }
                             }
                             RowLayout {
                                 Layout.fillWidth: true
@@ -701,16 +697,7 @@ Rectangle {
 
                         SettingsSection {
                             title: ""
-
-                            LabeledCombo {
-                                objectName: "exportHandOrderModeCombo"
-                                visible: root.previewSession && root.previewSession.handOrderFeaturesEnabled === true
-                                Layout.fillWidth: true
-                                label: qsTrId("dialog.video_export.option.hand_order_mode")
-                                options: root.session ? root.session.handOrderModeOptions : []
-                                currentValue: root.session ? root.session.handOrderModeIndex : 0
-                                onPicked: function(value) { if (root.session) root.session.handOrderModeIndex = value }
-                            }
+                            visible: !root.handOrderPackage
 
                             AppSwitch {
                                 text: qsTrId("dialog.video_export.option.show_object_stats")
@@ -722,8 +709,82 @@ Rectangle {
                                 checked: root.session ? root.session.showChartInfoHud : false
                                 onToggled: if (root.session) root.session.showChartInfoHud = checked
                             }
+                            AppSwitch {
+                                objectName: "exportClockCountSwitch"
+                                text: qsTrId("qml.enable_clock_count")
+                                checked: root.session ? root.session.clockCountEnabled : false
+                                onToggled: if (root.session) root.session.clockCountEnabled = checked
+                            }
+                        }
+
+                        SettingsSection {
+                            title: "Miacode EX"
+
+                            AppCheckBox {
+                                objectName: "exportHandOrderPackageCheck"
+                                visible: root.session?.handOrderPackageAvailable === true
+                                enabled: !!root.session && !root.session.exportRunning
+                                text: qsTrId("video_export.hand_order_package")
+                                checked: root.handOrderPackage
+                                onToggled: root.session.handOrderPackageEnabled = checked
+                            }
+
+                            CoverChecks { visible: !root.handOrderPackage && root.session && root.session.activeTab === "export" }
+
+                            RowLayout {
+                                visible: !root.handOrderPackage
+                                spacing: Theme.settingsRowSpacing
+                                AppCheckBox {
+                                    text: qsTrId("video_export.include_pv")
+                                    enabled: root.session && root.session.outputModeIndex !== 1
+                                    checked: root.session ? root.session.includePv : true
+                                    onToggled: if (root.session) root.session.includePv = checked
+                                }
+                                AppCheckBox {
+                                    text: qsTrId("video_export.include_intro")
+                                    enabled: !!root.session && (root.session.activeTab === "batch" || root.session.fullRangeExport)
+                                    checked: enabled && root.session.introEnabled
+                                    onToggled: if (root.session) root.session.introEnabled = checked
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                visible: root.session && root.session.activeTab === "export" && root.session.dropAvailable
+                                Text {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: root.session ? qsTrId("video_export.drop_range")
+                                        .arg(exportRangeSelector.formatSecond(root.session.dropStartSeconds))
+                                        .arg(exportRangeSelector.formatSecond(root.session.dropEndSeconds)) : ""
+                                    color: Theme.colors.text.secondary
+                                    font.family: Theme.uiFont
+                                    font.pixelSize: Theme.uiFontSize
+                                }
+                                AppButton {
+                                    text: qsTrId("video_export.use_drop_range")
+                                    enabled: root.settingsAvailable && root.session.rangePreviewAvailable
+                                    onClicked: {
+                                        root.session.adoptDropRange()
+                                        exportRangeSelector.seekToSelectedStart()
+                                    }
+                                }
+                            }
+
+                            LabeledCombo {
+                                objectName: "exportHandOrderModeCombo"
+                                visible: !root.handOrderPackage && root.previewSession?.handOrderFeaturesEnabled === true
+                                    && (root.session?.handOrderPackageAvailable === true || root.session?.activeTab === "batch")
+                                Layout.fillWidth: true
+                                label: qsTrId("dialog.video_export.option.hand_order_mode")
+                                options: root.session ? root.session.handOrderModeOptions : []
+                                currentValue: root.session ? root.session.handOrderModeIndex : 0
+                                onPicked: function(value) { if (root.session) root.session.handOrderModeIndex = value }
+                            }
+
                             AppButton {
                                 id: moreDisplayButton
+                                visible: !root.handOrderPackage
                                 objectName: "exportMoreDisplayButton"
                                 text: checked ? qsTrId("dialog.video_export.less_display")
                                               : qsTrId("dialog.video_export.more_display")
@@ -735,7 +796,7 @@ Rectangle {
                             }
                             ColumnLayout {
                                 objectName: "exportMoreDisplayOptions"
-                                visible: moreDisplayButton.checked
+                                visible: !root.handOrderPackage && moreDisplayButton.checked
                                 Layout.fillWidth: true
                                 spacing: Theme.settingsRowSpacing
                                 AppSwitch {
@@ -784,11 +845,6 @@ Rectangle {
                                     onToggled: if (root.session) root.session.slideTimingFromLaunchBeat = checked
                                 }
                             }
-                            AppSwitch {
-                                text: qsTrId("qml.enable_clock_count")
-                                checked: root.session ? root.session.clockCountEnabled : false
-                                onToggled: if (root.session) root.session.clockCountEnabled = checked
-                            }
                         }
                     }
 
@@ -807,18 +863,6 @@ Rectangle {
                         Layout.alignment: Qt.AlignTop
                         spacing: Theme.settingsRowSpacing
                         Layout.fillWidth: true
-
-                        // Kept outside every section: gating this on `introEnabled`
-                        // itself would let it disable its own switch.
-                        AppSwitch {
-                            text: qsTrId("video_export.add_intro")
-                            sectionTitle: true
-                            checked: root.session ? root.session.introEnabled : false
-                            enabled: root.session
-                                     ? root.session.activeTab === "batch" || root.session.fullRangeExport
-                                     : false
-                            onToggled: if (root.session) root.session.introEnabled = checked
-                        }
 
                         SettingsSection {
                             title: qsTrId("qml.visuals")
@@ -985,26 +1029,6 @@ Rectangle {
                             visible: !!root.session && root.session.introPvPreview
                             enabled: root.introSettingsEnabled
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                AppComboBox {
-                                    Layout.fillWidth: true
-                                    model: [qsTrId("video_export.intro_automatic"), qsTrId("video_export.intro_follow_drop")]
-                                    currentIndex: root.session ? root.session.introWindowModeIndex : 0
-                                    onActivated: if (root.session) root.session.introWindowModeIndex = currentIndex
-                                }
-                                AppButton {
-                                    text: qsTrId("video_export.intro_automatic_segment")
-                                    onClicked: if (root.session) root.session.clearIntroWindowOverride()
-                                }
-                            }
-                            Text {
-                                text: root.session ? root.session.introSourceLabel : ""
-                                color: Theme.colors.text.secondary
-                                font.family: Theme.uiFont
-                                font.pixelSize: Theme.uiFontSize
-                            }
-
                             // The lane is the song. While the intro's music plays the
                             // playhead is the segment position (start + intro elapsed);
                             // in the chart it is the chart position.
@@ -1154,6 +1178,32 @@ Rectangle {
                                 Item { Layout.fillWidth: true }
                             }
                         }
+
+                        SettingsSection {
+                            visible: !!root.session && root.session.introPvPreview
+                            enabled: root.introSettingsEnabled
+                            title: "Miacode EX"
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                AppComboBox {
+                                    Layout.fillWidth: true
+                                    model: [qsTrId("video_export.intro_automatic"), qsTrId("video_export.intro_follow_drop")]
+                                    currentIndex: root.session ? root.session.introWindowModeIndex : 0
+                                    onActivated: if (root.session) root.session.introWindowModeIndex = currentIndex
+                                }
+                                AppButton {
+                                    text: qsTrId("video_export.intro_automatic_segment")
+                                    onClicked: if (root.session) root.session.clearIntroWindowOverride()
+                                }
+                            }
+                            Text {
+                                text: root.session ? root.session.introSourceLabel : ""
+                                color: Theme.colors.text.secondary
+                                font.family: Theme.uiFont
+                                font.pixelSize: Theme.uiFontSize
+                            }
+                        }
                     }
                 }
             }
@@ -1170,6 +1220,7 @@ Rectangle {
                     enabled: !!root.session && (root.session.exportRunning
                              || (root.settingsAvailable
                                  && (root.session.activeTab === "batch"
+                                     || root.handOrderPackage
                                      || root.session.outputModeIndex === 1
                                      || root.session.estimatedSizeBytes >= 0)))
                     emphasized: !(root.session && root.session.exportRunning)

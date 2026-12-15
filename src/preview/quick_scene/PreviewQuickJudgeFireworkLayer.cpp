@@ -789,7 +789,8 @@ QSGNode* PreviewQuickJudgeFireworkLayer::updateNode(
 
     const miacode::preview::scene::PreviewActiveMarkerView activeMarkers =
         preparedCache != nullptr && cursor != nullptr
-        ? miacode::preview::scene::PreviewActiveMarkerView(state.noteMarkers, preparedCache->judgeFireworkLayer(), *cursor)
+        ? miacode::preview::scene::PreviewActiveMarkerView(
+            preparedCache->judgeFeedbackMarkers(state), preparedCache->judgeFireworkLayer(), *cursor)
         : miacode::preview::scene::PreviewActiveMarkerView(state.noteMarkers);
 
     const miacode::preview::scene::PreviewJudgeFireworkLayerState layerState =

@@ -16,6 +16,7 @@
 #include "core/video/PreviewGameplayConfig.h"
 #include <QSize>
 #include <QString>
+#include <QVariantMap>
 #include <atomic>
 
 #include "preview/quick_scene/PreviewQuickBackdropLayer.h"
@@ -83,6 +84,7 @@ public:
 
     void invalidateTextureCache();
     PreviewTextureStats textureStats() const;
+    Q_INVOKABLE QVariantMap chartViewport() const;
 
 signals:
     void runtimeChanged();
@@ -124,6 +126,7 @@ private:
     QPointF selectionDragStart_, selectionDragEnd_;
     quint64 selectionContentRevision_ = 0, selectionStorageGeneration_ = 0;
     QVector<miacode::preview::selection::NoteHitShape> selectionHitShapes_;
+    QVariantMap selectionChartViewport_;
     QMetaObject::Connection runtimeUpdateConnection_;
     QMetaObject::Connection selectionInvalidatedConnection_;
     QMetaObject::Connection frameSwapConnection_;

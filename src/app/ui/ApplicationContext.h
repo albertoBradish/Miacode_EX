@@ -24,6 +24,7 @@
 #include "app/ui/net/NetUploadModel.h"
 #include "app/services/ApplicationServices.h"
 #include "app/services/ImageResourceModel.h"
+#include "app/services/HandOrderAnalysisService.h"
 #include "app/services/CliIntegration.h"
 #include "app/ui/tools/ChartToolsModel.h"
 #include "app/ui/library/ChartLibraryModel.h"
@@ -39,6 +40,7 @@ class ApplicationContext final : public QObject
     Q_OBJECT
     Q_PROPERTY(QObject* document READ document CONSTANT)
     Q_PROPERTY(QObject* analysis READ analysis CONSTANT)
+    Q_PROPERTY(QObject* handOrderAnalysis READ handOrderAnalysis CONSTANT)
     Q_PROPERTY(QObject* preferences READ preferences CONSTANT)
     Q_PROPERTY(QObject* appBackground READ appBackground CONSTANT)
     Q_PROPERTY(QObject* preview READ preview CONSTANT)
@@ -78,6 +80,7 @@ public:
 
     QObject* document();
     QObject* analysis();
+    QObject* handOrderAnalysis() { return &handOrderAnalysis_; }
     QObject* preferences();
     QObject* appBackground();
     QObject* preview();
@@ -122,6 +125,7 @@ private:
     miacode::ui::AppBackgroundModel appBackground_;
     DocumentModel document_;
     AnalysisModel analysis_;
+    miacode::HandOrderAnalysisService handOrderAnalysis_;
     PreviewModel preview_;
     ComparisonPreviews comparisons_;
     ChartStructureModel chartStructure_;

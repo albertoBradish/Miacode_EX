@@ -6,7 +6,8 @@
 namespace miacode::ui {
 inline bool noteCommandRequiresContiguousSelection(const QString& operation)
 {
-    return operation == QLatin1String("hand_order.split_annotation")
+    return operation == QLatin1String("hand_order.analyze")
+        || operation == QLatin1String("hand_order.split_annotation")
         || operation == QLatin1String("hand_order.split_native_slide");
 }
 

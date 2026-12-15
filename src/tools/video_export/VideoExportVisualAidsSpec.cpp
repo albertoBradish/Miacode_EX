@@ -24,7 +24,7 @@ int main(int argc, char** argv)
     bool ok = true;
     VideoExportSnapshot source;
     source.chartTextUtf8 = QStringLiteral("&title=Visual Aid Spec\n&first=1.25\n&clock_count=3\n&lv_5=12\n"
-        "&inote_5=(120){8}1,1,1,\n(240){8}1,1,1,1,1,1,1,1,1,1,,,,,\nE\n");
+        "&inote_5=(120){8}1,1,1,\n(240){8}1,1,1,1,1,1,1,1,1,1,\nE\n");
     source.difficultyId = 5;
     source.originalChartPath = QStringLiteral("C:/synthetic/maidata.txt");
     source.outputPath = QStringLiteral("C:/synthetic/out.mp4");
@@ -58,8 +58,34 @@ int main(int argc, char** argv)
         "partial export retains chart-zero beat phase, offset and BPM integration");
     ok &= require(task.muriRenderOptions.renderMode == RenderMode::Debug,
         "the worker retains black-background rendering");
+    VideoExportSnapshot plainSource = restored;
+    plainSource.muriAnalysisEnabled = false;
+    VideoExportSnapshot plainWire;
+    VideoExportTask plainTask;
+    ok &= require(VideoExportSnapshot::fromJson(plainSource.toJson(), &plainWire, &error)
+        && buildVideoExportTaskFromSnapshot(plainWire, &plainTask, &error)
+        && !plainTask.muriAnalysisEnabled && plainTask.muriAnalysisReport.sourceSignature.isEmpty()
+        && plainTask.muriRenderOptions.renderMode == RenderMode::Native && !plainTask.muriRenderOptions.playAnalysisEnabled
+        && !plainTask.muriRenderOptions.showChartReviewSlideJudgeOverlay && plainTask.showHandOrderAnnotations
+        && !task.muriAnalysisReport.sourceSignature.isEmpty(), "plain export skips analysis and retains annotated notes");
+    VideoExportTask templateTarget;
+    ok &= require(miacode::video_export::applyVideoExportTemplateSettings(
+        miacode::video_export::videoExportTemplateSettings(plainTask), &templateTarget) && !templateTarget.muriAnalysisEnabled,
+        "named templates carry the Muri opt-out");
+    miacode::video_export::copyVideoExportUserSettings(templateTarget, &plainTask);
+    ok &= require(!plainTask.muriAnalysisEnabled && miacode::video_export::applyVideoExportTemplateSettings(
+        miacode::video_export::videoExportTemplateSettings(task), &plainTask) && plainTask.muriAnalysisEnabled,
+        "selecting a traditional template restores analysis after a plain part");
     ok &= require(task.clockCount == 3 && !task.clockCountEnabled,
         "visual measure length leaves the existing count-in value and audio gate intact");
+    VideoExportSnapshot meteredSource = restored;
+    meteredSource.chartTextUtf8 = QStringLiteral("&first=0.25\n&clock_count=4\n&whole_time_signature=3/4\n"
+        "&lv_5=12\n&inote_5=(120){4},,,,|| 3/8\n{8},,,1,\nE\n");
+    VideoExportTask meteredTask;
+    ok &= require(buildVideoExportTaskFromSnapshot(meteredSource, &meteredTask, &error)
+        && meteredTask.measureLineSeconds == QVector<double>({0.25, 1.75, 2.25, 3.0})
+        && meteredTask.clockCount == 4,
+        "worker uses the active chart meter for rings and the separate clock_count for audio");
     VideoExportTask other;
     other.showMeasureLines = false;
     other.showJudgementSkeleton = false;

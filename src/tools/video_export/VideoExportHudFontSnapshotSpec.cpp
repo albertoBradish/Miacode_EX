@@ -5,7 +5,6 @@
 #include "export/session/PreviewQuickD3D11ExportSession.h"
 #include "preview/runtime/PreviewRuntime.h"
 #include "preview/quick_scene/PreviewQuickHudLayer.h"
-#include "preview/quick_scene/PreviewVideoHud.h"
 #include "core/scene/PreviewSlideMotionLayerState.h"
 #include "core/scene/PreviewTrackLayerState.h"
 #include "core/scene/PreviewActiveMarkerView.h"
@@ -398,7 +397,7 @@ bool verifyHudSpacing(QTextStream& err)
                 }
                 const int expected = area == 0 ? 4 : area == 1 ? 10 : area == 2 ? 7 : 12;
                 // At 4:3 the designer may wrap onto its permitted second row;
-                // compact stats pair six counts below the four rate rows.
+                // statistics can pair the six note counts below the four rate rows.
                 const bool rowCountOk = bands.size() == expected
                     || (area == 0 && c == 4 && bands.size() == 5)
                     || (area == 1 && bands.size() == 7);
@@ -449,11 +448,6 @@ int main(int argc, char** argv)
     source.chartTextUtf8 = QStringLiteral("&title=HUD Spec\n&version=PRiSM PLUS\n&first=0\n&lv_5=12\n&inote_5=(120){4}1,\n");
     using namespace miacode::chart_version;
     const Version detected{Family::Prism, true};
-    for (const QString& name : officialNames()) {
-        const auto version = namedVersion(name);
-        ok &= require(version && !miacode::preview::hud::loadVideoHudLogo(*version).isNull(),
-            "every official version has a bundled logo", err);
-    }
     const auto styles = videoHudStyleNames();
     ok &= require(styles.size() == 15 && !resolveVideoHudStyle(source.infoStyle, detected)
         && resolveVideoHudStyle(QStringLiteral("auto"), detected) == detected,
@@ -531,10 +525,10 @@ int main(int argc, char** argv)
     VideoExportSnapshot legacy;
     const bool legacyOk = VideoExportSnapshot::fromJson(legacyJson, &legacy, &error);
     if (!legacyOk) err << "old snapshot error: " << error << Qt::endl;
-    ok &= require(legacy.infoStyle == QStringLiteral("default"), "previous public snapshots retain their original HUD", err);
+    ok &= require(legacy.infoStyle == QStringLiteral("auto"), "previous snapshots retain automatic video HUD", err);
     ok &= require(legacyOk, "old snapshot restores", err);
     ok &= require(legacy.hudFontSettings == PreviewHudFontSettings{}, "old snapshot uses bundled defaults regardless of ambient preferences", err);
-    ok &= require(!legacy.showHandOrderAnnotations, "old snapshot defaults manual hand-order display off", err);
+    ok &= require(legacy.showHandOrderAnnotations, "old snapshot keeps hand-order display default", err);
 
     const QString fontA = QStringLiteral(MIACODE_SOURCE_ROOT "/assets/fonts/XiaolaiMono-Regular.subset.ttf");
     const QString fontB = QStringLiteral(MIACODE_SOURCE_ROOT "/assets/fonts/MapleMonoNormalNL-CN-Regular.ttf");

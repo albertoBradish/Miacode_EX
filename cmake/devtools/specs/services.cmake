@@ -373,6 +373,26 @@ miacode_add_dev_tool(hud_font_preference_migration_spec TEST
 target_compile_definitions(hud_font_preference_migration_spec PRIVATE
     "MIACODE_SOURCE_ROOT=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
 
+miacode_add_dev_tool(hand_order_analysis_service_spec TEST
+    SOURCES
+        src/app/services/AnalysisService.cpp
+        src/app/services/AnalysisService.h
+        src/app/services/JobProgressService.cpp
+        src/app/services/JobProgressService.h
+        src/tools/services/HandOrderAnalysisServiceSpec.cpp
+        src/app/services/HandOrderAnalysisService.cpp
+        src/app/services/HandOrderAnalysisService.h
+        src/app/services/ChartWorkspace.cpp
+        src/app/services/ChartWorkspace.h
+    LIBS miacode_analysis miacode_editor_core Qt6::Core Qt6::Test
+    INCLUDES src
+)
+qt_add_resources(hand_order_analysis_service_spec "hand_order_analysis_service_spec_i18n"
+    PREFIX "/i18n"
+    BASE "${CMAKE_CURRENT_BINARY_DIR}"
+    FILES ${MIACODE_TRANSLATION_QM_FILES})
+add_dependencies(hand_order_analysis_service_spec miacode_lrelease)
+
 miacode_add_dev_tool(task_execution_control_spec TEST
     SOURCES src/tools/services/TaskExecutionControlSpec.cpp
     LIBS Qt6::Core
@@ -415,6 +435,24 @@ miacode_add_dev_tool(hand_order_pressure_adapter_spec TEST
     LIBS miacode_analysis Qt6::Core
     INCLUDES src
 )
+
+miacode_add_dev_tool(hand_order_experiment_spec TEST
+    SOURCES
+        src/tools/analysis/HandOrderExperimentSpec.cpp
+    LIBS miacode_analysis Qt6::Core
+    INCLUDES src)
+
+miacode_add_dev_tool(hand_order_experiment_service_spec TEST
+    SOURCES
+        src/tools/services/HandOrderExperimentServiceSpec.cpp
+        src/app/services/HandOrderExperimentService.cpp
+        src/app/services/HandOrderExperimentService.h
+        src/app/services/ChartWorkspace.cpp
+        src/app/services/ChartWorkspace.h
+        src/app/services/JobProgressService.cpp
+        src/app/services/JobProgressService.h
+    LIBS miacode_analysis Qt6::Core Qt6::Test
+    INCLUDES src)
 
 miacode_add_dev_tool(hand_order_feature_policy_spec TEST
     SOURCES src/tools/services/HandOrderFeaturePolicySpec.cpp src/app/services/PreferenceDocument.cpp

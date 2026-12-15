@@ -166,10 +166,22 @@ void CoverLayer::setOpacity(qreal v)
 
 void CoverLayer::setFrameSeconds(double v)
 {
-    if (v < 0.0) v = 0.0;
-    if (qFuzzyCompare(frameSeconds_, v)) return;
-    frameSeconds_ = v;
-    emit frameSecondsChanged();
+    if (!frameTimeAutomatic()) setFrameTiming(v, std::nullopt);
+}
+
+void CoverLayer::setAutomaticFrameSeconds(std::optional<double> seconds)
+{
+    setFrameTiming(manualFrameSeconds_, seconds);
+}
+
+void CoverLayer::setFrameTiming(double manualSeconds, std::optional<double> automaticSeconds)
+{
+    const bool modeChanged = frameTimeAutomatic() != automaticSeconds.has_value();
+    const double previous = frameSeconds();
+    manualFrameSeconds_ = qMax(0.0, manualSeconds);
+    automaticFrameSeconds_ = automaticSeconds;
+    if (modeChanged) emit frameTimeAutomaticChanged();
+    if (!qFuzzyCompare(previous, frameSeconds())) emit frameSecondsChanged();
 }
 
 void CoverLayer::setFrameBgEnabled(bool v)
@@ -509,12 +521,13 @@ CoverLayer* CoverLayoutModel::addChartFrameLayer(double frameSeconds)
 
 CoverLayer* CoverLayoutModel::addChartFrameLayerFromTemplate(const CoverLayer* source, double fallbackFrameSeconds)
 {
-    CoverLayer* chartFrame = addChartFrameLayer(source != nullptr ? source->frameSeconds() : fallbackFrameSeconds);
+    CoverLayer* chartFrame = addChartFrameLayer(source != nullptr ? source->manualFrameSeconds_ : fallbackFrameSeconds);
     if (chartFrame == nullptr || source == nullptr || !isChartFrameKind(source->kind_)) {
         return chartFrame;
     }
 
     chartFrame->setSizeFraction(source->sizeFraction());
+    chartFrame->setAutomaticFrameSeconds(source->automaticFrameSeconds_);
     chartFrame->setVisible(source->visible());
     chartFrame->setLocked(source->locked());
     chartFrame->setOpacity(source->opacity());
@@ -572,7 +585,7 @@ CoverLayer* CoverLayoutModel::duplicateLayer(const QString& key)
     copy->imageRevision_ = src->imageRevision_;
     copy->pvFrameImage_ = src->pvFrameImage_;
     copy->pvFrameRevision_ = src->pvFrameRevision_;
-    copy->frameSeconds_ = src->frameSeconds_;
+    copy->setFrameTiming(src->manualFrameSeconds_, src->automaticFrameSeconds_);
     copy->frameBgEnabled_ = src->frameBgEnabled_;
     copy->frameBgMode_ = src->frameBgMode_;
     copy->frameBgBrightness_ = src->frameBgBrightness_;
@@ -873,7 +886,8 @@ QJsonObject CoverLayoutModel::toJson() const
         o.insert(QStringLiteral("visible"), layer->visible_);
         o.insert(QStringLiteral("locked"), layer->locked_);
         o.insert(QStringLiteral("opacity"), layer->opacity_);
-        o.insert(QStringLiteral("frameSeconds"), layer->frameSeconds_);
+        o.insert(QStringLiteral("frameSeconds"), layer->manualFrameSeconds_);
+        if (layer->frameTimeAutomatic()) o.insert(QStringLiteral("frameTimeAutomatic"), true);
         o.insert(QStringLiteral("frameBgEnabled"), layer->frameBgEnabled_);
         o.insert(QStringLiteral("frameBgMode"), layer->frameBgMode_);
         o.insert(QStringLiteral("frameBgBrightness"), layer->frameBgBrightness_);
@@ -941,7 +955,9 @@ void CoverLayoutModel::fromJson(const QJsonObject& obj)
         layer->setVisible(o.value(QStringLiteral("visible")).toBool(layer->visible_));
         layer->setLocked(o.value(QStringLiteral("locked")).toBool(layer->locked_));
         layer->setOpacity(o.value(QStringLiteral("opacity")).toDouble(layer->opacity_));
-        layer->setFrameSeconds(o.value(QStringLiteral("frameSeconds")).toDouble(layer->frameSeconds_));
+        const bool automatic = isChartFrameKind(layer->kind_) && o.value(QStringLiteral("frameTimeAutomatic")).toBool();
+        layer->setFrameTiming(o.value(QStringLiteral("frameSeconds")).toDouble(layer->manualFrameSeconds_),
+                              automatic ? std::optional<double>(0.0) : std::nullopt);
         if (o.contains(QStringLiteral("frameBgMode"))) {
             layer->setFrameBgMode(o.value(QStringLiteral("frameBgMode")).toString(layer->frameBgMode_));
         } else {

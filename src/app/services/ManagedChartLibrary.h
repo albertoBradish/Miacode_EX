@@ -9,22 +9,22 @@
 
 namespace miacode::library {
 bool isManagedLibrary(const QString& root);
-QString createLibrary(const QString& parent, QString* error);
 
-QString bundleFile(const QString& root);
-struct BundleSong {
+QString librarySettingsFile(const QString& root);
+QString libraryCategoryFile(const QString& root);
+struct LibrarySong {
     QString path, pack, origin, id;
     QJsonObject record;
 };
-QList<BundleSong> bundleSongs(const QString& root, int* skipped = nullptr, bool fullMedia = false,
+QList<LibrarySong> librarySongs(const QString& root, int* skipped = nullptr, bool fullMedia = false,
     const std::atomic_bool* canceled = nullptr, const std::function<void(int)>& progress = {},
     QSet<QString>* packs = nullptr);
 bool isLibraryChartText(const QString& text);
+bool isBrowsableChart(const QString& root, const QString& path, const QString& text);
 QString playbackChartPath(const QString& root, const QJsonObject& record, const std::atomic_bool* canceled = nullptr);
 QString existingChartPath(const QString& root, const QString& indexedPath, const QJsonObject& record);
 QString editableChartPath(const QString& root, const QString& path, const QJsonObject& record);
 bool registerSong(const QString& root, const QString& path, const QString& pack, bool owned = false);
-bool registerSavedCharts(const QString& root, const QSet<QString>& paths);
 bool unlinkSongs(const QString& root, const QSet<QString>& paths);
 enum class CollectionRemoval { Removed, InUse, Failed };
 CollectionRemoval removeCollection(const QString& root, const QString& pack, const QSet<QString>& protectedPaths);

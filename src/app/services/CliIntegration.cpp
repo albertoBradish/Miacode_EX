@@ -269,7 +269,7 @@ bool CliIntegration::setEnabled(bool enable)
         QByteArray content;
 #ifdef Q_OS_WIN
         auto batch = [](QString value) { return value.replace('%', QStringLiteral("%%")); };
-        const QString runtimeVariable = QStringLiteral("BETTER_MIACODE_RUNTIME_ROOT");
+        const QString runtimeVariable = QStringLiteral("MIACODE_HAND_ORDER_RUNTIME_ROOT");
         content = (QStringLiteral("@echo off\r\nrem Managed by ") + commandName()
             + QStringLiteral("\r\nsetlocal DisableDelayedExpansion\r\nset \"_BETTER_MIACODE_CP=\"\r\n"
                 "for /f \"tokens=2 delims=:\" %%C in ('chcp') do for %%D in (%%C) do set \"_BETTER_MIACODE_CP=%%D\"\r\n"
@@ -278,7 +278,7 @@ bool CliIntegration::setEnabled(bool enable)
             + batch(QDir::toNativeSeparators(executable)) + QStringLiteral("\" %*\r\nset \"_BETTER_MIACODE_EXIT=%errorlevel%\"\r\n"
                 "if defined _BETTER_MIACODE_CP chcp %_BETTER_MIACODE_CP% >nul\r\nexit /b %_BETTER_MIACODE_EXIT%\r\n")).toUtf8();
 #else
-        const QString runtimeVariable = QStringLiteral("BETTER_MIACODE_RUNTIME_ROOT");
+        const QString runtimeVariable = QStringLiteral("MIACODE_HAND_ORDER_RUNTIME_ROOT");
         content = (QStringLiteral("#!/bin/sh\n# Managed by ") + commandName()
             + QStringLiteral("\nexport ") + runtimeVariable + '=' + quoteShell(runtime)
             + QStringLiteral("\nexec ") + quoteShell(executable) + QStringLiteral(" \"$@\"\n")).toUtf8();

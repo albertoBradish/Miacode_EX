@@ -153,13 +153,6 @@ AppDialog {
                 }
             }
 
-            AppSwitch {
-                objectName: "synchronizeComparisonPreviews"
-                visible: root.currentPageIndex === 0 && !!root.comparisons
-                text: qsTrId("preview.comparison.sync")
-                checked: root.comparisons?.synchronize ?? true
-                onToggled: root.comparisons.synchronize = checked
-            }
             ScrollView {
                 id: pageViewport
                 Layout.fillWidth: true
@@ -174,6 +167,7 @@ AppDialog {
                     previewSettings: root.previewSettings
                     structure: root.structure
                     workbenchSettings: root.workbenchSettings
+                    comparisons: root.comparisons
                     currentIndex: root.currentPageIndex
                 }
             }

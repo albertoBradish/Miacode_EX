@@ -1,0 +1,1130 @@
+#include "core/analysis/hand_order/CombinedHandOrder.h"
+#include "core/analysis/hand_order/HandOrderPhrases.h"
+
+#include "common/TaskCancellation.h"
+#include "core/analysis/hand_order/BasicHandOrderActions.h"
+#include "core/analysis/hand_order/HandPlaySimulation.h"
+#include "core/chart/model/HandOrderRhythm.h"
+#include "core/analysis/hand_order/HandPlayRating.h"
+#include "core/chart/transform/BasicHandOrderLayout.h"
+#include "core/analysis/hand_order/PatternHandOrderOptimization.h"
+#include "core/chart/model/HandOrderHoldLock.h"
+#include "core/chart/parser/HandOrderAnnotationSyntax.h"
+#include "core/chart/transform/ChartNormalization.h"
+#include <QCryptographicHash>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLineF>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
+#include <numbers>
+#include <tuple>
+#include <utility>
+
+namespace miacode::hand_order {
+namespace {
+using phrases::Stroke;
+using phrases::timingTolerance;
+
+bool equivalentNativeMarker(const TimelineNoteMarker& a, const TimelineNoteMarker& b)
+{
+    return a.type == b.type && a.lane == b.lane && a.endLane == b.endLane && a.touchPad == b.touchPad
+        && std::abs(a.second - b.second) < timingTolerance
+        && std::abs(a.endSecond - b.endSecond) < timingTolerance
+        && std::abs(a.slideTraceSecond - b.slideTraceSecond) < timingTolerance
+        && a.slideTrackKey == b.slideTrackKey && a.slideSegmentKeys == b.slideSegmentKeys
+        && a.slideBranchIndex == b.slideBranchIndex && a.hasHeadStar == b.hasHeadStar
+        && a.isMine == b.isMine && a.headMine == b.headMine && a.trackMine == b.trackMine
+        && a.isEach == b.isEach && a.slideEach == b.slideEach && a.sameHeadSlide == b.sameHeadSlide
+        && a.isBreak == b.isBreak && a.isEx == b.isEx && a.isFirework == b.isFirework
+        && a.headBreak == b.headBreak && a.headEx == b.headEx && a.trackBreak == b.trackBreak
+        && a.tapUsesStarMaterial == b.tapUsesStarMaterial
+        && std::abs(a.hsMultiplier - b.hsMultiplier) < timingTolerance;
+}
+
+SimaiParseResult normalizedPatternInput(const QString& text, const SimaiParseResult& parsed,
+    const simai::SimaiTimingMetadata& metadata, bool* used)
+{
+    *used = false;
+    task::CancellationScope::check();
+    const auto organized = chart_transform::normalizeChartText(text, metadata);
+    if (!organized.ok) return parsed;
+    task::CancellationScope::check();
+    const auto normalized = SimaiParser::validateSyntax(organized.text, metadata);
+    if (!normalized.ok || !normalized.annotationErrors.isEmpty()
+        || normalized.noteMarkers.size() != parsed.noteMarkers.size()) return parsed;
+    auto mapped = parsed;
+    const auto count = parsed.noteMarkers.size();
+    QVector<bool> matched(count, false);
+    for (int i = 0, first = 0; i < count; ++i) {
+        task::CancellationScope::checkpoint();
+        auto& marker = mapped.noteMarkers[i];
+        while (first < count && normalized.noteMarkers.at(first).second < marker.second - timingTolerance) ++first;
+        int match = -1;
+        for (int at = first; at < count && normalized.noteMarkers.at(at).second <= marker.second + timingTolerance; ++at) {
+            if (!matched.at(at) && equivalentNativeMarker(marker, normalized.noteMarkers.at(at))) {
+                match = at;
+                break;
+            }
+        }
+        if (match < 0) return parsed;
+        matched[match] = true;
+        // Native time, track ownership, original annotations and source
+        // ranges stay authoritative. Structural rules see the organized grid.
+        marker.tempoBpm = normalized.noteMarkers.at(match).tempoBpm;
+        marker.subdivision = normalized.noteMarkers.at(match).subdivision;
+    }
+    *used = true;
+    return mapped;
+}
+
+void clearSelectedPatternAssignments(SimaiParseResult& input, const QString& text, int begin, int end)
+{
+    if (!text.contains(QLatin1Char('~'))) return;
+    if (begin == 0 && end == text.size()) {
+        for (auto& marker : input.noteMarkers) {
+            task::CancellationScope::checkpoint();
+            clearHandOrderAssignment(marker);
+        }
+        return;
+    }
+    QVector<int> lines{0};
+    for (int i = 0; i < text.size(); ++i)
+        if (text.at(i) == QLatin1Char('\n')) lines.append(i + 1);
+    QSet<int> selected;
+    for (const auto& token : input.sourceTokens) {
+        const int start = lines.at(token.line - 1) + token.col - 1;
+        if (start < begin || start + token.length > end) continue;
+        for (int i = 0; i < token.markerCount; ++i) selected.insert(token.firstParseOrder + i);
+    }
+    // Retain token coordinates for patches and any occupied hands outside the selection.
+    for (auto& marker : input.noteMarkers) {
+        task::CancellationScope::checkpoint();
+        if (selected.contains(marker.parseOrder)) clearHandOrderAssignment(marker);
+    }
+}
+
+using Hand = HandOrderHand;
+using Layout = chart_transform::BasicHandOrderLayoutPlan;
+using Work = HandOrderProgress;
+
+int indexOf(Hand hand)
+{
+    return hand == Hand::Left ? 0 : hand == Hand::Right ? 1 : -1;
+}
+
+Hand handOf(int index)
+{
+    return index == 0 ? Hand::Left : index == 1 ? Hand::Right : Hand::Unspecified;
+}
+
+bool isSlide(const TimelineNoteMarker& note)
+{
+    return note.type == "slide" || note.type == "wifi";
+}
+
+QPointF buttonPoint(int lane)
+{
+    const double angle = (lane - 0.5) * std::numbers::pi / 4.0;
+    return QPointF(std::sin(angle), -std::cos(angle)) * playExternalButtonRadius;
+}
+
+struct Source {
+    int start, end;
+    TokenParts parts;
+    bool selected, locked;
+};
+
+struct Assignment {
+    int head = -1;
+    int track = -1;
+    int secondWing = -1;
+    double crossover = 0.0;
+};
+
+bool samePad(const Stroke& a, const Stroke& b)
+{
+    if (a.trace || b.trace || a.touch != b.touch) return false;
+    return a.touch ? a.note->touchPad == b.note->touchPad : a.note->lane == b.note->lane;
+}
+
+bool touchAtRelease(const TimelineNoteMarker& hold, const TimelineNoteMarker& note)
+{
+    return note.type == "touch" && std::abs(hold.endSecond - note.second) <= 1e-8;
+}
+
+bool nearbyTouch(const TimelineNoteMarker& hold, const TimelineNoteMarker& note)
+{
+    if (hold.type != "touch_hold" || (note.type != "touch" && note.type != "touch_hold")
+        || !muri::padTokenIsValid(hold.touchPad) || !muri::padTokenIsValid(note.touchPad)) return false;
+    const double separation = QLineF(muri::padCenter(hold.touchPad), muri::padCenter(note.touchPad)).length();
+    // A moving touch may land just after release. Keep half the critical
+    // window for acceleration and settling, then verify actual pad entry.
+    if (touchAtRelease(hold, note))
+        return separation / playFieldRadius <= playAbility(playRatingDefaultTier).sustainedSpeed
+            * FullReplayProfile::touchCriticalSeconds / 2.0;
+    return separation < muri::padRadius(hold.touchPad) + muri::padRadius(note.touchPad)
+        + 2.0 * FullReplayProfile::maximumPalmRadius * playFieldRadius - timingTolerance;
+}
+
+bool canShareHold(const Stroke& hold, const Stroke& next)
+{
+    if (!hold.hold) return false;
+    if (next.trace) return sameKeyHoldLaunch(*hold.note, *next.note)
+        && std::abs(next.start - next.note->slideTraceSecond) < timingTolerance;
+    return nearbyTouch(*hold.note, *next.note);
+}
+
+bool separateButtons(const Stroke& a, const Stroke& b)
+{
+    return !a.touch && !b.touch && !a.trace && !b.trace
+        && std::abs(a.start - b.start) < timingTolerance && a.note->lane != b.note->lane;
+}
+
+QVector<Stroke> makeStrokes(const QVector<TimelineNoteMarker>& notes, const Layout& layout,
+    const QVector<const TimelineNoteMarker*>& hints, const QVector<int>& owners, const QVector<Source>& sources)
+{
+    QVector<Stroke> strokes;
+    for (const auto& note : notes) {
+        task::CancellationScope::checkpoint();
+        const int order = note.parseOrder;
+        const auto& source = sources.at(owners.at(order));
+        const auto* hint = hints.at(order);
+        const bool slide = isSlide(note);
+        if (!note.isMine && !note.headMine && (!slide || (note.hasHeadStar && note.slideBranchIndex == 0))) {
+            Stroke head;
+            head.note = &note;
+            head.editable = source.selected && !source.locked;
+            head.start = note.second;
+            head.hold = isLockingHold(note);
+            head.end = head.hold ? note.endSecond : note.second;
+            head.touch = note.type == "touch" || note.type == "touch_hold";
+            head.entry = head.exit = head.touch ? touchPadPoint(note.touchPad) : buttonPoint(note.lane);
+            head.fixed = source.locked ? indexOf(note.handOrderHead) : -1;
+            head.preferred = hint ? indexOf(hint->handOrderHead) : -1;
+            head.preference = layout.gestureHeads.contains(order) ? 5.0
+                : layout.configuredHeads.contains(order) ? 3.5 : 1.1;
+            strokes.append(head);
+        }
+        if (!slide || note.trackMine || note.endSecond < note.slideTraceSecond) continue;
+        const bool wifi = note.type == "wifi";
+        const bool split = wifi && (!source.locked || note.handOrderWifiMode == HandOrderWifiMode::Split);
+        for (int sector = 0; sector < (split ? 2 : 1); ++sector) {
+            const auto stops = !source.locked ? QVector<HandOrderTrackStop>{} : split
+                ? note.handOrderWifiSectorStops.value(sector) : note.handOrderTrackStops;
+            ContactAction path;
+            if (!wifi && stops.size() > 1) buildSlideContactPath(note, path);
+            const double duration = note.endSecond - note.slideTraceSecond;
+            for (int part = 0; part < qMax(1, int(stops.size())); ++part) {
+                Stroke trace;
+                trace.trace = true;
+                trace.editable = source.selected && !source.locked;
+                trace.note = &note;
+                trace.sector = split ? sector : -1;
+                const auto stop = stops.value(part);
+                trace.start = note.slideTraceSecond + duration * stop.progress;
+                trace.end = part + 1 < stops.size() ? note.slideTraceSecond + duration * stops.at(part + 1).progress : note.endSecond;
+                trace.fixed = indexOf(stop.hand);
+                trace.entry = chart_transform::basicLayoutTrackStartPoint(note) / playFieldRadius;
+                trace.exit = buttonPoint(note.endLane) * 0.8;
+                if (wifi) {
+                    const auto wing = note.wifiLanePoints.value(split ? sector * 2 : 1);
+                    if (!wing.isEmpty()) trace.exit = wing.last() / playFieldRadius;
+                    trace.preferred = indexOf(chart_transform::basicLayoutWifiSectorHand(note, sector));
+                    trace.preference = 8.0;
+                } else {
+                    if (!note.slideSegmentPoints.isEmpty() && !note.slideSegmentPoints.last().isEmpty())
+                        trace.exit = note.slideSegmentPoints.last().last() / playFieldRadius;
+                    if (!path.points.isEmpty()) {
+                        trace.entry = contactPosition(path, trace.start);
+                        trace.exit = contactPosition(path, trace.end);
+                    }
+                    trace.preferred = hint ? indexOf(hint->handOrderTrackStops.value(0).hand) : -1;
+                    trace.preference = layout.tapLaneReservedTracks.contains(order) ? 13.0
+                        : layout.gestureTracks.contains(order) ? 5.5 : 1.8;
+                }
+                if (!std::isfinite(trace.entry.x()) || !std::isfinite(trace.entry.y()))
+                    trace.entry = buttonPoint(note.lane) * 0.8;
+                strokes.append(trace);
+            }
+        }
+    }
+    std::stable_sort(strokes.begin(), strokes.end(), [](const Stroke& a, const Stroke& b) {
+        const auto when = [](const Stroke& s) {
+            return std::tuple(qRound64(s.start * 1e6), s.trace, s.touch, s.note->parseOrder, s.sector);
+        };
+        return when(a) < when(b);
+    });
+    return strokes;
+}
+
+// For two simultaneous opposing paths use the actual intersection on each
+// curve. Different arc lengths need different progress values for the swap.
+void planCrossing(Stroke& a, Stroke& b)
+{
+    if (a.note->type != "slide" || b.note->type != "slide" || !a.editable || !b.editable
+        || std::abs(a.end - b.end) > timingTolerance || a.entry.x() * b.entry.x() >= 0.0
+        || a.entry.x() * a.exit.x() >= 0.0 || b.entry.x() * b.exit.x() >= 0.0) return;
+    ContactAction first, second;
+    if (!buildSlideContactPath(*a.note, first) || !buildSlideContactPath(*b.note, second)) return;
+    const auto crossing = slideCrossingProgress(first, second);
+    if (!crossing || std::abs(crossing->first - crossing->second) * (a.end - a.start) > 0.075) return;
+    a.crossover = crossing->first;
+    b.crossover = crossing->second;
+    std::swap(a.exit, b.exit);
+    a.preferred = a.entry.x() < 0 ? 0 : 1;
+    b.preferred = 1 - a.preferred;
+    a.preference = b.preference = 12.0;
+}
+
+void connectStrokes(QVector<Stroke>& strokes, const Layout& layout, int noteCount, int sweepThreshold)
+{
+    QVector<int> heads(noteCount, -1), traces(noteCount, -1);
+    for (int i = 0; i < strokes.size(); ++i) {
+        auto& stroke = strokes[i];
+        const int order = stroke.note->parseOrder;
+        if (!stroke.trace) {
+            heads[order] = i;
+            continue;
+        }
+        if (traces.at(order) < 0) traces[order] = i;
+        const int head = heads.at(order);
+        if (head >= 0 && stroke.sector < 0) {
+            const bool separate = layout.keySweepSplitTracks.contains(order);
+            const bool keep = layout.keySweepKeepTracks.contains(order);
+            stroke.links.append({head, separate, separate || keep ? 10.0 : 3.6});
+        }
+    }
+    const auto link = [&](const QVector<int>& indexes, int from, int to, bool alternate, double weight) {
+        const int a = indexes.value(from, -1), b = indexes.value(to, -1);
+        if (a >= 0 && b > a) strokes[b].links.append({a, alternate, weight});
+    };
+    for (const auto& [a, b] : layout.oneStrokeLinks) link(traces, a, b, false, 7.0);
+    for (const auto& [a, b] : layout.windingLinks) link(heads, a, b, false, 7.0);
+    for (const auto& [a, b] : layout.reboundLinks) link(heads, a, b, false, 4.0);
+    for (const auto& [a, b] : layout.relaxedReboundLinks) link(heads, a, b, false, 2.5);
+    for (const auto& [a, b] : layout.interactionLinks) link(heads, a, b, true, 7.0);
+    for (const auto& [a, b] : layout.alternatingSweepLinks) link(heads, a, b, true, 7.0);
+    for (const auto& [a, b, change] : layout.phaseLinks) link(heads, a, b, change, 10.0);
+    for (const auto& [a, b] : layout.sweepLinks) {
+        link(heads, a, b, false, 12.0);
+        if (heads.at(a) >= 0) strokes[heads.at(a)].sweep = true;
+        if (heads.at(b) >= 0) strokes[heads.at(b)].sweep = true;
+    }
+
+    // Bind taps at the instant of launch to the tracing hand. A waiting
+    // slide never occupies that hand before the first contact.
+    double holdUntil = -std::numeric_limits<double>::infinity();
+    int nextHold = 0;
+    for (int i = 0; i < strokes.size();) {
+        int end = i + 1;
+        while (end < strokes.size() && std::abs(strokes.at(end).start - strokes.at(i).start) < timingTolerance) ++end;
+        int firstTrace = i;
+        while (firstTrace < end && !strokes.at(firstTrace).trace) ++firstTrace;
+        for (int j = i; j < firstTrace; ++j) {
+            if (strokes.at(j).hold) holdUntil = qMax(holdUntil, strokes.at(j).end);
+        }
+        if (end - firstTrace == 2 && holdUntil + timingTolerance < strokes.at(i).start) {
+            nextHold = qMax(nextHold, end);
+            while (nextHold < strokes.size() && !strokes.at(nextHold).hold) ++nextHold;
+            if (nextHold == strokes.size() || strokes.at(nextHold).start > strokes.at(firstTrace).end + timingTolerance)
+                planCrossing(strokes[firstTrace], strokes[firstTrace + 1]);
+        }
+        for (int j = i; j < end; ++j) {
+            auto& current = strokes[j];
+            if (j < firstTrace) current.chord = firstTrace - i > 1;
+            for (int k = i; k < j && k < firstTrace; ++k) {
+                const auto& other = strokes.at(k);
+                if (other.touch || other.note->lane != current.note->lane || other.hold) continue;
+                if (current.trace && current.sector < 0 && std::abs(current.start - current.note->slideTraceSecond) < timingTolerance)
+                    current.links.append({k, false, 10.0});
+                else if (!current.trace && isSlide(*current.note) && isSlide(*other.note))
+                    current.links.append({k, false, 12.0});
+            }
+        }
+        i = end;
+    }
+
+    // An isolated star after a rest can start on its own side. The preceding
+    // slide may have ended nearby, but its wrist need not lead the next one.
+    int lastStrike = -1;
+    for (int i = 0; i < strokes.size(); ++i) {
+        auto& s = strokes[i];
+        if (s.trace) continue;
+        if (isSlide(*s.note) && !s.chord && (lastStrike < 0 || s.start - strokes.at(lastStrike).start >= 0.45)) {
+            s.preferred = indexOf(chart_transform::basicLayoutHeadHand(*s.note));
+            s.preference = 5.0;
+            const int body = traces.at(s.note->parseOrder);
+            if (body >= 0 && strokes.at(body).sector < 0 && !layout.tapLaneReservedTracks.contains(s.note->parseOrder))
+                strokes[body].links.append({i, false, 6.0});
+        }
+        lastStrike = i;
+    }
+    // Carry a sweep through an opening jack. Its last hit is also the first
+    // key of the sweep, so a rapid return can change hands at that key.
+    const double sweepGap = chart::handOrderSweepGapSeconds(sweepThreshold);
+    const auto step = [](int a, int b) {
+        const int diff = (b - a + 8) % 8;
+        return diff == 1 ? 1 : diff == 7 ? -1 : 0;
+    };
+    for (int i = 0; i + 2 < strokes.size(); ++i) {
+        auto& a = strokes[i];
+        auto& b = strokes[i + 1];
+        auto& c = strokes[i + 2];
+        const auto single = [](const Stroke& s) { return !s.trace && !s.hold && !s.touch && !s.chord; };
+        if (!single(a) || !single(b) || !single(c)) continue;
+        const int direction = step(a.note->lane, b.note->lane);
+        if (direction == 0 || direction != step(b.note->lane, c.note->lane)
+            || b.start - a.start > sweepGap + timingTolerance || c.start - b.start > sweepGap + timingTolerance) continue;
+        a.sweep = b.sweep = c.sweep = true;
+        const auto sweepEdge = [](Stroke& target, int from) {
+            target.links.removeIf([&](const auto& link) { return link.previous == from; });
+            target.links.append({from, false, 17.0});
+        };
+        sweepEdge(b, i);
+        sweepEdge(c, i + 1);
+        if (i > 0 && single(strokes.at(i - 1)) && samePad(strokes.at(i - 1), a)
+            && a.start - strokes.at(i - 1).start < 0.13)
+            a.links.append({i - 1, true, 12.0});
+    }
+
+    // A pair of single hits crossing the seam between two chords is reached
+    // by both hands moving inward and back, unless a sweep already spans it.
+    for (int i = 1; i + 2 < strokes.size(); ++i) {
+        auto& a = strokes[i];
+        auto& b = strokes[i + 1];
+        if (a.trace || b.trace || a.touch || b.touch || a.chord || b.chord || a.sweep || b.sweep
+            || !strokes.at(i - 1).chord || !strokes.at(i + 2).chord
+            || a.entry.x() * b.entry.x() >= 0 || !step(a.note->lane, b.note->lane)) continue;
+        a.preferred = indexOf(chart_transform::basicLayoutHeadHand(*a.note));
+        b.preferred = indexOf(chart_transform::basicLayoutHeadHand(*b.note));
+        a.preference = b.preference = 6.0;
+        b.links.append({i, true, 5.0});
+    }
+    phrases::connectPlayerPhrases(strokes, heads, sweepThreshold);
+    // Reject even a proposed Hold that would consume a later explicit
+    // contact. This matters when the fixed note is outside the selection.
+    for (int i = 0; i < strokes.size(); ++i) {
+        task::CancellationScope::checkpoint();
+        auto& current = strokes[i];
+        for (int j = i + 1; j < strokes.size(); ++j) {
+            task::CancellationScope::checkpoint();
+            const auto& next = strokes.at(j);
+            if (next.start > current.end + timingTolerance) break;
+            if (next.fixed < 0) continue;
+            if (separateButtons(current, next) || ((current.hold || next.hold) && !samePad(current, next))) {
+                current.forbidden |= 1 << next.fixed;
+                if (!canShareHold(current, next)
+                    && !(std::abs(current.start - next.start) < timingTolerance && canShareHold(next, current)))
+                    current.sharedForbidden |= 1 << next.fixed;
+            }
+        }
+    }
+}
+
+struct Route {
+    double cost = 0.0;
+    std::array<int, 2> last{-1, -1};
+    using ActiveHolds = std::array<int, 4>;
+    std::array<ActiveHolds, 2> held{ActiveHolds{-1, -1, -1, -1}, ActiveHolds{-1, -1, -1, -1}};
+    std::array<int, 2> tracing{-1, -1};
+    std::array<int, 2> button{-1, -1};
+    int parent = -1;
+    quint64 right = 0;
+    quint64 assigned = 0;
+    int hand = -1;
+};
+
+double travelCost(const Stroke& previous, const Stroke& next)
+{
+    const double gap = next.start - previous.end;
+    if (gap > 0.45) return 0.0;
+    const double distance = QLineF(previous.exit, next.entry).length();
+    const bool strikePair = !previous.trace && !next.trace;
+    const bool touchGroup = strikePair && previous.touch && next.touch
+        && std::abs(previous.start - next.start) < timingTolerance
+        && (distance < 0.48 || touchPadsAdjacent(previous.note->touchPad, next.note->touchPad));
+    if (touchGroup) return 0.05;
+    if (strikePair && gap < 0.024 && !samePad(previous, next)) return 70.0;
+    if (previous.trace && next.trace && previous.note == next.note && next.sector == 1)
+        return 21.0; // Single-hand Wifi if the other hand is busy.
+    if (previous.trace && next.trace && std::abs(previous.start - next.start) < timingTolerance)
+        return 60.0;
+    if (gap < -timingTolerance) {
+        if (next.touch && previous.trace && next.note->onSlide) return 1.5;
+        return 16.0 + qMin(36.0, -gap * 145.0) + 5.0 * distance;
+    }
+    if (next.trace && !previous.touch && !previous.trace && previous.note->lane == next.note->lane
+        && gap < 0.055) return 0.0;
+    // Radius units. At a tail the previous stroke already decelerates, and
+    // at a launch the first zone tolerates a small delay.
+    const double available = gap + (previous.trace || next.trace ? 0.048 : 0.012);
+    const double speed = distance / available;
+    const double excess = qMax(0.0, speed - 12.0);
+    double cost = std::min(23.0, speed * 0.082 + excess * excess * 0.044);
+    if (strikePair && !previous.touch && !next.touch && !previous.hold && !next.hold
+        && !(previous.sweep && next.sweep)) {
+        if (gap < 0.048) cost += 12.0;
+        else if (gap < 0.120 && !chart::handOrderIsEighthOrSlower(gap, *previous.note))
+            cost += 1.0 + 3.0 * (0.120 - gap) / 0.072;
+    }
+    return cost;
+}
+
+bool advance(Route& route, int i, int hand, const QVector<Stroke>& strokes)
+{
+    const auto& action = strokes.at(i);
+    const int forbidden = action.allowSharing ? action.sharedForbidden : action.forbidden;
+    if (action.fixed < 0 && (forbidden & (1 << hand))) return false;
+    auto& button = route.button[hand];
+    if (action.fixed < 0 && button >= 0 && separateButtons(strokes.at(button), action)) return false;
+    if (!action.trace && !action.touch) button = i;
+    auto& held = route.held[hand];
+    auto& tracing = route.tracing[hand];
+    bool shared = false;
+    for (int& anchor : held) {
+        if (anchor >= 0 && strokes.at(anchor).end + timingTolerance < action.start) anchor = -1;
+        if (anchor < 0 || samePad(strokes.at(anchor), action) || action.fixed >= 0) continue;
+        if (!action.allowSharing || !canShareHold(strokes.at(anchor), action)) return false;
+        shared = true;
+    }
+    if (tracing >= 0 && strokes.at(tracing).end + timingTolerance < action.start) tracing = -1;
+    if (action.fixed < 0 && action.hold && tracing >= 0) return false;
+
+    double cost = action.preferred >= 0 && action.preferred != hand ? action.preference : 0.0;
+    const double across = hand == 0 ? action.entry.x() : -action.entry.x();
+    if (across > 0.0) cost += (action.sweep ? 0.22 : 1.30) * across * across;
+    for (const auto& link : action.links) {
+        const int offset = i - link.previous - 1;
+        if (offset < 0 || offset >= 64 || !((route.assigned >> offset) & 1)) continue;
+        const int earlier = (route.right >> offset) & 1;
+        if ((earlier != hand) != link.alternate) cost += link.weight;
+    }
+    const int prior = route.last[hand];
+    const int opposite = route.last[1 - hand];
+    if (prior >= 0) {
+        const auto& previous = strokes.at(prior);
+        if (std::abs(action.start - previous.start) < timingTolerance) {
+            if (action.crossover > 0.0 && previous.crossover > 0.0) return false;
+            if (action.hold && action.fixed < 0 && !samePad(previous, action)) {
+                if (!action.allowSharing || !canShareHold(action, previous)) return false;
+                shared = true;
+            }
+        }
+        cost += shared ? 2.0 + 3.0 * QLineF(previous.exit, action.entry).length() : travelCost(previous, action);
+        if (previous.hold && action.start > previous.end && action.start - previous.end < 0.12
+            && !samePad(previous, action)) cost += 1.0;
+    }
+    if (opposite >= 0) {
+        const auto& other = strokes.at(opposite);
+        if (std::abs(other.start - action.start) < timingTolerance && !action.trace && !other.trace) {
+            const double crossed = hand == 0 ? action.entry.x() - other.entry.x() : other.entry.x() - action.entry.x();
+            if (crossed > timingTolerance && !action.rail && !other.rail) cost += 2.0 + 6.0 * crossed;
+            if (action.touch && other.touch && touchPadsAdjacent(action.note->touchPad, other.note->touchPad))
+                cost += 1.0;
+        }
+        if (samePad(other, action) && other.start < action.start && !other.hold
+            && chart::handOrderSameKeyRebound(*other.note, *action.note) && !action.chord && !action.sweep
+            && opposite == i - 1) cost += 2.6;
+    }
+    if (action.hold) {
+        auto slot = std::find(held.begin(), held.end(), -1);
+        if (slot == held.end() && action.fixed < 0) return false;
+        if (slot != held.end()) *slot = i;
+    }
+    if (action.trace && (tracing < 0 || strokes.at(tracing).end < action.end)) tracing = i;
+    if (prior < 0 || strokes.at(prior).end <= action.end + timingTolerance) route.last[hand] = i;
+    route.cost += cost;
+    return true;
+}
+
+// Retain alternate entry hands until their exits have been priced. Backlinks
+// keep the cost of extending a route independent of the chart length.
+QVector<int> solveRoute(const QVector<Stroke>& strokes, int width, BasicResult& output,
+    qint64 budget, const HandOrderProgressCallback& progress = {}, int pass = 1)
+{
+    struct Decision { int parent, hand; };
+    QVector<Decision> tree;
+    QVector<Route> current(1), next;
+    const int count = int(strokes.size());
+    current.reserve(width);
+    next.reserve(width * 2);
+    tree.reserve(qMin(count, 4096) * width);
+    for (int i = 0; i < count; ++i) {
+        task::CancellationScope::check();
+        if (progress && i % 32 == 0)
+            progress({Work::Decisions, (pass - 1) * count + i, 2 * count, 1, 1, 0, -1, Work::ContextSearch});
+        next.clear();
+        const auto& action = strokes.at(i);
+        for (const auto& route : std::as_const(current)) {
+            bool placed = false;
+            for (int hand : {0, 1}) {
+                if ((action.fixed >= 0 && action.fixed != hand)
+                    || (action.pinned >= 0 && action.pinned != hand)) continue;
+                if (output.workUsed >= budget) {
+                    output.workLimited = output.truncated = true;
+                    return {};
+                }
+                ++output.workUsed;
+                Route candidate = route;
+                if (!advance(candidate, i, hand, strokes)) continue;
+                candidate.hand = hand;
+                placed = true;
+                next.append(candidate);
+            }
+            // An impossible third contact between two locked Holds must not
+            // silently release a hand, or discard the rest of the phrase.
+            if (!placed) {
+                Route skip = route;
+                skip.hand = -1;
+                skip.cost += 500.0;
+                next.append(skip);
+            }
+        }
+        std::stable_sort(next.begin(), next.end(), [](const auto& a, const auto& b) { return a.cost < b.cost; });
+        current.clear();
+        for (auto& route : next) {
+            route.right = (route.right << 1) | quint64(route.hand == 1);
+            route.assigned = (route.assigned << 1) | quint64(route.hand >= 0);
+            const bool duplicate = std::any_of(current.cbegin(), current.cend(), [&](const Route& kept) {
+                return kept.last == route.last && kept.held == route.held && kept.tracing == route.tracing
+                    && ((kept.right ^ route.right) & 7) == 0;
+            });
+            if (duplicate) continue;
+            tree.append(Decision{route.parent, route.hand});
+            route.parent = int(tree.size()) - 1;
+            current.append(route);
+            if (current.size() == width) break;
+        }
+    }
+
+    QVector<int> result(count);
+    int cursor = current.first().parent;
+    for (int i = count - 1; i >= 0; --i) {
+        result[i] = tree.at(cursor).hand;
+        cursor = tree.at(cursor).parent;
+    }
+    return result;
+}
+
+// Learn a soft entry preference from identical local shapes. Compare actual
+// timings, pads and paths, independent of grid notation and source offsets.
+bool linkRepeatedShapes(QVector<Stroke>& strokes, const QVector<int>& hands)
+{
+    QHash<QString, QVector<int>> runs;
+    QVector<QString> shapes;
+    shapes.reserve(strokes.size());
+    for (const auto& s : std::as_const(strokes)) {
+        task::CancellationScope::checkpoint();
+        const auto& m = *s.note;
+        shapes.append(QStringLiteral("%1,%2,%3,%4,%5,%6,%7").arg(m.type).arg(m.lane).arg(m.touchPad)
+            .arg(m.slideTrackKey).arg(s.trace).arg(s.sector).arg(qRound64((s.end - s.start) * 1000)));
+    }
+    constexpr int length = 5;
+    for (int i = 0; i + length <= strokes.size(); ++i) {
+        task::CancellationScope::checkpoint();
+        QString key = shapes.at(i);
+        for (int j = i + 1; j < i + length; ++j) {
+            const double gap = strokes.at(j).start - strokes.at(j - 1).start;
+            if (gap > 0.6) { key.clear(); break; }
+            key += QLatin1Char('/') + QString::number(qRound64(gap * 1000)) + QLatin1Char(':') + shapes.at(j);
+        }
+        if (!key.isEmpty()) runs[key].append(i);
+    }
+    QVector<int> votes(strokes.size(), 0);
+    for (const auto& group : std::as_const(runs)) {
+        if (group.size() < 2 || group.at(1) - group.at(0) < length) continue;
+        for (int j = 0; j < length; ++j) {
+            int sum = 0;
+            for (int i : group) {
+                if (hands.at(i + j) < 0) continue;
+                const int weight = strokes.at(i + j).fixed >= 0 ? 3 : 1;
+                sum += hands.at(i + j) == 0 ? -weight : weight;
+            }
+            if (sum == 0 && hands.at(group.first() + j) < 0) continue;
+            if (sum == 0) sum = hands.at(group.first() + j) == 0 ? -1 : 1;
+            for (int i : group) votes[i + j] += sum < 0 ? -1 : 1;
+        }
+    }
+    bool changed = false;
+    for (int i = 0; i < votes.size(); ++i) {
+        if (!votes.at(i) || strokes.at(i).fixed >= 0) continue;
+        auto& s = strokes[i];
+        const int preferred = votes.at(i) > 0 ? 1 : 0;
+        changed |= preferred != hands.at(i);
+        const double weight = qMin(2.0, 0.65 * std::abs(votes.at(i)));
+        if (s.preferred < 0) s.preference = 0;
+        s.preference = weight + (s.preferred == preferred ? s.preference : -s.preference);
+        s.preferred = s.preference >= 0 ? preferred : 1 - preferred;
+        s.preference = std::abs(s.preference);
+    }
+    return changed;
+}
+
+QString writeToken(const SimaiSourceToken& token, const Source& source, const QVector<const TimelineNoteMarker*>& notes,
+    const QVector<Assignment>& assignments, BasicRow& row)
+{
+    const int first = token.firstParseOrder;
+    const auto& primary = *notes.at(first);
+    row.head = handOf(assignments.at(first).head);
+    if (!isSlide(primary)) {
+        QStringList keys;
+        if (token.markerCount > 1 && source.parts.baseToken.size() != token.markerCount) return {};
+        for (int i = 0; i < token.markerCount; ++i) {
+            const auto& m = *notes.at(first + i);
+            const int h = assignments.at(first + i).head;
+            if (h < 0) return {};
+            const QString key = token.markerCount == 1 ? source.parts.baseToken : QString::number(m.lane);
+            if (token.markerCount > 1 && source.parts.baseToken.mid(i, 1) != key) return {};
+            row.lanes.append(m.lane);
+            row.noteHands.append(handOf(h));
+            keys.append(key + (h == 0 ? QStringLiteral("~l") : QStringLiteral("~r")));
+        }
+        return keys.join(QLatin1Char('/'));
+    }
+
+    chart_transform::HandOrderTokenEdit edit;
+    edit.hasHead = primary.hasHeadStar;
+    edit.head = row.head;
+    if (edit.hasHead && edit.head == Hand::Unspecified) return {};
+    for (int i = 0; i < token.markerCount; ++i) {
+        const auto& m = *notes.at(first + i);
+        const auto& a = assignments.at(first + i);
+        const bool wifi = m.type == "wifi";
+        if (a.track < 0 || (wifi && a.secondWing < 0) || m.slideBranchIndex != i) return {};
+        const bool split = wifi && a.track != a.secondWing;
+        QVector<HandOrderTrackStop> stops{{0.0, handOf(a.track)}};
+        if (a.crossover > 0.0) {
+            stops.append({a.crossover, handOf(1 - a.track)});
+            ++row.handoffCount;
+        }
+        edit.wifiBranches.append(wifi);
+        edit.wifiModes.append(split ? HandOrderWifiMode::Split : wifi ? HandOrderWifiMode::Single : HandOrderWifiMode::Legacy);
+        if (split) {
+            edit.tracks.append(QVector<HandOrderTrackStop>{});
+            edit.wifiSectors.append(QVector<QVector<HandOrderTrackStop>>{stops, {{0.0, handOf(a.secondWing)}}});
+        } else {
+            edit.tracks.append(stops);
+            edit.wifiSectors.append(QVector<QVector<HandOrderTrackStop>>{});
+        }
+        row.trackIntervals.append(stops);
+        if (i == 0) row.track = handOf(a.track);
+    }
+    row.wifiModes = edit.wifiModes;
+    row.wifiSectors = edit.wifiSectors;
+    const auto suffix = chart_transform::handOrderSuffix(edit);
+    return suffix.isEmpty() ? QString() : source.parts.baseToken + suffix;
+}
+
+void serialize(BasicResult& output, const SimaiParseResult& parsed, const QVector<Source>& sources,
+    const QVector<const TimelineNoteMarker*>& notes, const QVector<Stroke>& strokes, const QVector<int>& hands)
+{
+    QVector<Assignment> assignments(notes.size());
+    for (int i = 0; i < strokes.size(); ++i) {
+        const auto& s = strokes.at(i);
+        auto& a = assignments[s.note->parseOrder];
+        if (!s.trace) a.head = hands.at(i);
+        else if (s.sector == 1) a.secondWing = hands.at(i);
+        else {
+            a.track = hands.at(i);
+            a.crossover = s.crossover;
+        }
+    }
+    for (int i = 0; i < sources.size(); ++i) {
+        task::CancellationScope::checkpoint();
+        const auto& source = sources.at(i);
+        if (!source.selected) { ++output.contextObjects; continue; }
+        const auto& token = parsed.sourceTokens.at(i);
+        if (!token.markerCount) continue;
+        BasicRow row;
+        row.start = source.start;
+        row.end = source.end;
+        row.line = token.line;
+        row.col = token.col;
+        row.originalAnnotation = source.parts.suffix;
+        row.dependencyUnit = i;
+        if (source.locked) {
+            row.status = QStringLiteral("preserved");
+            row.reason = QStringLiteral("existing_annotation");
+            row.head = notes.at(token.firstParseOrder)->handOrderHead;
+        } else {
+            const auto result = writeToken(token, source, notes, assignments, row);
+            row.hasCandidate = !result.isEmpty();
+            if (result.isEmpty()) {
+                row.status = QStringLiteral("not_found");
+                row.reason = QStringLiteral("candidate_search_failed");
+            } else {
+                row.status = QStringLiteral("review");
+                row.reason = QStringLiteral("joint_action_candidate");
+                if (result != source.parts.baseToken + source.parts.suffix)
+                    output.patches.append({source.start, source.end, result});
+            }
+        }
+        output.rows.append(row);
+    }
+    output.includedObjects = int(output.rows.size());
+}
+
+// A Touch group can score by majority. Check the actual annotated hand at
+// its hit in addition to the grade, so a carried sensor cannot prove a hold.
+bool observedTouch(const HandPlaySimulation& simulation, const TimelineNoteMarker& hold,
+    const TimelineNoteMarker& note, double hit)
+{
+    const int hand = indexOf(hold.handOrderHead);
+    if (hand < 0 || !nearbyTouch(hold, note)) return false;
+    const bool release = touchAtRelease(hold, note);
+    constexpr double tick = 1.0 / FullReplayProfile::ticksPerSecond;
+    for (int k = -1; k <= 8; ++k) {
+        const double now = hit + k * tick;
+        if (std::abs(now - note.second) > FullReplayProfile::touchCriticalSeconds + timingTolerance) continue;
+        const auto frame = simulation.sample(now, false);
+        const auto& palm = frame.contacts.hands[hand];
+        if (!palm.touching || !palm.screen || !playArmCanPress(frame.arms, frame.contacts.hands, hand)) continue;
+        const double radius = qMin(frame.arms.arms[hand].palmRadius, FullReplayProfile::maximumPalmRadius);
+        const auto covers = [&](const QString& pad) {
+            return QLineF(palm.contact, touchPadPoint(pad)).length()
+                <= radius + muri::padRadius(pad) / playFieldRadius + timingTolerance;
+        };
+        if (covers(note.touchPad) && (release || covers(hold.touchPad))) return true;
+    }
+    return false;
+}
+
+struct Outcome {
+    PlayGrade grade = PlayGrade::None;
+    int baseLoss = 0, breakLoss = 0;
+};
+
+// Check the actual serialized markers, including holds on either side of a
+// selection. Do not turn a player-model timing error into a destructive edit.
+QVector<Outcome> audit(BasicResult& output, const QString& text, const SimaiParseResult& original,
+    const simai::SimaiTimingMetadata& metadata, bool requireSharedProof = false)
+{
+    QString candidate;
+    int cursor = 0;
+    QSet<int> edited;
+    for (const auto& patch : std::as_const(output.patches)) {
+        task::CancellationScope::checkpoint();
+        candidate += QStringView(text).mid(cursor, patch.start - cursor);
+        candidate += patch.text;
+        cursor = patch.end;
+        edited.insert(patch.start);
+    }
+    candidate += QStringView(text).mid(cursor);
+    const auto checked = SimaiParser::validateSyntax(candidate, metadata);
+    const auto& markers = checked.noteMarkers;
+    if (!checked.ok || !checked.annotationErrors.isEmpty() || markers.size() != original.noteMarkers.size()
+        || !std::equal(markers.cbegin(), markers.cend(), original.noteMarkers.cbegin(), equivalentNativeMarker)) {
+        output.error = QStringLiteral("invalid_output");
+        output.patches.clear();
+        return {};
+    }
+    QVector<int> rowForOrder(markers.size(), -1);
+    QVector<TimelineNoteMarker> changed, holds;
+    for (int i = 0; i < output.rows.size(); ++i) {
+        const auto& source = original.sourceTokens.at(output.rows.at(i).dependencyUnit);
+        for (int j = 0; j < source.markerCount; ++j) rowForOrder[source.firstParseOrder + j] = i;
+    }
+    for (const auto& m : markers) {
+        const int row = rowForOrder.value(m.parseOrder, -1);
+        if (row < 0 || !edited.contains(output.rows.at(row).start)) continue;
+        changed.append(m);
+        if (isLockingHold(m)) holds.append(m);
+    }
+    const auto validLocks = [&](const VerifiedHoldContacts* evidence) {
+        return respectsHoldLocks(markers, changed, evidence) && respectsHoldLocks(holds, markers, evidence);
+    };
+    if (!requireSharedProof && !validLocks(nullptr)) {
+        output.error = QStringLiteral("hold_conflict");
+        output.patches.clear();
+        return {};
+    }
+
+    task::CancellationScope::check();
+    // Validate reach with the practiced-player profile. Lower skill tiers
+    // intentionally add timing variation even to isolated stationary taps.
+    MuriRenderOptions options;
+    options.playProfile.ratingTier = int(playRatingValues.size()) - 1;
+    const HandPlaySimulation simulation(markers, options, true);
+    output.conflictReviewLimited = !simulation.replayVerified();
+    if (!simulation.replayVerified()) return {};
+    QVector<Outcome> outcomes(2 * markers.size());
+    QVector<double> hitTimes(requireSharedProof ? markers.size() : 0);
+    QVector<int> judged(output.rows.size(), 0);
+    QVector<bool> successful(output.rows.size(), true);
+    for (const auto& hit : simulation.judgements()) {
+        if (hit.source < 0 || hit.source >= markers.size()) continue;
+        outcomes[2 * hit.source + int(hit.slideBody)] = {hit.grade, hit.baseLoss, hit.breakBonusLoss};
+        if (requireSharedProof && !hit.slideBody) hitTimes[hit.source] = hit.timingDelta;
+        const int row = rowForOrder.value(hit.source, -1);
+        if (row < 0) continue;
+        ++judged[row];
+        auto& report = output.rows[row];
+        report.judgementSecond = hit.second;
+        if (hit.grade != PlayGrade::Critical) {
+            successful[row] = false;
+            report.judgementQuality = playGradeName(hit.grade);
+        }
+    }
+    if (requireSharedProof) {
+        VerifiedHoldContacts evidence;
+        const auto critical = [&](const TimelineNoteMarker& m, bool trace) {
+            return outcomes.at(2 * m.parseOrder + int(trace)).grade == PlayGrade::Critical;
+        };
+        for (const auto& hold : markers) {
+            if (!isLockingHold(hold) || !critical(hold, false)) continue;
+            for (const auto& other : markers) {
+                task::CancellationScope::checkpoint();
+                if (holdLocksHead(hold, other, other.handOrderHead) && critical(other, false)
+                    && observedTouch(simulation, hold, other, other.second + hitTimes.at(other.parseOrder)))
+                    evidence.touchPairs.insert({hold.parseOrder, other.parseOrder});
+                if (sameKeyHoldLaunch(hold, other) && critical(other, true))
+                    evidence.launches.insert({hold.parseOrder, other.parseOrder});
+            }
+        }
+        if (!validLocks(&evidence)) return {};
+    }
+    for (int i = 0; i < output.rows.size(); ++i) {
+        auto& row = output.rows[i];
+        if (judged.at(i) == 0) continue;
+        ++output.auditedObjects;
+        row.fullReplayVerified = successful.at(i);
+        if (row.judgementQuality.isEmpty()) row.judgementQuality = playGradeName(PlayGrade::Critical);
+        if (!row.fullReplayVerified && edited.contains(row.start)) ++output.confirmedConflictNotes;
+    }
+    output.conflictWindows = 1;
+    return outcomes;
+}
+
+// At most one correction. First try a shared footprint only if strict
+// occupancy left a gap. Otherwise revisit only the closest failed contacts.
+// Both proposals must preserve every already achieved judgement.
+void tryRecovery(BasicResult& output, const QVector<Outcome>& original, const QString& text,
+    const SimaiParseResult& parsed, const simai::SimaiTimingMetadata& metadata,
+    const QVector<Source>& sources, const QVector<const TimelineNoteMarker*>& notes,
+    QVector<Stroke>& strokes, const QVector<int>& hands, int width, qint64 budget)
+{
+    const bool sharing = hands.contains(-1);
+    if (original.isEmpty() || (!sharing && !output.confirmedConflictNotes)
+        || budget - output.workUsed < 2LL * width * strokes.size()) return;
+    const auto outcomeIndex = [](const Stroke& s) { return 2 * s.note->parseOrder + int(s.trace); };
+    QVector<double> failures;
+    for (int i = 0; i < strokes.size(); ++i) {
+        const auto& s = strokes.at(i);
+        if (s.editable && (sharing ? hands.at(i) < 0 : original.at(outcomeIndex(s)).grade >= PlayGrade::Great))
+            failures.append(s.start);
+    }
+    if (failures.isEmpty()) return;
+
+    int first = 0;
+    const double radius = sharing ? timingTolerance : 0.22;
+    for (int i = 0; i < strokes.size(); ++i) {
+        auto& s = strokes[i];
+        while (first < failures.size() && failures.at(first) < s.start - radius) ++first;
+        const double until = sharing && s.hold ? s.end : s.start;
+        if (first == failures.size() || failures.at(first) > until + radius || !s.editable
+            || s.crossover > 0.0 || s.sector >= 0) {
+            s.pinned = hands.at(i);
+        } else if (sharing) {
+            // The earlier strikes of a moving phrase stay fixed. Only a
+            // co-located Touch Hold may move to free its partner's hand.
+            s.allowSharing = true;
+            if (!s.touch || !s.hold) s.pinned = hands.at(i);
+        } else if (s.sweep || s.hold) {
+            s.pinned = hands.at(i);
+        } else if (original.at(outcomeIndex(s)).grade >= PlayGrade::Great) {
+            s.preferred = 1 - hands.at(i);
+            s.preference = 6.0;
+        }
+    }
+    const auto trial = solveRoute(strokes, width, output, budget);
+    if (trial.size() != hands.size() || trial == hands) return;
+    for (int i = 0; i < strokes.size(); ++i) {
+        if (hands.at(i) < 0) continue;
+        if (trial.at(i) < 0) return;
+        for (const auto& link : strokes.at(i).links) {
+            if (link.weight < 6.0 || hands.at(link.previous) < 0) continue;
+            if ((hands.at(i) != hands.at(link.previous)) == link.alternate
+                && (trial.at(i) != trial.at(link.previous)) != link.alternate) return;
+        }
+    }
+
+    BasicResult proposed;
+    serialize(proposed, parsed, sources, notes, strokes, trial);
+    if (proposed.patches.size() < output.patches.size() + int(sharing)) return;
+    const auto replay = audit(proposed, text, parsed, metadata, sharing);
+    if (replay.size() != original.size()) return;
+    bool improved = false;
+    for (int i = 0; i < original.size(); ++i) {
+        const auto& before = original.at(i);
+        const auto& after = replay.at(i);
+        if (sharing && before.grade == PlayGrade::None && after.grade == PlayGrade::Critical) continue;
+        if ((before.grade == PlayGrade::None) != (after.grade == PlayGrade::None)
+            || after.grade > before.grade || after.baseLoss > before.baseLoss || after.breakLoss > before.breakLoss)
+            return;
+        improved |= before.grade >= PlayGrade::Great && after.grade < before.grade;
+    }
+    if (sharing) {
+        for (int i = 0; i < strokes.size(); ++i) {
+            if (hands.at(i) >= 0 || trial.at(i) < 0 || !strokes.at(i).editable) continue;
+            if (replay.at(outcomeIndex(strokes.at(i))).grade != PlayGrade::Critical) return;
+            improved = true;
+        }
+    }
+    if (!improved) return;
+    output.rows = std::move(proposed.rows);
+    output.patches = std::move(proposed.patches);
+    output.auditedObjects = proposed.auditedObjects;
+    output.confirmedConflictNotes = proposed.confirmedConflictNotes;
+}
+
+}
+
+QString handOrderPatternFingerprint(const PatternSuggestion& suggestion)
+{
+    auto markers = suggestion.variants.first().markers;
+    std::sort(markers.begin(), markers.end(), [](const auto& a, const auto& b) {
+        if (a.second != b.second) return a.second < b.second;
+        if (a.lane != b.lane) return a.lane < b.lane;
+        if (a.endLane != b.endLane) return a.endLane < b.endLane;
+        return a.slideTrackKey < b.slideTrackKey;
+    });
+    QJsonArray native{suggestion.registryId};
+    for (const auto& marker : markers) native.append(QJsonArray{marker.type, marker.lane, marker.endLane,
+        marker.touchPad, marker.slideTrackKey, qRound64(marker.second * 1e7),
+        qRound64(marker.endSecond * 1e7), qRound64(marker.slideTraceSecond * 1e7)});
+    return QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(native).toJson(QJsonDocument::Compact),
+        QCryptographicHash::Sha256).toHex());
+}
+
+BasicResult optimizeHandOrder(const QString& text, const SimaiParseResult& parsed, int begin, int end,
+    const BasicParameters& parameters, const simai::SimaiTimingMetadata& metadata,
+    const MuriRenderOptions&, const QSet<QString>& ignoredPatterns, const HandOrderProgressCallback& progress)
+{
+    BasicResult output;
+    output.combinedOptimization = true;
+    const auto report = [&](Work update) { if (progress) progress(update); };
+    task::CancellationScope::check();
+    begin = qBound(0, begin, int(text.size()));
+    end = qBound(begin, end, int(text.size()));
+    if (begin == end) { begin = 0; end = int(text.size()); }
+    if (!parsed.ok || !parsed.annotationErrors.isEmpty()) {
+        output.error = parsed.ok ? QStringLiteral("invalid_annotation") : QStringLiteral("invalid_native");
+        return output;
+    }
+    if (parsed.noteMarkers.isEmpty()) return output;
+
+    report({Work::Normalizing, 0, 2});
+    QVector<int> lines{0};
+    for (int i = 0; i < text.size(); ++i) if (text.at(i) == QLatin1Char('\n')) lines.append(i + 1);
+    QVector<Source> sources;
+    QVector<int> owners(parsed.noteMarkers.size(), -1);
+    QVector<const TimelineNoteMarker*> notes(parsed.noteMarkers.size(), nullptr);
+    for (const auto& token : parsed.sourceTokens) {
+        task::CancellationScope::checkpoint();
+        const int start = lines.value(token.line - 1, -1) + token.col - 1;
+        const int finish = start + token.length;
+        const auto parts = splitToken(text.mid(start, token.length));
+        const bool selected = start >= begin && finish <= end;
+        const bool locked = !parts.suffix.isEmpty() && (!selected || !parameters.overwriteExisting);
+        if (start < 0 || finish > text.size() || token.firstParseOrder < 0
+            || token.firstParseOrder + token.markerCount > owners.size()) {
+            output.error = QStringLiteral("invalid_native");
+            return output;
+        }
+        for (int i = 0; i < token.markerCount; ++i) owners[token.firstParseOrder + i] = int(sources.size());
+        sources.append({start, finish, parts, selected, locked});
+    }
+    for (const auto& m : parsed.noteMarkers) {
+        if (owners.value(m.parseOrder, -1) < 0 || notes.at(m.parseOrder) || !std::isfinite(m.second)
+            || !std::isfinite(m.endSecond) || !std::isfinite(m.slideTraceSecond)) {
+            output.error = QStringLiteral("invalid_native");
+            return output;
+        }
+        notes[m.parseOrder] = &m;
+    }
+
+    if (std::none_of(sources.cbegin(), sources.cend(), [](const Source& source) {
+            return source.selected && !source.locked;
+        })) {
+        report({Work::Finished, 1, 1});
+        return output;
+    }
+
+    QVector<Stroke> strokes;
+    // Release the temporary parsed layout and structural input before
+    // allocating the route history or the simulation's 120 Hz snapshots.
+    {
+        auto patternInput = normalizedPatternInput(text, parsed, metadata, &output.combinedNormalizationUsed);
+        QString layoutSource = text;
+        if (parameters.overwriteExisting) {
+            clearSelectedPatternAssignments(patternInput, text, begin, end);
+            for (auto it = sources.crbegin(); it != sources.crend(); ++it) {
+                if (it->selected && !it->parts.suffix.isEmpty())
+                    layoutSource.replace(it->start, it->end - it->start, it->parts.baseToken);
+            }
+        }
+        report({Work::Normalizing, 2, 2});
+        report({Work::Patterns, 0, 1});
+        PatternOptimizationParameters structural;
+        structural.recognition = PatternRecognitionMode::Prioritized;
+        auto detected = optimizeHandOrderPatterns(text, patternInput, begin, end, parameters, structural, metadata);
+        output.patternSuggestions = std::move(detected.patternSuggestions);
+        if (!ignoredPatterns.isEmpty()) output.patternSuggestions.removeIf([&](const auto& group) {
+            return ignoredPatterns.contains(handOrderPatternFingerprint(group));
+        });
+        output.patternSegments = int(output.patternSuggestions.size());
+        for (const auto& group : std::as_const(output.patternSuggestions))
+            output.patternCandidates += int(group.variants.size());
+        output.patternOutcome = output.patternSegments ? "recognized" : "no_patterns";
+
+        // Structural rules vote only once. They never edit a finished path.
+        task::CancellationScope::check();
+        const auto layout = chart_transform::basicHandOrderLayoutInSelection(layoutSource, 0, int(layoutSource.size()),
+            metadata, parameters.returnSpeed, parameters.sweepThreshold, true, &output.patternSuggestions);
+        task::CancellationScope::check();
+        const auto suggested = SimaiParser::validateSyntax(layout.edit.replacement, metadata);
+        QVector<const TimelineNoteMarker*> hints(notes.size(), nullptr);
+        if (suggested.ok && suggested.noteMarkers.size() == notes.size()) {
+            for (const auto& marker : suggested.noteMarkers)
+                if (marker.parseOrder >= 0 && marker.parseOrder < hints.size()) hints[marker.parseOrder] = &marker;
+        }
+        report({Work::Patterns, 1, 1});
+        strokes = makeStrokes(parsed.noteMarkers, layout, hints, owners, sources);
+        connectStrokes(strokes, layout, int(notes.size()), parameters.sweepThreshold);
+    }
+    output.windowCount = strokes.isEmpty() ? 0 : 1;
+    output.maxWindowTasks = int(strokes.size());
+    const int width = qBound(2, parameters.beamWidth, 24);
+    auto path = solveRoute(strokes, width, output, parameters.maxWorkUnits, progress, 1);
+    if (path.size() != strokes.size()) return output;
+    if (parameters.maxWorkUnits - output.workUsed >= 2LL * width * strokes.size()
+        && linkRepeatedShapes(strokes, path)) {
+        path = solveRoute(strokes, width, output, parameters.maxWorkUnits, progress, 2);
+    }
+    const int total = 2 * int(strokes.size());
+    report({Work::Decisions, total, total, 1, 1, 0, -1, Work::ContextSearch});
+    serialize(output, parsed, sources, notes, strokes, path);
+    report({Work::Replay, 0, 2, 0, 0, 0, -1, Work::VerifyAssignments});
+    const auto outcomes = audit(output, text, parsed, metadata);
+    report({Work::Replay, 1, 2, 0, 0, 0, -1, Work::VerifyAssignments});
+    tryRecovery(output, outcomes, text, parsed, metadata, sources, notes, strokes, path,
+        width, parameters.maxWorkUnits);
+    task::CancellationScope::check();
+    report({Work::Replay, 2, 2, 0, 0, 0, -1, Work::VerifyAssignments});
+    if (!parameters.overwriteExisting) {
+        for (auto& group : output.patternSuggestions)
+            if (!group.variants.isEmpty() && std::any_of(group.variants.first().patches.cbegin(),
+                group.variants.first().patches.cend(), [&](const auto& patch) {
+                    return !splitToken(text.mid(patch.start, patch.end - patch.start)).suffix.isEmpty();
+                })) group.preferred = -1;
+    }
+    task::CancellationScope::check();
+    report({Work::Finished, 1, 1});
+    return output;
+}
+
+} // namespace miacode::hand_order

@@ -420,6 +420,7 @@
         QJsonObject previewModeProfiles_;
         bool previewShowDebugInfo_ = false;
         bool previewShowTimestamp_ = true;
+        bool exportShowTimestamp_ = true;
         bool previewShowHandOrderAnnotations_ = false;
         bool previewShowMeasureLines_ = false;
         bool previewShowJudgementSkeleton_ = false;

@@ -66,7 +66,12 @@ enum class MuriJudgeSpriteKind {
 enum class MuriSimpleJudgeEffect {
     Good,
     Perfect,
+    Critical,
+    Great,
+    Miss,
 };
+
+enum class MuriJudgeTiming { OnTime, Fast, Late };
 
 struct MuriPadWindow {
     QString pad;
@@ -153,6 +158,8 @@ struct MuriJudgeSpriteEvent {
     QString markerKey;
     QString pad;
     int lane = 1;
+    MuriJudgeTiming timing = MuriJudgeTiming::OnTime;
+    bool isBreak = false;
 };
 
 struct MuriStaticReferenceNote {

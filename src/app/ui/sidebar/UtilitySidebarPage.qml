@@ -94,6 +94,10 @@ Rectangle {
                     text: qsTrId("library.title")
                     onClicked: root.toolRequested("chartLibrary")
                 }
+                ToolRow {
+                    text: qsTrId("library.batch_current")
+                    onClicked: root.toolRequested("currentChartBatch")
+                }
                 ToolSectionHeader {
                     text: qsTrId("media_tools.audio_processing_track")
                 }

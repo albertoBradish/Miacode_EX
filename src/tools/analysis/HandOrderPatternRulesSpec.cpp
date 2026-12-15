@@ -5,7 +5,9 @@
 #include "core/chart/transform/BasicHandOrderLayout.h"
 #include "core/chart/transform/HandOrderInteraction.h"
 #include "common/TaskCancellation.h"
+#include "core/chart/transform/HandOrderScreenSplit.h"
 #include <QCoreApplication>
+#include <cmath>
 #include <QTextStream>
 
 using namespace miacode::hand_order;
@@ -62,6 +64,63 @@ int main(int argc, char** argv) {
         if (actual != expected) QTextStream(stderr) << label << ": " << actual << Qt::endl;
         expect(result.error.isEmpty() && actual == expected && oneClick(actual).patches.isEmpty(), label);
     };
+    phrase("(175){4}2-6[4:1]~[head=r;track=0:r|0.5:l]/6-2[4:1]~[head=l;track=0:l|0.5:r],2~r/6~l,,,",
+        "opposing diameters meet once even when their segments are collinear");
+    phrase("(140){4}1-5-1[2:2]~[head=r;track=0:r|0.25:l|0.75:r]/"
+        "8-4-8[2:2]~[head=l;track=0:l|0.25:r|0.75:l],1~r/8~l,,,,,",
+        "both hands return to their own exits after two exchanges");
+    phrase("(150){4}2-6-2-6-2[1:1]~[head=r;track=0:r|0.125:l|0.375:r|0.625:l|0.875:r]/"
+        "7-3-7-3-7[1:1]~[head=l;track=0:l|0.125:r|0.375:l|0.625:r|0.875:l],,,,",
+        "repeated crossings retain every exchange in time order");
+    phrase("(120){4}2-6-2-6-2[1:1]~[head=r;track=0:r|0.25:l|0.5:r|0.75:l],,,,,,",
+        "long returning strokes can change hands at consecutive turns");
+    phrase("(120){4}2-6-2-6-2[1:1]~[head=r;track=0:r]/8h[1:2]~l,,,,,,",
+        "a long outside Hold keeps its hand out of a returning slide");
+    phrase("(184){8}7x-4[8:1]~[head=l;track=0:l],5~r,4x~l,3~r,",
+        "a short diagonal lands on its own tap between the opposite hand's strikes");
+    phrase("(184){8}2-5[8:1]~[head=r;track=0:r],4~l,5~r,6~l,",
+        "the mirrored landing applies to an ordinary tap");
+    phrase("(108){8}8~l,8-3[8:1]~[head=l;track=0:r],8~l,,1~r,1<6[8:1]~[head=r;track=0:l],"
+        "1~r,,2~r,2>5[8:1]~[head=r;track=0:r],2~r,",
+        "the wrist returning from a straight exit can play the next rebound");
+    phrase("(108){8}1~r,1-6[8:1]~[head=r;track=0:l],1~r,,8~l,8>3[8:1]~[head=l;track=0:r],"
+        "8~l,,7~l,7<4[8:1]~[head=l;track=0:l],7~l,",
+        "mirroring a return also mirrors the free hand on the following arc");
+    {
+        for (const QString& text : {QString("(180){4}1>4-7[4:1]*>4-8[4:1],,,,"),
+                                   QString("(180){4}1>4-8[4:1]*>4-7[4:1],,,,"),
+                                   QString("(180){4}8<5-1[4:1]*<5-2[4:1],,,,")}) {
+            const auto result = oneClick(text);
+            const auto output = apply(text, result.patches);
+            const auto notes = SimaiParser::validateSyntax(output).noteMarkers;
+            bool shared = notes.size() == 2 && !result.confirmedConflictNotes && oneClick(output).patches.isEmpty();
+            if (shared) {
+                const int branch = notes.first().handOrderTrackStops.size() == 2 ? 0 : 1;
+                const auto& fork = notes.at(branch);
+                const auto& stops = fork.handOrderTrackStops;
+                const auto& initial = notes.at(1 - branch).handOrderTrackStops;
+                shared = initial.size() == 1 && stops.size() == 2 && stops.first().hand == initial.first().hand
+                    && stops.last().hand != stops.first().hand
+                    && (fork.endLane == 7 ? stops.last().hand == HandOrderHand::Left
+                        : fork.endLane == 2 && stops.last().hand == HandOrderHand::Right)
+                    && std::abs(fork.slideTraceSecond + stops.last().progress * (fork.endSecond - fork.slideTraceSecond)
+                        - fork.slideSegmentShootSeconds.value(1)) < 1e-8;
+            }
+            expect(shared, "a fork uses the same stem and ordered exits in either source order or mirror");
+        }
+        const QString curved = "(120){4}1p4[8:1]/8q5[8:1],1/8,,,";
+        const auto split = miacode::chart_transform::screenSplitHandOrderInSelection(curved, 0, curved.size());
+        expect(split.diagnostics.isEmpty() && apply(curved, oneClick(curved).patches) == split.replacement,
+            "the geometric editor and automatic planner agree exactly on both curved crossings");
+        const QString reserved = "(120){4}1-5[4:1],1~r,1~r,,";
+        expect(apply(reserved, oneClick(reserved).patches)
+            == "(120){4}1-5[4:1]~[head=r;track=0:r|0.5:l],1~r,1~r,,",
+            "an explicit return to the launch key can require the free hand to take the second half");
+        const QString locked = "(120){4}2-6-2-6-2[1:1]~[head=l;track=0:r|0.15:l|0.57:r|0.84:l],,,,,,";
+        expect(oneClick(locked + "3,").patches.size() == 1
+            && apply(locked + "3,", oneClick(locked + "3,").patches).startsWith(locked),
+            "an existing irregular sequence is byte-stable when a later strike is assigned");
+    }
     phrase("(180){16}3~r,4~l,3~r,2~l,3~r,,5~l,4~r,5~l,6~r,5~l,,",
         "a returning axis stays with one hand through both directions of a turn");
     phrase("(150){4}4~r/8-2[8:1]~[head=l;track=0:l],4~r/8-6[8:1]~[head=l;track=0:l],"

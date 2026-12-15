@@ -354,7 +354,7 @@ void PhrasePlan::connectEchoes()
     const auto echo = [&](int t) {
         const auto& trace = strokes.at(traces.at(t));
         const int h = heads.at(trace.note->parseOrder);
-        if (h < 0 || trace.crossover || strokes.at(h).chord || trace.note->type != "slide") return -1;
+        if (h < 0 || trace.crosses() || strokes.at(h).chord || trace.note->type != "slide") return -1;
         const double wait = trace.start - strokes.at(h).start;
         if (wait <= 0.0 || trace.end > trace.start + wait + timingTolerance) return -1;
         const int next = int(std::upper_bound(beats.cbegin(), beats.cend(), strokes.at(h).start + timingTolerance,
@@ -400,7 +400,7 @@ void PhrasePlan::connectRebounds()
         task::CancellationScope::checkpoint();
         const auto& s = strokes.at(traces.at(i));
         const int h = heads.value(s.note->parseOrder, -1);
-        if (h < 0 || s.crossover || strokes.at(h).chord || s.note->type != "slide"
+        if (h < 0 || s.crosses() || strokes.at(h).chord || s.note->type != "slide"
             || s.note->slideBranchIndex || s.note->slideSegmentKeys.size() != 1) continue;
         const double wait = s.start - strokes.at(h).start;
         if (wait < 0.36 || !similar((s.end - s.start) * 2, wait)) continue;
@@ -466,13 +466,13 @@ void PhrasePlan::connectStarTriplets()
         const int a = traceForHead.at(first), b = traceForHead.at(middle), c = traceForHead.at(last);
         while (active < traces.size() && strokes.at(traces.at(active)).start < strokes.at(first).start) ++active;
         const int prior = active ? traces.at(active - 1) : -1;
-        const bool arriving = prior >= 0 && !strokes.at(prior).crossover
+        const bool arriving = prior >= 0 && !strokes.at(prior).crosses()
             && similar(strokes.at(prior).end, strokes.at(first).start)
             && QLineF(strokes.at(prior).exit, strokes.at(first).entry).length() > 1.2;
         if (a >= 0 && c >= 0 && strokes.at(middle).note->type == "tap" && lane(first) == lane(middle)
             && similar(strokes.at(a).end, strokes.at(c).start)
             && strokes.at(a).start > strokes.at(last).start + timingTolerance
-            && !strokes.at(a).crossover && !strokes.at(c).crossover) {
+            && !strokes.at(a).crosses() && !strokes.at(c).crosses()) {
             // A star, its rebound, then a new star. The hands have
             // already played both heads before either trajectory starts.
             attach(first, middle, false, 25.0);
@@ -510,8 +510,20 @@ void PhrasePlan::connectStarTriplets()
         attach(middle, last, false, 20.0);
         if (!arriving) continue;
         const auto& previous = strokes.at(prior);
-        attach(prior, first, true, 28.0);
-        attach(middle, b, false, 14.0);
+        // A straight slide can finish early on the same side as the
+        // next rebound. Its wrist turns back while the free hand waits
+        // for the next trace. This needs a full pause before the launch.
+        const bool returnTrip = previous.note->slideDisplayKey.contains('-')
+            && previous.note->slideSegmentKeys.size() == 1
+            && previous.entry.x() * previous.exit.x() < 0
+            && previous.exit.x() * strokes.at(first).entry.x() > 0
+            && std::abs(strokes.at(first).entry.x()) < 0.5
+            && step(lane(prior), lane(first))
+            && previous.end - previous.start >= 0.24
+            && strokes.at(b).start > strokes.at(last).start + 0.18;
+        if (returnTrip) strokes[prior].earlyLanding = true;
+        attach(prior, first, !returnTrip, 28.0);
+        attach(middle, b, returnTrip, 14.0);
         // A side button at the end of the previous run is a better
         // reference than the new triplet close to the top or bottom.
         if (std::abs(previous.entry.x()) > 0.65 && std::abs(strokes.at(first).entry.x()) < 0.5)
@@ -550,10 +562,10 @@ void PhrasePlan::connectLaunches()
         if (beat == beats.size() || std::abs(beats.at(beat).time - s.start) > timingTolerance) {
             // A sweep ending on a star can leave a second, uninterrupted
             // slide line running through its last turn.
-            if (t > 0 && head >= 0 && strokes.at(head).sweep && !s.crossover) {
+            if (t > 0 && head >= 0 && strokes.at(head).sweep && !s.crosses()) {
                 const int prior = traces.at(t - 1);
                 const auto& previous = strokes.at(prior);
-                if (!previous.crossover && previous.note->endLane == lane(body)
+                if (!previous.crosses() && previous.note->endLane == lane(body)
                     && std::abs(previous.end - s.start) < timingTolerance
                     && std::abs(previous.start - strokes.at(head).start) < timingTolerance)
                     attach(prior, body, false, 30.0);
@@ -566,6 +578,25 @@ void PhrasePlan::connectLaunches()
         const bool interrupted = head >= 0 && beat > 0
             && beats.at(beat - 1).time > strokes.at(head).start + timingTolerance;
         if (button < 0) {
+            // Strike the far end of a short line as the tracing hand
+            // arrives there. The two flanking taps belong to the free
+            // hand, which can already move while the star is waiting.
+            if (interrupted && single(beat) && single(beat - 1) && single(beat + 1)
+                && head >= 0 && !strokes.at(head).chord && !s.crosses()
+                && s.note->slideSegmentKeys.size() == 1 && s.note->slideDisplayKey.contains('-')
+                && s.note->endLane == lane(key(beat)) && s.end - s.start <= 0.18
+                && gap(beat) >= 0.12 && similar(gap(beat), gap(beat + 1))
+                && step(lane(key(beat - 1)), lane(key(beat)))
+                && step(lane(key(beat - 1)), lane(key(beat))) == step(lane(key(beat)), lane(key(beat + 1)))
+                && beat >= 2 && key(beat - 2) == head) {
+                s.earlyLanding = true;
+                prefer(head, nearHand(head), 14.0);
+                attach(head, body, false, 30.0);
+                attach(body, key(beat), false, 32.0);
+                attach(head, key(beat - 1), true, 24.0);
+                attach(body, key(beat + 1), true, 24.0);
+                continue;
+            }
             // One hand writes a continuous path while the other plays the
             // moving row of stars. A real gap or a fork ends the phrase.
             if (launch.keys.size() == 1) {
@@ -575,7 +606,7 @@ void PhrasePlan::connectLaunches()
                     if (s.start - previous.start > 1.2) break;
                     const bool repeatedStart = lane(prior) == lane(body) && !interrupted
                         && head >= 0 && std::abs(strokes.at(head).start - previous.start) <= timingTolerance;
-                    if (previous.crossover || s.crossover
+                    if (previous.crosses() || s.crosses()
                         || std::abs(previous.end - s.start) > (repeatedStart ? 0.21 : 0.025)
                         || s.start <= previous.start + timingTolerance) continue;
                     if (previous.note->endLane == lane(body)) {
@@ -624,7 +655,7 @@ void PhrasePlan::connectLaunches()
             const int firstPartner = companion(headBeat, lane(body));
             const bool paired = !dual && partner >= 0 && firstPartner >= 0
                 && !strokes.at(partner).hold && !strokes.at(firstPartner).hold
-                && !strokes.at(head).sweep && !strokes.at(button).sweep && !s.crossover;
+                && !strokes.at(head).sweep && !strokes.at(button).sweep && !s.crosses();
             if (paired && !interrupted && lane(firstPartner) == lane(partner)) {
                 attach(firstPartner, partner, false, 36.0);
                 attach(head, button, false, 36.0);
@@ -642,7 +673,7 @@ void PhrasePlan::connectLaunches()
                 const int prior = traces.at(q);
                 const auto& previous = strokes.at(prior);
                 if (s.start - previous.start > 0.75) break;
-                if (s.start <= previous.start + timingTolerance || previous.crossover || s.crossover) continue;
+                if (s.start <= previous.start + timingTolerance || previous.crosses() || s.crosses()) continue;
                 const double free = s.start - previous.end;
                 // Repeated short launches at the same origin may have
                 // another star between their heads. If a hand cannot
@@ -655,10 +686,10 @@ void PhrasePlan::connectLaunches()
                     || (q + 1 < traces.size() && std::abs(strokes.at(traces.at(q + 1)).start - previous.start) < timingTolerance);
                 // Assign both arrivals together. A crossing pair of arcs can
                 // leave the hands on opposite sides until the next launch.
-                if (parallel && !previous.crossover && launch.keys.size() == 2 && q > 0) {
+                if (parallel && !previous.crosses() && launch.keys.size() == 2 && q > 0) {
                     const int partnerTrace = traces.at(q - 1);
                     const auto& other = strokes.at(partnerTrace);
-                    if (!other.crossover && std::abs(other.start - previous.start) < timingTolerance
+                    if (!other.crosses() && std::abs(other.start - previous.start) < timingTolerance
                         && std::abs(other.end - previous.end) < timingTolerance
                         && (q < 2 || std::abs(strokes.at(traces.at(q - 2)).start - previous.start) > timingTolerance)) {
                         const int a = launch.keys.first(), b = launch.keys.last();

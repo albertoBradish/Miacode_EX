@@ -19,17 +19,21 @@ struct Stroke {
     const TimelineNoteMarker* note = nullptr;
     double start = 0.0, end = 0.0;
     QPointF entry, exit;
-    bool trace = false, touch = false, hold = false;
+    bool trace = false, touch = false, hold = false, earlyLanding = false;
     bool sweep = false, chord = false, editable = false, rail = false;
     int sector = -1;
     int fixed = -1, preferred = -1, pinned = -1;
     int forbidden = 0, sharedForbidden = 0;
     bool allowSharing = false;
     double preference = 0.0;
-    double crossover = 0.0;
+    QVector<double> exchanges;
+    bool relayCandidate = false;
+    bool crosses() const { return !relayCandidate && !exchanges.isEmpty(); }
     QVector<Link> links;
 };
 
+bool planRelays(QVector<Stroke>& strokes, QVector<int>& hands);
+void planPairedSlides(Stroke& a, Stroke& b);
 void connectPlayerPhrases(QVector<Stroke>& strokes, const QVector<int>& heads, int sweepThreshold);
 
 } // namespace miacode::hand_order::phrases

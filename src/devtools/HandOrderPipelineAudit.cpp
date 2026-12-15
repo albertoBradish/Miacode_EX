@@ -414,6 +414,22 @@ QJsonObject referenceAgreement(const QVector<TimelineNoteMarker>& actual,
                 observe("track/" + type + "/" + launch, correct);
                 observe("parts/" + QString::number(wanted.size()), correct);
                 if (wanted.size() > 1) {
+                    const auto roles = [](const auto& sequence) {
+                        QVector<HandOrderHand> hands;
+                        for (const auto& stop : sequence)
+                            if (hands.isEmpty() || hands.last() != stop.hand) hands.append(stop.hand);
+                        return hands;
+                    };
+                    const auto expectedRoles = roles(wanted);
+                    const auto actualRoles = roles(predicted);
+                    observe("handoff/roles/" + QString::number(expectedRoles.size()), expectedRoles == actualRoles);
+                    observe("handoff/count/" + QString::number(wanted.size()), predicted.size() == wanted.size());
+                    if (expectedRoles == actualRoles && predicted.size() == wanted.size()) {
+                        double difference = 0;
+                        for (int i = 0; i < wanted.size(); ++i)
+                            difference = qMax(difference, std::abs(predicted.at(i).progress - wanted.at(i).progress));
+                        observe("handoff/within_frame", difference * (marker.endSecond - marker.slideTraceSecond) <= 1.0 / 60.0);
+                    }
                     const auto middle = [](const auto& stops) {
                         return stops.size() == 2 && std::abs(stops.last().progress - 0.5) < 1e-6;
                     };
@@ -666,16 +682,22 @@ int main(int argc, char** argv)
         if (cli.isSet("diagnostics") && !compare) {
             QJsonArray events;
             QHash<int, QString> grades;
+            QHash<int, double> judgedAt;
             for (const auto& row : result.rows) {
                 if (row.dependencyUnit < 0 || row.dependencyUnit >= parsed.sourceTokens.size()) continue;
                 const auto& token = parsed.sourceTokens.at(row.dependencyUnit);
-                for (int j = 0; j < token.markerCount; ++j)
+                for (int j = 0; j < token.markerCount; ++j) {
                     grades.insert(token.firstParseOrder + j, row.judgementQuality);
+                    judgedAt.insert(token.firstParseOrder + j, row.judgementSecond);
+                }
             }
             for (const auto& marker : verified.noteMarkers) {
                 auto event = annotation(marker);
                 event["order"] = marker.parseOrder;
                 event["token_grade"] = grades.value(marker.parseOrder);
+                event["token_judged_at"] = judgedAt.value(marker.parseOrder);
+                event["slide_each"] = marker.slideEach;
+                event["segment_times"] = numbers(marker.slideSegmentShootSeconds);
                 event["time"] = marker.second;
                 event["type"] = marker.type;
                 event["lane"] = marker.lane;

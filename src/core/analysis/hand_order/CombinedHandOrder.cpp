@@ -142,7 +142,7 @@ struct Assignment {
     int head = -1;
     int track = -1;
     int secondWing = -1;
-    double crossover = 0.0;
+    QVector<double> exchanges;
 };
 
 bool samePad(const Stroke& a, const Stroke& b)
@@ -261,37 +261,6 @@ QVector<Stroke> makeStrokes(const QVector<TimelineNoteMarker>& notes, const Layo
     return strokes;
 }
 
-// For two simultaneous opposing paths use the actual intersection on each
-// curve. Different arc lengths need different progress values for the swap.
-void planCrossing(Stroke& a, Stroke& b)
-{
-    if (a.note->type != "slide" || b.note->type != "slide" || !a.editable || !b.editable
-        || std::abs(a.end - b.end) > timingTolerance) return;
-    // Crossings are relative to the other path. Two neighboring starts
-    // can reverse order entirely on one side of the vertical centreline.
-    const double startGap = a.entry.x() - b.entry.x();
-    const double endGap = a.exit.x() - b.exit.x();
-    if (startGap * endGap >= -timingTolerance || a.note->lane == b.note->lane) return;
-    ContactAction first, second;
-    if (!buildSlideContactPath(*a.note, first) || !buildSlideContactPath(*b.note, second)) return;
-    const auto crossing = slideCrossingProgress(first, second);
-    if (!crossing || std::abs(crossing->first - crossing->second) * (a.end - a.start) > 0.075) return;
-    // Allow time for a contact on both sides of the exchange. Near an
-    // endpoint of a very short slide a handoff would skip a sensor.
-    const double shortest = qMin(qMin(crossing->first, 1 - crossing->first),
-        qMin(crossing->second, 1 - crossing->second));
-    if ((a.end - a.start) * shortest < 1.0 / 30.0 - timingTolerance) return;
-    // Symmetric intersections should not acquire chart-time rounding
-    // noise when converted to normalized progress.
-    const auto progress = [](double p) { return std::abs(p - 0.5) <= 1e-9 ? 0.5 : p; };
-    a.crossover = progress(crossing->first);
-    b.crossover = progress(crossing->second);
-    std::swap(a.exit, b.exit);
-    a.preferred = startGap < 0 ? 0 : 1;
-    b.preferred = 1 - a.preferred;
-    a.preference = b.preference = 12.0;
-}
-
 // Two branches may start together but fan out in opposite directions.
 // Estimate their relative order along the playable part of each path,
 // rather than tying both assignments to the shared star's location.
@@ -370,12 +339,12 @@ void connectStrokes(QVector<Stroke>& strokes, const Layout& layout, int noteCoun
             auto& b = strokes[firstTrace + 1];
             if (nextHold == strokes.size() || strokes.at(nextHold).start > a.end + timingTolerance) {
                 if (a.note->lane == b.note->lane) planFork(a, b);
-                else planCrossing(a, b);
+                phrases::planPairedSlides(a, b);
             }
             // Side-by-side horizontal tracks have equal x at both ends.
             // The outside hand takes the upper rail, even when both hands
             // have to cross the ring to start the return stroke.
-            if (a.note->type == "slide" && b.note->type == "slide" && !a.crossover && !b.crossover
+            if (a.note->type == "slide" && b.note->type == "slide" && !a.crosses() && !b.crosses()
                 && std::abs(a.entry.x() - b.entry.x()) < 0.01 && std::abs(a.exit.x() - b.exit.x()) < 0.01
                 && std::abs(a.entry.y() - b.entry.y()) > 0.3 && a.entry.x() * a.exit.x() < 0
                 && (a.entry.y() - b.entry.y()) * (a.exit.y() - b.exit.y()) > 0) {
@@ -571,6 +540,8 @@ double travelCost(const Stroke& previous, const Stroke& next)
     // A simultaneous outer strike away from the launch pad blocks the
     // tracing hand, even on two adjacent keys. The head and the start of
     // a slide are different contacts, priced at their real timestamps.
+    if (next.earlyLanding && !previous.trace && !previous.touch
+        && previous.note->lane == next.note->endLane && std::abs(gap) <= timingTolerance) return 0.0;
     if (next.trace && !previous.touch && !previous.trace && !previous.hold && !previous.sweep
         && previous.note->lane != next.note->lane && std::abs(gap) <= timingTolerance
         && distance > 0.50) return 28.0;
@@ -623,7 +594,7 @@ bool advance(Route& route, int i, int hand, const QVector<Stroke>& strokes)
     if (prior >= 0) {
         const auto& previous = strokes.at(prior);
         if (std::abs(action.start - previous.start) < timingTolerance) {
-            if (action.crossover > 0.0 && previous.crossover > 0.0) return false;
+            if (action.crosses() && previous.crosses()) return false;
             if (action.hold && action.fixed < 0 && !samePad(previous, action)) {
                 if (!action.allowSharing || !canShareHold(action, previous)) return false;
                 shared = true;
@@ -649,7 +620,7 @@ bool advance(Route& route, int i, int hand, const QVector<Stroke>& strokes)
         }
         // When a new star is struck on a previous slide's launch beat,
         // the outside key and the inside starting pad form a physical pair.
-        if (action.trace && action.sector < 0 && !action.crossover && !other.touch && !other.trace
+        if (action.trace && action.sector < 0 && !action.crosses() && !other.touch && !other.trace
             && !other.chord && !other.sweep && !other.rail && !other.hold && other.note->type == "slide"
             && std::abs(other.start - action.start) < timingTolerance && action.note->lane != other.note->lane
             && action.end - action.start < action.start - action.note->second - timingTolerance) {
@@ -850,8 +821,10 @@ QString writeToken(const SimaiSourceToken& token, const Source& source, const QV
         if (a.track < 0 || (wifi && a.secondWing < 0) || m.slideBranchIndex != i) return {};
         const bool split = wifi && a.track != a.secondWing;
         QVector<HandOrderTrackStop> stops{{0.0, handOf(a.track)}};
-        if (a.crossover > 0.0) {
-            stops.append({a.crossover, handOf(1 - a.track)});
+        int tracing = a.track;
+        for (double progress : a.exchanges) {
+            tracing = 1 - tracing;
+            stops.append({progress, handOf(tracing)});
             ++row.handoffCount;
         }
         edit.wifiBranches.append(wifi);
@@ -883,7 +856,7 @@ void serialize(BasicResult& output, const SimaiParseResult& parsed, const QVecto
         else if (s.sector == 1) a.secondWing = hands.at(i);
         else {
             a.track = hands.at(i);
-            a.crossover = s.crossover;
+            if (s.crosses()) a.exchanges = s.exchanges;
         }
     }
     for (int i = 0; i < sources.size(); ++i) {
@@ -1052,17 +1025,31 @@ QVector<Outcome> audit(BasicResult& output, const QString& text, const SimaiPars
     return outcomes;
 }
 
-// At most one correction. First try a shared footprint only if strict
-// occupancy left a gap. Otherwise revisit only the closest failed contacts.
-// Both proposals must preserve every already achieved judgement.
-void tryRecovery(BasicResult& output, const QVector<Outcome>& original, const QString& text,
+bool preserves(const Outcome& before, const Outcome& after)
+{
+    return (before.grade == PlayGrade::None) == (after.grade == PlayGrade::None)
+        && after.grade <= before.grade && after.baseLoss <= before.baseLoss && after.breakLoss <= before.breakLoss;
+}
+
+void takeVerified(BasicResult& output, BasicResult& proposed)
+{
+    output.rows = std::move(proposed.rows);
+    output.patches = std::move(proposed.patches);
+    output.auditedObjects = proposed.auditedObjects;
+    output.confirmedConflictNotes = proposed.confirmedConflictNotes;
+}
+
+// Revisit only gaps and failed contacts. Return whether a follow-up
+// replay needs physical evidence for shared Hold contacts.
+bool tryRecovery(BasicResult& output, QVector<Outcome>& original, const QString& text,
     const SimaiParseResult& parsed, const simai::SimaiTimingMetadata& metadata,
     const QVector<Source>& sources, const QVector<const TimelineNoteMarker*>& notes,
-    QVector<Stroke>& strokes, const QVector<int>& hands, int width, qint64 budget)
+    QVector<Stroke>& accepted, QVector<int>& hands, int width, qint64 budget)
 {
     const bool sharing = hands.contains(-1);
+    auto strokes = accepted;
     if (original.isEmpty() || (!sharing && !output.confirmedConflictNotes)
-        || budget - output.workUsed < 2LL * width * strokes.size()) return;
+        || budget - output.workUsed < 2LL * width * strokes.size()) return false;
     const auto outcomeIndex = [](const Stroke& s) { return 2 * s.note->parseOrder + int(s.trace); };
     QVector<double> failures;
     for (int i = 0; i < strokes.size(); ++i) {
@@ -1070,7 +1057,7 @@ void tryRecovery(BasicResult& output, const QVector<Outcome>& original, const QS
         if (s.editable && (sharing ? hands.at(i) < 0 : original.at(outcomeIndex(s)).grade >= PlayGrade::Great))
             failures.append(s.start);
     }
-    if (failures.isEmpty()) return;
+    if (failures.isEmpty()) return false;
 
     // A geometric crossing can still be too fast for two contacts at
     // the exchange point. Retry just the failed pair without the handoff,
@@ -1080,11 +1067,12 @@ void tryRecovery(BasicResult& output, const QVector<Outcome>& original, const QS
         for (int i = 1; i < strokes.size(); ++i) {
             auto& a = strokes[i - 1];
             auto& b = strokes[i];
-            if (!a.crossover || !b.crossover || !a.editable || !b.editable
+            if (!a.crosses() || !b.crosses() || !a.editable || !b.editable
                 || std::abs(a.start - b.start) > timingTolerance) continue;
             if (original.at(outcomeIndex(a)).grade < PlayGrade::Great
                 && original.at(outcomeIndex(b)).grade < PlayGrade::Great) continue;
-            a.crossover = b.crossover = 0;
+            a.exchanges.clear();
+            b.exchanges.clear();
             changedCrossing = true;
         }
     }
@@ -1096,7 +1084,7 @@ void tryRecovery(BasicResult& output, const QVector<Outcome>& original, const QS
         while (first < failures.size() && failures.at(first) < s.start - radius) ++first;
         const double until = sharing && s.hold ? s.end : s.start;
         if (first == failures.size() || failures.at(first) > until + radius || !s.editable
-            || s.crossover > 0.0 || s.sector >= 0) {
+            || s.crosses() || s.sector >= 0) {
             s.pinned = hands.at(i);
         } else if (sharing) {
             // The earlier strikes of a moving phrase stay fixed. Only a
@@ -1107,7 +1095,10 @@ void tryRecovery(BasicResult& output, const QVector<Outcome>& original, const QS
             // A marked Touch can still have missed because the other
             // hand held a neighboring pad. Permit a shared retry only
             // with simultaneous physical coverage verified on replay.
-            if (s.touch) verifySharing = s.allowSharing = true;
+            if (s.touch) {
+                s.allowSharing = true;
+                verifySharing = true;
+            }
             if (s.sweep || s.hold) s.pinned = hands.at(i);
             else if (original.at(outcomeIndex(s)).grade >= PlayGrade::Great) {
                 s.preferred = 1 - hands.at(i);
@@ -1116,44 +1107,43 @@ void tryRecovery(BasicResult& output, const QVector<Outcome>& original, const QS
         }
     }
     const auto trial = changedCrossing ? hands : solveRoute(strokes, width, output, budget);
-    if (trial.size() != hands.size() || (!changedCrossing && trial == hands)) return;
+    if (trial.size() != hands.size() || (!changedCrossing && trial == hands)) return false;
     for (int i = 0; i < strokes.size(); ++i) {
         if (hands.at(i) < 0) continue;
-        if (trial.at(i) < 0) return;
+        if (trial.at(i) < 0) return false;
         for (const auto& link : strokes.at(i).links) {
             if (link.weight < 6.0 || hands.at(link.previous) < 0) continue;
             if ((hands.at(i) != hands.at(link.previous)) == link.alternate
-                && (trial.at(i) != trial.at(link.previous)) != link.alternate) return;
+                && (trial.at(i) != trial.at(link.previous)) != link.alternate) return false;
         }
     }
 
     BasicResult proposed;
     serialize(proposed, parsed, sources, notes, strokes, trial);
-    if (proposed.patches.size() < output.patches.size() + int(sharing)) return;
+    if (proposed.patches.size() < output.patches.size() + int(sharing)) return false;
     const auto replay = audit(proposed, text, parsed, metadata, verifySharing);
-    if (replay.size() != original.size()) return;
+    if (replay.size() != original.size()) return false;
     bool improved = false;
     for (int i = 0; i < original.size(); ++i) {
         const auto& before = original.at(i);
         const auto& after = replay.at(i);
         if (sharing && before.grade == PlayGrade::None && after.grade == PlayGrade::Critical) continue;
-        if ((before.grade == PlayGrade::None) != (after.grade == PlayGrade::None)
-            || after.grade > before.grade || after.baseLoss > before.baseLoss || after.breakLoss > before.breakLoss)
-            return;
+        if (!preserves(before, after)) return false;
         improved |= before.grade >= PlayGrade::Great && after.grade < before.grade;
     }
     if (sharing) {
         for (int i = 0; i < strokes.size(); ++i) {
             if (hands.at(i) >= 0 || trial.at(i) < 0 || !strokes.at(i).editable) continue;
-            if (replay.at(outcomeIndex(strokes.at(i))).grade != PlayGrade::Critical) return;
+            if (replay.at(outcomeIndex(strokes.at(i))).grade != PlayGrade::Critical) return false;
             improved = true;
         }
     }
-    if (!improved) return;
-    output.rows = std::move(proposed.rows);
-    output.patches = std::move(proposed.patches);
-    output.auditedObjects = proposed.auditedObjects;
-    output.confirmedConflictNotes = proposed.confirmedConflictNotes;
+    if (!improved) return false;
+    takeVerified(output, proposed);
+    original = replay;
+    accepted = std::move(strokes);
+    hands = trial;
+    return verifySharing;
 }
 
 }
@@ -1284,10 +1274,22 @@ BasicResult optimizeHandOrder(const QString& text, const SimaiParseResult& parse
     report({Work::Decisions, total, total, 1, 1, 0, -1, Work::ContextSearch});
     serialize(output, parsed, sources, notes, strokes, path);
     report({Work::Replay, 0, 2, 0, 0, 0, -1, Work::VerifyAssignments});
-    const auto outcomes = audit(output, text, parsed, metadata);
+    auto outcomes = audit(output, text, parsed, metadata);
     report({Work::Replay, 1, 2, 0, 0, 0, -1, Work::VerifyAssignments});
-    tryRecovery(output, outcomes, text, parsed, metadata, sources, notes, strokes, path,
+    const bool verifySharedHolds = tryRecovery(output, outcomes, text, parsed, metadata, sources, notes, strokes, path,
         width, parameters.maxWorkUnits);
+    // Start from the verified result, including any recovered contacts.
+    // Keep it unchanged if a proposed relay degrades even one judgement.
+    if (!outcomes.isEmpty() && !path.contains(-1) && phrases::planRelays(strokes, path)) {
+        BasicResult proposed;
+        serialize(proposed, parsed, sources, notes, strokes, path);
+        if (proposed.patches.size() == output.patches.size()) {
+            const auto replay = audit(proposed, text, parsed, metadata, verifySharedHolds);
+            if (replay.size() == outcomes.size()
+                && std::equal(outcomes.cbegin(), outcomes.cend(), replay.cbegin(), preserves))
+                takeVerified(output, proposed);
+        }
+    }
     task::CancellationScope::check();
     report({Work::Replay, 2, 2, 0, 0, 0, -1, Work::VerifyAssignments});
     if (!parameters.overwriteExisting) {

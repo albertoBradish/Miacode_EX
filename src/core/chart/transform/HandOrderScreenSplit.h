@@ -5,7 +5,12 @@
 
 namespace miacode::chart_transform {
 
-// Internal geometric tool: selected Slide starts must determine one common
+// Shared by the explicit split command and the automatic route planner.
+// Both tracks use native movement time and the same reflection axis.
+bool splitPairedTracks(const TimelineNoteMarker& first, const TimelineNoteMarker& second,
+    QVector<HandOrderTrackStop>& a, QVector<HandOrderTrackStop>& b);
+
+// Selected Slide starts must determine one common
 // reflection axis. The real trajectory determines all hand-change progress.
 HandOrderEditPlan screenSplitHandOrderInSelection(const QString& text, int begin, int end,
     const miacode::simai::SimaiTimingMetadata& metadata = {});

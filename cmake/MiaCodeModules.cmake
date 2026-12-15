@@ -145,6 +145,7 @@ miacode_add_module(miacode_analysis
         src/core/analysis/hand_order/CombinedHandOrder.cpp
         src/core/analysis/hand_order/CombinedHandOrder.h
         src/core/analysis/hand_order/HandOrderPhrases.cpp
+        src/core/analysis/hand_order/HandOrderTransfers.cpp
         src/core/analysis/hand_order/HandOrderPhrases.h
         src/core/analysis/hand_order/BasicHandOrderWifi.cpp
         src/core/analysis/hand_order/BasicHandOrderWifi.h

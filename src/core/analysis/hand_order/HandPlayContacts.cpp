@@ -774,10 +774,25 @@ void HandPlayContacts::rebuild(const QVector<TimelineNoteMarker>& markers, doubl
             const double earliest = qMax(qMax(contact.ready, marker->second + 0.035),
                 timing.traceSecond - 0.20);
             // Preserve the same Perfect reference as Slide judgement timing.
-            const double start = qMax(earliest, timing.traceSecond + timing.perfectStartSecond - timing.judgementSecond + 0.025);
+            double start = qMax(earliest, timing.traceSecond + timing.perfectStartSecond - timing.judgementSecond + 0.025);
+            const int hand = handIndex(contact.assignment);
+            // A stroke ending on an outer tap should enter its last A
+            // sensor with the tap. Pushing as early as possible here can
+            // trigger an ordinary key before its critical window.
+            bool landsOnKey = false;
+            if (marker->slideSegmentKeys.size() == 1 && marker->slideTrackKey.contains('-')
+                && marker->endSecond - timing.traceSecond <= 0.18) {
+                for (int j : index[hand].intersecting(timing.traceSecond - epsilon, timing.traceSecond + epsilon)) {
+                    const auto& press = contacts_.at(j);
+                    if (!press.button || press.channel != marker->endLane
+                        || std::abs(press.nominal - timing.traceSecond) > epsilon) continue;
+                    landsOnKey = true;
+                    start = qMax(start, timing.traceSecond - (timing.judgementSecond - timing.traceSecond) - 0.008);
+                    break;
+                }
+            }
             const double shift = start - timing.traceSecond;
             if (shift >= -0.01) continue;
-            const int hand = handIndex(contact.assignment);
             const double approach = qMax(contact.ready, start - 0.12);
             const auto busyAtStart = index[hand].intersecting(approach, contact.path.start - epsilon);
             if (std::any_of(busyAtStart.cbegin(), busyAtStart.cend(), [&](int j) {
@@ -794,6 +809,7 @@ void HandPlayContacts::rebuild(const QVector<TimelineNoteMarker>& markers, doubl
             for (double& stamp : contact.path.times) stamp += shift;
             contact.path.start += shift;
             contact.path.end += shift;
+            if (landsOnKey) contact.path.end = qMin(contact.path.end, timing.traceSecond);
             moved[hand].append({start, contact.path.end});
         }
         if (adaptivePalm_) {

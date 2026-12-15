@@ -48,6 +48,12 @@ QString splitSimpleNote(const QString& token, const TimelineNoteMarker& marker, 
 
 bool commonAxis(const std::array<bool, 8>& starts, QPointF* axis)
 {
+    if (std::count(starts.cbegin(), starts.cend(), true) == 1) {
+        const auto it = std::find(starts.cbegin(), starts.cend(), true);
+        *axis = lanePoint(int(it - starts.cbegin()) + 1);
+        if (axis->y() > sideTolerance) *axis = -*axis;
+        return true;
+    }
     int candidates = 0;
     // These are all reflection axes of the eight native button positions.
     for (int index = 0; index < 8; ++index) {
@@ -121,6 +127,22 @@ QVector<HandOrderTrackStop> splitTrack(const TimelineNoteMarker& marker, const Q
     return stops;
 }
 } // namespace
+
+bool splitPairedTracks(const TimelineNoteMarker& first, const TimelineNoteMarker& second,
+    QVector<HandOrderTrackStop>& a, QVector<HandOrderTrackStop>& b)
+{
+    a.clear();
+    b.clear();
+    if (first.lane < 1 || first.lane > 8 || second.lane < 1 || second.lane > 8
+        || first.type != "slide" || second.type != "slide") return false;
+    std::array<bool, 8> starts{};
+    starts[first.lane - 1] = starts[second.lane - 1] = true;
+    QPointF axis;
+    if (!commonAxis(starts, &axis)) return false;
+    a = splitTrack(first, axis);
+    b = splitTrack(second, axis);
+    return !a.isEmpty() && !b.isEmpty();
+}
 
 HandOrderEditPlan screenSplitHandOrderInSelection(const QString& text, int begin, int end,
     const miacode::simai::SimaiTimingMetadata& metadata)
@@ -200,13 +222,7 @@ HandOrderEditPlan screenSplitHandOrderInSelection(const QString& text,
         targets.append({&source, start, token});
     }
     QPointF axis(0.0, -1.0);
-    const bool singleHead = slideCount >= 2 && std::count(starts.cbegin(), starts.cend(), true) == 1;
-    if (singleHead) {
-        const int lane = int(std::find(starts.cbegin(), starts.cend(), true) - starts.cbegin()) + 1;
-        axis = lanePoint(lane);
-        if (axis.y() > sideTolerance) axis = -axis;
-    }
-    if (slideCount > 0 && (slideCount < 2 || (!singleHead && !commonAxis(starts, &axis)))) {
+    if (slideCount > 0 && (slideCount < 2 || !commonAxis(starts, &axis))) {
         plan.diagnostics.append({1, 1, 1,
             QStringLiteral("Screen split requires at least two Slides whose start positions determine one reflection axis.")});
         return plan;

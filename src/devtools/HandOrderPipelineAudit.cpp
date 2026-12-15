@@ -316,6 +316,14 @@ HandOrderHand trackHandAt(const QVector<HandOrderTrackStop>& stops, double progr
     for (const auto& stop : stops) if (stop.progress <= progress + 1e-7) hand = stop.hand;
     return hand;
 }
+// Branches carry separate trajectories but share one physical star.
+bool isStrike(const TimelineNoteMarker& marker)
+{
+    const bool track = marker.type == "slide" || marker.type == "wifi";
+    return !marker.isMine && !marker.headMine
+        && (!track || (marker.hasHeadStar && marker.slideBranchIndex == 0));
+}
+
 QJsonObject referenceAgreement(const QVector<TimelineNoteMarker>& actual,
     const QVector<TimelineNoteMarker>& reference, bool diagnostics = false)
 {
@@ -339,7 +347,7 @@ QJsonObject referenceAgreement(const QVector<TimelineNoteMarker>& actual,
             const auto t = tick(m.second);
             const bool track = m.type == "slide" || m.type == "wifi";
             if (track) ++launches[tick(m.slideTraceSecond)];
-            if (track && (!m.hasHeadStar || m.slideBranchIndex)) continue;
+            if (!isStrike(m)) continue;
             ++hits[t];
             if (!m.type.startsWith("touch")) keys[t].insert(m.lane);
         }
@@ -359,6 +367,7 @@ QJsonObject referenceAgreement(const QVector<TimelineNoteMarker>& actual,
                 const auto time = tick(marker.second);
                 const bool chord = hits.value(time) > 1;
                 const bool correct = marker.handOrderHead == expected.handOrderHead;
+                if (isStrike(marker)) observe("physical_heads", correct);
                 const QString role = marker.type + (chord ? "/chord" : "/single")
                     + (launches.contains(time) ? "/launch" : "/ordinary");
                 observe("head/" + role, correct);
@@ -674,7 +683,8 @@ int main(int argc, char** argv)
                 event["pad"] = marker.touchPad;
                 event["launch"] = marker.slideTraceSecond;
                 event["end"] = marker.endSecond;
-                event["strike"] = marker.hasHeadStar || (marker.type != "slide" && marker.type != "wifi");
+                event["branch"] = marker.slideBranchIndex;
+                event["strike"] = isStrike(marker);
                 events.append(event);
             }
             report["events"] = events;

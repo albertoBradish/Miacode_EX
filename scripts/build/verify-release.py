@@ -95,7 +95,13 @@ def verify_archive(archive: Path):
         invoke('--help')
         version = json.loads(invoke('--version', '--json'))['data']['version']
         assert archive.name.startswith(f'Miacode_EX_{version}_'), (version, archive.name)
-        assert (package / 'README_STICKING_ZH.md').is_file()
+        identity = (package / 'README_STICKING_ZH.md').read_text(encoding='utf-8-sig').splitlines()
+        if os.name == 'nt' and os.environ.get('MIACODE_RELEASE_CHANNEL') == 'release':
+            revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
+            assert revision == os.environ.get('GITHUB_SHA', revision), 'Release source revision changed'
+            assert f'- Version: {version}' in identity and '- Channel: release' in identity, archive
+            assert f'- Git revision: {revision[:12]}' in identity, 'Packaged revision does not match source'
+            assert '- Git dirty: 0' in identity, 'Release must come from a clean checkout'
         invoke('capabilities', '--json')
         invoke('stats', '--chart', chart, '--difficulty', 4, '--json', expected=77)
         preferences = runtime / 'config' / 'preferences_v2.json'

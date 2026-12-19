@@ -204,6 +204,13 @@ jobs:
           path: ${{ matrix.media }}
           key: platform-v1-media-${{ matrix.platform }}-${{ matrix.version }}-${{ steps.keys.outputs.recipe }}
 
+      - name: Verify release checkout
+        if: inputs.channel == 'release' && steps.package-cache.outputs.cache-hit != 'true'
+        run: |
+          git status --short
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+
       - name: Build
         if: steps.package-cache.outputs.cache-hit != 'true'
         id: build

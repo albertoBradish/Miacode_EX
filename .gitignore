@@ -202,8 +202,9 @@ __pycache__/
 /slide_arrow_count.py
 /slide_arrow_count.csv
 
-# clangd project index cache.
+# Local index and compiler caches. CI restores sccache before configuring CMake.
 /.cache/clangd/
+/.cache/sccache/
 
 # Local development data
 /runtime/

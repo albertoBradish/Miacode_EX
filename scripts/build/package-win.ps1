@@ -685,7 +685,6 @@ The identity above comes from the packaged build's generated AppVersion.h.
 "@
 Add-Content -LiteralPath (Join-Path $DistDir 'README_STICKING_ZH.md') -Value $buildIdentity -Encoding UTF8
 foreach ($unifiedDocRelative in @('docs/specs/preview/BETTER_HANDORDER_UNIFIED_ZH.md',
-    'docs/specs/architecture/UPSTREAM_DEV_INTEGRATION_20261114_ZH.md',
     'docs/specs/preview/HAND_ORDER_FEATURE_OPT_IN_ZH.md')) {
     $unifiedDocTarget = Join-Path $DistDir $unifiedDocRelative
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $unifiedDocTarget) | Out-Null
@@ -751,8 +750,11 @@ foreach ($archiveFormat in $archiveFormats) {
             if ($null -ne $sevenZip) {
                 Push-Location $archiveParentDir
                 try {
-                    Invoke-NativeCommand -FilePath $sevenZip.Source -Arguments @(
-                        "a", "-t7z", "-mx=9", "-mmt=$BuildJobs", "-bso0", "-bsp0", $archivePath, $archiveFolderName
+                    $options = @("a", "-t7z", "-mx=9", "-mmt=$BuildJobs", "-bso0", "-bsp0")
+                    # Older Windows extractors lack the ARM64 executable filter.
+                    if ($Arch -eq "arm64") { $options += "-mf=off" }
+                    Invoke-NativeCommand -FilePath $sevenZip.Source -Arguments (
+                        $options + @($archivePath, $archiveFolderName)
                     ) | Out-Host
                 } finally {
                     Pop-Location

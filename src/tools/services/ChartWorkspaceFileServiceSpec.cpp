@@ -6,6 +6,12 @@
 #include <QTemporaryDir>
 #include <QTextStream>
 
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <chrono>
+#include <thread>
+#endif
+
 namespace {
 
 bool expect(bool condition, const QString& message, QTextStream& out)
@@ -181,6 +187,59 @@ QByteArray readBytes(const QString& path)
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
 }
 
+#ifdef Q_OS_WIN
+bool verifyWindowsReplacement(QTextStream& out)
+{
+    QTemporaryDir directory;
+    const QString path = directory.filePath("maidata.txt");
+    const QByteArray original = "&lv_5=12\n&inote_5=(120){4}1,E\n";
+    const QByteArray external = "&lv_5=12\n&inote_5=(120){4}7,E\n";
+    miacode::ChartWorkspace workspace;
+    miacode::ChartWorkspaceFileService files(workspace);
+    if (!directory.isValid() || !writeBytes(path, original) || !files.open(path).accepted) return false;
+    workspace.replaceActiveDifficultyChart(QStringLiteral("(120){4}2,E"));
+
+    // Allow readers and writers but deny replacement until the handle closes.
+    const auto lock = [&] {
+        return CreateFileW(reinterpret_cast<LPCWSTR>(path.utf16()), GENERIC_READ,
+            FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    };
+    HANDLE handle = lock();
+    if (handle == INVALID_HANDLE_VALUE) return false;
+    const auto blocked = files.save(5);
+    CloseHandle(handle);
+    bool ok = expect(!blocked.accepted && workspace.snapshot().dirty && readBytes(path) == original,
+        QStringLiteral("a persistent lock leaves the disk bytes and draft intact"), out);
+
+    handle = lock();
+    if (handle == INVALID_HANDLE_VALUE) return false;
+    std::thread release([handle] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(8));
+        CloseHandle(handle);
+    });
+    const auto saved = files.save(5);
+    release.join();
+    ok &= expect(saved.accepted && !workspace.snapshot().dirty && readBytes(path).contains("2,E"),
+        QStringLiteral("a briefly locked chart saves after the lock clears"), out);
+
+    workspace.replaceActiveDifficultyChart(QStringLiteral("(120){4}3,E"));
+    handle = lock();
+    if (handle == INVALID_HANDLE_VALUE) return false;
+    bool written = false;
+    std::thread replace([&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(8));
+        written = writeBytes(path, external);
+    });
+    const auto conflict = files.save(5);
+    replace.join();
+    CloseHandle(handle);
+    ok &= expect(written && !conflict.accepted && conflict.error == QStringLiteral("file_changed_externally")
+        && readBytes(path) == external && workspace.snapshot().dirty,
+        QStringLiteral("an external edit during rename retry stops the save and retains the draft"), out);
+    return ok;
+}
+#endif
+
 bool verifyProjectSaveAs(QTextStream& out, miacode::ChartDocumentOrigin origin)
 {
     QTemporaryDir directory;
@@ -351,6 +410,9 @@ bool verifySavedFieldsAndDifficultyStructure(QTextStream& out)
 int main()
 {
     QTextStream out(stderr);
+#ifdef Q_OS_WIN
+    if (!verifyWindowsReplacement(out)) return 1;
+#endif
     if (!verifyOpenSaveAndSaveAs(out)
         || !verifySavedFieldsAndDifficultyStructure(out)
         || !verifyOpenAcceptsEmptyInoteFile(out)

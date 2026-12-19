@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QSaveFile>
 #include <QTemporaryDir>
+#include <QThread>
 #include "core/chart/ChartAssetPaths.h"
 #include "core/chart/document/SimaiTimingMetadata.h"
 #include "core/chart/parser/SimaiParser.h"
@@ -359,42 +360,56 @@ ChartWorkspaceFileResult ChartWorkspaceFileService::writeToPath(
         && sourceDirectory.canonicalPath() != targetDirectory.canonicalPath();
     if (!QDir().mkpath(targetDirectory.absolutePath()))
         return {false, before.revision, QStringLiteral("mkpath_failed"), {}};
-    QSaveFile file(normalizedPath);
-    // The failure keeps QSaveFile's own reason so the notice can say why.
-    const auto fileFailure = [&](const QString& code) {
+    const auto fileFailure = [&](const QSaveFile& file, const QString& code) {
         ChartWorkspaceFileResult result{false, before.revision, code, {}};
         result.failedPath = normalizedPath;
         result.fileError = file.error();
         result.systemError = file.errorString();
         return result;
     };
-    if (!newCopy && !file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        return fileFailure(QStringLiteral("open_failed"));
-    }
     std::unique_ptr<ProjectSaveTransaction> transaction;
-    if (copyProject) {
-        transaction = std::make_unique<ProjectSaveTransaction>(targetDirectory);
-        if (!stageProjectFiles(*transaction, sourceDirectory, targetDirectory)
-            || !stageVideoFile(*transaction, sourceDirectory, savedDocument.videoPath)
-            || !stageVideoFile(*transaction, sourceDirectory, currentVideoPath)
-            || !transaction->publish()) {
-            return {false, before.revision, QStringLiteral("resource_copy_failed"), {}};
+    for (int attempt = 0; ; ++attempt) {
+        QSaveFile file(normalizedPath);
+        if (!newCopy && !file.open(QIODevice::WriteOnly | QIODevice::Text))
+            return fileFailure(file, QStringLiteral("open_failed"));
+
+        if (copyProject && !transaction) {
+            transaction = std::make_unique<ProjectSaveTransaction>(targetDirectory);
+            if (!stageProjectFiles(*transaction, sourceDirectory, targetDirectory)
+                || !stageVideoFile(*transaction, sourceDirectory, savedDocument.videoPath)
+                || !stageVideoFile(*transaction, sourceDirectory, currentVideoPath)
+                || !transaction->publish()) {
+                return {false, before.revision, QStringLiteral("resource_copy_failed"), {}};
+            }
         }
+        // Project staging may have made the video path relative.
+        const QByteArray payload = QStringEncoder(QStringConverter::Utf8).encode(savedDocument.toText());
+        if (newCopy) {
+            if (!sticking::createChartCopy(normalizedPath, payload))
+                return {false, before.revision, QStringLiteral("write_failed"), {}};
+            break;
+        }
+        if (file.write(payload) != payload.size()) {
+            const auto result = fileFailure(file, QStringLiteral("write_failed"));
+            file.cancelWriting();
+            return result;
+        }
+        // Recheck the original bytes immediately before every replacement.
+        if (chart_file_safety::fileDigest(normalizedPath) != originalDiskDigest) {
+            file.cancelWriting();
+            return {false, before.revision, QStringLiteral("file_changed_externally"), {}};
+        }
+        if (file.commit()) break;
+#ifdef Q_OS_WIN
+        // A brief Windows file lock can deny an otherwise valid rename.
+        // Recreate only the chart's temporary file, with 45 ms total backoff.
+        if (!originalDiskDigest.isEmpty() && file.error() == QFileDevice::RenameError && attempt < 4) {
+            QThread::msleep(3u << attempt);
+            continue;
+        }
+#endif
+        return fileFailure(file, QStringLiteral("commit_failed"));
     }
-    const QByteArray payload = QStringEncoder(QStringConverter::Utf8).encode(savedDocument.toText());
-    if (newCopy) {
-        if (!sticking::createChartCopy(normalizedPath, payload))
-            return {false, before.revision, QStringLiteral("write_failed"), {}};
-    } else if (file.write(payload) != payload.size()) {
-        ChartWorkspaceFileResult result = fileFailure(QStringLiteral("write_failed"));
-        file.cancelWriting();
-        return result;
-    }
-    if (!newCopy && chart_file_safety::fileDigest(normalizedPath) != originalDiskDigest) {
-        file.cancelWriting();
-        return {false, before.revision, QStringLiteral("file_changed_externally"), {}};
-    }
-    if (!newCopy && !file.commit()) return fileFailure(QStringLiteral("commit_failed"));
     diskDigests_.insert(diskKey, chart_file_safety::fileDigest(normalizedPath));
 
     if (transaction) transaction->commit();

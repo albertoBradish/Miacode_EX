@@ -10,6 +10,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QTextStream>
 
 namespace {
@@ -551,8 +552,27 @@ bool verifyExternalChartReload()
     const QByteArray chart = "\n&inote_4=(120){4}1,E\n&inote_5=(120){4}2,E\n";
     const auto replace = [&](const QByteArray& title) {
         const QByteArray source = "&title=" + title + chart;
-        QSaveFile file(path);
-        return file.open(QIODevice::WriteOnly) && file.write(source) == source.size() && file.commit();
+        for (int attempt = 0; ; ++attempt) {
+            QSaveFile file(path);
+            const auto fail = [&](const char* stage) {
+                QTextStream(stderr) << "External writer " << title << " " << stage << ": "
+                                    << file.error() << " " << file.errorString() << Qt::endl;
+                return false;
+            };
+            if (!file.open(QIODevice::WriteOnly)) return fail("open");
+            if (file.write(source) != source.size()) return fail("write");
+            if (file.commit()) return true;
+#ifdef Q_OS_WIN
+            // Windows can briefly deny the replacement while the file is
+            // being inspected. Retry only the fixture's atomic rename,
+            // without dispatching events or answering the reload prompt.
+            if (file.error() == QFileDevice::RenameError && attempt < 5) {
+                QThread::msleep(5u << attempt);
+                continue;
+            }
+#endif
+            return fail("commit");
+        }
     };
     if (!replace("Opened")) return false;
     miacode::ChartWorkspace workspace;

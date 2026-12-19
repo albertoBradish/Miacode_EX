@@ -4,9 +4,13 @@ run-name: Release ${{ github.ref_name }}
 on:
   push:
     # These releases are staged and verified before publication.
-    tags: ['v*-ex.*', '!v2.1.0-ex.17', '!v2.1.0-ex.18']
+    tags: ['v*-ex.*', '!v2.1.0-ex.17', '!v2.1.0-ex.18', '!v2.1.0-ex.19']
   workflow_dispatch:
     inputs:
+      windows_only:
+        description: Build Windows x64 and ARM64 for a staged Windows release.
+        type: boolean
+        default: false
       expected_version:
         description: Release version for branches outside release/<version>.
         type: string
@@ -24,6 +28,7 @@ jobs:
     uses: ./.github/workflows/package.yml
     with:
       channel: release
+      windows_only: ${{ inputs.windows_only || false }}
       expected_version: ${{ inputs.expected_version }}
   publish:
     needs: build

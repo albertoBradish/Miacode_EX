@@ -13,6 +13,10 @@ on:
           "release" omits the channel segment from the package name.
         type: string
         default: nightly
+      windows_only:
+        type: boolean
+        default: false
+        description: Build just the x64 and ARM64 Windows packages.
       expected_version:
         description: Release version when the selected branch does not name a version.
         type: string
@@ -26,35 +30,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - id: select
+        name: Select target platforms
+        env:
+          WINDOWS_ONLY: ${{ inputs.windows_only }}
+        shell: python
+        run: |
+          import json, os
+
+          targets = [
+              {"platform": "windows-x64", "runner": "windows-2022", "toolchain": "msvc", "build": "build-msvc", "qt": ".qt/6.11.1/msvc2022_64", "media": "third_party/ffmpeg/windows/win64", "version": "ffmpeg7.1"},
+              {"platform": "windows-arm64", "runner": "windows-11-arm", "toolchain": "msvc-arm64", "build": "build-msvc-arm64", "qt": ".qt/6.11.1/msvc2022_arm64", "media": "third_party/ffmpeg/windows/winarm64", "version": "ffmpeg8.1.2"},
+              {"platform": "macos-arm64", "runner": "macos-15", "toolchain": "apple-clang", "build": "build-macos", "qt": ".qt/6.11.1", "media": "third_party/ffmpeg/macos", "version": "ffmpeg8.1.2"},
+          ]
+          if os.environ["WINDOWS_ONLY"] == "true":
+              targets = [t for t in targets if t["platform"].startswith("windows-")]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print("matrix=" + json.dumps({"include": targets}), file=output)
+
   package:
+    needs: targets
     name: ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: windows-x64
-            runner: windows-2022
-            toolchain: msvc
-            build: build-msvc
-            qt: .qt/6.11.1/msvc2022_64
-            media: third_party/ffmpeg/windows/win64
-            version: ffmpeg7.1
-          - platform: windows-arm64
-            runner: windows-11-arm
-            toolchain: msvc-arm64
-            build: build-msvc-arm64
-            qt: .qt/6.11.1/msvc2022_arm64
-            media: third_party/ffmpeg/windows/winarm64
-            version: ffmpeg8.1.2
-          - platform: macos-arm64
-            runner: macos-15
-            toolchain: apple-clang
-            build: build-macos
-            qt: .qt/6.11.1
-            media: third_party/ffmpeg/macos
-            version: ffmpeg8.1.2
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
     defaults:
       run:
         shell: bash

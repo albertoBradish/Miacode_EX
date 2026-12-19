@@ -17,8 +17,10 @@ def sha256(path: Path) -> str:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def verify_reports(directory: Path):
-    platforms = {'windows-x64', 'windows-arm64', 'macos-arm64'}
+def verify_reports(directory: Path, windows_only=False):
+    platforms = {'windows-x64', 'windows-arm64'}
+    if not windows_only:
+        platforms.add('macos-arm64')
     seen = set()
     revisions = set()
     for path in directory.glob('*verification.json'):
@@ -27,8 +29,12 @@ def verify_reports(directory: Path):
         assert report['platform'] not in seen, 'Duplicate platform report'
         seen.add(report['platform'])
         revisions.add(report['revision'])
-        archive = directory / report['archive']
+        name = report['archive']
+        assert Path(name).name == name and name.endswith('.7z'), name
+        archive = directory / name
         assert sha256(archive) == report['sha256'], archive
+        checksum = archive.with_suffix('.7z.sha256').read_text(encoding='utf-8').strip()
+        assert checksum == report['sha256'] + '  ' + name, archive
     assert seen == platforms, f'Expected {platforms}, got {seen}'
     assert len(revisions) == 1, 'Platform packages must have the same source revision'
     if os.environ.get('GITHUB_SHA'):
@@ -83,7 +89,7 @@ def verify_archive(archive: Path):
                                      errors='replace', timeout=180)
             if process.returncode != expected:
                 raise RuntimeError(f'{arguments}: exit {process.returncode}\n{process.stdout}\n{process.stderr}')
-            checks.append(list(map(str, arguments[:3])))
+            checks.append([str(arg).replace(str(temporary), '<fixture>') for arg in arguments[:3]])
             return process.stdout
 
         invoke('--help')
@@ -132,9 +138,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--dist', type=Path)
     parser.add_argument('--verify-reports', type=Path)
+    parser.add_argument('--windows-only', action='store_true',
+                        help='Require both Windows packages when verifying a Windows-only release')
     args = parser.parse_args()
     if args.verify_reports:
-        verify_reports(args.verify_reports)
+        verify_reports(args.verify_reports, windows_only=args.windows_only)
     elif args.dist:
         archives = list(args.dist.resolve().glob('*.7z'))
         assert len(archives) == 1, 'Expected one platform archive in the staging directory'

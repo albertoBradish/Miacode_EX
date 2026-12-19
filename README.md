@@ -2,27 +2,27 @@
 
 Miacode EX 是基于 [MiaCode](https://github.com/Team-MiaCode/MiaCode) 的舞萌谱面编辑器，支持实时预览、手序拆解、模拟游玩、谱库管理和视频导出。
 
-[English](README_EN.md) · [最新发布](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [本版源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.18) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
+[English](README_EN.md) · [最新发布](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [本版源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.19) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
 
-## 开发版里的手序拆解
+## 手序拆解与模拟游玩
 
 在预览的渲染模式中选择「手序拆解」，点击「自动拆解」或按 Ctrl+Alt+H。选中一段时只标记该段，没有选区时处理当前难度。已有手序会保留，按 Ctrl+Z 可撤销整次标记。
 
 切换到「模拟游玩」可检查双手动作。首次保存时，确认将带手序的谱面保存为同目录的 `maidata_sticking.txt`。原谱保持不变。[使用说明](README_STICKING_ZH.md)
 
-以下是已发布版本的下载，尚不包含本轮开发内容。
+## Windows 2.1.0-ex.19 下载
 
-## 下载 2.1.0-ex.18
+本次更新仅面向 Windows。macOS 下载保留上一版 2.1.0-ex.18。
 
 | 平台 | 安装包 | 校验文件 |
 |---|---|---|
-| Windows x64 | [下载 7z（154.3 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_x64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_x64.7z.sha256) |
-| Windows ARM64 | [下载 7z（121.3 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_arm64.7z.sha256) |
-| macOS · Apple 芯片 | [下载 7z（129.5 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z.sha256) |
+| Windows x64 | [下载 7z](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_x64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_x64.7z.sha256) |
+| Windows ARM64 | [下载 7z](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_arm64.7z.sha256) |
+| macOS · Apple 芯片 · ex.18 | [下载 7z（129.5 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z.sha256) |
 
 Windows 用户请将整个压缩包解压到可写目录，启动根目录的 `MiaCode.exe`。更新时保留原来的 `runtime/` 目录。Mac 用户解压后打开 `MiaCode.app`。
 
-[本版更新说明](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.18) · [历史版本](https://github.com/albertoBradish/Miacode_EX/releases)
+[本版更新说明](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.19) · [历史版本](https://github.com/albertoBradish/Miacode_EX/releases)
 
 ## EX 信息样式
 
@@ -100,7 +100,7 @@ Windows 用户请将整个压缩包解压到可写目录，启动根目录的 `M
 42. 预览设置-游戏设置中：在Tap流速和Touch流速的基础上，添加了和官方游戏逻辑一致的星星淡入时间(允许-1~1之间的滑条调整，0.1一档）。（New）
 43. 现在你可以为多张谱面/多个难度同时开启多个预览画面并随意排列组合。同时添加了实验性的音频渲染设置"混合预览音频" - 开启后，每个预览都会渲染音频，声场随预览在屏幕中的相对位置进行决定。默认关闭，可在高级设置中开启。（New）
 44. 🦊狐狸会跟着谱面节拍摇头、摆尾和轻弹身体，随 BPM、播放速度、暂停和时间跳转同步变化。在Drop Time时，还会有特殊动画。
-45. 手序拆解支持人工标注、预览着色和视频导出，在「首选项 → 高级」开启。(New)
+45. 手序拆解支持自动拆解、人工标注、预览着色和视频导出，可在「模拟游玩」中查看双手动作。
 46. 首选项-高级设置中，添加了水印功能：开启此功能后，导出的视频会按设定的文本与大小添加防盗水印，供特殊需求使用。（New）
 47. 修改了一些设计范式。
 48. 更新了部分文本描述。
@@ -351,7 +351,7 @@ Windows 用户请将整个压缩包解压到可写目录，启动根目录的 `M
 
 预览支持自由比例；视频预设为 1:1、4:3、16:9，命令行导出的视频宽度不能小于高度。压力估算供编排参考，不等同于官方定数。
 
-开发版的手序工具无需口令。内置水印可在「首选项 → 高级」独立开启。
+手序工具无需口令。内置水印可在「首选项 → 高级」独立开启。
 
 ## 来源与许可
 

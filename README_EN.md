@@ -2,19 +2,27 @@
 
 Miacode EX is a maimai chart editor based on [MiaCode](https://github.com/Team-MiaCode/MiaCode). Edit and preview charts, annotate hand assignments, manage a chart library, and export videos.
 
-[中文](README.md) · [Latest release](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [Release source](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.18) · [Issues](https://github.com/albertoBradish/Miacode_EX/issues)
+[中文](README.md) · [Latest release](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [Release source](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.19) · [Issues](https://github.com/albertoBradish/Miacode_EX/issues)
 
-## Download 2.1.0-ex.18
+## Auto Assign Hands and Simulated Play
+
+In Hand Order mode, select a section or leave the selection empty to process the current difficulty. Press **Ctrl+Alt+H** to assign hands. Existing annotations are preserved. Press **Ctrl+Z** to undo the assignment in one step.
+
+Use Simulated Play to inspect hand movements. When saving a marked chart for the first time, confirm the creation of a separate `maidata_sticking.txt` file. The original `maidata.txt` stays free of hand annotations. The built-in watermark is optional and off by default.
+
+## Windows 2.1.0-ex.19
+
+The macOS download below is the previous version, 2.1.0-ex.18.
 
 | Platform | Download | Checksum |
 |---|---|---|
-| Windows x64 | [Download 7z (154.3 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_x64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_x64.7z.sha256) |
-| Windows ARM64 | [Download 7z (121.3 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_win_arm64.7z.sha256) |
-| macOS · Apple silicon | [Download 7z (129.5 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z.sha256) |
+| Windows x64 | [Download 7z](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_x64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_x64.7z.sha256) |
+| Windows ARM64 | [Download 7z](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_arm64.7z.sha256) |
+| macOS · Apple silicon · ex.18 | [Download 7z (129.5 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z.sha256) |
 
 On Windows, extract the entire archive to a writable folder and run `MiaCode.exe` from its root. Keep your `runtime/` folder when updating. On macOS, extract the archive and open `MiaCode.app`.
 
-[Release notes](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.18) · [All releases](https://github.com/albertoBradish/Miacode_EX/releases)
+[Release notes](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.19) · [All releases](https://github.com/albertoBradish/Miacode_EX/releases)
 
 ## EX information style
 
@@ -126,7 +134,7 @@ Enable command-line integration in Preferences → Advanced to install `miacode-
 
 Preview supports arbitrary aspect ratios. Video presets remain 1:1, 4:3, and 16:9; command-line video width must be at least its height. Pressure is an estimate, not an official level constant.
 
-The development branch includes Auto Assign Hands (Ctrl+Alt+H) and simulated play. The command preserves existing annotations and works on the selection or the current difficulty. Confirm the first save to create maidata_sticking.txt alongside the original chart. The built-in watermark is optional. These changes are pending release.
+Auto Assign Hands and Simulated Play are available in the Windows release. Check complex handoffs before relying on the proposed sequence.
 
 ## License
 

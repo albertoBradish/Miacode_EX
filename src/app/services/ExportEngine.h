@@ -66,7 +66,7 @@ public:
     virtual bool launchVideoExport(const VideoExportTask& requestedTask, int difficultyId,
                                    QString* errorMessage) = 0;
 
-    virtual bool exportHandOrderPackage(const VideoExportTask&, int, const QString&, QString*) { return false; }
+    virtual bool exportHandOrderPackage(const VideoExportTask&, int, const QString&, bool, QString*) { return false; }
 
     virtual bool launchBatchExport(const VideoExportTask& templateTask,
                                    const QStringList& chartDirectories,

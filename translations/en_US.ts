@@ -2025,6 +2025,26 @@ Restore the backup from %1?</translation>
         <source>Export Hand-Order Breakdown</source>
         <translation>Export Hand-Order Breakdown</translation>
     </message>
+    <message id="video_export.hand_order_package.publish">
+        <source>Publish</source>
+        <translation>Publish</translation>
+    </message>
+    <message id="video_export.hand_order_package.review_spec">
+        <source>Review · 480 × 480 · 60 fps · ≤ 20 MB per MP4 · AAC 128 kbps</source>
+        <translation>Review · 480 × 480 · 60 fps · ≤ 20 MB per MP4 · AAC 128 kbps</translation>
+    </message>
+    <message id="video_export.hand_order_package.publish_spec">
+        <source>1080 × 1080 · 60 fps · Video ≤ 6 Mbps · AAC 320 kbps · No upload</source>
+        <translation>1080 × 1080 · 60 fps · Video ≤ 6 Mbps · AAC 320 kbps · No upload</translation>
+    </message>
+    <message id="video_export.hand_order_package.bitrate_exceeded">
+        <source>The encoder exceeded the video bitrate limit.</source>
+        <translation>The encoder exceeded the video bitrate limit.</translation>
+    </message>
+    <message id="video_export.hand_order_package.too_large">
+        <source>%1 exceeded 20 MB. Shorten the export range.</source>
+        <translation>%1 exceeded 20 MB. Shorten the export range.</translation>
+    </message>
     <message id="video_export.hand_order_package.styled">
         <source>Styled</source>
         <translation>Styled</translation>

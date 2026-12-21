@@ -729,6 +729,26 @@ Rectangle {
                                 onToggled: root.session.handOrderPackageEnabled = checked
                             }
 
+                            AppCheckBox {
+                                objectName: "exportHandOrderPublishCheck"
+                                visible: root.handOrderPackage
+                                enabled: root.handOrderPackage && !root.session.exportRunning
+                                text: qsTrId("video_export.hand_order_package.publish")
+                                checked: root.session?.handOrderPublish === true
+                                onToggled: root.session.handOrderPublish = checked
+                            }
+                            Text {
+                                visible: root.handOrderPackage
+                                color: Theme.colors.text.secondary
+                                font.family: Theme.uiFont
+                                font.pixelSize: Theme.secondaryFontSize
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: root.session?.handOrderPublish === true
+                                    ? qsTrId("video_export.hand_order_package.publish_spec")
+                                    : qsTrId("video_export.hand_order_package.review_spec")
+                            }
+
                             CoverChecks { visible: !root.handOrderPackage && root.session && root.session.activeTab === "export" }
 
                             RowLayout {

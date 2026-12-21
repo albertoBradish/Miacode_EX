@@ -25,7 +25,29 @@ bool verifyPolicy(QTextStream& err)
     using miacode::video_export::shouldRetryVideoExportWorkerAfterCrash;
 
     using namespace miacode::video_export;
-    for (const auto preset : {VideoRateMode::Quality, VideoRateMode::FileSize, VideoRateMode::Bitrate}) {
+    VideoEncodingSettings settings;
+    settings.mode = VideoRateMode::FileSize;
+    settings.sizeLimitMb = 20;
+    VideoRateInputs inputs;
+    inputs.audioKbps = 128;
+    for (int seconds : {3, 120, 480, 900}) {
+        inputs.seconds = seconds;
+        inputs.videoFrameCount = seconds * 60;
+        const auto plan = planVideoRate(settings, inputs);
+        const auto total = (plan.videoKbps * (seconds + 1) + 128 * seconds) * 125
+            + estimatedMp4OverheadBytes(inputs.videoFrameCount, seconds);
+        if (!require(plan.valid == (seconds != 900) && plan.sizeLimitBytes == 20'000'000
+                && (!plan.valid || total <= plan.sizeLimitBytes), "review MP4 budget", err)) return false;
+    }
+    settings.mode = VideoRateMode::CappedBitrate;
+    settings.videoBitrateKbps = 6000;
+    inputs.audioKbps = 320;
+    const auto plan = planVideoRate(settings, inputs);
+    if (!require(plan.valid && plan.maxRateKbps <= 6000 && plan.audioKbps == 320
+            && plan.videoKbps * inputs.seconds + plan.bufSizeKbps <= 6000 * inputs.seconds
+            && plan.control == VideoRateControl::CappedBitrate, "publication video cap", err)) return false;
+    for (const auto preset : {VideoRateMode::Quality, VideoRateMode::FileSize,
+                              VideoRateMode::Bitrate, VideoRateMode::CappedBitrate}) {
         for (bool includePv : {true, false}) {
             VideoExportTask task;
             task.encoding.mode = preset;

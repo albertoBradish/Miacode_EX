@@ -42,6 +42,8 @@ QString videoRateModeToken(VideoRateMode mode)
     switch (mode) {
     case VideoRateMode::FileSize:
         return QStringLiteral("file_size");
+    case VideoRateMode::CappedBitrate:
+        return QStringLiteral("capped_bitrate");
     case VideoRateMode::Bitrate:
         return QStringLiteral("bitrate");
     case VideoRateMode::Quality:
@@ -52,7 +54,7 @@ QString videoRateModeToken(VideoRateMode mode)
 
 VideoRateMode videoRateModeFromToken(const QString& token, VideoRateMode fallback)
 {
-    for (const VideoRateMode mode : {VideoRateMode::Quality, VideoRateMode::FileSize, VideoRateMode::Bitrate}) {
+    for (const VideoRateMode mode : {VideoRateMode::Quality, VideoRateMode::FileSize, VideoRateMode::Bitrate, VideoRateMode::CappedBitrate}) {
         if (token.compare(videoRateModeToken(mode), Qt::CaseInsensitive) == 0) {
             return mode;
         }
@@ -149,6 +151,14 @@ VideoRatePlan planVideoRate(const VideoEncodingSettings& requested, const VideoR
         plan.valid = plan.videoKbps >= kVideoBudgetMinKbps;
         break;
     }
+    case VideoRateMode::CappedBitrate:
+        plan.control = VideoRateControl::CappedBitrate;
+        // A one-second VBV buffer can push short clips over the requested
+        // average even in CBR mode. Reserve it independently of the AAC track.
+        plan.videoKbps = static_cast<qint64>(std::floor(settings.videoBitrateKbps * seconds / (seconds + 1.0)));
+        plan.maxRateKbps = plan.bufSizeKbps = plan.videoKbps;
+        plan.valid = plan.videoKbps >= kVideoBudgetMinKbps;
+        break;
     case VideoRateMode::Bitrate:
         plan.control = VideoRateControl::AverageBitrate;
         plan.videoKbps = settings.videoBitrateKbps;

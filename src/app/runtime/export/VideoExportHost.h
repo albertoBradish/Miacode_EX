@@ -31,7 +31,7 @@ public:
     bool launchVideoExport(const VideoExportTask& requestedTask, int difficultyId,
                            QString* errorMessage) override;
     bool exportHandOrderPackage(const VideoExportTask& requestedTask, int difficultyId,
-                                const QString& outputDirectory, QString* errorMessage) override;
+                                const QString& outputDirectory, bool publish, QString* errorMessage) override;
     bool launchBatchExport(const VideoExportTask& templateTask,
                            const QStringList& chartDirectories,
                            const QList<int>& selectedDifficultyIds,

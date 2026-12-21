@@ -537,6 +537,7 @@ miacode::LocalizedText localizeExportWorkerFailureForUiLanguage(
         {QStringLiteral("Audio encoding failed."), "dialog.video_export.error.audio_failed"},
         {QString::fromLatin1(miacode::video_export::kVideoExportSizeBudgetTooSmallMessage),
          "dialog.video_export.error.size_limit_too_small"},
+        {QStringLiteral("Video bitrate limit exceeded."), "video_export.hand_order_package.bitrate_exceeded"},
         {QStringLiteral("Unable to select video encoder."), "dialog.video_export.error.encode_failed"},
         {QStringLiteral("ffmpeg encode failed."), "dialog.video_export.error.encode_failed"},
         {QStringLiteral("ffmpeg process failed."), "dialog.video_export.error.encode_failed"},

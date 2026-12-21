@@ -2307,6 +2307,14 @@ VideoExportResult VideoExportController::exportPreparedTask(
     }
     const qint64 remuxElapsedMs = remuxTimer.elapsed();
     const qint64 videoOutputBytes = QFileInfo(remuxStagePath).size();
+    if (ratePlan.mode == miacode::video_export::VideoRateMode::CappedBitrate
+        && videoOutputBytes - rateInputs.audioBytes > task.encoding.videoBitrateKbps * 125.0 * rateInputs.seconds) {
+        result.message = QStringLiteral("Video bitrate limit exceeded.");
+        result.details = withExportLogPath(QStringLiteral("codec=%1 bytes=%2 audioBytes=%3 seconds=%4")
+            .arg(encoderConfig.codec).arg(videoOutputBytes).arg(rateInputs.audioBytes).arg(rateInputs.seconds));
+        appendVideoExportLog(QStringLiteral("video_rate_cap_exceeded"), result.details);
+        return result;
+    }
     if (ratePlan.sizeLimitBytes > 0 && videoOutputBytes > ratePlan.sizeLimitBytes) {
         // The file is still delivered. The encoder ignored its VBV bound, so its
         // profile in VideoExportEncoderProfiles.cpp needs correcting.

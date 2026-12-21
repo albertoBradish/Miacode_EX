@@ -1005,6 +1005,14 @@ void ExportSession::setHandOrderPackageEnabled(bool enabled)
     enabled = enabled && handOrderPackageAvailable();
     if (handOrderPackageEnabled_ == enabled) return;
     handOrderPackageEnabled_ = enabled;
+    handOrderPublish_ = false;
+    emit outputChanged();
+}
+
+void ExportSession::setHandOrderPublish(bool enabled)
+{
+    if (!handOrderPackageEnabled() || handOrderPublish_ == enabled) return;
+    handOrderPublish_ = enabled;
     emit outputChanged();
 }
 
@@ -1036,14 +1044,16 @@ void ExportSession::startExport()
         request.startPath = QFileInfo(task.chartPath).absolutePath();
         request.selectFolder = true;
         const QPointer guard(this);
-        uiRequests_->requestFile(request, [guard, selectionGeneration, difficultyId, task](const QString& path) {
+        const bool publish = handOrderPublish();
+        uiRequests_->requestFile(request, [guard, selectionGeneration, difficultyId, task, publish](const QString& path) {
             if (!guard || path.isEmpty() || guard->exportRunning_ || !guard->pageSessionActive_
-                || guard->pagePrepareGeneration_ != selectionGeneration || !guard->handOrderPackageEnabled()) return;
+                || guard->pagePrepareGeneration_ != selectionGeneration || !guard->handOrderPackageEnabled()
+                || guard->handOrderPublish() != publish) return;
             guard->handOrderPackageRunning_ = true;
             guard->exportRunning_ = true;
             emit guard->exportRunningChanged();
             QString error;
-            const bool ok = guard->engine()->exportHandOrderPackage(task, difficultyId, path, &error);
+            const bool ok = guard->engine()->exportHandOrderPackage(task, difficultyId, path, publish, &error);
             if (!guard) return;
             guard->handOrderPackageRunning_ = false;
             guard->exportRunning_ = false;

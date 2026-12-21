@@ -9,6 +9,7 @@ enum class VideoRateMode {
     Quality,
     FileSize,
     Bitrate,
+    CappedBitrate,
 };
 
 enum class VideoQualityLevel {

@@ -15,6 +15,7 @@
 #include "core/video/AssetPaths.h"
 #include "core/chart/ChartVersion.h"
 #include "core/chart/document/ChartClockCount.h"
+#include "core/chart/document/AdvancedMetadata.h"
 #include "core/chart/model/TimelineMarkerOffset.h"
 #include "app/runtime/ContentDurationConfig.h"
 #include "common/DebugLog.h"
@@ -963,7 +964,7 @@ bool miacode::runtime::VideoExportHost::launchQmlVideoExport(
 
 bool miacode::runtime::VideoExportHost::exportHandOrderPackage(
     const VideoExportTask& requestedTask, int difficultyId, const QString& outputDirectory,
-    QString* errorMessage)
+    bool publish, QString* errorMessage)
 {
     const auto fail = [errorMessage](const QString& message) {
         if (errorMessage != nullptr) *errorMessage = message;
@@ -1028,6 +1029,20 @@ bool miacode::runtime::VideoExportHost::exportHandOrderPackage(
         {":/templates/hand-order-simple.miatemplate", QT_TRID_NOOP("video_export.hand_order_package.simple")},
         {":/templates/hand-order-styled.miatemplate", QT_TRID_NOOP("video_export.hand_order_package.styled")},
     };
+    // Chart family is independent of the game version used by the HUD.
+    const auto cabinet = miacode::metadata::fieldValue(document, "cabinet").trimmed().toUpper();
+    const auto id = miacode::metadata::fieldValue(document, "shortid").trimmed().toInt();
+    const auto titleText = document.title.trimmed();
+    const auto skin = [&]() -> QString {
+        if (cabinet == "DX" || cabinet == "SD") return cabinet;
+        if (titleText.endsWith("[DX]", Qt::CaseInsensitive)) return QStringLiteral("DX");
+        if (titleText.endsWith("[SD]", Qt::CaseInsensitive)) return QStringLiteral("SD");
+        if (id >= 10000 && id < 20000) return QStringLiteral("DX");
+        if (id > 0 && id < 10000) return QStringLiteral("SD");
+        for (const auto& marker : parsed.noteMarkers)
+            if (marker.isEx || marker.type == "touch" || marker.type == "touch_hold") return QStringLiteral("DX");
+        return {};
+    }();
     VideoExportSnapshot snapshots[2];
     for (int index = 0; index < 2; ++index) {
         const auto& part = parts[index];
@@ -1042,6 +1057,13 @@ bool miacode::runtime::VideoExportHost::exportHandOrderPackage(
         task.exportStartSeconds = requestedTask.exportStartSeconds;
         task.contentDurationSeconds = requestedTask.contentDurationSeconds;
         task.fullRangeExport = requestedTask.fullRangeExport;
+        task.outputWidth = task.outputHeight = publish ? 1080 : 480;
+        task.fps = 60;
+        task.audioBitrateKbps = publish ? 320 : 128;
+        using miacode::video_export::VideoRateMode;
+        task.encoding.mode = publish ? VideoRateMode::CappedBitrate : VideoRateMode::FileSize;
+        task.encoding.sizeLimitMb = 20;
+        task.encoding.videoBitrateKbps = 6000;
         task.showHandOrderAnnotations = task.handOrderExportMode == HandOrderExportMode::Annotated;
         task.staticTapOnSlideThresholdSeconds = timing;
         task.muriRenderOptions = videoExportMuriOptions(task.muriAnalysisEnabled, styledMuri);
@@ -1051,8 +1073,9 @@ bool miacode::runtime::VideoExportHost::exportHandOrderPackage(
         if (snapshot.trackPath.isEmpty()) return fail(qtTrId("dialog.batch_export.error.missing_track_file"));
         snapshot.chartTextUtf8 = document.toText();
         snapshot.hudFontSettings = {};
-        snapshot.skinDirectory = miacode::assets::assetPath(
-            QStringLiteral("skin/") + settings.value(QStringLiteral("skinDirectoryName")).toString());
+        // For untyped custom charts retain the preview skin from the snapshot.
+        if (!skin.isEmpty())
+            snapshot.skinDirectory = miacode::assets::assetPath(QStringLiteral("skin/skin") + skin);
         snapshot.outlineImagePath = task.outlineAutomatic
             ? miacode::assets::customOutlinePathForFileName(version.outlineFileName())
             : miacode::assets::outlinePathForVariant(task.outlineVariant);
@@ -1078,6 +1101,9 @@ bool miacode::runtime::VideoExportHost::exportHandOrderPackage(
                     report(10 + 45 * index + 45 * qBound(0, percent, 100) / 100,
                         miacode::LocalizedText(name + QLatin1Char('\n') + label));
                 }, canceled)) return canceledPart;
+        const QFileInfo video(snapshots[index].outputPath);
+        if (!publish && video.size() > 20'000'000)
+            return fail(qtTrId("video_export.hand_order_package.too_large").arg(name));
     }
     if (canceled()) return true;
 

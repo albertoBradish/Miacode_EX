@@ -2025,6 +2025,26 @@ Restore the backup from %1?</source>
         <source>Export Hand-Order Breakdown</source>
         <translation>手順分解をエクスポート</translation>
     </message>
+    <message id="video_export.hand_order_package.publish">
+        <source>Publish</source>
+        <translation>公開用</translation>
+    </message>
+    <message id="video_export.hand_order_package.review_spec">
+        <source>Review · 480 × 480 · 60 fps · ≤ 20 MB per MP4 · AAC 128 kbps</source>
+        <translation>確認用 · 480 × 480 · 60 fps · 各 MP4 ≤ 20 MB · AAC 128 kbps</translation>
+    </message>
+    <message id="video_export.hand_order_package.publish_spec">
+        <source>1080 × 1080 · 60 fps · Video ≤ 6 Mbps · AAC 320 kbps · No upload</source>
+        <translation>1080 × 1080 · 60 fps · 映像上限 6 Mbps · AAC 320 kbps · アップロードなし</translation>
+    </message>
+    <message id="video_export.hand_order_package.bitrate_exceeded">
+        <source>The encoder exceeded the video bitrate limit.</source>
+        <translation>映像ビットレートが上限を超えました。</translation>
+    </message>
+    <message id="video_export.hand_order_package.too_large">
+        <source>%1 exceeded 20 MB. Shorten the export range.</source>
+        <translation>%1 が 20 MB を超えました。書き出し範囲を短くしてください。</translation>
+    </message>
     <message id="video_export.hand_order_package.styled">
         <source>Styled</source>
         <translation>スタイル版</translation>

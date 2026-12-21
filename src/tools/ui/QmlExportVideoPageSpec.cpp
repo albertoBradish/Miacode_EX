@@ -103,6 +103,7 @@ ApplicationWindow {
         property bool exportRunning: false
         property bool handOrderPackageAvailable: false
         property bool handOrderPackageEnabled: false
+        property bool handOrderPublish: false
         property var singleCoverPresets: []
         property var batchCoverPresets: []
         property var videoTemplates: []
@@ -711,9 +712,10 @@ bool verifyBatchInputsOwnASettingsTab(QTextStream& err)
                   QStringLiteral("the batch settings tab disappears with batch mode"), err);
     ok &= require(!batchPage->isVisible(),
                   QStringLiteral("single-export mode never shows the batch-only inputs"), err);
+    auto* publishCheck = findVisualItem(contentItem, QStringLiteral("exportHandOrderPublishCheck"));
     auto* packageCheck = findVisualItem(contentItem, QStringLiteral("exportHandOrderPackageCheck"));
     auto* handOrderMode = findVisualItem(contentItem, QStringLiteral("exportHandOrderModeCombo"));
-    ok &= require(packageCheck && !packageCheck->isVisible(),
+    ok &= require(packageCheck && !packageCheck->isVisible() && publishCheck && !publishCheck->isVisible(),
                   QStringLiteral("ordinary charts do not offer a hand-order archive"), err);
     session->setProperty("handOrderPackageAvailable", true);
     QCoreApplication::processEvents();
@@ -723,9 +725,14 @@ bool verifyBatchInputsOwnASettingsTab(QTextStream& err)
     session->setProperty("handOrderPackageEnabled", true);
     QCoreApplication::processEvents();
     ok &= require(packageCheck && packageCheck->isVisible() && packageCheck->property("checked").toBool()
+                    && publishCheck && publishCheck->isVisible() && !publishCheck->property("checked").toBool()
                     && handOrderMode && !handOrderMode->isVisible()
                     && findVisualItem(contentItem, QStringLiteral("exportSettingsTab_video")) == nullptr,
                   QStringLiteral("the archive uses its templates instead of individual video controls"), err);
+    session->setProperty("handOrderPublish", true);
+    QCoreApplication::processEvents();
+    ok &= require(publishCheck && publishCheck->property("checked").toBool(),
+                  QStringLiteral("the publication profile is opt-in"), err);
     session->setProperty("handOrderPackageEnabled", false);
     QCoreApplication::processEvents();
     ok &= require(findVisualItem(contentItem, QStringLiteral("exportSettingsTab_video")) != nullptr,

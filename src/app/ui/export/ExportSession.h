@@ -40,6 +40,7 @@ class ExportSession final : public QObject, public miacode::ExportPagePort
 
     // Output
     Q_PROPERTY(bool handOrderPackageAvailable READ handOrderPackageAvailable NOTIFY outputChanged)
+    Q_PROPERTY(bool handOrderPublish READ handOrderPublish WRITE setHandOrderPublish NOTIFY outputChanged)
     Q_PROPERTY(bool handOrderPackageEnabled READ handOrderPackageEnabled WRITE setHandOrderPackageEnabled NOTIFY outputChanged)
     Q_PROPERTY(QString singleCoverPreset READ singleCoverPreset WRITE setSingleCoverPreset NOTIFY outputChanged)
     Q_PROPERTY(QStringList singleCoverPresets READ singleCoverPresets NOTIFY outputChanged)
@@ -339,6 +340,8 @@ public:
     bool handOrderPackageAvailable() const;
     bool handOrderPackageEnabled() const { return handOrderPackageEnabled_ && handOrderPackageAvailable(); }
     void setHandOrderPackageEnabled(bool enabled);
+    bool handOrderPublish() const { return handOrderPackageEnabled() && handOrderPublish_; }
+    void setHandOrderPublish(bool enabled);
     Q_INVOKABLE void cancelExport();
 
     void setOutputPath(const QString& path);
@@ -467,6 +470,7 @@ private:
     quint64 pagePrepareGeneration_ = 0;
     bool batchExportRunning_ = false;
     bool handOrderPackageEnabled_ = false;
+    bool handOrderPublish_ = false;
     bool handOrderPackageRunning_ = false;
     bool batchCancellationRequested_ = false;
     mutable QVariantList fontLibraryOptionsCache_;

@@ -2025,6 +2025,26 @@ Restore the backup from %1?</source>
         <source>Export Hand-Order Breakdown</source>
         <translation>导出手序拆解</translation>
     </message>
+    <message id="video_export.hand_order_package.publish">
+        <source>Publish</source>
+        <translation>发布</translation>
+    </message>
+    <message id="video_export.hand_order_package.review_spec">
+        <source>Review · 480 × 480 · 60 fps · ≤ 20 MB per MP4 · AAC 128 kbps</source>
+        <translation>审核 · 480 × 480 · 60 fps · 每个 MP4 ≤ 20 MB · AAC 128 kbps</translation>
+    </message>
+    <message id="video_export.hand_order_package.publish_spec">
+        <source>1080 × 1080 · 60 fps · Video ≤ 6 Mbps · AAC 320 kbps · No upload</source>
+        <translation>1080 × 1080 · 60 fps · 视频上限 6 Mbps · AAC 320 kbps · 不上传</translation>
+    </message>
+    <message id="video_export.hand_order_package.bitrate_exceeded">
+        <source>The encoder exceeded the video bitrate limit.</source>
+        <translation>编码器输出的视频超过了码率上限。</translation>
+    </message>
+    <message id="video_export.hand_order_package.too_large">
+        <source>%1 exceeded 20 MB. Shorten the export range.</source>
+        <translation>%1 超过 20 MB，请缩短导出范围。</translation>
+    </message>
     <message id="video_export.hand_order_package.styled">
         <source>Styled</source>
         <translation>样式版</translation>

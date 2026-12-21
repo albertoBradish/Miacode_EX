@@ -231,6 +231,8 @@ bool soloRelay(QVector<Stroke>& strokes, const QVector<int>& hands, int i, int b
     for (int j = begin; j < end; ++j) {
         if (i == j) continue;
         const auto& other = strokes.at(j);
+        if (hands.at(j) < 0 && other.end >= s.start - timingTolerance
+            && other.start <= s.end + timingTolerance) return false;
         if (other.trace && other.end > s.start + timingTolerance && other.start < s.end - timingTolerance)
             return false;
         if (other.hold && other.start < s.end && other.end > s.start) constrained = true;

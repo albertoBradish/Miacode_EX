@@ -112,6 +112,13 @@ int main(int argc, char** argv) {
         const auto split = miacode::chart_transform::screenSplitHandOrderInSelection(curved, 0, curved.size());
         expect(split.diagnostics.isEmpty() && apply(curved, oneClick(curved).patches) == split.replacement,
             "the geometric editor and automatic planner agree exactly on both curved crossings");
+        for (const QString& prefix : {QString("(120){4}1~r/5~l/3,,,,"), QString("(120){4}1h[4:3]~r/5h[4:3]~l,3,,,,")}) {
+            const QString mixed = prefix + "2-6-2-6-2[1:1],,,,,,";
+            const auto result = oneClick(mixed);
+            expect(result.error.isEmpty() && apply(mixed, result.patches)
+                == prefix + "2-6-2-6-2[1:1]~[head=r;track=0:r|0.25:l|0.5:r|0.75:l],,,,,,",
+                "a locked third contact stays unresolved without disabling later handoffs");
+        }
         const QString reserved = "(120){4}1-5[4:1],1~r,1~r,,";
         expect(apply(reserved, oneClick(reserved).patches)
             == "(120){4}1-5[4:1]~[head=r;track=0:r|0.5:l],1~r,1~r,,",

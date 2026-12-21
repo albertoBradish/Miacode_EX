@@ -715,6 +715,7 @@ QVector<int> solveRoute(const QVector<Stroke>& strokes, int width, BasicResult& 
             route.assigned = (route.assigned << 1) | quint64(route.hand >= 0);
             const bool duplicate = std::any_of(current.cbegin(), current.cend(), [&](const Route& kept) {
                 return kept.last == route.last && kept.held == route.held && kept.tracing == route.tracing
+                    && kept.button == route.button
                     && (((kept.right ^ route.right) | (kept.assigned ^ route.assigned)) & live.at(i)) == 0;
             });
             if (duplicate) continue;
@@ -1280,7 +1281,8 @@ BasicResult optimizeHandOrder(const QString& text, const SimaiParseResult& parse
         width, parameters.maxWorkUnits);
     // Start from the verified result, including any recovered contacts.
     // Keep it unchanged if a proposed relay degrades even one judgement.
-    if (!outcomes.isEmpty() && !path.contains(-1) && phrases::planRelays(strokes, path)) {
+    // An unavailable third contact elsewhere must not suppress a valid relay.
+    if (!outcomes.isEmpty() && phrases::planRelays(strokes, path)) {
         BasicResult proposed;
         serialize(proposed, parsed, sources, notes, strokes, path);
         if (proposed.patches.size() == output.patches.size()) {

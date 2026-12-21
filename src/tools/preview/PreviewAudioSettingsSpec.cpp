@@ -76,10 +76,16 @@ bool verifyAssetRouting(QTextStream& err)
 
 bool verifyDirectBucketGain(QTextStream& err)
 {
-    const auto defaults = PreviewAudioSettings::fromJson({}).toJson();
-    for (auto it = defaults.begin(); it != defaults.end(); ++it) {
-        if (it.key().endsWith("_volume") && !requireNear(it.value().toDouble(), 1.0, 1e-9,
-                "every new audio channel and unmute restore level defaults to 100%", err)) return false;
+    // Upstream 2.1.0 seeds Answer from the legacy SFX bucket on an empty
+    // preferences read. Explicit factory reset uses the struct's own default.
+    const auto loaded = PreviewAudioSettings::fromJson({}).toJson();
+    const auto reset = PreviewAudioSettings{}.toJson();
+    for (auto it = loaded.begin(); it != loaded.end(); ++it) {
+        if (!it.key().endsWith("_volume")) continue;
+        const double expected = it.key().startsWith("track_") || it.key().startsWith("intro_") ? 1.0 : 0.30;
+        if (!requireNear(it.value().toDouble(), expected, 1e-9, it.key(), err)
+            || !requireNear(reset.value(it.key()).toDouble(), it.key().startsWith("answer_") ? 0.80 : expected,
+                            1e-9, it.key(), err)) return false;
     }
     PreviewAudioSettings settings;
     settings.globalVolume = 0.5;

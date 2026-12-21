@@ -131,7 +131,7 @@ private:
     QMetaObject::Connection selectionInvalidatedConnection_;
     QMetaObject::Connection frameSwapConnection_;
     QMetaObject::Connection framePresentedCaptureConnection_;
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     QMetaObject::Connection guiFrameConnection_;
 #endif
     QMetaObject::Connection windowVisibilityConnection_;
@@ -158,7 +158,7 @@ private:
         // Written during scene synchronization and consumed by the same render thread.
         bool fireworkInFrame = false;
         std::atomic<bool> fireworkPresented{false};
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
         std::atomic<int> pendingPresentCount{0};
 #endif
     };

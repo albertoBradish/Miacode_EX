@@ -97,6 +97,15 @@ int main(int argc, char** argv)
     ok &= verifyPlaybackIdentityGateBehavior(err);
     ok &= verifySelectionAuditionBounds(err);
     ok &= verifyLowPerformanceFrameDeadlines(err);
+    using miacode::runtime::preview_pacing::visualSampleDue;
+    constexpr qint64 hz60 = 16666667;
+    constexpr qint64 hz240 = 4166667;
+    ok &= require(visualSampleDue(12000000, hz60, hz60) && visualSampleDue(2800000, hz240, hz240),
+        QStringLiteral("early display-rate callbacks must advance the chart"), err);
+    ok &= require(!visualSampleDue(hz240 * 3, hz60, hz240)
+            && visualSampleDue(hz240 * 4, hz60, hz240)
+            && !visualSampleDue(hz60, hz60 * 2, hz60),
+        QStringLiteral("explicit rates below display refresh keep their frame limits"), err);
     if (ok) {
         QTextStream(stdout) << "playback_coordinator_spec: OK" << Qt::endl;
     }

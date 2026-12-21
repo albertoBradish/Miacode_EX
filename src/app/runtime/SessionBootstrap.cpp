@@ -309,7 +309,7 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
     logStartupStage("preview_audio_device_watcher_created");
     connect(scene_, &PreviewRuntime::visibleHostRefreshRateChanged, this,
             &Session::refreshPreviewFrameRateTimers, Qt::QueuedConnection);
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     connect(scene_, &PreviewRuntime::framePreparing, this, [this] {
         playback_->onPreviewCanvasFramePreparing();
     });

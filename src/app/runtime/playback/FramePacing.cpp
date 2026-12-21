@@ -121,16 +121,7 @@ double miacode::runtime::PlaybackCoordinator::currentPreviewCanvasRefreshRate() 
 
 bool miacode::runtime::PlaybackCoordinator::previewCanvasUsesFrameSwappedPacing() const
 {
-    // Disabled (2026-04-27): the present-driven gate from 927322b was reverted
-    // because coupling the playback tick to frameSwapped meant any render
-    // hiccup directly stalled the playback clock — visible as choppiness on
-    // hardware that can't sustain 60fps. Reverting to the beta19 timer-driven
-    // path (qtPreviewTimer_ firing on a fixed interval regardless of render
-    // throughput) preserves audio-video sync at the cost of being able to
-    // over-tick under heavy load. The rest of 927322b — TripleBuffer, async
-    // log writer, MMCSS, sprite batching, visual-clock smoothing — is kept;
-    // only the gate is dropped. The gate code paths are left in place but
-    // unreachable so the surgery is one line.
+    // All modes use the fixed-rate gate, including display refresh.
     return false;
 }
 
@@ -138,6 +129,12 @@ bool miacode::runtime::PlaybackCoordinator::previewCanvasUsesFramePreparationPac
 {
 #ifdef Q_OS_MACOS
     return true;
+#elif defined(Q_OS_WIN)
+    // At panel rate, sample immediately before Qt syncs this frame. Lower
+    // caps keep the existing present-based interval gate for even spacing.
+    const double displayHz = currentPreviewCanvasRefreshRate();
+    return !state_.lowPerformanceMode_
+        && targetRefreshRateForFrameRateMode(state_.previewCanvasFrameRateMode_, displayHz) >= displayHz;
 #else
     return false;
 #endif
@@ -373,39 +370,21 @@ void miacode::runtime::PlaybackCoordinator::advanceFixedIntervalGateAfterPresent
     }
     const qint64 nowNs = state_.qtPreviewWatchdogElapsed_.nsecsElapsed();
     const qint64 targetIntervalNs = qMax<qint64>(1, previewCanvasTargetFrameIntervalNs());
-    // Allow ~12.5% of the target as slop so vsync jitter (e.g. 16.4ms on a 60Hz panel) does
-    // not cause the gate to reject a present that arrived a fraction earlier than target.
-    const qint64 slopNs = targetIntervalNs / 8;
     const bool firstTick = state_.qtPreviewLastVisualTickNs_ < 0;
     const qint64 sinceLastNs =
         firstTick ? targetIntervalNs : qMax<qint64>(0, nowNs - state_.qtPreviewLastVisualTickNs_);
-    bool gatePassed = firstTick || (sinceLastNs + slopNs) >= targetIntervalNs;
-#ifdef Q_OS_MACOS
-    // The display already limits presents at its refresh rate. Applying the
-    // interval gate again can repeat a frame when a present arrives early.
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     const qint64 displayIntervalNs = qRound64(1000000000.0 / currentPreviewCanvasRefreshRate());
-    if (targetIntervalNs <= displayIntervalNs) {
-        gatePassed = true;
-    }
+#else
+    constexpr qint64 displayIntervalNs = 0;
 #endif
-    if (gatePassed) {
-        // Record the canonical "tick time" now, BEFORE the tick runs. Using phase-locked
-        // advancement (previous + targetInterval) keeps the tick cadence aligned with the
-        // target rate instead of drifting by the tick's work latency. Two clamps:
-        //   1. Way late (display hidden, scheduler stall): resync to now — doc section 3.2
-        //      forbids chasing multiple missed slots.
-        //   2. Slightly ahead of nowNs (presents arriving faster than target, e.g. on a
-        //      144Hz panel with 60Hz target): cap to nowNs so lastVisualTickNs_ cannot
-        //      accumulate ahead of wall time and eventually starve the gate.
-        if (firstTick) {
+    if (preview_pacing::visualSampleDue(sinceLastNs, targetIntervalNs, displayIntervalNs)) {
+        // At a lower requested rate, preserve the sampling phase across late
+        // frames without chasing missed slots after a prolonged stall.
+        if (firstTick || sinceLastNs > targetIntervalNs * 3 || targetIntervalNs <= displayIntervalNs) {
             state_.qtPreviewLastVisualTickNs_ = nowNs;
         } else {
-            const qint64 idealNextNs = state_.qtPreviewLastVisualTickNs_ + targetIntervalNs;
-            if (nowNs - idealNextNs > targetIntervalNs * 2) {
-                state_.qtPreviewLastVisualTickNs_ = nowNs;
-            } else {
-                state_.qtPreviewLastVisualTickNs_ = qMin(idealNextNs, nowNs);
-            }
+            state_.qtPreviewLastVisualTickNs_ = qMin(state_.qtPreviewLastVisualTickNs_ + targetIntervalNs, nowNs);
         }
         if (state_.scene_ != nullptr) {
             state_.scene_->noteFixedGateVisualTick(sinceLastNs);

@@ -338,7 +338,7 @@ PreviewQuickSceneRoot::PreviewQuickSceneRoot(QQuickItem* parent)
 PreviewQuickSceneRoot::~PreviewQuickSceneRoot()
 {
     QObject::disconnect(framePresentedCaptureConnection_);
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     QObject::disconnect(guiFrameConnection_);
 #endif
     if (frameSwapConnection_) {
@@ -652,7 +652,7 @@ void PreviewQuickSceneRoot::setFrameState(const miacode::preview::scene::Preview
     selectionHitShapes_.clear();
     setKeepMouseGrab(false);
     QObject::disconnect(framePresentedCaptureConnection_);
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     QObject::disconnect(guiFrameConnection_);
 #endif
     if (runtime_ != nullptr && boundWindow_ != nullptr) {
@@ -770,7 +770,7 @@ PreviewTextureStats PreviewQuickSceneRoot::takePendingTextureStatsForPresentatio
 void PreviewQuickSceneRoot::syncVisibleHostWindowBinding(const char* reason)
 {
     QObject::disconnect(framePresentedCaptureConnection_);
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     QObject::disconnect(guiFrameConnection_);
 #endif
     presentationBinding_.reset();
@@ -892,7 +892,7 @@ void PreviewQuickSceneRoot::syncVisibleHostWindowBinding(const char* reason)
             if (std::exchange(binding->fireworkInFrame, false)) {
                 binding->fireworkPresented.store(true, std::memory_order_release);
             }
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
             binding->pendingPresentCount.fetch_add(1, std::memory_order_release);
 #endif
         }, Qt::DirectConnection);
@@ -900,7 +900,7 @@ void PreviewQuickSceneRoot::syncVisibleHostWindowBinding(const char* reason)
         if (binding != presentationBinding_ || runtime_ == nullptr || boundWindow_ == nullptr) {
             return;
         }
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
         const int presentCount = binding->pendingPresentCount.exchange(0, std::memory_order_acquire);
         if (presentCount <= 0) {
             return;
@@ -920,7 +920,7 @@ void PreviewQuickSceneRoot::syncVisibleHostWindowBinding(const char* reason)
     };
     frameSwapConnection_ = QObject::connect(
         boundWindow_, &QQuickWindow::frameSwapped, this, notifyPresented);
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     guiFrameConnection_ = QObject::connect(
         boundWindow_, &QQuickWindow::afterAnimating, this,
         [this, binding, notifyPresented] {

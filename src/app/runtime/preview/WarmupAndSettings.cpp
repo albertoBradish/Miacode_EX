@@ -2,6 +2,7 @@
 #include <cmath>
 #include <limits>
 #include "app/runtime/preview/StageMediaHost.h"
+#include "app/runtime/playback/PlaybackCoordinator.h"
 #include "app/runtime/Shared.h"
 
 #include "audio/QtPreviewSfxRuntime.h"
@@ -616,6 +617,7 @@ void Session::setPreviewRenderSetting(const QString& key, const QVariant& value)
         if (!state_.previewEffects_.applyJson(QJsonObject::fromVariantMap(value.toMap()))
             || state_.previewEffects_ == before) return;
         if (canvas) canvas->setEffects(state_.previewEffects_);
+        if (playback_) playback_->refreshAudioSpectrum();
     } else if (key == QLatin1String("fireworkStyle")) {
         state_.previewFireworkStyle_ = value.toInt() == 1 ? PreviewFireworkStyle::Modern : PreviewFireworkStyle::Standard;
         if (canvas != nullptr) {

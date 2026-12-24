@@ -2022,16 +2022,64 @@ Restore the backup from %1?</translation>
         <translation>Export canceled.</translation>
     </message>
     <message id="effects.title">
-        <source>Effects</source>
-        <translation>Effects</translation>
+        <source>Effect settings</source>
+        <translation>Effect settings</translation>
     </message>
     <message id="effects.strength">
         <source>Intensity</source>
         <translation>Intensity</translation>
     </message>
-    <message id="effects.hint">
-        <source>Hover to preview each style. Switch on the effects you want in preview and video exports.</source>
-        <translation>Hover to preview each style. Switch on the effects you want in preview and video exports.</translation>
+    <message id="effects.trigger">
+        <source>Trigger</source>
+        <translation>Trigger</translation>
+    </message>
+    <message id="effects.frequency">
+        <source>Frequency</source>
+        <translation>Frequency</translation>
+    </message>
+    <message id="effects.continuous">
+        <source>On beat</source>
+        <translation>On beat</translation>
+    </message>
+    <message id="effects.break">
+        <source>Break notes</source>
+        <translation>Break notes</translation>
+    </message>
+    <message id="effects.drop">
+        <source>During Drop</source>
+        <translation>During Drop</translation>
+    </message>
+    <message id="effects.chart">
+        <source>Chart activity</source>
+        <translation>Chart activity</translation>
+    </message>
+    <message id="effects.half_beat">
+        <source>Twice per beat</source>
+        <translation>Twice per beat</translation>
+    </message>
+    <message id="effects.one_beat">
+        <source>Every beat</source>
+        <translation>Every beat</translation>
+    </message>
+    <message id="effects.two_beats">
+        <source>Every 2 beats</source>
+        <translation>Every 2 beats</translation>
+    </message>
+    <message id="effects.four_beats">
+        <source>Every 4 beats</source>
+        <translation>Every 4 beats</translation>
+    </message>
+    <message id="effects.no_drop">
+        <source>No Drop is set for this difficulty.</source>
+        <translation>No Drop is set for this difficulty.</translation>
+    </message>
+    <message id="effects.measures">
+        <source>Measure lines</source>
+        <translation>Measure lines</translation>
+    </message>
+    <message id="effects.star_timing">
+        <source>Star timing</source>
+        <translation>Star timing</translation>
     </message>
     <message id="effects.trail">
         <source>Slide trails</source>
@@ -2074,8 +2122,8 @@ Restore the backup from %1?</translation>
         <translation>Waves</translation>
     </message>
     <message id="effects.bars">
-        <source>Bars</source>
-        <translation>Bars</translation>
+        <source>Spectrum</source>
+        <translation>Spectrum</translation>
     </message>
     <message id="video_export.duo">
         <source>Export two charts side by side (A/B)</source>

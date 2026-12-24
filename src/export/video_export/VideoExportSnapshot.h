@@ -27,6 +27,8 @@ struct VideoExportSnapshot {
     QString secondChartTextUtf8;
     // A selection starting at zero still gets the intro. Its end may be trimmed.
     bool secondChartExtendToEnd = true;
+    std::optional<miacode::chart_preview::MediaRange> editorBeatDrop;
+    std::optional<miacode::chart_preview::MediaRange> secondEditorBeatDrop;
     QString projectDir;
     QString trackPath;
     QString backgroundMediaPath;

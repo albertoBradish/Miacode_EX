@@ -10,6 +10,7 @@ AppTabPages {
 
     required property var previewSettings
     property var structure: null
+    property var dropSource: structure
     property var workbenchSettings: null
     property var comparisons: null
 
@@ -114,7 +115,8 @@ AppTabPages {
                                 onLoaded: {
                                     item.sourceRuntime = Qt.binding(() => root.previewSettings.effectRuntime)
                                     item.sample = Qt.binding(() => ({
-                                        group: row.group, style: tile.index, intensity: row.strength
+                                        group: row.group, style: tile.index, intensity: row.strength,
+                                        interval: row.setting.interval ?? 1
                                     }))
                                     item.animating = Qt.binding(() => tile.hovered || tile.visualFocus)
                                 }
@@ -350,17 +352,6 @@ AppTabPages {
             Item { Layout.fillWidth: true }
         }
 
-        LabeledSlider {
-            objectName: "previewStarFadeTimingSlider"
-            label: root.labels.starFadeTiming || ""
-            from: -1
-            to: 1
-            stepSize: 0.1
-            value: root.values.starFadeTiming || 0
-            decimals: 1
-            suffix: ""
-            onMoved: function(v) { root.put("starFadeTiming", v) }
-        }
     }
 
     ColumnLayout {
@@ -555,14 +546,6 @@ AppTabPages {
         Layout.fillHeight: false
         Layout.alignment: Qt.AlignTop
         spacing: 14
-        Text {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            font.family: Theme.uiFont
-            font.pixelSize: Theme.secondaryFontSize
-            color: Theme.colors.text.secondary
-            text: qsTrId("effects.hint")
-        }
         EffectRow {
             group: "trail"
             title: qsTrId("effects.trail")
@@ -574,9 +557,142 @@ AppTabPages {
             options: [qsTrId("effects.glow"), qsTrId("effects.ripple")]
         }
         EffectRow {
+            id: beatRow
             group: "beat"
             title: qsTrId("effects.beat")
             options: [qsTrId("effects.breathe"), qsTrId("effects.wave"), qsTrId("effects.bars")]
+        }
+        GridLayout {
+            objectName: "beatTriggerControls"
+            Layout.fillWidth: true
+            visible: beatRow.setting.style !== 2
+            columns: width >= 510 ? 2 : 1
+            columnSpacing: 20
+            rowSpacing: Theme.settingsRowSpacing
+            LabeledCombo {
+                comboObjectName: "beatTriggerCombo"
+                label: qsTrId("effects.trigger")
+                labelWidth: 80
+                options: [
+                    {value: 0, label: qsTrId("effects.continuous")},
+                    {value: 1, label: qsTrId("effects.break")},
+                    {value: 2, label: qsTrId("effects.drop")},
+                    {value: 3, label: qsTrId("effects.chart")}
+                ]
+                currentValue: beatRow.setting.trigger ?? 0
+                onPicked: function(value) { beatRow.change("trigger", value) }
+            }
+            LabeledCombo {
+                comboObjectName: "beatFrequencyCombo"
+                label: qsTrId("effects.frequency")
+                labelWidth: 80
+                visible: (beatRow.setting.trigger ?? 0) === 0 || beatRow.setting.trigger === 2
+                options: [
+                    {value: 0.5, label: qsTrId("effects.half_beat")},
+                    {value: 1, label: qsTrId("effects.one_beat")},
+                    {value: 2, label: qsTrId("effects.two_beats")},
+                    {value: 4, label: qsTrId("effects.four_beats")}
+                ]
+                currentValue: beatRow.setting.interval ?? 1
+                onPicked: function(value) { beatRow.change("interval", value) }
+            }
+        }
+        Text {
+            Layout.fillWidth: true
+            visible: beatRow.setting.style !== 2 && beatRow.setting.trigger === 2
+                && !!root.dropSource && !root.dropSource.dropAvailable
+            text: qsTrId("effects.no_drop")
+            wrapMode: Text.Wrap
+            color: Theme.colors.text.secondary
+            font.family: Theme.uiFont
+            font.pixelSize: Theme.secondaryFontSize
+        }
+
+        SettingsSection {
+            Layout.fillWidth: true
+            title: qsTrId("effects.measures")
+            AppSwitch {
+                objectName: "effectsShowMeasureLines"
+                text: qsTrId("preview.canvas.show_measure_lines")
+                checked: root.values.showMeasureLines === true
+                onToggled: root.put("showMeasureLines", checked)
+            }
+            LabeledCombo {
+                visible: root.values.showMeasureLines === true
+                comboObjectName: "previewMeasureLineModeCombo"
+                label: qsTrId("preview.canvas.measure_mode")
+                options: [
+                    {value: 0, label: qsTrId("preview.canvas.measure_chart_clock")},
+                    {value: 1, label: qsTrId("preview.canvas.measure_custom_beats")},
+                    {value: 2, label: qsTrId("preview.canvas.measure_text_lines")}
+                ]
+                currentValue: root.values.measureLineMode ?? 0
+                onPicked: function(value) { root.put("measureLineMode", value) }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.values.showMeasureLines === true && root.values.measureLineMode === 1
+                Text {
+                    Layout.preferredWidth: 120
+                    text: qsTrId("preview.canvas.measure_custom_beats")
+                    wrapMode: Text.Wrap
+                    font.family: Theme.uiFont
+                    font.pixelSize: Theme.uiFontSize
+                    color: Theme.colors.text.secondary
+                }
+                AppTextField {
+                    id: measureBeats
+                    objectName: "previewMeasureLineCustomBeatsField"
+                    Layout.fillWidth: true
+                    text: String(root.values.measureLineCustomBeats || 4)
+                    validator: IntValidator { bottom: 1; top: 2147483647 }
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    Accessible.name: qsTrId("preview.canvas.measure_custom_beats")
+                    onEditingFinished: {
+                        if (acceptableInput) root.put("measureLineCustomBeats", Number(text))
+                        text = Qt.binding(() => String(root.values.measureLineCustomBeats || 4))
+                    }
+                }
+            }
+        }
+
+        SettingsSection {
+            Layout.fillWidth: true
+            title: qsTrId("effects.star_timing")
+            LabeledSlider {
+                objectName: "previewStarFadeTimingSlider"
+                label: root.labels.starFadeTiming || ""
+                from: -1
+                to: 1
+                stepSize: 0.1
+                value: root.values.starFadeTiming || 0
+                decimals: 1
+                suffix: ""
+                onMoved: function(v) { root.put("starFadeTiming", v) }
+            }
+            AppSwitch {
+                objectName: "effectsShowSlideTiming"
+                text: qsTrId("preview.canvas.show_slide_judgement_timing")
+                checked: root.values.showSlideJudgementTiming === true
+                onToggled: root.put("showSlideJudgementTiming", checked)
+            }
+            AppSwitch {
+                objectName: "effectsAlwaysGradient"
+                Layout.leftMargin: Theme.settingsRowSpacing
+                text: qsTrId("preview.canvas.slide_timing_always_gradient")
+                visible: root.values.showSlideJudgementTiming === true
+                checked: root.values.slideTimingAlwaysGradient === true
+                onToggled: root.put("slideTimingAlwaysGradient", checked)
+            }
+            AppSwitch {
+                objectName: "effectsFromLaunchBeat"
+                Layout.leftMargin: Theme.settingsRowSpacing
+                text: qsTrId("preview.canvas.slide_timing_from_launch_beat")
+                visible: root.values.showSlideJudgementTiming === true
+                enabled: root.values.slideTimingAlwaysGradient !== true
+                checked: enabled && root.values.slideTimingFromLaunchBeat === true
+                onToggled: root.put("slideTimingFromLaunchBeat", checked)
+            }
         }
     }
 }

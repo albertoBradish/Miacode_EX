@@ -2022,16 +2022,64 @@ Restore the backup from %1?</source>
         <translation>导出已取消。</translation>
     </message>
     <message id="effects.title">
-        <source>Effects</source>
-        <translation>特效</translation>
+        <source>Effect settings</source>
+        <translation>特效设置</translation>
     </message>
     <message id="effects.strength">
         <source>Intensity</source>
         <translation>强度</translation>
     </message>
-    <message id="effects.hint">
-        <source>Hover to preview each style. Switch on the effects you want in preview and video exports.</source>
-        <translation>悬停查看动态效果。打开对应开关后，预览和视频导出会使用相同设置。</translation>
+    <message id="effects.trigger">
+        <source>Trigger</source>
+        <translation>触发方式</translation>
+    </message>
+    <message id="effects.frequency">
+        <source>Frequency</source>
+        <translation>频率</translation>
+    </message>
+    <message id="effects.continuous">
+        <source>On beat</source>
+        <translation>按节拍</translation>
+    </message>
+    <message id="effects.break">
+        <source>Break notes</source>
+        <translation>按绝赞</translation>
+    </message>
+    <message id="effects.drop">
+        <source>During Drop</source>
+        <translation>按 Drop</translation>
+    </message>
+    <message id="effects.chart">
+        <source>Chart activity</source>
+        <translation>按谱面</translation>
+    </message>
+    <message id="effects.half_beat">
+        <source>Twice per beat</source>
+        <translation>每半拍一次</translation>
+    </message>
+    <message id="effects.one_beat">
+        <source>Every beat</source>
+        <translation>每拍一次</translation>
+    </message>
+    <message id="effects.two_beats">
+        <source>Every 2 beats</source>
+        <translation>每 2 拍一次</translation>
+    </message>
+    <message id="effects.four_beats">
+        <source>Every 4 beats</source>
+        <translation>每 4 拍一次</translation>
+    </message>
+    <message id="effects.no_drop">
+        <source>No Drop is set for this difficulty.</source>
+        <translation>当前难度没有可用的 Drop 区间。</translation>
+    </message>
+    <message id="effects.measures">
+        <source>Measure lines</source>
+        <translation>小节线</translation>
+    </message>
+    <message id="effects.star_timing">
+        <source>Star timing</source>
+        <translation>星星时间</translation>
     </message>
     <message id="effects.trail">
         <source>Slide trails</source>
@@ -2074,8 +2122,8 @@ Restore the backup from %1?</source>
         <translation>波纹</translation>
     </message>
     <message id="effects.bars">
-        <source>Bars</source>
-        <translation>光栅</translation>
+        <source>Spectrum</source>
+        <translation>音频光栅</translation>
     </message>
     <message id="video_export.duo">
         <source>Export two charts side by side (A/B)</source>

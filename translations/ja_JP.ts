@@ -2022,16 +2022,64 @@ Restore the backup from %1?</source>
         <translation>出力を取り消しました。</translation>
     </message>
     <message id="effects.title">
-        <source>Effects</source>
-        <translation>エフェクト</translation>
+        <source>Effect settings</source>
+        <translation>エフェクト設定</translation>
     </message>
     <message id="effects.strength">
         <source>Intensity</source>
         <translation>強度</translation>
     </message>
-    <message id="effects.hint">
-        <source>Hover to preview each style. Switch on the effects you want in preview and video exports.</source>
-        <translation>各スタイルにカーソルを合わせると動きを確認できます。オンにした効果はプレビューと動画出力の両方に反映されます。</translation>
+    <message id="effects.trigger">
+        <source>Trigger</source>
+        <translation>トリガー</translation>
+    </message>
+    <message id="effects.frequency">
+        <source>Frequency</source>
+        <translation>頻度</translation>
+    </message>
+    <message id="effects.continuous">
+        <source>On beat</source>
+        <translation>拍に合わせる</translation>
+    </message>
+    <message id="effects.break">
+        <source>Break notes</source>
+        <translation>ブレイクごと</translation>
+    </message>
+    <message id="effects.drop">
+        <source>During Drop</source>
+        <translation>Drop 区間のみ</translation>
+    </message>
+    <message id="effects.chart">
+        <source>Chart activity</source>
+        <translation>譜面に合わせる</translation>
+    </message>
+    <message id="effects.half_beat">
+        <source>Twice per beat</source>
+        <translation>半拍ごと</translation>
+    </message>
+    <message id="effects.one_beat">
+        <source>Every beat</source>
+        <translation>1 拍ごと</translation>
+    </message>
+    <message id="effects.two_beats">
+        <source>Every 2 beats</source>
+        <translation>2 拍ごと</translation>
+    </message>
+    <message id="effects.four_beats">
+        <source>Every 4 beats</source>
+        <translation>4 拍ごと</translation>
+    </message>
+    <message id="effects.no_drop">
+        <source>No Drop is set for this difficulty.</source>
+        <translation>この難易度に有効な Drop 区間がありません。</translation>
+    </message>
+    <message id="effects.measures">
+        <source>Measure lines</source>
+        <translation>小節線</translation>
+    </message>
+    <message id="effects.star_timing">
+        <source>Star timing</source>
+        <translation>星のタイミング</translation>
     </message>
     <message id="effects.trail">
         <source>Slide trails</source>
@@ -2074,8 +2122,8 @@ Restore the backup from %1?</source>
         <translation>ウェーブ</translation>
     </message>
     <message id="effects.bars">
-        <source>Bars</source>
-        <translation>光のバー</translation>
+        <source>Spectrum</source>
+        <translation>音声スペクトラム</translation>
     </message>
     <message id="video_export.duo">
         <source>Export two charts side by side (A/B)</source>

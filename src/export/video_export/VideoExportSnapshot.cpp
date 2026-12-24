@@ -12,6 +12,8 @@
 #include "core/analysis/MuriAnalyzer.h"
 
 #include <QDir>
+#include <QCryptographicHash>
+#include <QFile>
 #include <QFileInfo>
 #include <QTranslator>
 #include <QtMath>
@@ -106,6 +108,30 @@ QString jsonString(const QJsonObject& object, const char* key)
     return object.value(QLatin1String(key)).toString();
 }
 
+using DropRange = miacode::chart_preview::MediaRange;
+
+void writeDrop(QJsonObject& render, const QString& key, const std::optional<DropRange>& range)
+{
+    if (!range) return;
+    if (!range->isValid()) {
+        render.insert(key, QJsonValue::Null);
+        return;
+    }
+    render.insert(key, QJsonObject{{"start", range->startSeconds}, {"end", range->endSeconds}});
+}
+
+bool readDrop(const QJsonValue& value, std::optional<DropRange>& range)
+{
+    if (value.isUndefined()) return true;
+    if (value.isNull()) {
+        range = DropRange{};
+        return true;
+    }
+    const auto obj = value.toObject();
+    range = DropRange{obj.value("start").toDouble(-1), obj.value("end").toDouble(-1)};
+    return range->isValid();
+}
+
 }  // namespace
 
 QJsonObject VideoExportSnapshot::toJson() const
@@ -153,6 +179,11 @@ QJsonObject VideoExportSnapshot::toJson() const
     render.insert(QStringLiteral("completion_display"), static_cast<int>(completionDisplay));
     render.insert(QStringLiteral("firework_style"), QString::fromLatin1(fireworkStyleToken(fireworkStyle)));
     render.insert(QStringLiteral("effects"), effects.toJson());
+    if (effects.usesDrop()) {
+        writeDrop(render, QStringLiteral("beat_drop"), editorBeatDrop);
+        if (!secondChartPath.isEmpty())
+            writeDrop(render, QStringLiteral("second_beat_drop"), secondEditorBeatDrop);
+    }
     render.insert(QStringLiteral("smooth_brightness"), smoothBrightness);
     render.insert(QStringLiteral("outline_variant"), outlineVariantToken(outlineVariant));
     render.insert(QStringLiteral("background_scale_mode"), QString::fromLatin1(backgroundScaleModeToken(backgroundScaleMode)));
@@ -344,6 +375,11 @@ bool VideoExportSnapshot::fromJson(
     parsed.completionDisplay = completionDisplayFromId(render.value(QStringLiteral("completion_display")).toInt(static_cast<int>(CompletionDisplay::Both)));
     parsed.fireworkStyle = fireworkStyleFromToken(render.value(QStringLiteral("firework_style")).toString());
     const auto effectSettings = render.value(QStringLiteral("effects"));
+    if (!readDrop(render.value("beat_drop"), parsed.editorBeatDrop)
+        || !readDrop(render.value("second_beat_drop"), parsed.secondEditorBeatDrop)) {
+        if (errorMessage) *errorMessage = QStringLiteral("invalid beat Drop range");
+        return false;
+    }
     if (!effectSettings.isUndefined()
         && (!effectSettings.isObject() || !parsed.effects.applyJson(effectSettings.toObject()))) {
         if (errorMessage) *errorMessage = QStringLiteral("invalid render.effects in export snapshot");
@@ -544,7 +580,7 @@ bool VideoExportSnapshot::fromJson(
 namespace {
 
 bool buildChartData(const VideoExportSnapshot& snapshot, const QString& text, int difficultyId,
-                    VideoExportChartData& chart, QString* errorMessage)
+                    VideoExportChartData& chart, QString* errorMessage, bool second = false)
 {
     const SimaiDocument document = SimaiDocument::fromText(text);
     const SimaiDifficultyData* difficulty = document.difficulty(difficultyId);
@@ -589,6 +625,24 @@ bool buildChartData(const VideoExportSnapshot& snapshot, const QString& text, in
     }
 
     chart.noteMarkers = shiftedNoteMarkers(nativeResult.noteMarkers, firstSeconds, NonFiniteHandling::Propagate);
+    if (snapshot.effects.usesDrop()) {
+        using namespace miacode::chart_preview;
+        // Drop ranges already use media time. Never add &first a second time.
+        const auto editorRange = second ? snapshot.secondEditorBeatDrop : snapshot.editorBeatDrop;
+        if (editorRange) {
+            chart.beatDrop = *editorRange;
+        } else if (const auto stored = storedDropSelection(document, difficultyId)) {
+            QString fingerprint;
+            if (stored->source == DropSource::Auto) {
+                QFile track(snapshot.trackPath);
+                QCryptographicHash hash(QCryptographicHash::Sha256);
+                if (track.open(QIODevice::ReadOnly) && hash.addData(&track))
+                    fingerprint = dropInputFingerprint(document, difficultyId, QString::fromLatin1(hash.result().toHex()));
+            }
+            if (const auto drop = readDropSelection(document, difficultyId, fingerprint, 0.0))
+                chart.beatDrop = drop->range;
+        }
+    }
     chart.timingPoints = nativeResult.timingPoints;
     for (auto& point : chart.timingPoints) point.second += firstSeconds;
     chart.chartVersion = miacode::chart_version::detect(document, nativeResult.noteMarkers);
@@ -649,7 +703,7 @@ bool buildVideoExportTaskFromSnapshot(
     }
     if (!snapshot.secondChartPath.isEmpty()) {
         auto second = std::make_shared<VideoExportChartData>();
-        if (!buildChartData(snapshot, snapshot.secondChartTextUtf8, snapshot.secondDifficultyId, *second, errorMessage)) {
+        if (!buildChartData(snapshot, snapshot.secondChartTextUtf8, snapshot.secondDifficultyId, *second, errorMessage, true)) {
             if (errorMessage) errorMessage->prepend(QStringLiteral("B: "));
             return false;
         }

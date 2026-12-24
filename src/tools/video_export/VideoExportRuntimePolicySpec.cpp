@@ -28,6 +28,16 @@ bool verifyTemplateEffects(QTextStream& err)
     source.effects.trail = {true, 1, 42};
     source.effects.judge = {false, 0, 90};
     source.effects.beat = {true, 0, 36};
+    source.effects.beatTrigger = miacode::preview_video::PreviewEffects::Drop;
+    source.effects.beatInterval = 0.5;
+    auto edited = source.effects;
+    if (!require(!edited.applyJson({{"beat", QJsonObject{{"interval", 0.0}, {"style", 1}}}})
+            && !edited.applyJson({{"beat", QJsonObject{{"trigger", 4}}}})
+            && edited == source.effects, "invalid beat settings rejected atomically", err)) return false;
+    if (!require(edited.applyJson({{"beat", QJsonObject{{"style", 2}}}})
+            && edited.beatTrigger == source.effects.beatTrigger && edited.beatInterval == 0.5
+            && !edited.usesDrop() && !edited.usesBeatEvents(),
+            "bars retain but ignore the selected trigger", err)) return false;
     source.judgeEffectStyle = PreviewJudgeEffectStyle::Starry;
     source.tapJudgeTextDistance = PreviewTapJudgeTextDistance::Outer;
     source.slideEarlierSecondAndTextOnTop = !source.slideEarlierSecondAndTextOnTop;

@@ -1,4 +1,5 @@
 #include "preview/runtime/PreviewRuntime.h"
+#include "core/scene/BeatEvents.h"
 
 #include "preview/quick_scene/PreviewVideoHud.h"
 #include "core/chart/IntroConfig.h"
@@ -308,6 +309,9 @@ void PreviewRuntime::inheritDisplaySettings(const PreviewRuntime& source,
     }
     if (frameState_.render.videoHudVersion != hudVersion)
         frameState_.videoHudLogo = hudVersion ? miacode::preview::hud::loadVideoHudLogo(*hudVersion) : QImage();
+    if (frameState_.render.effects.usesBeatEvents() != inheritedRender.effects.usesBeatEvents())
+        frameState_.beatEvents = inheritedRender.effects.usesBeatEvents()
+            ? miacode::preview::scene::buildBeatEvents(frameState_.noteMarkers) : nullptr;
     frameState_.render = inheritedRender;
     frameState_.hudFontSettings = other.hudFontSettings;
     frameState_.muriRenderOptions = other.muriRenderOptions;
@@ -803,6 +807,8 @@ void PreviewRuntime::setVisualAidSettings(bool measureLines, bool skeleton, int 
 void PreviewRuntime::setNoteMarkers(const QVector<TimelineNoteMarker>& notes)
 {
     frameState_.noteMarkers = notes;
+    frameState_.beatEvents = frameState_.render.effects.usesBeatEvents()
+        ? miacode::preview::scene::buildBeatEvents(notes) : nullptr;
     // Keep the firework warm-up marker alive across marker refreshes until
     // it has actually been presented — otherwise a marker push that lands
     // between arming and the warm-up render would drop it (and updates
@@ -935,9 +941,26 @@ void PreviewRuntime::setFireworkStyle(PreviewFireworkStyle style)
     update();
 }
 
+void PreviewRuntime::setBeatDrop(miacode::chart_preview::MediaRange range)
+{
+    if (frameState_.beatDrop == range) return;
+    frameState_.beatDrop = range;
+    if (frameState_.render.effects.usesDrop()) update();
+}
+
+void PreviewRuntime::setAudioSpectrum(std::shared_ptr<const miacode::preview::scene::AudioSpectrum> spectrum)
+{
+    if (frameState_.spectrum == spectrum) return;
+    frameState_.spectrum = std::move(spectrum);
+    update();
+}
+
 void PreviewRuntime::setEffects(const miacode::preview_video::PreviewEffects& effects)
 {
     if (frameState_.render.effects == effects) return;
+    if (frameState_.render.effects.usesBeatEvents() != effects.usesBeatEvents())
+        frameState_.beatEvents = effects.usesBeatEvents()
+            ? miacode::preview::scene::buildBeatEvents(frameState_.noteMarkers) : nullptr;
     frameState_.render.effects = effects;
     update();
 }

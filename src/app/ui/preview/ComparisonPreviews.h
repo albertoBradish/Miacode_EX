@@ -9,6 +9,7 @@
 #include "audio/QtPreviewSfxRuntime.h"
 
 #include <QTimer>
+#include <functional>
 
 namespace miacode::ui {
 class PreviewModel;
@@ -68,6 +69,7 @@ private:
     void scheduleBuild();
     void startBuild();
     void inheritAppearance();
+    void syncSpectrum();
     void setMediaSource(PreviewStageMediaHost* source);
     void releaseOwnedMedia();
     void updateMediaPlayback(double second, bool playing, double rate, bool moved, bool jump);
@@ -86,6 +88,8 @@ private:
     const int difficulty_;
     const int workspaceNumber_;
     PreviewSong song_;
+    QString spectrumKey_;
+    task::CancellationFlag spectrumCancellation_;
     QString title_, chart_;
     SimaiDocument versionMetadata_;
     chart_version::Version detectedVersion_;
@@ -151,6 +155,10 @@ public:
     bool synchronize() const { return synchronize_; }
     void setSynchronize(bool value);
     Q_INVOKABLE void addCurrent();
+    void syncBeatDrops(const std::function<chart_preview::MediaRange(int)>& rangeForDifficulty);
+    using SpectrumLoader = std::function<std::shared_ptr<const preview::scene::AudioSpectrum>(
+        const QString&, const std::atomic_bool*)>;
+    void setSpectrumLoader(SpectrumLoader loader) { spectrumLoader_ = std::move(loader); }
     void closeForSong(quint64 songIdentity, int difficultyId = 0);
 signals:
     void countChanged();
@@ -175,6 +183,7 @@ private:
     QPointer<PreviewRuntime> mainScene_;
     QPointer<PreviewStageMediaHost> mainMedia_;
     PreviewSong current_;
+    SpectrumLoader spectrumLoader_;
     QList<ComparisonPreview*> items_;
     QHash<QString,QByteArray> digests_;
     QTimer tick_;

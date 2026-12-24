@@ -66,6 +66,7 @@ Rectangle {
         PreviewAppearancePages {
             width: appearanceLoader.width
             previewSettings: root.previewSettings
+            dropSource: root.session?.activeTab === "export" ? root.session : null
             currentIndex: root.session && root.session.settingsTab === "gameplay"
                        ? 1
                        : root.session && root.session.settingsTab === "skin" ? 2
@@ -911,38 +912,10 @@ Rectangle {
                                     onToggled: if (root.session) root.session.showModsHud = checked
                                 }
                                 AppSwitch {
-                                    objectName: "exportShowMeasureLinesSwitch"
-                                    text: qsTrId("preview.canvas.show_measure_lines")
-                                    checked: root.session ? root.session.showMeasureLines : false
-                                    onToggled: if (root.session) root.session.showMeasureLines = checked
-                                }
-                                AppSwitch {
                                     objectName: "exportShowJudgementSkeletonSwitch"
                                     text: qsTrId("preview.canvas.show_judgement_skeleton")
                                     checked: root.session ? root.session.showJudgementSkeleton : false
                                     onToggled: if (root.session) root.session.showJudgementSkeleton = checked
-                                }
-                                AppSwitch {
-                                    objectName: "exportShowSlideJudgementTimingSwitch"
-                                    text: qsTrId("preview.canvas.show_slide_judgement_timing")
-                                    checked: root.session ? root.session.showSlideJudgementTiming : false
-                                    onToggled: if (root.session) root.session.showSlideJudgementTiming = checked
-                                }
-                                AppSwitch {
-                                    objectName: "exportSlideTimingAlwaysGradientSwitch"
-                                    Layout.leftMargin: Theme.settingsRowSpacing
-                                    text: qsTrId("preview.canvas.slide_timing_always_gradient")
-                                    enabled: root.session && root.session.showSlideJudgementTiming
-                                    checked: root.session ? root.session.slideTimingAlwaysGradient : false
-                                    onToggled: if (root.session) root.session.slideTimingAlwaysGradient = checked
-                                }
-                                AppSwitch {
-                                    objectName: "exportSlideTimingFromLaunchBeatSwitch"
-                                    Layout.leftMargin: Theme.settingsRowSpacing
-                                    text: qsTrId("preview.canvas.slide_timing_from_launch_beat")
-                                    enabled: root.session && root.session.showSlideJudgementTiming && !root.session.slideTimingAlwaysGradient
-                                    checked: root.session ? !root.session.slideTimingAlwaysGradient && root.session.slideTimingFromLaunchBeat : false
-                                    onToggled: if (root.session) root.session.slideTimingFromLaunchBeat = checked
                                 }
                             }
                         }

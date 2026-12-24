@@ -1,4 +1,5 @@
 #include "app/ui/preview/ComparisonPreviews.h"
+#include "audio/AudioSpectrumAnalysis.h"
 #include "app/ui/preview/PreviewModel.h"
 #include "app/services/PreferenceDocument.h"
 #include "common/FileContentStamp.h"
@@ -339,6 +340,14 @@ void ComparisonPreviews::addCurrent()
     emit previewAdded();
 }
 
+void ComparisonPreviews::syncBeatDrops(const std::function<chart_preview::MediaRange(int)>& rangeForDifficulty)
+{
+    for (auto* item : items_) {
+        if (item->song_.chartPath == current_.chartPath && item->song_.generation == current_.generation)
+            item->scene_.setBeatDrop(rangeForDifficulty(item->difficulty_));
+    }
+}
+
 void ComparisonPreviews::refreshMediaPreference()
 {
     const auto settings = main_.canvasSettings();
@@ -432,6 +441,7 @@ void ComparisonPreviews::refreshDocument()
         const bool trackChanged = item->song_.trackKey != current_.trackKey;
         item->song_ = current_;
         if (trackChanged) {
+            item->syncSpectrum();
             item->audioReady_ = false;
             item->audioFailed_ = false;
             item->audioRevision_ = 0;
@@ -589,6 +599,7 @@ ComparisonPreview::ComparisonPreview(ComparisonPreviews& owner, int difficulty, 
 
 ComparisonPreview::~ComparisonPreview()
 {
+    if (spectrumCancellation_) spectrumCancellation_->store(true);
     if (cancellation_) cancellation_->store(true);
     disconnect(mediaStateConnection_);
     disconnect(mediaVisibilityConnection_);
@@ -609,6 +620,7 @@ void ComparisonPreview::setSurfaceVisible(bool visible)
 {
     if (surfaceVisible_ == visible) return;
     surfaceVisible_ = visible;
+    syncSpectrum();
     owner_.queueMediaRouteRefresh();
     emit surfaceVisibleChanged();
 }
@@ -687,6 +699,35 @@ void ComparisonPreview::startBuild()
     }));
 }
 
+void ComparisonPreview::syncSpectrum()
+{
+    const bool enabled = surfaceVisible_ && owner_.mainScene_ && !song_.trackKey.isEmpty()
+        && audio::needsAudioSpectrum(scene_.frameState().render.effects);
+    const bool shared = enabled && song_.trackKey == owner_.current_.trackKey;
+    const auto key = enabled ? song_.trackKey : QString();
+    if (key != spectrumKey_ || shared) {
+        if (spectrumCancellation_) spectrumCancellation_->store(true);
+        spectrumCancellation_.reset();
+        spectrumKey_ = key;
+        scene_.setAudioSpectrum(shared ? owner_.mainScene_->frameState().spectrum : nullptr);
+    }
+    if (!enabled || shared || scene_.frameState().spectrum || spectrumCancellation_ || !owner_.spectrumLoader_) return;
+
+    // A detached comparison can continue playing another song.
+    using Result = std::shared_ptr<const preview::scene::AudioSpectrum>;
+    auto* watcher = new QFutureWatcher<Result>(this);
+    auto cancel = std::make_shared<std::atomic_bool>(false);
+    spectrumCancellation_ = cancel;
+    connect(watcher, &QFutureWatcher<Result>::finished, this, [this, key, watcher, cancel] {
+        watcher->deleteLater();
+        if (cancel->load() || cancel != spectrumCancellation_ || song_.trackKey != key) return;
+        if (!watcher->isCanceled()) scene_.setAudioSpectrum(watcher->result());
+    });
+    watcher->setFuture(QtConcurrent::run([loader = owner_.spectrumLoader_, path = song_.trackPath, cancel] {
+        return loader(path, cancel.get());
+    }));
+}
+
 void ComparisonPreview::inheritAppearance()
 {
     if (!owner_.mainScene_) return;
@@ -708,6 +749,7 @@ void ComparisonPreview::inheritAppearance()
     }
     scene_.inheritDisplaySettings(*owner_.mainScene_, ownOutline,
         chart_version::resolveVideoHudStyle(owner_.infoStyle_, detectedVersion_));
+    syncSpectrum();
     const auto& state = scene_.frameState();
     if (options_ != state.muriRenderOptions || thresholdMs_ != owner_.main_.muriTapOnSlideThresholdMs()) {
         options_ = state.muriRenderOptions;

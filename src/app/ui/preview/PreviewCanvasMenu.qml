@@ -59,50 +59,6 @@ AppStickyPopup {
 
         AppMenuSeparator { width: parent.width }
         AppMenuItem {
-            objectName: "previewShowMeasureLinesItem"
-            width: parent.width
-            text: qsTrId("preview.canvas.show_measure_lines")
-            checkable: true
-            checked: root.aidSettings.showMeasureLines === true
-            onTriggered: {
-                root.putAid("showMeasureLines", !root.aidSettings.showMeasureLines)
-                checked = Qt.binding(() => root.aidSettings.showMeasureLines === true)
-            }
-        }
-        Column {
-            width: parent.width
-            leftPadding: 12
-            rightPadding: 16
-            spacing: 4
-            visible: root.aidSettings.showMeasureLines === true
-            AppComboBox {
-                objectName: "previewMeasureLineModeCombo"
-                width: parent.width - parent.leftPadding - parent.rightPadding
-                implicitWidth: 280
-                model: [qsTrId("preview.canvas.measure_chart_clock"),
-                        qsTrId("preview.canvas.measure_custom_beats"),
-                        qsTrId("preview.canvas.measure_text_lines")]
-                currentIndex: root.aidSettings.measureLineMode || 0
-                onActivated: root.putAid("measureLineMode", currentIndex)
-                Accessible.name: qsTrId("preview.canvas.measure_mode")
-            }
-            AppTextField {
-                objectName: "previewMeasureLineCustomBeatsField"
-                width: parent.width - parent.leftPadding - parent.rightPadding
-                implicitWidth: 280
-                visible: root.aidSettings.measureLineMode === 1
-                text: String(root.aidSettings.measureLineCustomBeats || 4)
-                validator: IntValidator { bottom: 1; top: 2147483647 }
-                inputMethodHints: Qt.ImhDigitsOnly
-                Accessible.name: qsTrId("preview.canvas.measure_custom_beats")
-                onEditingFinished: {
-                    if (acceptableInput) root.putAid("measureLineCustomBeats", Number(text))
-                    text = Qt.binding(() => String(root.aidSettings.measureLineCustomBeats || 4))
-                }
-            }
-            Item { width: 1; height: 4 }
-        }
-        AppMenuItem {
             objectName: "previewShowJudgementSkeletonItem"
             width: parent.width
             text: qsTrId("preview.canvas.show_judgement_skeleton")
@@ -111,45 +67,6 @@ AppStickyPopup {
             onTriggered: {
                 root.putAid("showJudgementSkeleton", !root.aidSettings.showJudgementSkeleton)
                 checked = Qt.binding(() => root.aidSettings.showJudgementSkeleton === true)
-            }
-        }
-        AppMenuItem {
-            objectName: "previewShowSlideJudgementTimingItem"
-            width: parent.width
-            text: qsTrId("preview.canvas.show_slide_judgement_timing")
-            checkable: true
-            checked: root.aidSettings.showSlideJudgementTiming === true
-            onTriggered: {
-                root.putAid("showSlideJudgementTiming", !root.aidSettings.showSlideJudgementTiming)
-                checked = Qt.binding(() => root.aidSettings.showSlideJudgementTiming === true)
-            }
-        }
-        AppMenuItem {
-            objectName: "previewSlideTimingAlwaysGradientItem"
-            visible: root.aidSettings.showSlideJudgementTiming === true
-            width: parent.width
-            leftPadding: 12 + Theme.settingsRowSpacing
-            text: qsTrId("preview.canvas.slide_timing_always_gradient")
-            checkable: true
-            checked: root.aidSettings.slideTimingAlwaysGradient === true
-            onTriggered: {
-                root.putAid("slideTimingAlwaysGradient", !root.aidSettings.slideTimingAlwaysGradient)
-                checked = Qt.binding(() => root.aidSettings.slideTimingAlwaysGradient === true)
-            }
-        }
-        AppMenuItem {
-            objectName: "previewSlideTimingFromLaunchBeatItem"
-            visible: root.aidSettings.showSlideJudgementTiming === true
-            enabled: root.aidSettings.slideTimingAlwaysGradient !== true
-            width: parent.width
-            leftPadding: 12 + Theme.settingsRowSpacing
-            text: qsTrId("preview.canvas.slide_timing_from_launch_beat")
-            checkable: true
-            checked: root.aidSettings.slideTimingAlwaysGradient !== true && root.aidSettings.slideTimingFromLaunchBeat === true
-            onTriggered: {
-                root.putAid("slideTimingFromLaunchBeat", !root.aidSettings.slideTimingFromLaunchBeat)
-                checked = Qt.binding(() => root.aidSettings.slideTimingAlwaysGradient !== true
-                                     && root.aidSettings.slideTimingFromLaunchBeat === true)
             }
         }
     }

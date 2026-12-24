@@ -8,6 +8,8 @@
 #include <QFileInfo>
 #include <QtMath>
 
+#include "audio/AudioSpectrumAnalysis.h"
+#include "audio/PreviewAudioMixConfig.h"
 #include "audio/bass/PreviewBassDeviceLease.h"
 #include "audio/bass/BassFlacPlugin.h"
 
@@ -188,6 +190,14 @@ DecodedMonoAudio decodeFileToMono(const QString& path, int targetSampleRate,
         return {};
     }
     return decodeWithBass(path, targetSampleRate, maximumDurationSeconds, cancelled);
+}
+
+std::shared_ptr<const preview::scene::AudioSpectrum> decodeTrackSpectrum(
+    const QString& path, const std::atomic_bool* cancelled)
+{
+    if (cancelled && cancelled->load(std::memory_order_relaxed)) return {};
+    const auto pcm = decodeFileToMono(path, preview_audio::kMixSampleRate, 0.0, cancelled);
+    return audio::analyzeSpectrum(pcm, cancelled);
 }
 
 double probeFileDurationSeconds(const QString& path)

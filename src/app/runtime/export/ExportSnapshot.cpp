@@ -468,6 +468,8 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
     built.difficultyId = resolvedDifficultyId;
     built.difficultyName = SimaiDocument::difficultyShortName(resolvedDifficultyId);
     built.originalChartPath = session_.currentFilePath_;
+    built.editorBeatDrop = requestedTask.editorBeatDrop;
+    built.secondEditorBeatDrop = requestedTask.secondEditorBeatDrop;
     if (!requestedTask.secondChartPath.trimmed().isEmpty()) {
         const QFileInfo secondFile(requestedTask.secondChartPath);
         built.secondChartPath = secondFile.absoluteFilePath();

@@ -22,12 +22,15 @@
 #include "core/scene/PreviewHudState.h"
 #include "core/video/PreviewRenderSettings.h"
 #include "core/video/PreviewEffects.h"
+#include "core/chart/ChartPreviewRegion.h"
 #include "core/chart/model/TimelineData.h"
 #include "core/chart/ChartVersion.h"
 
 namespace miacode::slide_judge { class LaunchBeatIndex; }
 
 namespace miacode::preview::scene {
+struct BeatEvents;
+struct AudioSpectrum;
 
 class PreviewStandardFireworkEffect;
 
@@ -283,6 +286,9 @@ struct PreviewRenderState {
 };
 
 struct PreviewFrameState {
+    std::shared_ptr<const BeatEvents> beatEvents;
+    miacode::chart_preview::MediaRange beatDrop;
+    std::shared_ptr<const AudioSpectrum> spectrum;
     PreviewHudFontSettings hudFontSettings;
     QImage videoHudLogo;
     QVector<TimelineNoteMarker> noteMarkers;

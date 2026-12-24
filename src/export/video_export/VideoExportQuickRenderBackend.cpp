@@ -1,4 +1,7 @@
 #include "export/video_export/VideoExportQuickRenderBackend.h"
+#include "audio/AudioSpectrumAnalysis.h"
+#include "audio/bass/OfflineAudioDecoder.h"
+#include "core/scene/BeatEvents.h"
 
 #include "core/chart/ChartAssetPaths.h"
 #include "core/chart/IntroConfig.h"
@@ -55,6 +58,11 @@ void applyChartData(miacode::preview::scene::PreviewFrameState& state,
     }
     state.render.completionDisplay = chart.completionDisplay;
     state.noteMarkers = markers;
+    state.beatDrop = chart.beatDrop;
+    // Keep the original event timeline even for cuts inside a sustained note.
+    state.beatEvents = state.render.effects.usesBeatEvents()
+        ? miacode::preview::scene::buildBeatEvents(chart.noteMarkers.isEmpty() ? markers : chart.noteMarkers)
+        : nullptr;
     if (state.render.showSlideJudgementTiming) {
         state.slideTimingLaunchBeats = std::make_shared<const miacode::slide_judge::LaunchBeatIndex>(chart.noteMarkers);
     }
@@ -130,6 +138,9 @@ bool VideoExportQuickRenderBackend::bootstrap(
     frameState_.render.fireworkBrightness = task.fireworkBrightness;
     frameState_.render.fireworkStyle = task.fireworkStyle;
     frameState_.render.effects = task.effects;
+    // Analyse the source track once, before copying shared state to chart B.
+    if (miacode::audio::needsAudioSpectrum(task.effects))
+        frameState_.spectrum = miacode::audio_decode::decodeTrackSpectrum(task.trackPath);
     frameState_.render.smoothBrightness = task.smoothBrightness;
     frameState_.render.backgroundScaleMode = task.backgroundScaleMode;
     frameState_.render.tapFlowSpeed = normalizedFlowSpeed(task.tapFlowSpeed);
@@ -355,6 +366,8 @@ void VideoExportQuickRenderBackend::setShowObjectStatsHud(bool show)
 void VideoExportQuickRenderBackend::setNoteMarkers(const QVector<TimelineNoteMarker>& notes)
 {
     frameState_.noteMarkers = notes;
+    frameState_.beatEvents = frameState_.render.effects.usesBeatEvents()
+        ? miacode::preview::scene::buildBeatEvents(notes) : nullptr;
     frameState_.slideTimingLaunchBeats = frameState_.render.showSlideJudgementTiming
         ? std::make_shared<const miacode::slide_judge::LaunchBeatIndex>(notes) : nullptr;
     frameState_.progressStatsCache = buildProgressStatsCache(notes);

@@ -22,6 +22,7 @@ void PlaybackCoordinator::setDocumentRevision(quint64 revision)
 
 void PlaybackCoordinator::invalidateSession()
 {
+    if (spectrumRequest_) spectrumRequest_->cancelled.store(true);
     cancelSelectionPlayback();
     rangePlaybackStartSeconds_ = 0.0;
     rangePlaybackEndSeconds_ = 0.0;

@@ -4,6 +4,12 @@ miacode_add_dev_tool(preview_slide_timing_spec TEST
     INCLUDES src
 )
 
+miacode_add_dev_tool(audio_spectrum_spec TEST
+    SOURCES src/tools/preview/AudioSpectrumSpec.cpp
+    LIBS miacode_audio Qt6::Core
+    INCLUDES src
+)
+
 miacode_add_dev_tool(video_export_visual_aids_spec TEST
     SOURCES src/tools/video_export/VideoExportVisualAidsSpec.cpp
     LIBS miacode_export Qt6::Core Qt6::Gui

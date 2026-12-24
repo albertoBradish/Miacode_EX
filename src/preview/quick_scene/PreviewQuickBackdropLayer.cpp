@@ -2,7 +2,8 @@
 
 #include "preview/quick_scene/PreviewTextureRepository.h"
 #include "preview/quick_scene/PreviewVideoHud.h"
-#include "core/chart/ChartTiming.h"
+#include "core/scene/AudioSpectrum.h"
+#include "core/scene/BeatEvents.h"
 #include "core/scene/PreviewSceneGeometry.h"
 
 #include <QQuickWindow>
@@ -40,11 +41,26 @@ QSGNode* PreviewQuickBackdropLayer::updateBeatNode(
 {
     using namespace miacode::preview::scene;
     const auto& setting = state.render.effects.beat;
-    if (!setting.active() || state.timingPoints.isEmpty() || !std::isfinite(state.playheadSeconds)) return nullptr;
-    const auto timing = miacode::chart::timingAt(state.timingPoints, state.playheadSeconds);
-    if (!std::isfinite(timing.quarterBeat) || !(timing.bpm > 0)) return nullptr;
-    const double phase = timing.quarterBeat - std::floor(timing.quarterBeat);
-    const double fade = std::pow(0.5 + 0.5 * std::cos(kTurn * phase), 1.8);
+    if (!setting.active() || !std::isfinite(state.playheadSeconds)) return nullptr;
+    const bool bars = setting.style == 2;
+    const bool waves = setting.style == 1;
+    AudioSpectrum::Bands levels{};
+    int barCount = 0;
+    BeatPulse pulse{};
+    if (bars) {
+        // Audio time is independent of chart tempo, trigger selection and Drop.
+        if (!state.spectrum) return nullptr;
+        levels = state.spectrum->at(state.playheadSeconds);
+        for (float& level : levels) {
+            level = std::isfinite(level) ? qBound(0.0f, level, 1.0f) : 0.0f;
+            if (level > 0) barCount += 2;
+        }
+        if (!barCount) return nullptr;
+    } else {
+        const auto sample = sampleBeatPulse(state);
+        if (!sample) return nullptr;
+        pulse = *sample;
+    }
     const auto [primary, secondary] = miacode::preview::hud::videoHudThemeColors(
         state.render.videoHudVersion.value_or(miacode::chart_version::Version{}));
     const auto field = playfieldRectForStage(stageRectForSize(renderSize), state.render.layoutSquareScale);
@@ -66,9 +82,7 @@ QSGNode* PreviewQuickBackdropLayer::updateBeatNode(
         node->setFlag(QSGNode::OwnsMaterial);
     }
     auto* geometry = node->geometry();
-    const bool bars = setting.style == 2;
-    const bool waves = setting.style == 1;
-    const int count = bars ? kSegments / 2 : kSegments * (waves ? 4 : 2);
+    const int count = bars ? barCount : kSegments * (waves ? 4 : 2);
     if (geometry->vertexCount() != count * 6) geometry->allocate(count * 6);
     auto* vertex = geometry->vertexDataAsColoredPoint2D();
     const auto quad = [&](QPointF a, QPointF b, QPointF c, QPointF d,
@@ -95,28 +109,36 @@ QSGNode* PreviewQuickBackdropLayer::updateBeatNode(
         }
     };
     if (bars) {
-        for (int i = 0; i < kSegments; i += 2) {
-            const auto& dir = dirs[i];
-            const bool accent = (i % 14) == 0;
-            const double wave = 0.5 + 0.5 * std::cos(kTurn * (8.0 * i / kSegments + timing.quarterBeat / 4.0));
-            const double height = (accent ? 14.0 : 6.0) + fade * (18 + 32 * wave);
-            const QPointF side = QPointF(-dir.y(), dir.x()) * qMax(0.6, (accent ? 3.0 : 2.2) * unit);
-            const QPointF base = dir * radius;
-            const QPointF tip = dir * (radius + height * unit);
-            quad(base - side, base + side, tip - side, tip + side,
-                 accent ? secondary : primary, 0.36 + fade * 0.59, 0.22 + fade * 0.55);
+        static_assert(AudioSpectrum::kBands * 4 == kSegments);
+        for (int i = 0; i < AudioSpectrum::kBands; ++i) {
+            const double level = levels[i];
+            if (level <= 0) continue;
+            const bool accent = i % 7 == 0;
+            // Half-bin offset keeps both ends of the mirrored spectrum distinct.
+            const auto& direction = dirs[2 * i + 1];
+            for (const auto dir : {direction, QPointF(-direction.x(), direction.y())}) {
+                const QPointF side = QPointF(-dir.y(), dir.x()) * qMax(0.6, (accent ? 3.0 : 2.2) * unit);
+                const QPointF base = dir * radius;
+                const QPointF tip = dir * (radius + 76 * level * unit);
+                quad(base - side, base + side, tip - side, tip + side,
+                     accent ? secondary : primary, std::sqrt(level), 0.85 * level);
+            }
         }
     } else if (waves) {
         for (int i = 0; i < 2; ++i) {
-            const double t = phase - i * 0.16;
+            const double t = pulse.phase - i * 0.16;
             const double offset = qMax(0.0, t) * 108;
-            const double alpha = t < 0 ? 0 : std::pow(1 - phase, 1.5) * (i ? 0.69 : 1.0);
+            const double alpha = t < 0 ? 0 : std::pow(1 - pulse.phase, 1.5) * (i ? 0.69 : 1.0);
             const double width = qMax(8.0, 1.8 / unit);
             band(offset, offset + width * 0.375, offset + width, i ? secondary : primary, alpha);
         }
     } else {
-        band(0, 12 + fade * 6, 52 + fade * 46, primary, 0.10 + 0.56 * fade);
+        // A single hit only decays. The continuous envelope rises again into the next beat.
+        const double angle = kTurn * pulse.phase * (pulse.oneShot ? 0.5 : 1.0);
+        const double fade = std::pow(0.5 + 0.5 * std::cos(angle), 1.8);
+        band(0, 12 + fade * 6, 52 + fade * 46, primary, pulse.oneShot ? 0.66 * fade : 0.10 + 0.56 * fade);
     }
+    Q_ASSERT(vertex == geometry->vertexDataAsColoredPoint2D() + geometry->vertexCount());
     geometry->markVertexDataDirty();
     node->markDirty(QSGNode::DirtyGeometry);
     return node;

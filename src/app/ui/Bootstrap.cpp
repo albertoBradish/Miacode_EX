@@ -11,6 +11,7 @@
 #include "app/ui/chrome/ShortcutModel.h"
 #include "app/platform/PlatformDiagnostics.h"
 #include "app/runtime/Session.h"
+#include "preview/runtime/PreviewRuntime.h"
 #include "app/services/ApplicationServices.h"
 #include "app/services/jobs/JobRegistry.h"
 #include "app/services/net/NetService.h"
@@ -146,6 +147,20 @@ bool Bootstrap::start(const QString& startupOpenTarget)
             exportSession, &ExportSession::chartPreviewContextChanged);
         QObject::connect(&structure, &ChartStructureModel::changed,
             exportSession, &ExportSession::chartPreviewContextChanged);
+        const auto syncBeatDrop = [this, exportSession, &structure] {
+            const auto* surface = applicationServices_->previewSurface();
+            auto* runtime = surface ? qobject_cast<PreviewRuntime*>(surface->previewRuntimeObject()) : nullptr;
+            if (!runtime) return;
+            const int id = exportSession->pageSessionActive() && exportSession->activeTab() == "export"
+                ? exportSession->selectedDifficultyId() : structure.activeDifficultyId();
+            const auto drop = structure.effectiveDropForDifficulty(id);
+            runtime->setBeatDrop(drop ? drop->range : miacode::chart_preview::MediaRange{});
+        };
+        QObject::connect(&structure, &ChartStructureModel::changed, exportSession, syncBeatDrop);
+        QObject::connect(exportSession, &ExportSession::selectedDifficultyIdChanged, exportSession, syncBeatDrop);
+        QObject::connect(exportSession, &ExportSession::pageSessionActiveChanged, exportSession, syncBeatDrop);
+        QObject::connect(exportSession, &ExportSession::activeTabChanged, exportSession, syncBeatDrop);
+        syncBeatDrop();
     }
     QObject::connect(static_cast<PageHost*>(applicationContext_->pages()),
         &PageHost::coverWindowRequested, this, &Bootstrap::openCoverExportWindow);

@@ -562,7 +562,8 @@ bool verifyRealExportPageControls(QTextStream& err)
 
     session->setProperty("settingsTab", QStringLiteral("gameplay"));
     QCoreApplication::processEvents();
-    auto* fade = root->findChild<QObject*>(QStringLiteral("previewStarFadeTimingSlider"));
+    auto* fade = root->findChild<QQuickItem*>(QStringLiteral("previewStarFadeTimingSlider"));
+    ok &= require(fade && !fade->isVisible(), QStringLiteral("star timing left the gameplay tab"), err);
     ok &= require(fade && fade->property("from").toDouble() == -1.0 && fade->property("to").toDouble() == 1.0
         && qFuzzyCompare(fade->property("stepSize").toDouble(), 0.1) && fade->property("value").toDouble() == 0.0,
         QStringLiteral("star fade timing offers 21 steps around the default zero"), err);
@@ -571,6 +572,52 @@ bool verifyRealExportPageControls(QTextStream& err)
     QCoreApplication::processEvents();
     auto* effectWindow = qobject_cast<QQuickWindow*>(root.get());
     if (!require(effectWindow != nullptr, QStringLiteral("effects page has a window"), err)) return false;
+    auto* page = effectWindow->contentItem();
+    auto* gradient = findVisualItem(page, "effectsAlwaysGradient");
+    auto* launch = findVisualItem(page, "effectsFromLaunchBeat");
+    auto* lines = findVisualItem(page, "effectsShowMeasureLines");
+    auto* mode = findVisualItem(page, "previewMeasureLineModeCombo");
+    auto* custom = findVisualItem(page, "previewMeasureLineCustomBeatsField");
+    auto* trigger = findVisualItem(page, "beatTriggerCombo");
+    auto* frequency = findVisualItem(page, "beatFrequencyCombo");
+    if (!require(fade && fade->isVisible() && gradient && launch && lines && lines->isVisible()
+        && mode && custom && trigger && trigger->isVisible() && frequency && frequency->isVisible(),
+        QStringLiteral("effect settings contain the beat, measure and star controls"), err)) return false;
+    auto values = previewSettings->property("values").toMap();
+    const auto apply = [&] {
+        previewSettings->setProperty("values", values);
+        QCoreApplication::processEvents();
+    };
+    ok &= require(!gradient->isVisible() && !mode->isVisible() && !custom->isVisible(),
+        QStringLiteral("disabled aid groups hide their subordinate fields"), err);
+    values.insert("showMeasureLines", true);
+    values.insert("measureLineMode", 1);
+    values.insert("measureLineCustomBeats", 7);
+    values.insert("showSlideJudgementTiming", true);
+    values.insert("slideTimingFromLaunchBeat", true);
+    values.insert("slideTimingAlwaysGradient", true);
+    apply();
+    ok &= require(mode->isVisible() && custom->isVisible() && custom->property("text") == "7"
+        && gradient->isVisible() && gradient->property("checked").toBool()
+        && !launch->isEnabled() && !launch->property("checked").toBool(),
+        QStringLiteral("custom measures and forced gradient apply without erasing launch choice"), err);
+    values.insert("slideTimingAlwaysGradient", false);
+    values.insert("measureLineMode", 2);
+    apply();
+    ok &= require(!custom->isVisible() && launch->isEnabled() && launch->property("checked").toBool(),
+        QStringLiteral("changing modes restores launch and hides custom beats"), err);
+    for (int i : {1, 2, 3, 0}) {
+        values.insert("effects", QVariantMap{{"beat", QVariantMap{{"trigger", i}, {"interval", 2.0}}}});
+        apply();
+        ok &= require(trigger->property("currentIndex").toInt() == i
+            && frequency->isVisible() == (i == 0 || i == 2)
+            && frequency->property("currentIndex").toInt() == 2,
+            QStringLiteral("only periodic modes expose the saved frequency"), err);
+    }
+    values.insert("effects", QVariantMap{{"beat", QVariantMap{{"style", 2}}}});
+    apply();
+    ok &= require(!trigger->isVisible() && !frequency->isVisible(),
+        QStringLiteral("audio bars never use the beat trigger or frequency"), err);
     for (const auto& name : {QStringLiteral("trail"), QStringLiteral("judge"), QStringLiteral("beat")}) {
         auto* toggle = findVisualItem(effectWindow->contentItem(), "effectToggle_" + name);
         auto* slider = findVisualItem(effectWindow->contentItem(), "effectIntensity_" + name);
@@ -729,25 +776,9 @@ bool verifyBatchInputsOwnASettingsTab(QTextStream& err)
     if (moreDisplay) moreDisplay->setProperty("checked",true);
     QCoreApplication::processEvents();
     ok &= require(moreOptions && moreOptions->isVisible(),QStringLiteral("More Display reveals existing export options"),err);
-    auto* gradient = findVisualItem(contentItem, QStringLiteral("exportSlideTimingAlwaysGradientSwitch"));
-    auto* launch = findVisualItem(contentItem, QStringLiteral("exportSlideTimingFromLaunchBeatSwitch"));
-    ok &= require(gradient && launch && gradient->isVisible() && launch->isVisible()
-        && !gradient->isEnabled() && !launch->isEnabled()
-        && gradient->mapToScene(QPointF()).y() + gradient->height() <= launch->mapToScene(QPointF()).y(),
-        QStringLiteral("Slide timing options occupy separate rows and require the parent switch"), err);
-    session->setProperty("showSlideJudgementTiming", true);
-    session->setProperty("slideTimingFromLaunchBeat", true);
-    session->setProperty("slideTimingAlwaysGradient", true);
-    QCoreApplication::processEvents();
-    ok &= require(gradient && launch && gradient->isEnabled() && gradient->property("checked").toBool()
-        && !launch->isEnabled() && !launch->property("checked").toBool()
-        && session->property("slideTimingFromLaunchBeat").toBool(),
-        QStringLiteral("forced gradient overrides the launch switch without clearing its saved setting"), err);
-    session->setProperty("slideTimingAlwaysGradient", false);
-    QCoreApplication::processEvents();
-    ok &= require(launch && launch->isEnabled() && launch->property("checked").toBool(),
-        QStringLiteral("turning off forced gradient restores launch timing"), err);
-
+    ok &= require(!findVisualItem(contentItem, QStringLiteral("exportSlideTimingAlwaysGradientSwitch"))
+        && !findVisualItem(contentItem, QStringLiteral("exportShowMeasureLinesSwitch")),
+        QStringLiteral("chart timing controls only appear in effect settings"), err);
     if (moreDisplay) moreDisplay->setProperty("checked",false);
     QCoreApplication::processEvents();
     ok &= require(moreOptions && !moreOptions->isVisible(),

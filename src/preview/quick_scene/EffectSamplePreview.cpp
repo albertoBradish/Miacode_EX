@@ -1,9 +1,33 @@
 #include "preview/quick_scene/EffectSamplePreview.h"
 
 #include "core/chart/parser/SimaiParser.h"
+#include "core/scene/AudioSpectrum.h"
 #include "preview/runtime/PreviewRuntime.h"
 
 using namespace miacode::preview::scene;
+
+namespace {
+// A visual swatch for the picker only. It never enters a playback or export scene.
+std::shared_ptr<const AudioSpectrum> spectrumSwatch()
+{
+    static const auto sample = [] {
+        auto result = std::make_shared<AudioSpectrum>();
+        result->durationSeconds = 1.0;
+        constexpr float pattern[] = {0.75f, 0.91f, 0.52f, 0.36f, 0.62f, 0.98f, 0.80f,
+                                     0.42f, 0.31f, 0.53f, 0.65f, 0.36f, 0.41f, 0.60f};
+        for (int step = 0; step < AudioSpectrum::kFramesPerSecond; ++step) {
+            AudioSpectrum::Bands bands{};
+            for (int i = 0; i < AudioSpectrum::kBands; ++i) {
+                const float t = float(step) / AudioSpectrum::kFramesPerSecond;
+                bands[i] = pattern[i % std::size(pattern)] * (0.72f + 0.28f * std::cos(6.283185f * (t + i * 0.19f)));
+            }
+            result->frames.push_back(bands);
+        }
+        return result;
+    }();
+    return sample;
+}
+}
 
 EffectSamplePreview::EffectSamplePreview(QQuickItem* parent) : PreviewQuickSceneRoot(parent)
 {
@@ -37,6 +61,13 @@ void EffectSamplePreview::refreshAssets()
 {
     if (!source_) return;
     const auto& frame = source_->frameState();
+    if (state_.render.effects.beat.style == 2 && state_.render.effects.beat.enabled) {
+        const auto spectrum = frame.spectrum ? frame.spectrum : spectrumSwatch();
+        if (spectrum != state_.spectrum || (frame.spectrum && frame.playheadSeconds != state_.playheadSeconds)) {
+            state_.spectrum = spectrum;
+            updateTime();
+        }
+    }
     if (frame.skin.starImage.cacheKey() == state_.skin.starImage.cacheKey()
         && frame.assets.outlineImage.cacheKey() == state_.assets.outlineImage.cacheKey()
         && frame.judgeEffect.tapImage.cacheKey() == state_.judgeEffect.tapImage.cacheKey()
@@ -71,6 +102,10 @@ void EffectSamplePreview::setSample(const QVariantMap& value)
     setting.enabled = true;
     setting.style = value.value(QStringLiteral("style")).toInt();
     setting.intensity = qBound(0, value.value(QStringLiteral("intensity"), 70).toInt(), 100);
+    if (group == "beat" && setting.style == 2)
+        state_.spectrum = source_ && source_->frameState().spectrum ? source_->frameState().spectrum : spectrumSwatch();
+    else state_.spectrum.reset();
+    if (group == "beat") effects.beatInterval = value.value(QStringLiteral("interval"), 1.0).toDouble();
     updateTime();
     emit sampleChanged();
 }
@@ -87,8 +122,11 @@ void EffectSamplePreview::updateTime()
 {
     // Fixed, characteristic frames when idle. Hover only moves the sample.
     const auto& effects = state_.render.effects;
-    if (effects.trail.enabled) state_.playheadSeconds = phase_ < 0 ? 0.80 : 0.54 + phase_ * 0.46;
+    if (state_.spectrum) {
+        state_.playheadSeconds = source_ && source_->frameState().spectrum
+            ? source_->frameState().playheadSeconds : (phase_ < 0 ? 0.2 : phase_ * 0.98);
+    } else if (effects.trail.enabled) state_.playheadSeconds = phase_ < 0 ? 0.80 : 0.54 + phase_ * 0.46;
     else if (effects.judge.enabled) state_.playheadSeconds = phase_ < 0 ? 0.075 : phase_ * 0.46;
-    else state_.playheadSeconds = phase_ < 0 ? 0.045 : phase_ * 0.5;
+    else state_.playheadSeconds = phase_ < 0 ? 0.045 * effects.beatInterval : phase_ * 0.5;
     update();
 }

@@ -222,6 +222,9 @@ miacode_add_module(miacode_scene
         src/core/scene/PreviewCircleDescriptor.h
         src/core/scene/PreviewFireworkWarmupPolicy.h
         src/core/scene/PreviewFrameState.h
+        src/core/scene/BeatEvents.h
+        src/core/scene/BeatEvents.cpp
+        src/core/scene/AudioSpectrum.h
         src/core/scene/PreviewGuideLayerState.cpp
         src/core/scene/PreviewGuideLayerState.h
         src/core/scene/PreviewHeadLayerState.cpp
@@ -327,6 +330,8 @@ miacode_add_module(miacode_audio
         src/audio/QtPreviewSfxRuntime.cpp
         src/audio/QtPreviewSfxRuntime.h
         src/audio/WaveformCache.cpp
+        src/audio/AudioSpectrumAnalysis.cpp
+        src/audio/AudioSpectrumAnalysis.h
         src/audio/WaveformCache.h
     PUBLIC miacode_scene Qt6::Multimedia
 )

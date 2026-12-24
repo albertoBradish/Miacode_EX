@@ -1013,6 +1013,16 @@ VideoExportTask ExportSession::buildRequestedTask() const
         task.secondDifficultyId = duoDifficulty_;
     }
     applyOwnerLiveFields(&task);
+    if (task.effects.usesDrop() && activeTab_ == QLatin1String("export") && chartPreviewContextProvider_) {
+        const auto freeze = [&](int id) -> std::optional<miacode::chart_preview::MediaRange> {
+            const auto context = chartPreviewContextProvider_(id);
+            if (!context.document || context.chartPath != task.chartPath) return std::nullopt;
+            return context.drop ? context.drop->range : miacode::chart_preview::MediaRange{};
+        };
+        task.editorBeatDrop = freeze(selectedDifficultyId_);
+        if (!task.secondChartPath.isEmpty() && duoChartPath_.isEmpty())
+            task.secondEditorBeatDrop = freeze(task.secondDifficultyId);
+    }
     task.showHandOrderAnnotations = activeTab_ == QLatin1String("batch")
         ? task.handOrderExportMode == HandOrderExportMode::Annotated
         : task.showHandOrderAnnotations && miacode::video_export::hasHandOrderAnnotations(task_.noteMarkers);

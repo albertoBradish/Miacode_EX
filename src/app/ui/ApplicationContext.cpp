@@ -1,4 +1,5 @@
 #include "app/ui/ApplicationContext.h"
+#include "audio/bass/OfflineAudioDecoder.h"
 
 #include "app/services/update/UpdateService.h"
 #include "app/ui/preferences/LocaleService.h"
@@ -51,7 +52,16 @@ ApplicationContext::ApplicationContext(miacode::ApplicationServices& services,
     connect(&document_, &DocumentModel::difficultyCloseAccepted, &comparisons_,
             [this](int difficulty) { comparisons_.closeForSong(services_.workspace().songIdentity(), difficulty); });
     preview_.setComparisons(&comparisons_);
+    comparisons_.setSpectrumLoader(miacode::audio_decode::decodeTrackSpectrum);
     preview_.setStructure(&chartStructure_);
+    const auto syncComparisonDrops = [this] {
+        comparisons_.syncBeatDrops([this](int difficulty) {
+            const auto drop = chartStructure_.effectiveDropForDifficulty(difficulty);
+            return drop ? drop->range : chart_preview::MediaRange{};
+        });
+    };
+    connect(&chartStructure_, &ChartStructureModel::changed, this, syncComparisonDrops);
+    connect(&comparisons_, &ComparisonPreviews::previewAdded, this, syncComparisonDrops);
     const auto syncStructureTransport = [this] {
         chartStructure_.setPlaying(preview_.playing());
         chartStructure_.setPlaybackDuration(preview_.durationSeconds());

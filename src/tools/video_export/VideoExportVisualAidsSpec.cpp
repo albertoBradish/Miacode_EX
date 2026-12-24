@@ -28,6 +28,9 @@ bool verifyPairedSnapshot()
     source.showMeasureLines = true;
     source.infoStyle = QStringLiteral("auto");
     source.effects.beat = {true, 0, 56};
+    source.effects.beatTrigger = miacode::preview_video::PreviewEffects::Drop;
+    source.effects.beatInterval = 2.0;
+    source.editorBeatDrop = miacode::chart_preview::MediaRange{0.5, 1.8};
     source.effects.trail = {true, 1, 82};
     bool ok = require(!source.toJson().contains(QStringLiteral("second_chart")),
         "single-chart snapshots keep their original wire format");
@@ -42,6 +45,22 @@ bool verifyPairedSnapshot()
         && buildVideoExportTaskFromSnapshot(restored, &task, &error) && task.secondChart,
         "worker can rebuild the second difficulty entirely from frozen text")) return false;
     const auto& b = *task.secondChart;
+    ok &= require(task.beatDrop == *source.editorBeatDrop && !b.beatDrop.isValid(),
+        "Drop uses frozen media seconds without applying the first offset twice or leaking across players");
+    {
+        auto stored = source;
+        stored.secondChartTextUtf8.prepend(QStringLiteral(
+            "&miacode_drop_start_4=1.75\n&miacode_drop_end_4=3.5\n&miacode_drop_source_4=manual\n"));
+        VideoExportTask pair;
+        ok &= require(buildVideoExportTaskFromSnapshot(stored, &pair, &error) && pair.secondChart
+            && near(pair.secondChart->beatDrop.startSeconds, 1.75) && near(pair.secondChart->beatDrop.endSeconds, 3.5),
+            "external charts use their own stored Drop");
+        stored.secondEditorBeatDrop = miacode::chart_preview::MediaRange{};
+        VideoExportSnapshot cleared;
+        ok &= require(VideoExportSnapshot::fromJson(stored.toJson(), &cleared, &error)
+            && buildVideoExportTaskFromSnapshot(cleared, &pair, &error) && pair.secondChart
+            && !pair.secondChart->beatDrop.isValid(), "a cleared Drop stays empty after serialization");
+    }
     ok &= require(restored.effects == source.effects && task.effects == source.effects,
         "paired export freezes one effects configuration for both charts");
     ok &= require(task.secondChartPath == source.secondChartPath && task.secondDifficultyId == 4

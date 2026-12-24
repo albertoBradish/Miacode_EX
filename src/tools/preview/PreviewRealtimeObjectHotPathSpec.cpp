@@ -4,11 +4,13 @@
 #include <QTextStream>
 #include <QtMath>
 
+#include <cmath>
 #include <limits>
 
 #include "core/video/PreviewGameplayConfig.h"
 #include "core/chart/parser/SimaiParser.h"
 #include "core/chart/model/TimelineMarkerOffset.h"
+#include "core/scene/BeatEvents.h"
 #include "core/scene/PreviewActiveMarkerView.h"
 #include "core/scene/PreviewFireworkWarmupPolicy.h"
 #include "core/scene/PreviewHandOrderRendering.h"
@@ -747,6 +749,95 @@ bool verifySlideHandOrderFollowsMovementAndTrackErasure(QTextStream& err)
         return false;
     }
     return true;
+}
+
+bool verifyBeatEvents(QTextStream& err)
+{
+    using miacode::preview::scene::buildBeatEvents;
+    using miacode::preview::scene::sampleBeatPulse;
+    using miacode::preview_video::PreviewEffects;
+    PreviewFrameState state;
+    auto& effects = state.render.effects;
+    effects.beat = {true, 0, 90};
+    const auto at = [&](double second) {
+        state.playheadSeconds = second;
+        return sampleBeatPulse(state);
+    };
+    auto tap = makeMarker(1.25, QStringLiteral("tap"));
+    tap.isBreak = true;
+    auto touch = makeMarker(1.25 + 1e-8, QStringLiteral("touch"));
+    touch.isBreak = true;
+    auto hold = makeMarker(1.375, QStringLiteral("hold"));
+    hold.isBreak = true;
+    hold.endSecond = 1.9;
+    auto slide = makeMarker(2.0, QStringLiteral("slide"));
+    slide.isBreak = slide.headBreak = slide.trackBreak = true;
+    slide.slideTraceSecond = 2.25;
+    slide.endSecond = 3.0;
+    auto wifi = makeMarker(3.5, QStringLiteral("wifi"));
+    wifi.isBreak = wifi.trackBreak = true;
+    wifi.slideTraceSecond = 4.0;
+    wifi.endSecond = 5.0;
+    auto headless = slide;
+    headless.hasHeadStar = false;
+    headless.second = 6;
+    headless.slideTraceSecond = 6.5;
+    headless.endSecond = 7;
+    auto mine = tap;
+    mine.isMine = true;
+    mine.second = 8;
+    state.beatEvents = buildBeatEvents({headless, mine, wifi, slide, touch, tap, slide, hold});
+    effects.beatTrigger = PreviewEffects::Break;
+    if (!require(state.beatEvents->breaks == QVector<double>{1.25, 1.375, 2, 3, 5, 7},
+        QStringLiteral("distinct Break heads and tails survive, chords and duplicate branches merge"), err)) return false;
+    const auto first = at(1.25);
+    const auto next = at(1.375);
+    if (!require(first && first->oneShot && first->phase == 0 && next && next->phase == 0
+        && !at(1.2) && !at(3.5) && !at(4.0) && !at(6) && !at(7.5),
+        QStringLiteral("Break pulses only on the hit, independent of BPM or preceding seeks"), err)) return false;
+
+    QVector<TimelineNoteMarker> notes{makeMarker(0.125, QStringLiteral("touch"))};
+    for (int i = 0; i < 8; ++i) notes.append(makeMarker(2.0 + i * 0.0625, QStringLiteral("tap")));
+    auto longNote = makeMarker(5.25, QStringLiteral("touch_hold"));
+    longNote.endSecond = 9;
+    notes.append(longNote);
+    notes.append(headless);
+    auto warmup = makeMarker(4.0, QStringLiteral("touch"));
+    warmup.isFirework = true;
+    const double hidden = miacode::preview::scene::kFireworkWarmupOffscreenCoordinate;
+    warmup.touchPoint = {hidden, hidden};
+    notes.append(warmup);
+    state.beatEvents = buildBeatEvents(notes);
+    state.timingPoints = {{0, 0, 120}, {7, 14, 60}};
+    effects.beatTrigger = PreviewEffects::Chart;
+    const auto sparse = at(0.125);
+    const auto dense = at(2.25);
+    const auto sustained = at(8.25);
+    if (!require(sparse && sparse->oneShot && dense && dense->phase == 0
+        && state.beatEvents->accents.size() == 7 && state.beatEvents->sustains.size() == 1
+        && sustained && !sustained->oneShot && !at(0) && !at(1) && !at(4) && !at(10),
+        QStringLiteral("chart pulses keep sparse hits, thin rapid notes, merge sustains and stop across rests"), err))
+        return false;
+    const auto seek = at(8.25);
+    if (!require(seek && seek->phase == sustained->phase && seek->phase == 0.25,
+        QStringLiteral("long-note pulse is seek-stable across a tempo change"), err)) return false;
+
+    effects.beatTrigger = PreviewEffects::Drop;
+    if (!require(!at(0.25), QStringLiteral("missing Drop never falls back to continuous"), err)) return false;
+    state.beatDrop = {0.25, 1.5};
+    for (const double interval : {0.5, 1.0, 2.0, 4.0}) {
+        effects.beatInterval = interval;
+        const auto pulse = at(0.25);
+        if (!require(pulse && !pulse->oneShot && pulse->phase == std::fmod(0.5 / interval, 1.0)
+            && !at(0.249) && !at(1.5), QStringLiteral("Drop gates chart beats on a half-open media range"), err))
+            return false;
+    }
+    effects.beatTrigger = PreviewEffects::Continuous;
+    effects.beatInterval = 1;
+    const auto continuous = at(7.75);
+    effects.beat.style = 2;
+    return require(continuous && continuous->phase == 0.75 && !at(7.75),
+        QStringLiteral("legacy quarter beats remain intact and spectrum bars bypass beat sampling"), err);
 }
 
 bool verifyTimedEffects(QTextStream& err)
@@ -1797,7 +1888,7 @@ int main(int argc, char* argv[])
     if (!verifySlideHandOrderFollowsMovementAndTrackErasure(err)) {
         return 1;
     }
-    if (!verifyTimedEffects(err) || !verifyWifiHandOrderColorsWholeTrackAndAllStars(err)) {
+    if (!verifyBeatEvents(err) || !verifyTimedEffects(err) || !verifyWifiHandOrderColorsWholeTrackAndAllStars(err)) {
         return 1;
     }
     if (!verifyTouchHandOrderKeepsMaterialsAndHoldOutline(err)) {

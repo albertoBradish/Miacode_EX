@@ -282,6 +282,7 @@ void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const Vide
         session_.scene_->setFireworkBrightness(session_.previewFireworkBrightness_);
         session_.scene_->setFireworkStyle(session_.previewFireworkStyle_);
         session_.scene_->setEffects(session_.state_.previewEffects_);
+        session_.playback_->refreshAudioSpectrum();
         session_.scene_->setSmoothBrightness(session_.previewSmoothBrightness_);
         session_.scene_->setBackgroundScaleMode(session_.previewBackgroundScaleMode_);
         session_.scene_->setTapFlowSpeed(session_.previewTapFlowSpeed_);
@@ -529,6 +530,7 @@ void miacode::runtime::VideoExportHost::endExportPreviewSession()
     if (session_.scene_ != nullptr) {
         session_.scene_->setSuppressDebugInfo(false);
         session_.scene_->setEffects(session_.state_.previewEffects_);
+        session_.playback_->refreshAudioSpectrum();
         session_.scene_->setMuriRenderOptions(session_.muriRenderOptions_);
         session_.scene_->setShowTimestamp(session_.previewShowTimestamp_);
         session_.scene_->setShowHandOrderAnnotations(session_.previewShowHandOrderAnnotations_);
@@ -848,6 +850,7 @@ bool miacode::runtime::VideoExportHost::startQmlExportAudition(int difficultyId,
         session_.scene_->setFireworkBrightness(visualTask.fireworkBrightness);
         session_.scene_->setFireworkStyle(visualTask.fireworkStyle);
         session_.scene_->setEffects(visualTask.effects);
+        session_.playback_->refreshAudioSpectrum();
         session_.scene_->setSmoothBrightness(visualTask.smoothBrightness);
         session_.scene_->setBackgroundScaleMode(visualTask.backgroundScaleMode);
         session_.scene_->setTapFlowSpeed(visualTask.tapFlowSpeed);

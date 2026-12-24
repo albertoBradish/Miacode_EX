@@ -2,6 +2,7 @@
 
 #include "app/runtime/RuntimeContext.h"
 
+#include <atomic>
 #include <optional>
 #include <QVariantMap>
 
@@ -66,6 +67,7 @@ public:
     void applyWaveformData(const std::shared_ptr<const miacode::waveform::WaveformData>& waveformData);
     void refreshWaveformCache();
     void refreshWaveformCache(double knownDurationSeconds);
+    void refreshAudioSpectrum();
     bool hasActiveDifficulty() const;
     // True when there is a chart the preview transport can play: either a real
     // active difficulty, or the latency page's synthesized test chart. Playback
@@ -416,6 +418,12 @@ private:
     bool currentExportIntroLeadInSpec(IntroBannerSpec* outSpec) const;
     bool ensureAuditionSceneReady();
     miacode::waveform::WaveformCacheService* ensureWaveformCacheService();
+    struct SpectrumRequest {
+        QString path;
+        QString stamp;
+        std::atomic_bool cancelled{false};
+    };
+    std::shared_ptr<SpectrumRequest> spectrumRequest_;
     void clearPreviewFollowDecoration();
     // Timer/connection parent and QPointer-tracked liveness anchor only — see
     // the class comment above. Production passes the owning Session.

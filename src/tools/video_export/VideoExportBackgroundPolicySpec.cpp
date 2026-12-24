@@ -1,4 +1,6 @@
 #include "tools/RenderSpecPlatform.h"
+#include "core/scene/AudioSpectrum.h"
+#include "core/scene/BeatEvents.h"
 #include "core/scene/PreviewLayerOrder.h"
 #include "export/session/ExportQuickChartPair.h"
 #include "export/session/PreviewQuickD3D11ExportSession.h"
@@ -14,6 +16,7 @@
 #include <QTemporaryDir>
 #include <cmath>
 #include <functional>
+#include <memory>
 
 namespace {
 
@@ -128,6 +131,16 @@ bool verify(Session& session, const Step& step, bool pipelined)
     };
     const auto plain = renderBeat();
     if (!require(plain.size() == beatSize, error)) return false;
+    using miacode::preview::scene::AudioSpectrum;
+    using miacode::preview_video::PreviewEffects;
+    auto& effects = beatState.render.effects;
+    effects.beat = {true, 2, 100};
+    ok &= require(renderBeat() == plain, QStringLiteral("no spectrum means no bars even on a chart beat"));
+    auto spectrum = std::make_shared<AudioSpectrum>();
+    spectrum->durationSeconds = 1.0;
+    spectrum->frames.resize(AudioSpectrum::kFramesPerSecond);
+    for (int i = 20; i < 35; ++i) spectrum->frames[i].fill(0.8f);
+    beatState.spectrum = spectrum;
     for (int style : {0, 1, 2}) {
         beatState.render.effects.beat = {true, style, 100};
         const auto pulse = renderBeat();
@@ -153,6 +166,62 @@ bool verify(Session& session, const Step& step, bool pipelined)
         beatState.render.videoHudVersion = Version{Family::Festival, false};
         beatState.render.effects.beat.intensity = 0;
         ok &= require(renderBeat() == plain, QStringLiteral("zero beat strength restores every pixel"));
+    }
+
+    effects.beat = {true, 2, 100};
+    const auto bars = renderBeat();
+    effects.beatTrigger = PreviewEffects::Drop;
+    effects.beatInterval = 4;
+    beatState.timingPoints.clear();
+    ok &= require(!bars.isNull() && bars != plain && renderBeat() == bars,
+        QStringLiteral("spectrum ignores BPM, Drop and beat interval"));
+    effects.beat.intensity = 35;
+    const auto dim = renderBeat();
+    ok &= require(!dim.isNull() && dim != bars && dim != plain, QStringLiteral("spectrum obeys effect strength"));
+    beatState.playheadSeconds = 0.95;
+    ok &= require(renderBeat() == plain, QStringLiteral("silent spectrum frames leave no residual bars"));
+    auto single = std::make_shared<AudioSpectrum>();
+    single->durationSeconds = 1;
+    single->frames.resize(1);
+    single->frames.front()[27] = 1;
+    beatState.spectrum = single;
+    effects.beat.intensity = 100;
+    const auto mirrored = renderBeat();
+    if (!require(mirrored.size() == beatSize, error)) return false;
+    QRect barLeft, barRight;
+    for (int y = 0; y < beatSize.height(); ++y) {
+        for (int x = 0; x < beatSize.width(); ++x) {
+            if (mirrored.pixel(x, y) == plain.pixel(x, y)) continue;
+            if (x < beatSize.width() / 2) barLeft |= QRect(x, y, 1, 1);
+            else barRight |= QRect(beatSize.width() - 1 - x, y, 1, 1);
+        }
+    }
+    ok &= require(!barLeft.isEmpty() && !barRight.isEmpty() && barLeft.height() <= 4 && barRight.height() <= 4
+        && (barLeft.center() - barRight.center()).manhattanLength() <= 2,
+        QStringLiteral("a single band draws exactly one mirrored pair"));
+
+    TimelineNoteMarker hit;
+    hit.type = QStringLiteral("tap");
+    hit.second = 0.55;
+    hit.isBreak = true;
+    beatState.beatEvents = miacode::preview::scene::buildBeatEvents({hit});
+    beatState.spectrum.reset();
+    beatState.timingPoints = {{0, 0, 120}};
+    for (int style : {0, 1}) {
+        effects.beat.style = style;
+        for (int trigger : {PreviewEffects::Break, PreviewEffects::Drop, PreviewEffects::Chart}) {
+            effects.beatTrigger = trigger;
+            beatState.beatDrop = {0.55, 0.85};
+            beatState.playheadSeconds = 0.55;
+            const auto active = renderBeat();
+            beatState.playheadSeconds = 0.54;
+            ok &= require(active.size() == beatSize && active != plain && renderBeat() == plain,
+                QStringLiteral("event/Drop onset is inclusive with no preceding light"));
+            beatState.playheadSeconds = 1.25;
+            ok &= require(renderBeat() == plain, QStringLiteral("event/Drop effect stops in blank sections"));
+            beatState.playheadSeconds = 0.55;
+            ok &= require(renderBeat() == active, QStringLiteral("backward seek restores the event frame"));
+        }
     }
 
     // Distinct synthetic outlines expose duplicated, stretched or misaligned panels.

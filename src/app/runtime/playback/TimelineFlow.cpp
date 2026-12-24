@@ -6,6 +6,7 @@
 #include "app/services/ApplicationServices.h"
 #include "app/services/LatencyEngine.h"
 
+#include "audio/AudioSpectrumAnalysis.h"
 #include "audio/QtPreviewSfxRuntime.h"
 #include "audio/bass/OfflineAudioDecoder.h"
 #include "core/chart/parser/SimaiParser.h"
@@ -15,6 +16,7 @@
 #include "core/chart/document/ChartClockCount.h"
 #include "app/runtime/ContentDurationConfig.h"
 #include "common/CrashRecovery.h"
+#include "common/FileContentStamp.h"
 #include "common/OperationLog.h"
 #include "common/DebugLog.h"
 #include "common/ProcessDiagnostics.h"
@@ -34,6 +36,7 @@
 #include "core/analysis/MuriStaticChecker.h"
 
 #include <QtCore>
+#include <QtConcurrentRun>
 #include <QtGui>
 
 #include "app/runtime/playback/TimelineFlow.Internal.h"
@@ -301,8 +304,51 @@ void miacode::runtime::PlaybackCoordinator::refreshWaveformCache()
     refreshWaveformCache(-1.0);
 }
 
+void miacode::runtime::PlaybackCoordinator::refreshAudioSpectrum()
+{
+    auto* scene = state_.scene_;
+    const bool enabled = scene && miacode::audio::needsAudioSpectrum(scene->frameState().render.effects);
+    const QString path = enabled ? state_.lastTrackPath_ : QString();
+    if (path.isEmpty() && !spectrumRequest_) return;
+    const QString stamp = miacode::fs::fileContentStamp(path);
+    if (spectrumRequest_) {
+        // A seek, difficulty change or strength adjustment can keep the same analysis.
+        if (spectrumRequest_->path == path && spectrumRequest_->stamp == stamp) return;
+        spectrumRequest_->cancelled.store(true);
+        spectrumRequest_.reset();
+    }
+    if (scene) scene->setAudioSpectrum({});
+    if (stamp.isEmpty() || !identity_.active()) return;
+
+    auto request = std::make_shared<SpectrumRequest>();
+    request->path = path;
+    request->stamp = stamp;
+    spectrumRequest_ = request;
+    using Result = std::shared_ptr<const miacode::preview::scene::AudioSpectrum>;
+    auto* watcher = new QFutureWatcher<Result>(&owner_);
+    QObject::connect(watcher, &QFutureWatcherBase::finished, &owner_, [this, watcher, request] {
+        watcher->deleteLater();
+        // Reopening A after A -> B must not accept the original A completion.
+        if (request->cancelled.load() || request != spectrumRequest_ || !identity_.active()
+            || request->path != state_.lastTrackPath_ || !state_.scene_) return;
+        if (miacode::fs::fileContentStamp(request->path) != request->stamp
+            || !miacode::audio::needsAudioSpectrum(state_.scene_->frameState().render.effects)) {
+            refreshAudioSpectrum();
+            return;
+        }
+        auto spectrum = watcher->isCanceled() ? Result{} : watcher->result();
+        if (!spectrum) spectrumRequest_.reset();
+        state_.scene_->setAudioSpectrum(std::move(spectrum));
+    });
+    auto* pool = state_.previewWarmupPool_ ? state_.previewWarmupPool_ : QThreadPool::globalInstance();
+    watcher->setFuture(QtConcurrent::run(pool, [request] {
+        return miacode::audio_decode::decodeTrackSpectrum(request->path, &request->cancelled);
+    }));
+}
+
 void miacode::runtime::PlaybackCoordinator::refreshWaveformCache(double knownDurationSeconds)
 {
+    refreshAudioSpectrum();
     resetPreviewTrackTimelineOffsets();
     if (state_.timeline_.timelineQuickStateBridge_ == nullptr) {
         return;
@@ -582,6 +628,7 @@ void miacode::runtime::PlaybackCoordinator::setCurrentFilePath(const QString& pa
         state_.scene_->setStageMediaAvailable(miacode::chart_assets::hasBackgroundMedia(state_.currentFilePath_, false));
 #endif
     }
+    if (suppressImmediateRefresh && (pathChanged || trackPathChanged)) refreshAudioSpectrum();
     updateWindowTitle();
     if (pathChanged) {
         preferences_.loadProjectRenderState();

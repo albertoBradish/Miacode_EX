@@ -1,4 +1,6 @@
 #include "export/video_export/VideoExportControllerInternal.h"
+#include "export/video_export/VideoExportStageMediaSource.h"
+#include <QTemporaryDir>
 
 namespace {
 using namespace miacode::video_export;
@@ -76,6 +78,33 @@ QByteArray testFrame()
     return QByteArray(reinterpret_cast<const char*>(image.constBits()), image.sizeInBytes());
 }
 
+bool checkUnalignedPv(const QString& ffmpeg)
+{
+    QTemporaryDir temp;
+    if (!temp.isValid()) return false;
+    const auto bytes = run(ffmpeg, {"-v", "error", "-f", "lavfi", "-i",
+        "color=c=red:size=300x300:rate=30", "-frames:v", "12", "-c:v", "libx264",
+        "-threads", "2", "-pix_fmt", "yuv420p", "-movflags", "frag_keyframe+empty_moov",
+        "-f", "mp4", "pipe:1"});
+    QFile file(temp.filePath("pv.mp4"));
+    if (bytes.isEmpty() || !file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) return false;
+    file.close();
+    QImage retained;
+    {
+        VideoExportStageMediaSource source;
+        QString error;
+        if (!source.open(file.fileName(), QSize(480, 480), &error)) return false;
+        for (int i = 0; i < 28; ++i) {
+            const auto frame = source.frameAt(i / 60.0, &error);
+            if (!error.isEmpty() || frame.size() != QSize(300, 300)
+                || frame.pixelColor(299, 299).red() < 200) return false;
+            if (i == 0) retained = frame;
+        }
+        if (source.frameAt(0.0, &error).isNull()) return false;
+    }
+    return retained.pixelColor(299, 299).red() > 200;
+}
+
 bool checkMp4(const QString& ffmpeg)
 {
     const auto config = configureVideoEncoder("libx264", VideoRateControl::ConstantQuality, VideoRatePlan{});
@@ -137,6 +166,10 @@ int main(int argc, char** argv)
     if (ffmpeg.isEmpty() || !hasEncoderToken(QString::fromUtf8(run(ffmpeg, {"-hide_banner", "-encoders"})), "libx264")) {
         QTextStream(stdout) << "MP4 sample skipped (no FFmpeg with libx264)" << Qt::endl;
         return 0;
+    }
+    if (!checkUnalignedPv(ffmpeg)) {
+        QTextStream(stderr) << "300x300 PV conversion or lifetime check failed" << Qt::endl;
+        return 1;
     }
     return checkMp4(ffmpeg) ? 0 : 1;
 }

@@ -1,6 +1,8 @@
 # Miacode EX
 
-Miacode EX 是基于 [MiaCode](https://github.com/Team-MiaCode/MiaCode) 的舞萌谱面编辑器，支持实时预览、手序拆解、模拟游玩、谱库管理和视频导出。
+**Miacode EX 是由 albertoBradish 独立维护的非官方改版。** 原版 [MiaCode](https://github.com/Team-MiaCode/MiaCode) 由 Team-MiaCode 开发。EX 的问题请提交到[本项目](https://github.com/albertoBradish/Miacode_EX/issues)。
+
+当前开发分支基于 MiaCode 2.2.0 dev，支持实时预览、手序拆解、模拟游玩、谱库管理和双谱同屏导出。下方公开下载的版本可能与开发分支不同。
 
 [English](README_EN.md) · [最新发布](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [本版源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.19) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
 

@@ -1,6 +1,8 @@
 # Miacode EX
 
-Miacode EX is a maimai chart editor based on [MiaCode](https://github.com/Team-MiaCode/MiaCode). Edit and preview charts, annotate hand assignments, manage a chart library, and export videos.
+**Miacode EX is an unofficial community fork maintained independently by albertoBradish.** Team-MiaCode develops the original [MiaCode](https://github.com/Team-MiaCode/MiaCode). Please report EX issues [here](https://github.com/albertoBradish/Miacode_EX/issues).
+
+The development branch is based on MiaCode 2.2.0 dev. It includes chart editing and preview, hand assignments, library management, and side-by-side video export. Published downloads may use an earlier version.
 
 [中文](README.md) · [Latest release](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [Release source](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.19) · [Issues](https://github.com/albertoBradish/Miacode_EX/issues)
 

@@ -620,6 +620,10 @@ if (WIN32)
     endif()
     set(MIACODE_APP_RC "${CMAKE_CURRENT_BINARY_DIR}/generated/miacode_app.rc")
     configure_file(resources/miacode_windows.rc.in "${MIACODE_APP_RC}" @ONLY)
+    if (EXISTS "${MIACODE_APP_ICON}")
+        # Both the launcher and the application must pick up icon-only changes.
+        set_property(SOURCE "${MIACODE_APP_RC}" APPEND PROPERTY OBJECT_DEPENDS "${MIACODE_APP_ICON}")
+    endif()
     target_sources(MiaCode PRIVATE "${MIACODE_APP_RC}")
 endif()
 

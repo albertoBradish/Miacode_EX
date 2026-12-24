@@ -392,6 +392,7 @@ AppDialog {
 
         contentItem: Text {
             text: linkButton.displayUrl
+            wrapMode: Text.WrapAnywhere
             color: Theme.colors.accent.primary
             opacity: linkButton.down ? 0.72 : 1.0
             font.family: Theme.uiFont
@@ -1438,14 +1439,34 @@ AppDialog {
 
                         ColumnLayout {
                             spacing: 2
-                            Text {
-                                text: Theme.brandDisplayText
-                                textFormat: Text.StyledText
-                                Accessible.name: Theme.brandName
-                                color: Theme.colors.text.active
-                                font.family: Theme.uiFont
-                                font.pixelSize: Theme.uiFontSize + 6
-                                font.bold: true
+                            RowLayout {
+                                spacing: 10
+                                Text {
+                                    text: Theme.brandDisplayText
+                                    textFormat: Text.StyledText
+                                    Accessible.name: Theme.brandName
+                                    color: Theme.colors.text.active
+                                    font.family: Theme.uiFont
+                                    font.pixelSize: Theme.uiFontSize + 6
+                                    font.bold: true
+                                }
+                                Rectangle {
+                                    implicitWidth: forkLabel.implicitWidth + 16
+                                    implicitHeight: forkLabel.implicitHeight + 6
+                                    radius: Theme.smallControlRadius
+                                    color: Theme.colors.background.elevated
+                                    border.color: Theme.colors.accent.primary
+                                    Text {
+                                        id: forkLabel
+                                        objectName: "aboutUnofficial"
+                                        anchors.centerIn: parent
+                                        text: qsTrId("about.ex.unofficial")
+                                        font.family: Theme.uiFont
+                                        font.pixelSize: Theme.secondaryFontSize
+                                        font.weight: Font.DemiBold
+                                        color: Theme.colors.text.primary
+                                    }
+                                }
                             }
                             ChromeRow {
                                 objectName: "aboutVersion"
@@ -1481,12 +1502,23 @@ AppDialog {
                         Item { Layout.fillWidth: true }
                     }
 
+                    Text {
+                        objectName: "aboutForkNotice"
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTrId("about.ex.notice")
+                        color: Theme.colors.text.primary
+                        font.family: Theme.uiFont
+                        font.pixelSize: Theme.uiFontSize
+                    }
+
                     GridLayout {
                         Layout.fillWidth: true
                         columns: 2
                         columnSpacing: Theme.settingsLabelSpacing
                         rowSpacing: 12
-
+                        AboutInfoLabel { text: qsTrId("about.ex.base") }
+                        AboutInfoValue { text: root.aboutInfo.upstreamVersion ?? "" }
                         AboutInfoLabel { text: root.aboutInfo.platformLabel }
                         // Selectable: these are the two lines a bug report asks for.
                         AboutInfoValue { text: root.aboutInfo.platform }
@@ -1590,6 +1622,7 @@ AppDialog {
 
                                     AboutLinkText {
                                         id: linkItem
+                                        width: Math.min(implicitWidth, parent.width)
                                         objectName: "aboutLink_" + parent.modelData.id
                                         anchors.left: parent.left
                                         anchors.verticalCenter: parent.verticalCenter

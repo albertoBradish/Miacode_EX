@@ -1,5 +1,7 @@
 # App Icon Assets
 
+Miacode EX keeps the original MiaCode artwork and adds an EX badge at the lower right. The unbadged reference is the upstream `resources/icons/app.png` at commit `865c75855`. Keep the badge consistent in the PNG, Windows ICO and macOS ICNS files.
+
 Canonical source asset:
 
 - `resources/icons/app.png`

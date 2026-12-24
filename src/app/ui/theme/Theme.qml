@@ -5,7 +5,7 @@ import "ThemePalettes.js" as PaletteData
 
 QtObject {
     property bool miaMiaCode: false
-    readonly property string brandName: miaMiaCode ? "MiaMiaCode" : "Miacode EX"
+    readonly property string brandName: miaMiaCode ? "MiaMiaCode EX" : "Miacode EX"
     readonly property string brandDisplayText: {
         if (!miaMiaCode)
             return brandName
@@ -14,7 +14,7 @@ QtObject {
             : ["#BD2643", "#A84C13", "#8C6A00", "#5F7900", "#087749", "#007782", "#1766AE", "#4A58B8", "#824BAA", "#A72F79"]
         let result = ""
         for (let i = 0; i < brandName.length; ++i)
-            result += "<font color='" + colors[i] + "'>" + brandName[i] + "</font>"
+            result += "<font color='" + colors[i % colors.length] + "'>" + brandName[i] + "</font>"
         return result
     }
     property var preferences: null

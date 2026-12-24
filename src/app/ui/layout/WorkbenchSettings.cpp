@@ -274,8 +274,20 @@ QVariantMap WorkbenchSettings::aboutInfo() const
     const bool chineseLocale = PreferenceDocument::resolvedLanguageToken() == QStringLiteral("zh");
     const QVariantList links{
         QVariantMap{
+            {QStringLiteral("id"), QStringLiteral("exSource")},
+            {QStringLiteral("label"), qtTrId("about.ex.source")},
+            {QStringLiteral("displayUrl"), QStringLiteral("github.com/albertoBradish/Miacode_EX")},
+            {QStringLiteral("url"), QStringLiteral("https://github.com/albertoBradish/Miacode_EX")},
+        },
+        QVariantMap{
+            {QStringLiteral("id"), QStringLiteral("exFeedback")},
+            {QStringLiteral("label"), qtTrId("about.ex.feedback")},
+            {QStringLiteral("displayUrl"), QStringLiteral("Miacode EX · GitHub Issues")},
+            {QStringLiteral("url"), QStringLiteral("https://github.com/albertoBradish/Miacode_EX/issues")},
+        },
+        QVariantMap{
             {QStringLiteral("id"), QStringLiteral("website")},
-            {QStringLiteral("label"), qtTrId("about.link.website")},
+            {QStringLiteral("label"), qtTrId("about.ex.upstream_site")},
             {QStringLiteral("displayUrl"), chineseLocale
                 ? QStringLiteral("miacode.net")
                 : QStringLiteral("miacode.net/en")},
@@ -285,7 +297,7 @@ QVariantMap WorkbenchSettings::aboutInfo() const
         },
         QVariantMap{
             {QStringLiteral("id"), QStringLiteral("docs")},
-            {QStringLiteral("label"), qtTrId("about.link.docs")},
+            {QStringLiteral("label"), qtTrId("about.ex.upstream_docs")},
             {QStringLiteral("displayUrl"), chineseLocale
                 ? QStringLiteral("miacode.net/miacode/quick-start")
                 : QStringLiteral("miacode.net/en/miacode/quick-start")},
@@ -295,13 +307,14 @@ QVariantMap WorkbenchSettings::aboutInfo() const
         },
         QVariantMap{
             {QStringLiteral("id"), QStringLiteral("github")},
-            {QStringLiteral("label"), qtTrId("about.link.github")},
+            {QStringLiteral("label"), qtTrId("about.ex.upstream_source")},
             {QStringLiteral("displayUrl"), QStringLiteral("github.com/Team-MiaCode/MiaCode")},
             {QStringLiteral("url"), QStringLiteral("https://github.com/Team-MiaCode/MiaCode")},
         },
     };
     return QVariantMap{
         {QStringLiteral("version"), version},
+        {QStringLiteral("upstreamVersion"), QStringLiteral("MiaCode 2.2.0 · dev · 865c75855")},
         {QStringLiteral("platform"), releasePlatformDisplay()},
         {QStringLiteral("buildType"), QStringLiteral(MIACODE_RELEASE_CHANNEL_DISPLAY)},
         {QStringLiteral("platformLabel"), qtTrId("about.platform")},

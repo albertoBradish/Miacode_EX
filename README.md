@@ -6,17 +6,19 @@
 
 [English](README_EN.md) · [最新发布](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [本版源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.2.0-ex.25) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
 
-## Windows 2.2.0-ex.25 下载
+## 下载 2.2.0-ex.25 · Windows 与 macOS
 
-Intel、AMD 电脑通常选 **Windows x64**，Windows on Arm 设备选 **Windows ARM64**。Apple 芯片 Mac 当前可下载 ex.18。
+Intel、AMD 电脑通常选 **Windows x64**，Windows on Arm 设备选 **Windows ARM64**。搭载 Apple 芯片的 Mac 选 **macOS ARM64**。
 
 | 平台 | 安装包 | 校验文件 |
 |---|---|---|
 | Windows x64 | [下载 7z（136.9 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_x64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_x64.7z.sha256) |
 | Windows ARM64 | [下载 7z（113.9 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_arm64.7z.sha256) |
-| macOS · Apple 芯片 · ex.18 | [下载 7z（129.5 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z.sha256) |
+| macOS ARM64 · Apple 芯片 | [下载 7z（127.0 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_mac_arm64.7z.sha256) |
 
-Windows 用户请将压缩包完整解压到可写目录，运行根目录的 `MiaCode.exe`。更新前退出程序，并保留原来的 `runtime/`、`exports/` 和 `logs/`。Mac 用户解压后打开 `MiaCode.app`。
+Windows 用户请将压缩包完整解压到可写目录，运行根目录的 `MiaCode.exe`。更新前退出程序，并保留原来的 `runtime/`、`exports/` 和 `logs/`。
+
+macOS 包适用于 Apple 芯片。解压后打开 `MiaCode.app`。此包使用临时签名，未经 Apple 公证。
 
 [本版更新说明](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.2.0-ex.25) · [历史版本](https://github.com/albertoBradish/Miacode_EX/releases)
 

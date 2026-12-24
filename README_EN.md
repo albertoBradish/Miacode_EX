@@ -6,17 +6,19 @@
 
 [中文](README.md) · [Latest release](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [Release source](https://github.com/albertoBradish/Miacode_EX/tree/v2.2.0-ex.25) · [Issues](https://github.com/albertoBradish/Miacode_EX/issues)
 
-## Windows 2.2.0-ex.25
+## Download 2.2.0-ex.25 for Windows and macOS
 
-Choose **Windows x64** for most Intel and AMD PCs or **Windows ARM64** for Windows on Arm. The current Apple silicon download is ex.18.
+Choose **Windows x64** for most Intel and AMD PCs or **Windows ARM64** for Windows on Arm. Choose **macOS ARM64** for a Mac with Apple silicon.
 
 | Platform | Download | Checksum |
 |---|---|---|
 | Windows x64 | [Download 7z (136.9 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_x64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_x64.7z.sha256) |
 | Windows ARM64 | [Download 7z (113.9 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_arm64.7z.sha256) |
-| macOS · Apple silicon · ex.18 | [Download 7z (129.5 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z.sha256) |
+| macOS ARM64 · Apple silicon | [Download 7z (127.0 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_mac_arm64.7z.sha256) |
 
-On Windows, extract the entire archive to a writable folder and run `MiaCode.exe` from its root. Before updating, close the app and keep `runtime/`, `exports/`, and `logs/`. On macOS, extract the archive and open `MiaCode.app`.
+On Windows, extract the entire archive to a writable folder and run `MiaCode.exe` from its root. Before updating, close the app and keep `runtime/`, `exports/`, and `logs/`.
+
+On Apple silicon, extract the archive and open `MiaCode.app`. The macOS app is ad hoc signed and has not been notarized by Apple.
 
 [Release notes](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.2.0-ex.25) · [All releases](https://github.com/albertoBradish/Miacode_EX/releases)
 
@@ -160,7 +162,7 @@ Enable command-line integration in Preferences → Advanced to install `miacode-
 
 Preview supports arbitrary aspect ratios. Video presets remain 1:1, 4:3, and 16:9; command-line video width must be at least its height. Pressure is an estimate, not an official level constant.
 
-Auto Assign Hands and Simulated Play are available in the Windows release. Check complex handoffs before relying on the proposed sequence.
+Check complex handoffs before relying on the proposed sequence.
 
 ## License
 

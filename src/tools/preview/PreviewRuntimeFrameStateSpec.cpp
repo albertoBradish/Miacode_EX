@@ -1,3 +1,4 @@
+#include "core/scene/PreviewProgressStatsCache.h"
 #include "core/chart/IntroConfig.h"
 #include "core/scene/PreviewPreparedSceneCache.h"
 #include "preview/runtime/PreviewRuntime.h"
@@ -87,6 +88,41 @@ bool verifySetPlayheadIgnoresNonFiniteSeconds(QTextStream& err)
     return ok;
 }
 
+bool verifyPartnerPreview(QTextStream& err)
+{
+    using namespace miacode::preview::scene;
+    PreviewRuntime runtime;
+    runtime.setNoteMarkers(tapMarkers(3));
+    auto firstStats = std::make_shared<PreviewProgressStatsCache>();
+    firstStats->rebuild(runtime.frameState().noteMarkers);
+    runtime.setProgressStatsCache(firstStats);
+    auto b = std::make_shared<PreviewFrameState>();
+    b->noteMarkers = tapMarkers(4);
+    auto secondStats = std::make_shared<PreviewProgressStatsCache>();
+    secondStats->rebuild(b->noteMarkers);
+    b->progressStatsCache = secondStats;
+    runtime.setExportPartner(b, QSize(854, 480), true);
+    runtime.setPlayheadSeconds(3.0);
+    const auto first = runtime.frameStateSnapshot();
+    const auto second = runtime.partnerFrameSnapshot();
+    bool ok = require(second && first->noteMarkers.size() == 3 && second->noteMarkers.size() == 4
+        && runtime.audioNotes(first->noteMarkers).size() == 7 && second->playheadSeconds == 3.0
+        && first->hudStatsSnapshot.combinedAchievement == combinedDuoAchievement(
+            first->hudStatsSnapshot, second->hudStatsSnapshot), QStringLiteral("paired transport and combined score"), err);
+    const auto intro = runtime.exportPairRects(runtime.exportPairSize(), true);
+    ok &= require(intro.at(0).toRect() == QRect(427, 0, 427, 240)
+        && intro.at(1).toRect() == QRect(427, 240, 427, 240), QStringLiteral("intro reserves the banner column"), err);
+    runtime.setExportPartner(b, QSize(720, 720), false);
+    runtime.setPlayheadSeconds(1.2);
+    ok &= require(runtime.partnerFrameSnapshot()->playheadSeconds == 1.2
+        && runtime.partnerFrameSnapshot()->render.duoAchievement == DuoAchievementMode::Separate
+        && !runtime.frameStateSnapshot()->hudStatsSnapshot.combinedAchievement, QStringLiteral("seek and separate scores"), err);
+    runtime.setExportPartner({});
+    return require(!runtime.partnerFrameSnapshot() && runtime.audioNotes(first->noteMarkers).size() == 3
+        && runtime.frameStateSnapshot()->render.duoAchievement == DuoAchievementMode::Off,
+        QStringLiteral("single preview restored without partner sounds"), err) && ok;
+}
+
 bool verifyChartIntroInnerBrightness(QTextStream& err)
 {
     PreviewRuntime runtime;
@@ -132,6 +168,7 @@ int main(int argc, char** argv)
     bool ok = verifyResetNeverReplaysACachedRevision(err);
     ok &= verifySetPlayheadIgnoresNonFiniteSeconds(err);
     ok &= verifyChartIntroInnerBrightness(err);
+    ok &= verifyPartnerPreview(err);
     if (!ok) {
         return 1;
     }

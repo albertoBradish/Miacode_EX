@@ -74,6 +74,7 @@ class PreviewQuickHudLayer : public QQuickPaintedItem
 {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(QObject* partnerSource READ partnerSource WRITE setPartnerSource FINAL)
     Q_PROPERTY(QObject* runtime READ runtimeObject WRITE setRuntimeObject NOTIFY runtimeChanged)
     Q_PROPERTY(QColor textColor READ textColor WRITE setTextColor NOTIFY textColorChanged)
     Q_PROPERTY(QColor shadowColor READ shadowColor WRITE setShadowColor NOTIFY shadowColorChanged)
@@ -82,6 +83,8 @@ public:
     explicit PreviewQuickHudLayer(QQuickItem* parent = nullptr);
     ~PreviewQuickHudLayer() override;
 
+    QObject* partnerSource() const;
+    void setPartnerSource(QObject* source);
     void setRuntime(PreviewRuntime* runtime);
     QObject* runtimeObject() const;
     void setRuntimeObject(QObject* runtimeObject);
@@ -101,6 +104,8 @@ signals:
 private:
     void requestThrottledUpdate();
 
+    QPointer<PreviewRuntime> partnerSource_;
+    QMetaObject::Connection partnerUpdate_;
     QPointer<PreviewRuntime> runtime_;
     QMetaObject::Connection runtimeUpdateConnection_;
     QMetaObject::Connection runtimeHudMetricsConnection_;

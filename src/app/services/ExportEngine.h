@@ -68,6 +68,7 @@ public:
 
     // Push the page's live edits onto the on-screen preview so what the user is
     // watching matches what the export will render.
+    virtual void updatePartnerPreview(const VideoExportTask&) {}
     virtual void applySharedTaskSettings(const VideoExportTask& task) = 0;
 
     // Install the badge-selected difficulty as a real, playable preview source,

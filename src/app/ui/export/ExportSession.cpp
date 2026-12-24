@@ -155,6 +155,7 @@ ExportSession::ExportSession(miacode::ShellNotifications& notifications,
     connect(&notifications, &miacode::ShellNotifications::previewRenderSettingsChanged, this, [this]() {
         if (pageSessionActive_ && !pushingSharedSettings_) {
             adoptPreviewRenderSettings();
+            if (duoEnabled_) updatePartnerPreview();
             emit videoChanged();
             emit introChanged();
         }
@@ -187,6 +188,7 @@ void ExportSession::setChartPreviewContextProvider(ChartPreviewContextProvider p
 
 void ExportSession::chartPreviewContextChanged()
 {
+    if (duoEnabled_) updatePartnerPreview();
     updateBatchOutputDirectory();
     emit dropChanged();
     refreshIntroWindow();
@@ -1006,6 +1008,7 @@ void ExportSession::syncAudition()
         setExportRangeSeconds(pendingRangeStartSeconds_, pendingRangeEndSeconds_);
     }
     engine()->startAudition(selectedDifficultyId_, task_);
+    if (duoEnabled_) updatePartnerPreview();
     if (applySelectionRange) {
         hasPendingSelectionRangeExport_ = false;
         setSettingsTab(QStringLiteral("output"));
@@ -1029,6 +1032,7 @@ void ExportSession::applyLivePreviewSettings()
     {
         const QScopedValueRollback pushing(pushingSharedSettings_, true);
         engine()->applySharedTaskSettings(liveTask);
+        if (duoEnabled_) updatePartnerPreview();
     }
 }
 
@@ -1137,6 +1141,7 @@ VideoExportTask ExportSession::buildRequestedTask() const
         task.secondChartPath = duoChartPath_.isEmpty() ? task.chartPath : duoChartPath_;
         task.secondDifficultyId = duoDifficulty_;
         task.combineDuoAchievement = combineDuoAchievement_;
+        if (!duoChartPath_.isEmpty()) task.secondChartTextUtf8 = duoPreviewText_;
     }
     applyOwnerLiveFields(&task);
     if (task.effects.usesDrop() && activeTab_ == QLatin1String("export") && chartPreviewContextProvider_) {
@@ -1166,6 +1171,21 @@ QVariantList ExportSession::duoDifficulties() const
     return rows;
 }
 
+void ExportSession::updatePartnerPreview()
+{
+    if (!engine()) return;
+    if (!duoEnabled_ || !duoDifficulty_ || !pageSessionActive_ || preparationPending_) {
+        engine()->updatePartnerPreview({});
+        return;
+    }
+    auto task = buildRequestedTask();
+    if (duoChartPath_.isEmpty()) {
+        const auto context = chartPreviewContext();
+        if (context.document) task.secondChartTextUtf8 = context.document->toText();
+    }
+    engine()->updatePartnerPreview(task);
+}
+
 void ExportSession::refreshDuoDuration()
 {
     duoDuration_ = 0.0;
@@ -1175,7 +1195,8 @@ void ExportSession::refreshDuoDuration()
         if (context.document)
             duoDuration_ = videoExportPartnerDuration(context.document->toText(), duoDifficulty_);
     } else {
-        duoDuration_ = videoExportPartnerDuration(readVideoExportChartText(duoChartPath_), duoDifficulty_);
+        duoPreviewText_ = readVideoExportChartText(duoChartPath_);
+        duoDuration_ = videoExportPartnerDuration(duoPreviewText_, duoDifficulty_);
     }
 }
 
@@ -1185,6 +1206,7 @@ void ExportSession::setDuoDifficulty(int id)
     ++duoPickerGeneration_;
     duoDifficulty_ = id;
     refreshDuoDuration();
+    updatePartnerPreview();
     emit outputChanged();
 }
 
@@ -1192,6 +1214,7 @@ void ExportSession::setCombineDuoAchievement(bool enabled)
 {
     if (!duoEnabled_ || exportRunning_ || combineDuoAchievement_ == enabled) return;
     combineDuoAchievement_ = enabled;
+    updatePartnerPreview();
     emit outputChanged();
 }
 
@@ -1207,10 +1230,12 @@ void ExportSession::setDuoEnabled(bool enabled)
     }
     ++duoPickerGeneration_;
     duoChartPath_.clear();
+    duoPreviewText_.clear();
     duoDifficultyIds_.clear();
     duoDifficulty_ = 0;
     combineDuoAchievement_ = false;
     duoDuration_ = 0.0;
+    updatePartnerPreview();
     emit outputChanged();
 }
 
@@ -1219,12 +1244,14 @@ void ExportSession::useCurrentDuoChart()
     if (!duoEnabled_ || exportRunning_ || !engine()) return;
     ++duoPickerGeneration_;
     duoChartPath_.clear();
+    duoPreviewText_.clear();
     duoDifficultyIds_ = engine()->difficultyIds();
     duoDifficultyIds_.removeIf([this](int id) {
         return id == selectedDifficultyId_ || engine()->difficultyChartText(id).trimmed().isEmpty();
     });
     duoDifficulty_ = duoDifficultyIds_.value(0);
     refreshDuoDuration();
+    updatePartnerPreview();
     emit outputChanged();
 }
 
@@ -1281,6 +1308,7 @@ void ExportSession::browseDuoChart()
             self->duoDifficultyIds_ = ids;
             self->duoDifficulty_ = id;
             self->refreshDuoDuration();
+            self->updatePartnerPreview();
             emit self->outputChanged();
         };
         if (ids.size() == 1) {

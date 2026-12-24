@@ -111,3 +111,5 @@ bool buildVideoExportTaskFromSnapshot(
 // Reuse the worker's timing and offset rules when estimating a partner chart.
 QString readVideoExportChartText(const QString& path, bool* usedSystemEncoding = nullptr);
 double videoExportPartnerDuration(const QString& text, int difficultyId);
+
+std::shared_ptr<const VideoExportChartData> prepareExportPartner(const VideoExportTask& task);

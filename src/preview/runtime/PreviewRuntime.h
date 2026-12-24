@@ -73,6 +73,7 @@ struct PreviewRuntimeStageBackgroundAggregate {
 class PreviewRuntime : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QSize exportPairSize READ exportPairSize NOTIFY exportPairSizeChanged)
     Q_PROPERTY(bool introOverlayActive READ introOverlayActive NOTIFY introOverlayStateChanged)
     Q_PROPERTY(int introOverlayFrame READ introOverlayFrame NOTIFY introOverlayStateChanged)
     // The PV-preview hold leaves the overlay transparent around the card so the
@@ -94,6 +95,12 @@ class PreviewRuntime : public QObject
 public:
     explicit PreviewRuntime(QObject* parent = nullptr);
     ~PreviewRuntime() override;
+
+    QSize exportPairSize() const { return exportPairSize_; }
+    Q_INVOKABLE QVariantList exportPairRects(QSize output, bool intro) const;
+    void setExportPartner(std::shared_ptr<const miacode::preview::scene::PreviewFrameState> partner,
+                          QSize output = {}, bool combined = false);
+    std::shared_ptr<const miacode::preview::scene::PreviewFrameState> partnerFrameSnapshot() const;
 
     void inheritDisplaySettings(const PreviewRuntime& source,
         const miacode::preview::scene::PreviewAssetState* outline = nullptr,
@@ -172,6 +179,8 @@ public:
         double toImageMs
     );
     void setRetainedVideoFallbackFrame(const QImage& frame);
+    void setComparisonNotes(QVector<TimelineNoteMarker> notes);
+    QVector<TimelineNoteMarker> audioNotes(const QVector<TimelineNoteMarker>& primary) const;
     void setNoteMarkers(const QVector<TimelineNoteMarker>& notes);
     void setVisualAidChartTiming(const SimaiParseResult& parsed, int clockCount, double firstSeconds);
     const QVector<TimelineTimingPoint>& timingPoints() const { return frameState_.timingPoints; }
@@ -309,6 +318,8 @@ public:
     QString resourceGaugePayload() const;
 
 signals:
+    void audioNotesChanged();
+    void exportPairSizeChanged();
     void frameStateChanged();
     void hudMetricsChanged();
     void framePresented();
@@ -355,6 +366,11 @@ private:
     QMetaObject::Connection hostScreenConnection_;
     QMetaObject::Connection hostRefreshRateConnection_;
     QSize frameSize_;
+    QVector<TimelineNoteMarker> comparisonNotes_;
+    QSize exportPairSize_{0, 0};
+    quint64 partnerRevision_ = 0;
+    std::shared_ptr<const miacode::preview::scene::PreviewFrameState> exportPartner_;
+    std::shared_ptr<const miacode::preview::scene::PreviewFrameState> publishedPartner_;
     miacode::preview::scene::PreviewFrameState frameState_;
     std::shared_ptr<const miacode::preview::scene::PreviewFrameState> publishedFrameState_;
     std::shared_ptr<const miacode::preview::scene::PreviewFrameState> publishedSceneFrameState_;

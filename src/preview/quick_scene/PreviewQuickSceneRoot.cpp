@@ -380,6 +380,20 @@ void PreviewQuickSceneRoot::clearPendingTextureStatsForPresentation()
     latestTextureStats_ = PreviewTextureStats();
 }
 
+QObject* PreviewQuickSceneRoot::partnerSource() const
+{
+    return partnerSource_;
+}
+
+void PreviewQuickSceneRoot::setPartnerSource(QObject* source)
+{
+    disconnect(partnerUpdate_);
+    partnerSource_ = qobject_cast<PreviewRuntime*>(source);
+    if (partnerSource_)
+        partnerUpdate_ = connect(partnerSource_, &PreviewRuntime::frameStateChanged, this, [this] { update(); });
+    update();
+}
+
 void PreviewQuickSceneRoot::setRuntime(PreviewRuntime* runtime)
 {
     if (runtime_ == runtime) {
@@ -1084,7 +1098,10 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         layerProfilingEnabled ? &layerProfileStats_ : nullptr;
     const miacode::preview::scene::PreviewFrameState* state = nullptr;
     std::shared_ptr<const miacode::preview::scene::PreviewFrameState> runtimeStateSnapshot;
-    if (runtime_ != nullptr) {
+    if (partnerSource_) {
+        runtimeStateSnapshot = partnerSource_->partnerFrameSnapshot();
+        state = runtimeStateSnapshot.get();
+    } else if (runtime_ != nullptr) {
         runtimeStateSnapshot = runtime_->sceneFrameStateSnapshot();
         state = runtimeStateSnapshot.get();
     } else {

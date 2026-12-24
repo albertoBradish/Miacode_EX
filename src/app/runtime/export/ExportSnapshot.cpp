@@ -353,7 +353,7 @@ void miacode::runtime::VideoExportHost::installExportPreviewAuditionScene(int di
     // SFX timeline for this difficulty's notes.
     if (session_.previewSfxRuntime_ != nullptr) {
         session_.previewSfxRuntime_->configureTimeline(
-            previewState.shiftedNoteMarkers,
+            session_.scene_->audioNotes(previewState.shiftedNoteMarkers),
             session_.previewPlaybackRate_ > 0.0 ? session_.previewPlaybackRate_ : 1.0,
             session_.previewTimingSettings_);
     }

@@ -11,6 +11,17 @@ Item {
     readonly property bool chartPreviewStyle: !!introStyle && !!introStyle.chartPreviewMode
     readonly property bool chartPreviewSplit: chartPreviewStyle && runtime.introOverlayActive
         && runtime.introOverlayFrame < introStyle.pvPreviewHoldFrames + introStyle.wipeMergeOffsetFrames
+    readonly property size pairSize: runtime && runtime.exportPairSize !== undefined
+        ? runtime.exportPairSize : Qt.size(0, 0)
+    readonly property bool paired: pairSize.width > 0 && pairSize.height > 0
+    readonly property var pairRects: paired ? runtime.exportPairRects(pairSize, chartPreviewSplit) : []
+    function scaledRect(rect) {
+        return Qt.rect(width * rect.x / pairSize.width, height * rect.y / pairSize.height,
+                       width * rect.width / pairSize.width, height * rect.height / pairSize.height)
+    }
+    readonly property rect firstRect: paired ? scaledRect(pairRects[0])
+        : Qt.rect(chartPreviewSplit ? width / 2 : 0, 0, chartPreviewSplit ? width / 2 : width, height)
+    readonly property rect secondRect: paired ? scaledRect(pairRects[1]) : Qt.rect(0, 0, 0, 0)
     property var mediaHost: null
     property var logger: null
     property string surfaceRole: "unknown"
@@ -191,15 +202,55 @@ Item {
         visible: root.chartPreviewSplit
     }
 
-    PreviewRuntimeQml.PreviewStageMediaItem {
-        id: previewStageMedia
-        anchors.fill: parent
+    Item {
+        id: firstMedia
+        width: root.chartPreviewSplit ? root.width : root.firstRect.width
+        height: root.chartPreviewSplit ? root.height : root.firstRect.height
+        clip: root.paired
         z: 0
-        surfaceActive: root.visible
-        mediaHost: root.mediaHost
-        scaleMode: root.chartPreviewSplit ? 0 : (mediaHost ? mediaHost.backgroundScaleMode : 0)
-        visible: !root.chartPreviewSplit || root.introStyle.pvPreviewVideoUnderlay
-        opacity: root.chartPreviewSplit ? root.introStyle.pvPreviewBrightness : 1
+
+        PreviewRuntimeQml.PreviewStageMediaItem {
+            id: previewStageMedia
+            surfaceActive: root.visible
+            mediaHost: root.mediaHost
+            scaleMode: root.chartPreviewSplit ? 0 : (mediaHost ? mediaHost.backgroundScaleMode : 0)
+            visible: !root.chartPreviewSplit || root.introStyle.pvPreviewVideoUnderlay
+            opacity: root.chartPreviewSplit ? root.introStyle.pvPreviewBrightness : 1
+        }
+    }
+
+    // Sample A's existing video output. No second decoder or presentation clock.
+    Loader {
+        active: root.paired
+        x: root.secondRect.x
+        y: root.secondRect.y
+        width: root.secondRect.width
+        height: root.secondRect.height
+        clip: true
+        z: 1
+        sourceComponent: Item {
+            objectName: "exportPartnerView"
+            ShaderEffectSource {
+                anchors.fill: parent
+                visible: !root.chartPreviewSplit
+                sourceItem: visible ? firstMedia : null
+                live: visible
+            }
+            PreviewQuickSceneRoot {
+                anchors.fill: parent
+                innerBrightnessOnly: root.chartPreviewSplit
+                opacity: sceneRoot.opacity
+                partnerSource: root.runtime
+                backgroundColor: sceneRoot.backgroundColor
+            }
+            PreviewQuickHudLayer {
+                anchors.fill: parent
+                opacity: sceneRoot.opacity
+                partnerSource: root.runtime
+                textColor: firstHud.textColor
+                shadowColor: firstHud.shadowColor
+            }
+        }
     }
 
     // NOTE — keep these QQuickItems visible:true. Hiding them sounds
@@ -226,10 +277,11 @@ Item {
     PreviewQuickSceneRoot {
         id: sceneRoot
         innerBrightnessOnly: root.chartPreviewSplit
-        x: root.chartPreviewSplit ? parent.width * 0.5 : 0
-        width: parent.width - x
-        height: parent.height
-        clip: root.chartPreviewSplit
+        x: root.firstRect.x
+        y: root.firstRect.y
+        width: root.firstRect.width
+        height: root.firstRect.height
+        clip: root.chartPreviewSplit || root.paired
         z: 1
         opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
         runtime: root.runtime
@@ -237,10 +289,12 @@ Item {
     }
 
     PreviewQuickHudLayer {
-        x: root.chartPreviewSplit ? parent.width * 0.5 : 0
-        width: parent.width - x
-        height: parent.height
-        clip: root.chartPreviewSplit
+        id: firstHud
+        x: root.firstRect.x
+        y: root.firstRect.y
+        width: root.firstRect.width
+        height: root.firstRect.height
+        clip: root.chartPreviewSplit || root.paired
         z: 2
         opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
         runtime: root.runtime

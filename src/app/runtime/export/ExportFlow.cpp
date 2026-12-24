@@ -38,6 +38,8 @@
 #include "core/analysis/MuriPanelEntries.h"
 #include "export/video_export/VideoExportController.h"
 #include "export/video_export/VideoExportGif.h"
+#include "export/video_export/VideoExportSnapshot.h"
+#include "export/video_export/VideoExportQuickRenderBackend.h"
 #include "export/video_export/VideoExportSettings.h"
 
 #include <QtCore>
@@ -662,6 +664,82 @@ void miacode::runtime::VideoExportHost::requestSeedTask(
     }));
 }
 
+void miacode::runtime::VideoExportHost::updatePartnerPreview(const VideoExportTask& task)
+{
+    auto* scene = session_.scene_;
+    if (!scene || !session_.exportPreviewActive_ || task.secondChartTextUtf8.isEmpty()) {
+        ++partnerSequence_;
+        partnerRequest_.reset();
+        partnerChart_.reset();
+        partnerFrame_.reset();
+        if (scene) scene->setExportPartner({});
+        return;
+    }
+
+    // Only chart-dependent inputs require parsing. A resize, transport seek or
+    // switch between the two score layouts must not restart the audition.
+    if (partnerRequest_) {
+        auto& last = *partnerRequest_;
+        if (last.secondDifficultyId == task.secondDifficultyId
+            && last.secondChartPath == task.secondChartPath
+            && last.secondChartTextUtf8 == task.secondChartTextUtf8
+            && last.secondEditorBeatDrop == task.secondEditorBeatDrop
+            && last.trackPath == task.trackPath
+            && last.measureLineMode == task.measureLineMode
+            && last.measureLineCustomBeats == task.measureLineCustomBeats
+            && last.muriAnalysisEnabled == task.muriAnalysisEnabled
+            && last.muriRenderOptions == task.muriRenderOptions
+            && last.staticTapOnSlideThresholdSeconds == task.staticTapOnSlideThresholdSeconds
+            && last.showHandOrderAnnotations == task.showHandOrderAnnotations
+            && last.effects.usesDrop() == task.effects.usesDrop()
+            && last.completionDisplay == task.completionDisplay) {
+            last = task;
+            presentPartnerPreview();
+            return;
+        }
+    }
+
+    partnerChart_.reset();
+    partnerRequest_ = task;
+    partnerFrame_.reset();
+    scene->setExportPartner({});
+    const auto sequence = ++partnerSequence_;
+    auto* watcher = new QFutureWatcher<std::shared_ptr<const VideoExportChartData>>(&session_);
+    QObject::connect(watcher, &QFutureWatcherBase::finished, &session_, [this, watcher, sequence] {
+        watcher->deleteLater();
+        if (sequence != partnerSequence_ || !partnerRequest_ || !session_.exportPreviewActive_ || !session_.scene_)
+            return;
+        partnerChart_ = watcher->result();
+        if (!partnerChart_) {
+            partnerRequest_.reset();
+            return;
+        }
+        presentPartnerPreview();
+    });
+    watcher->setFuture(QtConcurrent::run([task] { return prepareExportPartner(task); }));
+}
+
+void miacode::runtime::VideoExportHost::presentPartnerPreview()
+{
+    if (!partnerChart_ || !partnerRequest_ || !session_.scene_) return;
+    const auto& current = *partnerRequest_;
+    const auto& chart = *partnerChart_;
+    if (!partnerFrame_ || partnerFrame_->render.showObjectStatsHud != current.showObjectStatsHud
+        || partnerFrame_->render.effects.usesBeatEvents() != current.effects.usesBeatEvents()
+        || partnerFrame_->render.showSlideJudgementTiming != current.showSlideJudgementTiming
+        || partnerFrame_->render.videoHudVersion != miacode::chart_version::resolveVideoHudStyle(
+            current.infoStyle, chart.chartVersion)) {
+        auto frame = std::make_shared<miacode::preview::scene::PreviewFrameState>();
+        frame->render.showObjectStatsHud = current.showObjectStatsHud;
+        frame->render.effects = current.effects;
+        frame->render.showSlideJudgementTiming = current.showSlideJudgementTiming;
+        applyVideoExportChartData(*frame, chart, current.infoStyle, chart.noteMarkers, chart.muriAnalysisReport);
+        partnerFrame_ = std::move(frame);
+    }
+    session_.scene_->setExportPartner(partnerFrame_, {current.outputWidth, current.outputHeight},
+                                      current.combineDuoAchievement);
+}
+
 void miacode::runtime::VideoExportHost::beginExportPreviewSession(const VideoExportTask& task)
 {
     ++session_.previewPaneRestoreGeneration_;
@@ -706,6 +784,7 @@ void miacode::runtime::VideoExportHost::applyExportPreviewChartInfo(const VideoE
 
 void miacode::runtime::VideoExportHost::endExportPreviewSession()
 {
+    updatePartnerPreview({});
     // Release export-owned playback before restoring the editor appearance.
     teardownExportPreviewAuditionScene();
     if (session_.scene_ != nullptr) {

@@ -8,6 +8,8 @@
 
 class QThread;
 
+namespace miacode::preview::scene { struct PreviewFrameState; }
+
 namespace miacode::runtime {
 
 class VideoExportHost final : public miacode::ExportEngine {
@@ -26,6 +28,7 @@ public:
     std::optional<VideoExportTask> tryBuildCachedSeedTask(int difficultyId, bool muriAnalysisEnabled = true) override;
     void requestSeedTask(int difficultyId, QObject* context,
                          std::function<bool()> isCurrent, SeedTaskCallback callback, bool muriAnalysisEnabled = true) override;
+    void updatePartnerPreview(const VideoExportTask& task) override;
     void applySharedTaskSettings(const VideoExportTask& task) override;
     bool startAudition(int difficultyId, const VideoExportTask& visualTask) override;
     void clearAudition() override;
@@ -134,6 +137,11 @@ private:
     SeedInput captureSeedInput(int difficultyId, bool muriAnalysisEnabled) const;
     static PreparedSeed prepareSeed(SeedInput input);
     void publishPreparedSeed(const PreparedSeed& prepared);
+    void presentPartnerPreview();
+    std::shared_ptr<const VideoExportChartData> partnerChart_;
+    quint64 partnerSequence_ = 0;
+    std::optional<VideoExportTask> partnerRequest_;
+    std::shared_ptr<const miacode::preview::scene::PreviewFrameState> partnerFrame_;
     quint64 seedRequestSequence_ = 0;
     VideoExportTask buildVideoExportRenderTask() const;
     // Banner-card payload (title/artist/designer/level/difficulty/bpm/mode/jacket)

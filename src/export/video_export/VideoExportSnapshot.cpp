@@ -709,6 +709,26 @@ QString readVideoExportChartText(const QString& path, bool* usedSystemEncoding)
     return systemDecoder.decode(bytes);
 }
 
+std::shared_ptr<const VideoExportChartData> prepareExportPartner(const VideoExportTask& task)
+{
+    VideoExportSnapshot snapshot;
+    snapshot.secondChartPath = task.secondChartPath;
+    snapshot.trackPath = task.trackPath;
+    snapshot.secondEditorBeatDrop = task.secondEditorBeatDrop;
+    snapshot.effects = task.effects;
+    snapshot.completionDisplay = task.completionDisplay;
+    snapshot.measureLineMode = task.measureLineMode;
+    snapshot.measureLineCustomBeats = task.measureLineCustomBeats;
+    snapshot.muriAnalysisEnabled = task.muriAnalysisEnabled;
+    snapshot.muriRenderOptions = task.muriRenderOptions;
+    snapshot.staticTapOnSlideThresholdSeconds = task.staticTapOnSlideThresholdSeconds;
+    snapshot.showHandOrderAnnotations = task.showHandOrderAnnotations;
+    auto chart = std::make_shared<VideoExportChartData>();
+    if (!buildChartData(snapshot, task.secondChartTextUtf8, task.secondDifficultyId, *chart, nullptr, true))
+        return {};
+    return chart;
+}
+
 double videoExportPartnerDuration(const QString& text, int difficultyId)
 {
     VideoExportChartData chart;

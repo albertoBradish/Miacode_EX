@@ -504,11 +504,13 @@ private:
     bool handOrderPackageEnabled_ = false;
     bool duoEnabled_ = false;
     QString duoChartPath_;
+    QString duoPreviewText_;
     QList<int> duoDifficultyIds_;
     int duoDifficulty_ = 0;
     bool combineDuoAchievement_ = false;
     double duoDuration_ = 0.0;
     void refreshDuoDuration();
+    void updatePartnerPreview();
     quint64 duoPickerGeneration_ = 0;
     bool handOrderPublish_ = false;
     bool handOrderPackageRunning_ = false;

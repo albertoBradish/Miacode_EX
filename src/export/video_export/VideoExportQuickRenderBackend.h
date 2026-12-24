@@ -12,6 +12,10 @@
 #include "export/session/PreviewQuickExportSession.h"
 #include "preview/runtime/PreviewSceneAssetRepository.h"
 
+void applyVideoExportChartData(miacode::preview::scene::PreviewFrameState& state,
+                               const VideoExportChartData& chart, const QString& infoStyle,
+                               const QVector<TimelineNoteMarker>& markers, const MuriAnalysisReport& report);
+
 class QOpenGLContext;
 
 // P5.3 — which offscreen render session the backend drives. OpenGL is the

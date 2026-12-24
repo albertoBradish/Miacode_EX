@@ -865,7 +865,8 @@ void miacode::runtime::PlaybackCoordinator::applyLatestTimelinePreviewStateToPau
     bool audioPausedStateAccepted = true;
     if (state_.previewSfxRuntime_ != nullptr) {
         audioPausedStateAccepted = state_.previewSfxRuntime_->applyPausedPreviewState(
-            state_.timeline_.latestTimelineNoteMarkers_,
+            state_.scene_ ? state_.scene_->audioNotes(state_.timeline_.latestTimelineNoteMarkers_)
+                : state_.timeline_.latestTimelineNoteMarkers_,
             noteMarkersChanged,
             state_.pauseSecond_,
             state_.previewPlaybackRate_,

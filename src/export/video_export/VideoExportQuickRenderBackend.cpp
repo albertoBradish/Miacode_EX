@@ -46,9 +46,11 @@ std::shared_ptr<const miacode::preview::scene::PreviewProgressStatsCache> buildP
     return cache;
 }
 
-void applyChartData(miacode::preview::scene::PreviewFrameState& state,
-                    const VideoExportChartData& chart, const QString& infoStyle,
-                    const QVector<TimelineNoteMarker>& markers, const MuriAnalysisReport& report)
+}  // namespace
+
+void applyVideoExportChartData(miacode::preview::scene::PreviewFrameState& state,
+                               const VideoExportChartData& chart, const QString& infoStyle,
+                               const QVector<TimelineNoteMarker>& markers, const MuriAnalysisReport& report)
 {
     state.render.videoHudVersion = miacode::chart_version::resolveVideoHudStyle(infoStyle, chart.chartVersion);
     if (state.render.showObjectStatsHud && state.render.videoHudVersion) {
@@ -76,8 +78,6 @@ void applyChartData(miacode::preview::scene::PreviewFrameState& state,
     state.chartDifficultyLabel = chart.chartDifficultyLabel;
     state.chartDesigner = chart.chartDesigner;
 }
-
-}  // namespace
 
 bool VideoExportQuickRenderBackend::bootstrap(
     const VideoExportTask& task,
@@ -174,10 +174,10 @@ bool VideoExportQuickRenderBackend::bootstrap(
             report = !task.muriAnalysisEnabled || markers.isEmpty() ? MuriAnalysisReport{}
                 : MuriAnalyzer::analyze(markers, task.muriRenderOptions, task.staticTapOnSlideThresholdSeconds);
         }
-        applyChartData(*second, chart, task.infoStyle, markers, report);
+        applyVideoExportChartData(*second, chart, task.infoStyle, markers, report);
         secondFrameState_ = std::move(second);
     }
-    applyChartData(frameState_, task, task.infoStyle, noteMarkers, muriAnalysisReport);
+    applyVideoExportChartData(frameState_, task, task.infoStyle, noteMarkers, muriAnalysisReport);
 
     session_.setLayerFlags(miacode::preview::scene::kPreviewExportOverlayRenderLayers);
     session_.setFrameSize(frameSize);

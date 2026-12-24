@@ -334,7 +334,8 @@ void miacode::runtime::PlaybackCoordinator::applyPreviewPlaybackRate(double rate
                 && !state_.timeline_.latestTimelineNoteMarkers_.isEmpty()) {
                 miacode::oplog::appendStartupBeaconLine("ui/rate/bass_apply_paused_about_to_call");
                 state_.previewSfxRuntime_->applyPausedPreviewState(
-                    state_.timeline_.latestTimelineNoteMarkers_,
+                    state_.scene_ ? state_.scene_->audioNotes(state_.timeline_.latestTimelineNoteMarkers_)
+                        : state_.timeline_.latestTimelineNoteMarkers_,
                     false,
                     state_.pauseSecond_,
                     state_.previewPlaybackRate_,

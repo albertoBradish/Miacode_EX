@@ -954,6 +954,20 @@ void PreviewQuickHudLayer::requestThrottledUpdate()
     }
 }
 
+QObject* PreviewQuickHudLayer::partnerSource() const
+{
+    return partnerSource_;
+}
+
+void PreviewQuickHudLayer::setPartnerSource(QObject* source)
+{
+    disconnect(partnerUpdate_);
+    partnerSource_ = qobject_cast<PreviewRuntime*>(source);
+    if (partnerSource_)
+        partnerUpdate_ = connect(partnerSource_, &PreviewRuntime::frameStateChanged, this, [this] { update(); });
+    update();
+}
+
 void PreviewQuickHudLayer::setRuntime(PreviewRuntime* runtime)
 {
     if (runtime_ == runtime) {
@@ -1068,7 +1082,10 @@ void PreviewQuickHudLayer::paint(QPainter* painter)
     const miacode::preview::scene::PreviewFrameState* state = nullptr;
     QString stateSource = QStringLiteral("member");
     std::shared_ptr<const miacode::preview::scene::PreviewFrameState> runtimeStateSnapshot;
-    if (runtime_ != nullptr) {
+    if (partnerSource_) {
+        runtimeStateSnapshot = partnerSource_->partnerFrameSnapshot();
+        state = runtimeStateSnapshot.get();
+    } else if (runtime_ != nullptr) {
         runtimeStateSnapshot = runtime_->frameStateSnapshot();
         state = runtimeStateSnapshot.get();
         stateSource = QStringLiteral("runtime_snapshot");

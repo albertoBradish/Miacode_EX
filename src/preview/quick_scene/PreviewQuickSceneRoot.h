@@ -52,6 +52,7 @@ class PreviewQuickSceneRoot : public QQuickItem
 {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(QObject* partnerSource READ partnerSource WRITE setPartnerSource FINAL)
     Q_PROPERTY(QObject* runtime READ runtimeObject WRITE setRuntimeObject NOTIFY runtimeChanged)
     Q_PROPERTY(bool innerBrightnessOnly READ innerBrightnessOnly WRITE setInnerBrightnessOnly NOTIFY innerBrightnessOnlyChanged)
     Q_PROPERTY(bool backgroundOnly READ backgroundOnly WRITE setBackgroundOnly FINAL)
@@ -63,6 +64,8 @@ public:
     explicit PreviewQuickSceneRoot(QQuickItem* parent = nullptr);
     ~PreviewQuickSceneRoot() override;
 
+    QObject* partnerSource() const;
+    void setPartnerSource(QObject* source);
     void setRuntime(PreviewRuntime* runtime);
     QObject* runtimeObject() const;
     void setRuntimeObject(QObject* runtimeObject);
@@ -115,6 +118,8 @@ private:
     void noteFirstLayerDraws();
     void logNoteLayersEmptyAnomaly(const miacode::preview::scene::PreviewFrameState& state);
 
+    QPointer<PreviewRuntime> partnerSource_;
+    QMetaObject::Connection partnerUpdate_;
     QPointer<PreviewRuntime> runtime_;
     bool stageBackgroundEnabled_ = true;
     bool stageBrightnessEnabled_ = true;

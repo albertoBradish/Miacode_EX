@@ -246,6 +246,10 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
     logStartupStage("preview_skin_async_dispatched");
 
     previewSfxRuntime_ = new QtPreviewSfxRuntime(this);
+    connect(scene_, &PreviewRuntime::audioNotesChanged, previewSfxRuntime_, [this] {
+        previewSfxRuntime_->configureTimeline(scene_->audioNotes(state_.timeline_.latestTimelineNoteMarkers_),
+                                             previewPlaybackRate_, previewTimingSettings_);
+    });
     applicationServices_.shellNotifications().setPreviewOutputRoute(previewSfxRuntime_->outputRoute());
     connect(&applicationServices_.shellNotifications(), &miacode::ShellNotifications::previewOutputRouteChanged,
             previewSfxRuntime_, &QtPreviewSfxRuntime::setOutputRoute);

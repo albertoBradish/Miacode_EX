@@ -1,3 +1,4 @@
+#include "core/video/ChartPairLayout.h"
 #include "preview/runtime/PreviewRuntime.h"
 #include "core/scene/BeatEvents.h"
 
@@ -231,6 +232,59 @@ std::shared_ptr<const miacode::preview::scene::PreviewFrameState> PreviewRuntime
     return std::atomic_load_explicit(&publishedSceneFrameState_, std::memory_order_acquire);
 }
 
+void PreviewRuntime::setComparisonNotes(QVector<TimelineNoteMarker> notes)
+{
+    if (notes.isEmpty() && comparisonNotes_.isEmpty()) return;
+    comparisonNotes_ = std::move(notes);
+    if (!exportPartner_) emit audioNotesChanged();
+}
+
+QVector<TimelineNoteMarker> PreviewRuntime::audioNotes(const QVector<TimelineNoteMarker>& primary) const
+{
+    const auto& extra = exportPartner_ ? exportPartner_->noteMarkers : comparisonNotes_;
+    if (extra.isEmpty()) return primary;
+    QVector<TimelineNoteMarker> mixed;
+    mixed.reserve(primary.size() + extra.size());
+    mixed.append(primary);
+    mixed.append(extra);
+    return mixed;
+}
+
+QVariantList PreviewRuntime::exportPairRects(QSize output, bool intro) const
+{
+    const auto pair = miacode::video_export::chartPairLayout(output, intro);
+    return {pair.first, pair.second};
+}
+
+void PreviewRuntime::setExportPartner(
+    std::shared_ptr<const miacode::preview::scene::PreviewFrameState> partner, QSize output, bool combined)
+{
+    using miacode::preview::scene::DuoAchievementMode;
+    const QSize size = partner ? output : QSize(0, 0);
+    const auto mode = !partner ? DuoAchievementMode::Off
+        : combined ? DuoAchievementMode::Combined : DuoAchievementMode::Separate;
+    const bool resized = exportPairSize_ != size;
+    if (!resized && exportPartner_ == partner && frameState_.render.duoAchievement == mode) return;
+    const bool chartChanged = exportPartner_ != partner;
+    const bool notesChanged = !exportPartner_ || !partner
+        || exportPartner_->noteMarkers.constData() != partner->noteMarkers.constData();
+    if (chartChanged) ++partnerRevision_;
+    exportPartner_ = std::move(partner);
+    exportPairSize_ = size;
+    frameState_.render.duoAchievement = mode;
+    if (!exportPartner_) {
+        std::atomic_store(&publishedPartner_, decltype(publishedPartner_){});
+    }
+    update();
+    if (resized) emit exportPairSizeChanged();
+    if (notesChanged) emit audioNotesChanged();
+}
+
+std::shared_ptr<const miacode::preview::scene::PreviewFrameState> PreviewRuntime::partnerFrameSnapshot() const
+{
+    return std::atomic_load(&publishedPartner_);
+}
+
 void PreviewRuntime::publishFrameStateSnapshot(bool sceneFrameChanged)
 {
     auto snapshot =
@@ -247,6 +301,32 @@ void PreviewRuntime::publishFrameStateSnapshot(bool sceneFrameChanged)
         }
     }
     miacode::preview::scene::refreshPreviewFrameStateHudStatsSnapshot(*snapshot);
+    if (exportPartner_) {
+        using namespace miacode::preview::scene;
+        // Both playfields use the same presentation clock, skin, PV and intro.
+        // Keep B's independent timing, scoring, metadata and event indices.
+        auto b = std::make_shared<PreviewFrameState>(*exportPartner_);
+        b->render = snapshot->render;
+        b->render.videoHudVersion = exportPartner_->render.videoHudVersion;
+        b->render.completionDisplay = exportPartner_->render.completionDisplay;
+        b->muriRenderOptions = snapshot->muriRenderOptions;
+        b->hudFontSettings = snapshot->hudFontSettings;
+        b->media = snapshot->media;
+        b->spectrum = snapshot->spectrum;
+        b->assets = snapshot->assets;
+        b->skin = snapshot->skin;
+        b->judgeOverlay = snapshot->judgeOverlay;
+        b->judgeEffect = snapshot->judgeEffect;
+        b->sceneContentRevision = snapshot->sceneContentRevision + partnerRevision_;
+        b->sceneStorageGeneration = snapshot->sceneStorageGeneration + partnerRevision_;
+        b->playheadSeconds = snapshot->playheadSeconds;
+        b->hudPlayheadSecondsOverride = snapshot->hudPlayheadSecondsOverride;
+        refreshPreviewFrameStateHudStatsSnapshot(*b);
+        if (snapshot->render.duoAchievement == DuoAchievementMode::Combined)
+            snapshot->hudStatsSnapshot.combinedAchievement = combinedDuoAchievement(
+                snapshot->hudStatsSnapshot, b->hudStatsSnapshot);
+        std::atomic_store(&publishedPartner_, decltype(publishedPartner_)(std::move(b)));
+    }
     std::shared_ptr<const miacode::preview::scene::PreviewFrameState> publishedSnapshot =
         std::move(snapshot);
     if (sceneFrameChanged) {

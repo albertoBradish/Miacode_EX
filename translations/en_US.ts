@@ -7810,7 +7810,7 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="library.batch_media_hint"><source>Packs skip charts missing music or jacket art. Import songs to include them.</source><translation>Packs skip charts missing music or jacket art. Import songs to include them.</translation></message>
 <message id="library.consolidate"><source>Consolidate duplicates</source><translation>Consolidate duplicates</translation></message>
 <message id="library.consolidate_hint"><source>Merge compatible difficulties. Conflicting editions keep one library entry. Source files stay in place.</source><translation>Merge compatible difficulties. Conflicting editions keep one library entry. Source files stay in place.</translation></message>
-<message id="preview.comparison.mix_audio"><source>Mix preview audio</source><translation>Mix preview audio</translation></message>
+<message id="preview.comparison.mix_audio"><source>Mix independent preview audio</source><translation>Mix independent preview audio</translation></message>
 <message id="library.normalize_warning"><source>Chart formatting skipped</source><translation>Chart formatting skipped</translation></message>
 <message id="library.title"><source>Chart library</source><translation>Chart library</translation></message>
 <message id="library.choose_root"><source>Open library folder</source><translation>Open library folder</translation></message>

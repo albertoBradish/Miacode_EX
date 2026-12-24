@@ -26,25 +26,16 @@ using namespace miacode;
 using namespace miacode::ui;
 
 namespace {
-struct Rendered { std::atomic_bool masterDifficulty{false}, remasterDifficulty{false}; };
+struct Rendered { std::atomic_int starts{0}; };
 class AudioProbe final : public preview_audio::test::NullPreviewAudioBackend {
 public:
     explicit AudioProbe(Rendered& log) : log_(log) {}
-    void bindOutputRoute(std::shared_ptr<PreviewOutputRoute> route) override { route_ = std::move(route); }
-    void configureTimeline(const QVector<TimelineNoteMarker>& markers, double, const PreviewTimingSettings&) override {
-        notes_ = markers.size();
-    }
     double startPreviewPlaybackTransaction(double second, bool, double) override {
-        float samples[]{1, 1};
-        if (route_) route_->process(samples, 2);
-        if (notes_ == 3 && samples[0] > samples[1]) log_.masterDifficulty = true;
-        if (notes_ == 2 && samples[1] > samples[0]) log_.remasterDifficulty = true;
+        ++log_.starts;
         return second;
     }
 private:
     Rendered& log_;
-    int notes_ = 0;
-    std::shared_ptr<PreviewOutputRoute> route_;
 };
 }
 
@@ -211,17 +202,17 @@ int main(int argc, char** argv)
     auto* b = get(1);
     if (!a || !b) return 1;
     views.focusPanelAudio(a->panelId());
-    check(masterGain == 0, "focusing a child mutes the main preview");
+    check(masterGain == 1, "a linked tile keeps the primary mixer");
     views.focusPanelAudio(QStringLiteral("editor"));
-    check(masterGain == 0, "focusing an editor preserves the selected child");
+    check(masterGain == 1, "editor focus leaves the same mixer audible");
     views.focusPanelAudio(QStringLiteral("preview"));
     check(masterGain == 1, "focusing the main preview restores its renderer");
     views.setMixAudio(true); views.setMainPan(-0.8); a->setScreenPan(0.7);
-    check(std::abs(masterGain - 0.3) < 0.001 && masterPan == -0.8, "three windows reserve headroom and follow their screen positions");
+    check(masterGain == 1 && masterPan == 0, "three linked windows share one centered output");
     views.focusPanelAudio(b->panelId());
-    check(std::abs(masterGain - 0.3) < 0.001 && masterPan == -0.8, "focus leaves mixed gain and pan intact");
+    check(masterGain == 1 && masterPan == 0, "focus leaves mixed gain and pan intact");
     views.setMixAudio(false);
-    check(masterGain == 0, "leaving mix mode restores the last focused child");
+    check(masterGain == 1, "linked playback never changes the BGM gain");
     b->setSyncEnabled(false);
     check(!b->linked() && a->linked(), "individual sync icon detaches a single transport");
     b->setSyncEnabled(true);
@@ -252,7 +243,7 @@ Window {
     QCoreApplication::processEvents();
     check(masterGain == 1, "moving over a child leaves the main preview selected");
     dock->setProperty("activePanel", b->panelId());
-    check(masterGain == 0, "activating a child panel selects its audio");
+    check(masterGain == 1, "activating a linked child retains master audio");
     check(a->workspaceLabel() == "A" && b->workspaceLabel() == "B"
         && a->title().contains(QStringLiteral("Twin")), "workspace labels are separate from chart titles");
     const auto closeButtons = ui->findChildren<QQuickItem*>("closeComparisonPreviewButton");
@@ -296,8 +287,22 @@ Window {
     a->setScreenPan(-0.9); b->setScreenPan(0.9);
     shared.playing = true;
     emit notifications.presentationChanged();
-    check(settled([&] { return rendered.masterDifficulty.load() && rendered.remasterDifficulty.load(); }),
-          "both linked audio workers receive their own difficulty markers and stereo route");
+    const auto primary = bScene->frameState().noteMarkers;
+    const auto mixed = live.audioNotes(primary);
+    check(mixed.size() == primary.size() + 5 && mixed.first().second == primary.first().second
+        && mixed[primary.size()].second == aScene->frameState().noteMarkers.first().second,
+        "primary and both linked charts feed the same timestamped SFX timeline");
+    for (int i = 0; i < 20; ++i) {
+        views.focusPanelAudio(i % 2 ? a->panelId() : b->panelId());
+        live.setPlayheadSeconds(2.5 + i / 60.0);
+    }
+    QTest::qWait(80);
+    check(rendered.starts == 0 && masterGain == 1 && masterPan == 0,
+          "rapid focus changes never start a second backing track");
+    b->setSyncEnabled(false);
+    check(live.audioNotes(primary).size() == primary.size() + 3, "detaching B removes only B from the mix");
+    b->setSyncEnabled(true);
+    check(live.audioNotes(primary).size() == mixed.size(), "rejoining does not duplicate a timeline");
     shared.playing = false;
     emit notifications.presentationChanged();
     views.setMixAudio(false);
@@ -365,7 +370,7 @@ Window {
     root.mkpath("Different");
     put("Different/track.wav", "unrelated audio contents");
     open("Different", chart, 6);
-    check(!copy->linked(), "matching titles do not link different tracks");
+    check(!copy->linked() && live.audioNotes({}).isEmpty(), "different tracks never enter the main mix");
     copy->close();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     QThreadPool::globalInstance()->waitForDone();

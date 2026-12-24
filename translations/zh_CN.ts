@@ -7829,7 +7829,7 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.batch_media_hint"><source>Packs skip charts missing music or jacket art. Import songs to include them.</source><translation>导入曲包会跳过缺音轨或曲绘的谱面。要保留这些谱面，请选「导入乐曲」。</translation></message>
 <message id="library.consolidate"><source>Consolidate duplicates</source><translation>整理重复曲目</translation></message>
 <message id="library.consolidate_hint"><source>Merge compatible difficulties. Conflicting editions keep one library entry. Source files stay in place.</source><translation>合并互补难度，同署名的冲突版本保留一个索引。源文件保留在原位置。</translation></message>
-<message id="preview.comparison.mix_audio"><source>Mix preview audio</source><translation>混合预览音频</translation></message>
+<message id="preview.comparison.mix_audio"><source>Mix independent preview audio</source><translation>混合独立播放的预览音频</translation></message>
 <message id="library.normalize_warning"><source>Chart formatting skipped</source><translation>已跳过谱面整理</translation></message>
 <message id="library.title"><source>Chart library</source><translation>谱库管理</translation></message>
 <message id="library.choose_root"><source>Open library folder</source><translation>打开谱库文件夹</translation></message>

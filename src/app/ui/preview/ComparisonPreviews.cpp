@@ -26,14 +26,6 @@ namespace miacode::ui {
 namespace {
 constexpr auto syncKey = "synchronize_same_song_previews";
 constexpr int previewRole = Qt::UserRole + 1;
-
-QString mediaKey(const QString& path)
-{
-    if (path.isEmpty() || path.startsWith(QLatin1Char(':'))) return path;
-    const QFileInfo file(path);
-    const QString canonical = file.canonicalFilePath();
-    return canonical.isEmpty() ? file.absoluteFilePath() : canonical;
-}
 }
 
 ComparisonPreviews::ComparisonPreviews(ChartWorkspace& workspace, PreviewModel& main, QObject* parent)
@@ -58,6 +50,7 @@ ComparisonPreviews::ComparisonPreviews(ChartWorkspace& workspace, PreviewModel& 
 ComparisonPreviews::~ComparisonPreviews()
 {
     tick_.stop();
+    if (mainScene_) mainScene_->setComparisonNotes({});
     for (auto* item : items_) {
         if (item->audio_) item->audio_->setOutputRoute(0, 0);
     }
@@ -87,6 +80,7 @@ void ComparisonPreviews::setPresentationActive(bool value)
 {
     if (value == presentationActive_) return;
     presentationActive_ = value;
+    rebuildGroupAudio();
     if (value) {
         for (auto* item : items_) item->inheritAppearance();
         refreshMediaRoutes();
@@ -142,7 +136,8 @@ void ComparisonPreviews::focusPanelAudio(const QString& panelId)
     }
     if (focused_ == preview) return;
     focused_ = preview;
-    if (preview && preview->playing_ && preview->audioFailed_) preview->warmAudio(true);
+    if (preview && preview->leader_ && preview->playing_ && preview->leader_->audioFailed_)
+        preview->leader_->warmAudio(true);
     if (!mixAudio_) updateAudioRoutes();
 }
 
@@ -170,8 +165,12 @@ void ComparisonPreviews::setMainOutputRoute(double gain, double pan)
 void ComparisonPreviews::applyAudioRoutes(bool focusedPlaying)
 {
     const bool multi = presentationActive_ && !items_.isEmpty();
-    const bool mix = multi && mixAudio_;
-    auto* selected = multi ? focused_.data() : nullptr;
+    // Linked panels never own an output. The mix switch controls independent
+    // transports only, so changing focus within a song cannot restart its BGM.
+    const auto independent = std::count_if(items_.cbegin(), items_.cend(),
+        [](const auto* item) { return item->leader_ == item; });
+    const bool mix = multi && mixAudio_ && independent > 0;
+    auto* selected = multi && focused_ ? focused_->leader_ : nullptr;
     if (!mix && selected && focusedPlaying) {
         selected->warmAudio();
         // Keep the former renderer audible while the selected pane loads.
@@ -189,7 +188,7 @@ void ComparisonPreviews::applyAudioRoutes(bool focusedPlaying)
         waiting |= route && !route->drained();
     }
     for (auto* item : items_) {
-        if (mix || selected == item) continue;
+        if (item->leader_ == item && (mix || selected == item)) continue;
         if (item->audio_) {
             item->audio_->setOutputRoute(0, 0);
             if (!item->audio_->outputRoute()->drained()) {
@@ -207,10 +206,12 @@ void ComparisonPreviews::applyAudioRoutes(bool focusedPlaying)
         }
     }
     if (mix || !waiting) {
-        const double gain = mix ? 0.90 / (count() + 1) : 1.0;
+        const double gain = mix ? 0.90 / (independent + 1) : 1.0;
         if (mix || !selected) setMainOutputRoute(gain, mix ? mainPan_ : 0);
         for (auto* item : items_) {
-            if (!mix && selected != item) continue;
+            if (item->leader_ != item || (!mix && selected != item)) continue;
+            item->outputGain_ = gain;
+            item->outputPan_ = mix ? item->pan_ : 0;
             item->audioAllowed_ = true;
             item->audioMixed_ = mix;
             item->audioRetiring_ = false;
@@ -384,32 +385,11 @@ void ComparisonPreviews::refreshMediaRoutes()
     const bool useMedia = presentationActive_ && !mediaReloadPending_ && usesBackgroundMedia(backgroundPolicy_)
         && std::any_of(items_.cbegin(), items_.cend(), [](const ComparisonPreview* item) { return item->surfaceVisible_; });
     const bool includePv = !mainMedia_ || !mainMedia_->hidePv();
-    const QString primaryKey = mainMedia_ ? mediaKey(mainMedia_->resolvedMediaPath()) : QString();
-    const QString primaryChart = mainMedia_ ? mediaKey(mainMedia_->chartPath()) : QString();
-    QHash<ComparisonPreview*, QHash<QString, PreviewStageMediaHost*>> clockSources;
-    QHash<QPair<QString, QString>, QString> chartSources;
     QSet<PreviewStageMediaHost*> activeSources;
     QList<PreviewStageMediaHost*> routes;
     for (auto* item : items_) {
         PreviewStageMediaHost* source = nullptr;
-        if (useMedia) {
-            const auto chartSource = qMakePair(item->song_.chartPath, item->videoOverridePath_);
-            if (!chartSources.contains(chartSource)) {
-                chartSources.insert(chartSource, mediaKey(PreviewStageMediaHost::resolveChartMediaPath(
-                    chartSource.first, chartSource.second, includePv)));
-            }
-            const QString key = chartSources.value(chartSource);
-            if (!item->leader_ && mainMedia_
-                && ((!key.isEmpty() && key == primaryKey)
-                    || (key.isEmpty() && !primaryChart.isEmpty() && primaryChart == item->song_.chartPath))) {
-                source = mainMedia_;
-            } else if (!key.isEmpty()) {
-                // The clock identity prevents independent seeks from moving other panes.
-                auto& first = clockSources[item->leader_][key];
-                if (!first) first = &item->media_;
-                source = first;
-            }
-        }
+        if (useMedia) source = item->leader_ ? &item->leader_->media_ : mainMedia_.data();
         routes.append(source);
         if (source && item->surfaceVisible_) activeSources.insert(source);
     }
@@ -471,6 +451,7 @@ void ComparisonPreviews::refreshDocument()
 
 void ComparisonPreviews::regroup()
 {
+    bool changed = false;
     for (int i = 0; i < items_.size(); ++i) {
         auto* item = items_[i];
         ComparisonPreview* leader = item;
@@ -481,14 +462,40 @@ void ComparisonPreviews::regroup()
             }
         }
         if (leader != item->leader_) {
+            changed = true;
             // A newly independent pane stays at the last shared frame. It
             // only produces its own audio after a local play request.
             item->setLocalClock(item->position_, false);
             item->leader_ = leader;
+            item->syncSpectrum();
         }
     }
+    if (changed) rebuildGroupAudio();
     refreshMediaRoutes();
     updateClocks();
+}
+
+void ComparisonPreviews::rebuildGroupAudio()
+{
+    // Merge already-offset notes before buildTimeline, just like MP4 export.
+    // A group change invalidates SFX only. The playing clock stays anchored.
+    QHash<ComparisonPreview*, QVector<TimelineNoteMarker>> extra;
+    if (presentationActive_) {
+        for (auto* item : items_) {
+            if (item->leader_ != item && item->builtRevision_)
+                extra[item->leader_].append(item->scene_.frameState().noteMarkers);
+        }
+    }
+    if (mainScene_) mainScene_->setComparisonNotes(extra.take(nullptr));
+    for (auto* item : items_) {
+        if (item->leader_ != item) continue;
+        item->scene_.setComparisonNotes(extra.take(item));
+        if (presentationActive_ && item->sounding_ && item->audio_) {
+            item->audio_->configureTimeline(item->scene_.audioNotes(item->scene_.frameState().noteMarkers),
+                                             item->rate_, item->appliedTiming_);
+            item->audioRevision_ = item->builtRevision_;
+        }
+    }
 }
 
 void ComparisonPreviews::control(ComparisonPreview* item, double second, bool playing)
@@ -545,8 +552,8 @@ void ComparisonPreviews::updateClocks(ComparisonPreview* seekLeader, bool seek)
         needTimer |= frame.playing;
     }
     for (auto* item : items_) {
-        if (item->audioFailed_ && !item->playing_ && frames.value(item->leader_).playing
-            && (mixAudio_ || item == focused_)) item->warmAudio(true);
+        if (item->leader_ == item && item->audioFailed_ && !item->playing_ && frames.value(item->leader_).playing
+            && (mixAudio_ || (focused_ && item == focused_->leader_))) item->warmAudio(true);
     }
     applyAudioRoutes(focused_ && frames.value(focused_->leader_).playing);
     for (auto* item : items_) {
@@ -595,6 +602,7 @@ void ComparisonPreviews::remove(ComparisonPreview* item)
     item->releaseOwnedMedia();
     item->present(item->position_, item->duration(), false, item->rate_, true);
     regroup();
+    if (item->leader_ != item) rebuildGroupAudio();
     if (successor) control(successor, resumeAt, true);
     item->deleteLater();
     updateAudioRoutes();
@@ -698,6 +706,7 @@ void ComparisonPreview::startBuild()
         scene_.setProgressStatsCache(stats);
         scene_.setMuriAnalysisReport(result.report);
         chartDuration_ = std::max(0.0, result.parsed.durationSeconds + first_);
+        owner_.rebuildGroupAudio();
         owner_.updateClocks();
     });
     cancellation_ = std::make_shared<std::atomic_bool>(false);
@@ -717,7 +726,7 @@ void ComparisonPreview::syncSpectrum()
 {
     const bool enabled = surfaceVisible_ && owner_.mainScene_ && !song_.trackKey.isEmpty()
         && audio::needsAudioSpectrum(scene_.frameState().render.effects);
-    const bool shared = enabled && song_.trackKey == owner_.current_.trackKey;
+    const bool shared = enabled && (!leader_ || song_.trackKey == owner_.current_.trackKey);
     const auto key = enabled ? song_.trackKey : QString();
     if (key != spectrumKey_ || shared) {
         if (spectrumCancellation_) spectrumCancellation_->store(true);
@@ -873,7 +882,7 @@ void ComparisonPreview::present(double second, double duration, bool playing, do
     }
     const bool changed = duration != displayedDuration_ || playing != playing_;
     updateMediaPlayback(second, playing, rate, moved, jump);
-    const bool audioWanted = playing && audioAllowed_;
+    const bool audioWanted = playing && leader_ == this && audioAllowed_;
     if (rate != rate_ && !audioRetiring_) {
         if (audio_) audio_->applyPlaybackRateAtChartSecond(rate, second);
     }
@@ -887,21 +896,18 @@ void ComparisonPreview::present(double second, double duration, bool playing, do
     const bool finishingFade = playing && audioRetiring_;
     if (!finishingFade && audioWanted) {
         auto settings = owner_.main_.audioSettings();
-        // Synchronized copies of one backing track otherwise interfere at device latency offsets.
-        if (audioMixed_ && linked_ && leader_ != this) settings.trackVolume = 0;
         warmAudio();
         if (!(appliedSettings_ == settings)) { appliedSettings_ = settings; audio_->applyLevels(settings); }
         if (audioReady_) {
             const auto timing = owner_.main_.audioTiming();
             if (audioRevision_ != builtRevision_ || !sounding_ || !previewTimingSettingsEqual(appliedTiming_, timing)) {
                 appliedTiming_ = timing;
-                audio_->configureTimeline(scene_.frameState().noteMarkers, rate, appliedTiming_);
+                audio_->configureTimeline(scene_.audioNotes(scene_.frameState().noteMarkers), rate, appliedTiming_);
                 audioRevision_ = builtRevision_;
-                jump = true;
             }
             if (!sounding_ || jump) {
                 if (!sounding_) {
-                    if (audioMixed_) audio_->setOutputRoute(0.90 / (owner_.count() + 1), pan_);
+                    if (audioMixed_) audio_->setOutputRoute(outputGain_, outputPan_);
                     else outputFade_ = audio_->outputRoute()->fadeIn(1, 0);
                 } else if (outputFade_ && !audioMixed_) {
                     // A newer seek can supersede the still-queued focus start.

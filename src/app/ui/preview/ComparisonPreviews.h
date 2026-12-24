@@ -117,6 +117,8 @@ private:
     bool surfaceVisible_ = false;
     std::unique_ptr<QtPreviewSfxRuntime> audio_;
     double pan_ = 0;
+    double outputGain_ = 1;
+    double outputPan_ = 0;
     bool syncEnabled_ = true, audioReady_ = false, audioFailed_ = false;
     bool audioAllowed_ = false, audioMixed_ = false, audioRetiring_ = false;
     quint64 audioRevision_ = 0, builtRevision_ = 0;
@@ -176,6 +178,7 @@ private:
     void refreshMediaRoutes();
     void queueMediaRouteRefresh();
     void regroup();
+    void rebuildGroupAudio();
     void updateClocks(ComparisonPreview* seekLeader = nullptr, bool seek = false);
     void remove(ComparisonPreview* item);
     void control(ComparisonPreview* item, double second, bool playing);

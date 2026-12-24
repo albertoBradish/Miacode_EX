@@ -33,7 +33,8 @@ public:
         const QVector<TimelineNoteMarker>& noteMarkers,
         const MuriAnalysisReport& muriAnalysisReport,
         const QSize& frameSize,
-        QString* errorMessage = nullptr
+        QString* errorMessage = nullptr,
+        const QVector<TimelineNoteMarker>* secondSceneMarkers = nullptr
     );
 
     bool copyRenderStateFrom(const VideoExportQuickRenderBackend& source, QString* errorMessage);
@@ -166,6 +167,7 @@ private:
     PreviewQuickD3D11ExportSession d3d11Session_;
     ExportQuickRenderSessionBackend sessionBackend_ = ExportQuickRenderSessionBackend::OpenGl;
     miacode::preview::scene::PreviewFrameState frameState_;
+    std::shared_ptr<const miacode::preview::scene::PreviewFrameState> secondFrameState_;
     PreviewQuickExportRenderStats lastRenderStats_;
     QSurfaceFormat requestedFormat_;
     QOpenGLContext* shareContext_ = nullptr;

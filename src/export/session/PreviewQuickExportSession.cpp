@@ -1,6 +1,7 @@
 #include "export/session/PreviewQuickExportSession.h"
 #include "export/session/ExportQuickWatermarkOverlay.h"
 #include "export/session/ExportQuickBackgroundItem.h"
+#include "export/session/ExportQuickChartPair.h"
 
 #include "common/DebugLog.h"
 #include "preview/quick_scene/PreviewQuickHudLayer.h"
@@ -90,6 +91,14 @@ void PreviewQuickExportSession::setFrameState(const miacode::preview::scene::Pre
     frameState_ = state;
     miacode::preview::scene::refreshPreviewFrameStateHudStatsSnapshot(frameState_);
     applyFrameState();
+}
+
+void PreviewQuickExportSession::setSecondFrameState(const miacode::preview::scene::PreviewFrameState& state)
+{
+    if (!rootItem_) return;
+    if (!chartPair_) chartPair_ = new ExportQuickChartPair(rootItem_);
+    chartPair_->setFrameState(state);
+    applyChartGeometry();
 }
 
 void PreviewQuickExportSession::applyExportFrameTick(
@@ -264,6 +273,7 @@ bool PreviewQuickExportSession::initialize(
 
 void PreviewQuickExportSession::invalidate()
 {
+    chartPair_ = nullptr;
     const bool needMakeCurrent =
         context_ != nullptr
         && offscreenSurface_ != nullptr
@@ -1337,6 +1347,11 @@ void PreviewQuickExportSession::applyFrameSize()
 void PreviewQuickExportSession::applyChartGeometry()
 {
     if (!sceneRoot_ || !hudLayer_) return;
+    if (chartPair_) {
+        chartPair_->applyGeometry(frameSize_, introChartPreviewSplit_, backgroundFullFrame_,
+                                  backgroundItem_, sceneRoot_, hudLayer_);
+        return;
+    }
     const double x = introChartPreviewSplit_ ? frameSize_.width() * 0.5 : 0.0;
     const QSizeF size(frameSize_.width() - x, frameSize_.height());
     if (backgroundItem_) {
@@ -1366,7 +1381,7 @@ void PreviewQuickExportSession::applyIntroGeometry()
     constexpr double kNativeH = 1080.0;
     const double frameW = qMax(1, frameSize_.width());
     const double frameH = qMax(1, frameSize_.height());
-    const double nativeWidth = introItem_->property("chartPreviewMode").toBool()
+    const double nativeWidth = chartPair_ || introItem_->property("chartPreviewMode").toBool()
         ? frameW * kNativeH / frameH : 1920.0;
     introItem_->setWidth(nativeWidth);
     introItem_->setHeight(kNativeH);
@@ -1461,6 +1476,7 @@ void PreviewQuickExportSession::setIntroBannerData(
 
 void PreviewQuickExportSession::setChartLayersVisible(bool visible)
 {
+    if (chartPair_) chartPair_->setVisible(visible);
     if (sceneRoot_ != nullptr) {
         sceneRoot_->setVisible(visible);
     }
@@ -1495,6 +1511,10 @@ void PreviewQuickExportSession::applyFrameState()
     if (backgroundItem_) {
         backgroundItem_->setVisible(backgroundEnabled_ && usesBackgroundMedia(policy));
         backgroundItem_->setFrameState(frameState_, backgroundFullFrame_, backgroundBrightness_);
+    }
+    if (chartPair_) {
+        chartPair_->sync(frameState_, layerFlags_, backgroundEnabled_ && usesBackgroundMedia(policy),
+                         backgroundFullFrame_, backgroundBrightness_);
     }
     bindFrameStateIfNeeded();
     applyLayerFlagsIfNeeded();

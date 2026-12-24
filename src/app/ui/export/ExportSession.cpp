@@ -17,6 +17,7 @@
 #include "app/services/VideoExportPreferences.h"
 #include "export/video_export/VideoExportAudioRenderPlan.h"
 #include "export/video_export/VideoExportSettings.h"
+#include "export/video_export/VideoExportSnapshot.h"
 #include "export/video_export/FontLibrary.h"
 #include "app/services/UserFontLibrary.h"
 #include "core/chart/ChartAssetPaths.h"
@@ -319,6 +320,7 @@ void ExportSession::setOutputModeIndex(int index)
         return;
     }
     task_.outputMode = static_cast<VideoExportOutputMode>(index);
+    if (!videoExportProducesMp4(task_.outputMode)) setDuoEnabled(false);
     if (!task_.outputPath.isEmpty()) {
         task_.outputPath = videoExportPrimaryOutputPath(task_.outputPath, task_.outputMode);
     }
@@ -379,7 +381,9 @@ int ExportSession::qualityLevelIndex() const
 
 double ExportSession::estimatedSizeBytes() const
 {
-    const VideoExportTask task = requestedTaskSettings();
+    VideoExportTask task = requestedTaskSettings();
+    if (duoEnabled_ && task.fullRangeExport && exportEndSeconds() + 1e-6 >= chartDurationSeconds_)
+        task.contentDurationSeconds = qMax(task.contentDurationSeconds, duoDuration_ - task.exportStartSeconds);
     const miacode::video_export::VideoExportTiming timing = miacode::video_export::videoExportTiming(task);
     miacode::video_export::VideoRateInputs inputs;
     inputs.width = task.outputWidth;
@@ -589,6 +593,7 @@ void ExportSession::enter(int previousActiveDifficultyId)
 
 void ExportSession::leave()
 {
+    setDuoEnabled(false);
     setHandOrderPackageEnabled(false);
     invalidateSingleCoverPreparation();
     // Idle no-op: must not tear down the v1 Widgets export audition/session.
@@ -613,6 +618,7 @@ void ExportSession::leave()
 
 void ExportSession::replaceDocument(int preferredDifficultyId)
 {
+    setDuoEnabled(false);
     setHandOrderPackageEnabled(false);
     invalidateSingleCoverPreparation();
     setRangePlaybackEnabled(false);
@@ -670,6 +676,7 @@ void ExportSession::selectDifficulty(int difficultyId)
         return;
     }
     invalidateSingleCoverPreparation();
+    setDuoEnabled(false);
     selectedDifficultyId_ = next;
     emit selectedDifficultyIdChanged();
     if (!pageSessionActive_) {
@@ -690,6 +697,7 @@ void ExportSession::setActiveTab(const QString& tabId)
     }
     invalidateSingleCoverPreparation();
     activeTab_ = next;
+    setDuoEnabled(false);
     setHandOrderPackageEnabled(false);
     if (!rangePreviewAvailable()) {
         setRangePlaybackEnabled(false);
@@ -991,12 +999,119 @@ VideoExportTask ExportSession::requestedTaskSettings() const
 VideoExportTask ExportSession::buildRequestedTask() const
 {
     VideoExportTask task = requestedTaskSettings();
+    if (duoEnabled_ && activeTab_ == QLatin1String("export") && videoExportProducesMp4(task.outputMode)) {
+        task.secondChartPath = duoChartPath_.isEmpty() ? task.chartPath : duoChartPath_;
+        task.secondDifficultyId = duoDifficulty_;
+    }
     applyOwnerLiveFields(&task);
     task.showHandOrderAnnotations = activeTab_ == QLatin1String("batch")
         ? task.handOrderExportMode == HandOrderExportMode::Annotated
         : task.showHandOrderAnnotations && miacode::video_export::hasHandOrderAnnotations(task_.noteMarkers);
     miacode::hand_order_features::applyExportPolicy(task);
     return task;
+}
+
+QVariantList ExportSession::duoDifficulties() const
+{
+    QVariantList rows;
+    for (int id : duoDifficultyIds_) {
+        rows.append(QVariantMap{{QStringLiteral("value"), id},
+            {QStringLiteral("label"), SimaiDocument::difficultyName(id)}});
+    }
+    return rows;
+}
+
+void ExportSession::refreshDuoDuration()
+{
+    duoDuration_ = 0.0;
+    if (!duoDifficulty_) return;
+    if (duoChartPath_.isEmpty()) {
+        const auto context = chartPreviewContext();
+        if (context.document)
+            duoDuration_ = videoExportPartnerDuration(context.document->toText(), duoDifficulty_);
+    } else {
+        QFile file(duoChartPath_);
+        if (file.open(QIODevice::ReadOnly))
+            duoDuration_ = videoExportPartnerDuration(QString::fromUtf8(file.readAll()), duoDifficulty_);
+    }
+}
+
+void ExportSession::setDuoDifficulty(int id)
+{
+    if (!duoEnabled_ || exportRunning_ || !duoDifficultyIds_.contains(id) || id == duoDifficulty_) return;
+    duoDifficulty_ = id;
+    refreshDuoDuration();
+    emit outputChanged();
+}
+
+void ExportSession::setDuoEnabled(bool enabled)
+{
+    if (enabled == duoEnabled_) return;
+    if (enabled && (exportRunning_ || !pageSessionActive_ || activeTab_ != QLatin1String("export")
+        || !videoExportProducesMp4(task_.outputMode) || handOrderPackageEnabled())) return;
+    duoEnabled_ = enabled;
+    if (enabled) {
+        useCurrentDuoChart();
+        return;
+    }
+    ++duoPickerGeneration_;
+    duoChartPath_.clear();
+    duoDifficultyIds_.clear();
+    duoDifficulty_ = 0;
+    duoDuration_ = 0.0;
+    emit outputChanged();
+}
+
+void ExportSession::useCurrentDuoChart()
+{
+    if (!duoEnabled_ || exportRunning_ || !engine()) return;
+    ++duoPickerGeneration_;
+    duoChartPath_.clear();
+    duoDifficultyIds_ = engine()->difficultyIds();
+    duoDifficultyIds_.removeIf([this](int id) {
+        return id == selectedDifficultyId_ || engine()->difficultyChartText(id).trimmed().isEmpty();
+    });
+    duoDifficulty_ = duoDifficultyIds_.value(0);
+    refreshDuoDuration();
+    emit outputChanged();
+}
+
+void ExportSession::browseDuoChart()
+{
+    if (!duoEnabled_ || exportRunning_ || !uiRequests_) return;
+    miacode::FileRequest request;
+    request.title = miacode::localizedText("video_export.duo.open");
+    request.startPath = QFileInfo(duoChartPath_.isEmpty() ? task_.chartPath : duoChartPath_).absolutePath();
+    request.nameFilters = {miacode::localizedText("video_export.duo.filter")};
+    const auto generation = ++duoPickerGeneration_;
+    uiRequests_->requestFile(request, [self = QPointer<ExportSession>(this), generation](const QString& path) {
+        if (!self || path.isEmpty() || self->exportRunning_ || !self->duoEnabled_
+            || generation != self->duoPickerGeneration_) return;
+        const QFileInfo info(path);
+        if (info == QFileInfo(self->task_.chartPath)) {
+            self->useCurrentDuoChart();
+            return;
+        }
+        QList<int> ids;
+        QFile file(path);
+        if (info.isFile() && file.open(QIODevice::ReadOnly)) {
+            const auto document = SimaiDocument::fromText(QString::fromUtf8(file.readAll()));
+            for (int id : document.difficultyIds()) {
+                const auto* slot = document.difficulty(id);
+                if (slot && !slot->chart.trimmed().isEmpty()) ids.append(id);
+            }
+        }
+        if (ids.isEmpty()) {
+            self->uiRequests_->postNotice(miacode::NoticeSeverity::Error,
+                miacode::localizedText("video_export.duo.open"), miacode::localizedText("video_export.duo.invalid"));
+            return;
+        }
+        self->duoChartPath_ = info.absoluteFilePath();
+        self->duoDifficultyIds_ = ids;
+        self->duoDifficulty_ = ids.contains(self->selectedDifficultyId_) ? self->selectedDifficultyId_ : ids.first();
+        self->refreshDuoDuration();
+        emit self->outputChanged();
+    });
 }
 
 bool ExportSession::handOrderPackageAvailable() const
@@ -1009,6 +1124,7 @@ bool ExportSession::handOrderPackageAvailable() const
 void ExportSession::setHandOrderPackageEnabled(bool enabled)
 {
     enabled = enabled && handOrderPackageAvailable();
+    if (enabled) setDuoEnabled(false);
     if (handOrderPackageEnabled_ == enabled) return;
     handOrderPackageEnabled_ = enabled;
     handOrderPublish_ = false;
@@ -1195,6 +1311,11 @@ void ExportSession::startExport()
     }
 
     if (!difficultyExists(selectedDifficultyId_)) {
+        return;
+    }
+    if (duoEnabled_ && (task_.chartPath.isEmpty() || !duoDifficultyIds_.contains(duoDifficulty_))) {
+        uiRequests_->postNotice(miacode::NoticeSeverity::Warning, miacode::localizedText("video_export.duo"),
+            miacode::localizedText("video_export.duo.invalid"));
         return;
     }
     savePreferences();
@@ -2307,6 +2428,7 @@ bool ExportSession::applyTemplateSettings(const QJsonObject& settings)
     }
     const QScopedValueRollback pushing(pushingSharedSettings_, true);
     task_ = std::move(candidate);
+    if (!videoExportProducesMp4(task_.outputMode)) setDuoEnabled(false);
     introExplicitRange_.reset();
     refreshIntroWindow(false);
     if (!skin.isEmpty()) appearance_->setSkinDirectory(skin);

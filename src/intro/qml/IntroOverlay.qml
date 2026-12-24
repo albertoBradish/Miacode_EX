@@ -257,7 +257,7 @@ Item {
         id: cardImg
         x: root.chartPreviewMode ? parent.width * 0.25 - width * 0.5 : (parent.width - width) * 0.5
         y: (parent.height - height) * 0.5
-        height: root.chartPreviewMode ? Math.min(parent.height, parent.width * 0.5) : parent.height
+        height: Math.min(parent.height, parent.width * (root.chartPreviewMode ? 0.5 : 1))
         width: height
         frame: root.frame
         fps: root.fps

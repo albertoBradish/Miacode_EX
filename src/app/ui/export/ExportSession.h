@@ -40,6 +40,10 @@ class ExportSession final : public QObject, public miacode::ExportPagePort
 
     // Output
     Q_PROPERTY(bool handOrderPackageAvailable READ handOrderPackageAvailable NOTIFY outputChanged)
+    Q_PROPERTY(bool duoEnabled READ duoEnabled WRITE setDuoEnabled NOTIFY outputChanged)
+    Q_PROPERTY(QString duoChartPath READ duoChartPath NOTIFY outputChanged)
+    Q_PROPERTY(QVariantList duoDifficulties READ duoDifficulties NOTIFY outputChanged)
+    Q_PROPERTY(int duoDifficulty READ duoDifficulty WRITE setDuoDifficulty NOTIFY outputChanged)
     Q_PROPERTY(bool handOrderPublish READ handOrderPublish WRITE setHandOrderPublish NOTIFY outputChanged)
     Q_PROPERTY(bool handOrderPackageEnabled READ handOrderPackageEnabled WRITE setHandOrderPackageEnabled NOTIFY outputChanged)
     Q_PROPERTY(QString singleCoverPreset READ singleCoverPreset WRITE setSingleCoverPreset NOTIFY outputChanged)
@@ -305,6 +309,14 @@ public:
     Q_INVOKABLE void setSettingsTab(const QString& tabId);
     Q_INVOKABLE void refreshFromDocument();
     Q_INVOKABLE void browseOutputPath();
+    Q_INVOKABLE void browseDuoChart();
+    Q_INVOKABLE void useCurrentDuoChart();
+    bool duoEnabled() const { return duoEnabled_; }
+    void setDuoEnabled(bool enabled);
+    QString duoChartPath() const { return duoChartPath_; }
+    QVariantList duoDifficulties() const;
+    int duoDifficulty() const { return duoDifficulty_; }
+    void setDuoDifficulty(int id);
     Q_INVOKABLE void browseIntroBackground();
     Q_INVOKABLE void importIntroSound();
     Q_INVOKABLE void openIntroSoundDirectory();
@@ -473,6 +485,13 @@ private:
     quint64 pagePrepareGeneration_ = 0;
     bool batchExportRunning_ = false;
     bool handOrderPackageEnabled_ = false;
+    bool duoEnabled_ = false;
+    QString duoChartPath_;
+    QList<int> duoDifficultyIds_;
+    int duoDifficulty_ = 0;
+    double duoDuration_ = 0.0;
+    void refreshDuoDuration();
+    quint64 duoPickerGeneration_ = 0;
     bool handOrderPublish_ = false;
     bool handOrderPackageRunning_ = false;
     bool batchCancellationRequested_ = false;

@@ -102,6 +102,10 @@ ApplicationWindow {
         property string unavailableReason: ""
         property bool exportRunning: false
         property bool handOrderPackageAvailable: false
+        property bool duoEnabled: false
+        property string duoChartPath: ""
+        property var duoDifficulties: [{value: 7, label: "UTAGE"}]
+        property int duoDifficulty: 7
         property bool handOrderPackageEnabled: false
         property bool handOrderPublish: false
         property var singleCoverPresets: []
@@ -110,6 +114,7 @@ ApplicationWindow {
         property string singleCoverPreset: ""
         property var singleCoverPresetOptions: [{label: "None", value: ""}, {label: "Card", value: "builtin:card"}]
         property string outputPath: "out.mp4"
+        property int outputModeIndex: 0
         property int resolutionIndex: 0
         property var resolutionOptions: [{ label: "1024x1024", width: 1024, height: 1024 }]
         property int fps: 60
@@ -737,6 +742,15 @@ bool verifyBatchInputsOwnASettingsTab(QTextStream& err)
     ok &= require(packageCheck && !packageCheck->isVisible() && publishCheck && !publishCheck->isVisible(),
                   QStringLiteral("ordinary charts do not offer a hand-order archive"), err);
     session->setProperty("handOrderPackageAvailable", true);
+    auto* duoCheck = findVisualItem(contentItem, QStringLiteral("exportDuoCheck"));
+    auto* duoControls = findVisualItem(contentItem, QStringLiteral("exportDuoControls"));
+    session->setProperty("outputModeIndex", 0);
+    session->setProperty("duoEnabled", true);
+    QCoreApplication::processEvents();
+    ok &= require(duoCheck && duoCheck->isVisible() && duoControls && duoControls->isVisible()
+                      && packageCheck && !packageCheck->isVisible(),
+                  QStringLiteral("duo export has a separate second chart and never creates a package"), err);
+    session->setProperty("duoEnabled", false);
     QCoreApplication::processEvents();
     ok &= require(packageCheck && packageCheck->isVisible() && !packageCheck->property("checked").toBool()
                     && handOrderMode && handOrderMode->isVisible(),

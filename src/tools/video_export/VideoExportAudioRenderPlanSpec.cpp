@@ -80,6 +80,51 @@ bool verifyFullRangePlan(QTextStream& err)
     return true;
 }
 
+bool verifyPairedPlan(QTextStream& err)
+{
+    QTemporaryDir tempDir;
+    QFile trackFile(tempDir.filePath(QStringLiteral("track.mp3")));
+    if (!trackFile.open(QIODevice::WriteOnly)) return false;
+    trackFile.close();
+    VideoExportTask task;
+    task.trackPath = trackFile.fileName();
+    task.contentDurationSeconds = 5.0;
+    task.noteMarkers = {makeTap(1.0), makeTap(2.0)};
+    task.clockCount = 2;
+    task.clockBpm = 120.0;
+    task.intro.enabled = true;
+    task.intro.pvPreview = true;
+    auto second = std::make_shared<VideoExportChartData>();
+    second->noteMarkers = {makeTap(1.0), makeTap(3.0), makeTap(6.0)};
+    second->clockCount = 4;
+    second->clockBpm = 60.0;
+    task.secondChart = second;
+    VideoExportAudioRenderPlan pair;
+    QString error;
+    if (!miacode::video_export::buildVideoExportAudioRenderPlan(task, &pair, &error))
+        return require(false, error, err);
+    task.secondChart.reset();
+    task.noteMarkers.append(makeTap(3.0));
+    VideoExportAudioRenderPlan reference;
+    if (!miacode::video_export::buildVideoExportAudioRenderPlan(task, &reference, &error))
+        return require(false, error, err);
+    if (!require(pair.exportMarkers.size() == 2 && pair.secondExportMarkers.size() == 2
+        && reference.secondExportMarkers.isEmpty() && pair.frameCount == reference.frameCount
+        && pair.introFrameCount == reference.introFrameCount && pair.introPreviewTrack.enabled
+        && pair.backgroundTrack.path == reference.backgroundTrack.path
+        && pair.backgroundTrack.mixStartSecond == reference.backgroundTrack.mixStartSecond
+        && pair.scheduledSfxPlaybacks.size() == reference.scheduledSfxPlaybacks.size(),
+        QStringLiteral("independent marker windows share one intro, music track and count-in"), err)) return false;
+    for (qsizetype i = 0; i < pair.scheduledSfxPlaybacks.size(); ++i) {
+        const auto& actual = pair.scheduledSfxPlaybacks.at(i);
+        const auto& expected = reference.scheduledSfxPlaybacks.at(i);
+        if (!require(actual.kind == expected.kind && actual.mixSecond == expected.mixSecond
+            && actual.gain == expected.gain && actual.maxDurationSeconds == expected.maxDurationSeconds,
+            QStringLiteral("B-only taps sound once and simultaneous taps do not double the gain"), err)) return false;
+    }
+    return true;
+}
+
 bool verifyPartialExportMutesPreRangeSfx(QTextStream& err)
 {
     // A tap whose chart time would clamp into the partial pre-range
@@ -121,6 +166,30 @@ bool verifyPartialExportMutesPreRangeSfx(QTextStream& err)
         }
     }
     return true;
+}
+
+bool verifyLongNotesAcrossPairCut(QTextStream& err)
+{
+    VideoExportTask task;
+    task.exportStartSeconds = 4.0;
+    task.contentDurationSeconds = 3.0;
+    task.fullRangeExport = false;
+    auto slide = makeTouchHold(1.0, 6.0);
+    slide.type = QStringLiteral("slide");
+    slide.slideTraceSecond = 1.5;
+    task.noteMarkers = {makeTap(0.5), slide};
+    auto partner = std::make_shared<VideoExportChartData>();
+    partner->noteMarkers = {makeTouchHold(1.0, 6.0)};
+    task.secondChart = partner;
+    VideoExportAudioRenderPlan plan;
+    QString error;
+    if (!miacode::video_export::buildVideoExportAudioRenderPlan(task, &plan, &error))
+        return require(false, error, err);
+    return require(plan.exportMarkers.size() == 1 && plan.exportMarkers.first().type == QStringLiteral("slide")
+        && plan.secondExportMarkers.size() == 1 && plan.touchholdSpanPlaybacks.size() == 1
+        && qAbs(plan.touchholdSpanPlaybacks.first().sourceStartSecond - 3.0) < 1e-6
+        && qAbs(plan.touchholdSpanPlaybacks.first().mixSecond - plan.leadInSeconds) < 1e-6,
+        QStringLiteral("both charts keep notes that span the entire pre-roll and resume at the cut"), err);
 }
 
 bool verifyPartialExportClampsTouchholdSpanIntoSegment(QTextStream& err)
@@ -635,10 +704,11 @@ int main(int argc, char* argv[])
     if (!verifyFullRangePlan(err)) {
         return 1;
     }
+    if (!verifyPairedPlan(err)) return 1;
     if (!verifyPartialExportMutesPreRangeSfx(err)) {
         return 1;
     }
-    if (!verifyPartialExportClampsTouchholdSpanIntoSegment(err)) {
+    if (!verifyLongNotesAcrossPairCut(err) || !verifyPartialExportClampsTouchholdSpanIntoSegment(err)) {
         return 1;
     }
     if (!verifyPartialExportDropsTouchholdSpanEntirelyInPreRange(err)) {

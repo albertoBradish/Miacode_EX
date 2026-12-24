@@ -30,7 +30,9 @@ bool noteMarkerTimestampInRange(const TimelineNoteMarker& marker, double startSe
     if (endSecond <= startSecond) {
         return true;
     }
-    return marker.second + kTimelineEpsilonSeconds >= startSecond
+    // A long hold or slide can begin before the frozen pre-roll and still be
+    // active at the cut. Keep its original time so motion and audio can seek.
+    return qMax(marker.second, marker.endSecond) + kTimelineEpsilonSeconds >= startSecond
         && marker.second <= endSecond + kTimelineEpsilonSeconds;
 }
 
@@ -345,8 +347,18 @@ bool buildVideoExportAudioRenderPlan(
 
     QVector<miacode::preview_sfx_timeline::Event> events;
     QVector<miacode::preview_sfx_timeline::TouchholdSpan> touchholdSpans;
+    // Keep the two render lists independent. A single SFX timeline groups
+    // simultaneous hits and arbitrates overlapping touch holds across players.
+    QVector<TimelineNoteMarker> combined;
+    if (task.secondChart) {
+        built.secondExportMarkers = filteredMarkersForRange(task.secondChart->noteMarkers,
+            built.timelineOriginSecond, built.segmentEndSecond);
+        combined.reserve(built.exportMarkers.size() + built.secondExportMarkers.size());
+        combined.append(built.exportMarkers);
+        combined.append(built.secondExportMarkers);
+    }
     miacode::preview_sfx_timeline::buildTimeline(
-        built.exportMarkers,
+        task.secondChart ? combined : built.exportMarkers,
         1.0,
         normalizedTimingSettings,
         &events,

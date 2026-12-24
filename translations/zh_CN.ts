@@ -2021,6 +2021,34 @@ Restore the backup from %1?</source>
         <source>Export canceled.</source>
         <translation>导出已取消。</translation>
     </message>
+    <message id="video_export.duo">
+        <source>Export two charts side by side (A/B)</source>
+        <translation>双谱同屏导出（协力 A/B）</translation>
+    </message>
+    <message id="video_export.duo.hint">
+        <source>The current chart is A. Both charts share its music, PV, intro and export range.</source>
+        <translation>当前谱面为 A。两张谱共用 A 的音乐、PV、片头和导出区间。</translation>
+    </message>
+    <message id="video_export.duo.current">
+        <source>Use current file</source>
+        <translation>使用当前文件</translation>
+    </message>
+    <message id="video_export.duo.open">
+        <source>Choose chart B…</source>
+        <translation>选择 B 谱文件…</translation>
+    </message>
+    <message id="video_export.duo.filter">
+        <source>Simai charts (*.txt)</source>
+        <translation>Simai 谱面 (*.txt)</translation>
+    </message>
+    <message id="video_export.duo.difficulty">
+        <source>B difficulty</source>
+        <translation>B 谱难度</translation>
+    </message>
+    <message id="video_export.duo.invalid">
+        <source>Choose a file with a playable second chart.</source>
+        <translation>请选择包含有效 B 谱的文件。</translation>
+    </message>
     <message id="video_export.hand_order_package">
         <source>Export Hand-Order Breakdown</source>
         <translation>导出手序拆解</translation>

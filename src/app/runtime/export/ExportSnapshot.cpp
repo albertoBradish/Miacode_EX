@@ -468,6 +468,38 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
     built.difficultyId = resolvedDifficultyId;
     built.difficultyName = SimaiDocument::difficultyShortName(resolvedDifficultyId);
     built.originalChartPath = session_.currentFilePath_;
+    if (!requestedTask.secondChartPath.trimmed().isEmpty()) {
+        const QFileInfo secondFile(requestedTask.secondChartPath);
+        built.secondChartPath = secondFile.absoluteFilePath();
+        built.secondDifficultyId = requestedTask.secondDifficultyId;
+        built.secondChartTextUtf8 = requestedTask.secondChartTextUtf8;
+        if (built.secondChartTextUtf8.isEmpty()) {
+            // Two difficulty slots in the open document must see the same edits.
+            built.secondChartTextUtf8 = !built.originalChartPath.isEmpty()
+                    && secondFile == QFileInfo(built.originalChartPath)
+                ? built.chartTextUtf8 : readTextFileWithFallbackEncoding(built.secondChartPath, nullptr);
+        }
+        const auto failSecond = [&](const QString& message) {
+            if (errorMessage) *errorMessage = QStringLiteral("B (%1)\n%2").arg(secondFile.fileName(), message);
+            return false;
+        };
+        if (built.secondChartTextUtf8.isEmpty()) {
+            return failSecond(qtTrId("dialog.batch_export.error.read_chart_failed").arg(built.secondChartPath));
+        }
+        const SimaiDocument secondDocument = SimaiDocument::fromText(built.secondChartTextUtf8);
+        const auto* secondDifficulty = secondDocument.difficulty(built.secondDifficultyId);
+        if (!secondDifficulty || secondDifficulty->chart.trimmed().isEmpty()) {
+            return failSecond(qtTrId("dialog.batch_export.error.missing_requested_difficulty"));
+        }
+        bool firstOk = false;
+        parsedDocumentFirstSeconds(secondDocument.first, &firstOk);
+        if (!firstOk) return failSecond(qtTrId("dialog.batch_export.error.invalid_first"));
+        // fullRangeExport governs the lead-in and can be true for a trimmed end.
+        const double originalEnd = miacode::content_duration::totalContentDurationSeconds(
+            requestedTask.lastMarkerEndSecond(), session_.previewTrackDurationSeconds_);
+        built.secondChartExtendToEnd = requestedTask.fullRangeExport
+            && requestedTask.exportStartSeconds + requestedTask.contentDurationSeconds + 1e-6 >= originalEnd;
+    }
     built.projectDir = session_.currentFilePath_.isEmpty()
         ? QString()
         : QFileInfo(session_.currentFilePath_).absolutePath();

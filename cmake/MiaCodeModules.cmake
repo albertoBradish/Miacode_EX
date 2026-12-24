@@ -285,6 +285,7 @@ miacode_add_module(miacode_scene
         src/core/scene/PreviewTrackShared.h
         src/core/scene/TouchPadAuthoringState.h
         src/core/video/AssetPaths.h
+        src/core/video/ContentDurationConfig.h
         src/core/video/LayoutRingConfig.h
         src/core/video/PreviewEndOfMediaPolicy.h
         src/core/video/PreviewGameplayConfig.h
@@ -657,6 +658,8 @@ miacode_add_module(miacode_export
         src/export/cover_export/SceneFrameRenderer.h
         src/export/session/ExportQuickBackgroundItem.cpp
         src/export/session/ExportQuickBackgroundItem.h
+        src/export/session/ExportQuickChartPair.cpp
+        src/export/session/ExportQuickChartPair.h
         src/export/session/ExportQuickWatermarkOverlay.cpp
         src/export/session/ExportQuickWatermarkOverlay.h
         src/export/video_export/VideoExportStageMediaSource.cpp

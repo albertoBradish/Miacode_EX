@@ -721,8 +721,77 @@ Rectangle {
                             title: "Miacode EX"
 
                             AppCheckBox {
+                                id: duoCheck
+                                objectName: "exportDuoCheck"
+                                visible: !root.handOrderPackage && root.session?.activeTab === "export"
+                                         && (root.session.outputModeIndex === 0 || root.session.outputModeIndex === 2)
+                                enabled: root.settingsAvailable && !root.session.exportRunning
+                                text: qsTrId("video_export.duo")
+                                checked: root.session?.duoEnabled === true
+                                onToggled: root.session.duoEnabled = checked
+                            }
+                            ColumnLayout {
+                                objectName: "exportDuoControls"
+                                visible: duoCheck.visible && duoCheck.checked
+                                enabled: duoCheck.enabled
+                                Layout.fillWidth: true
+                                spacing: Theme.settingsRowSpacing
+                                Text {
+                                    Layout.fillWidth: true
+                                    color: Theme.colors.text.secondary
+                                    font.family: Theme.uiFont
+                                    font.pixelSize: Theme.secondaryFontSize
+                                    wrapMode: Text.Wrap
+                                    text: qsTrId("video_export.duo.hint")
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    color: Theme.colors.text.primary
+                                    font.family: Theme.uiFont
+                                    font.pixelSize: Theme.uiFontSize
+                                    elide: Text.ElideMiddle
+                                    text: root.session?.duoChartPath || qsTrId("video_export.duo.current")
+                                }
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    columns: width >= openB.implicitWidth + sameB.implicitWidth + columnSpacing ? 2 : 1
+                                    AppButton {
+                                        id: openB
+                                        objectName: "exportBrowseDuoChart"
+                                        text: qsTrId("video_export.duo.open")
+                                        onClicked: root.session.browseDuoChart()
+                                    }
+                                    AppButton {
+                                        id: sameB
+                                        visible: !!root.session?.duoChartPath
+                                        text: qsTrId("video_export.duo.current")
+                                        onClicked: root.session.useCurrentDuoChart()
+                                    }
+                                }
+                                LabeledCombo {
+                                    visible: !!root.session?.duoDifficulties?.length
+                                    label: qsTrId("video_export.duo.difficulty")
+                                    comboObjectName: "exportDuoDifficulty"
+                                    options: root.session?.duoDifficulties || []
+                                    currentValue: root.session?.duoDifficulty ?? 0
+                                    onPicked: function(value) { root.session.duoDifficulty = value }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: !root.session?.duoDifficulties?.length
+                                    text: qsTrId("video_export.duo.invalid")
+                                    color: Theme.colors.text.secondary
+                                    font.family: Theme.uiFont
+                                    font.pixelSize: Theme.secondaryFontSize
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+
+                            AppCheckBox {
                                 objectName: "exportHandOrderPackageCheck"
-                                visible: root.session?.handOrderPackageAvailable === true
+                                // A hand-order package always uses its two single-chart templates.
+                                visible: !duoCheck.checked && root.session?.handOrderPackageAvailable === true
                                 enabled: !!root.session && !root.session.exportRunning
                                 text: qsTrId("video_export.hand_order_package")
                                 checked: root.handOrderPackage
@@ -1248,6 +1317,7 @@ Rectangle {
                     // A size limit that cannot hold the audio blocks a single MP4 export.
                     enabled: !!root.session && (root.session.exportRunning
                              || (root.settingsAvailable
+                                 && (!root.session.duoEnabled || root.session.duoDifficulty > 0)
                                  && (root.session.activeTab === "batch"
                                      || root.handOrderPackage
                                      || root.session.outputModeIndex === 1

@@ -6,6 +6,7 @@
 #include "core/scene/PreviewHudState.h"
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <QFileInfo>
 #include <QString>
@@ -276,18 +277,39 @@ inline MuriRenderOptions videoExportMuriOptions(bool analysisEnabled, const Muri
     return plain;
 }
 
-struct VideoExportTask {
-    miacode::preview::scene::PreviewHudFontSettings hudFontSettings;
-    QString outputPath;
-    VideoExportOutputMode outputMode = VideoExportOutputMode::Mp4;
-    QString chartPath;
-    QString backgroundMediaPath;
-    QString trackPath;
-    QString skinDirectory;
+// Each playfield owns its timeline, analysis and HUD data. Media and output
+// settings belong to the enclosing task and are never duplicated for player B.
+struct VideoExportChartData {
     QVector<TimelineNoteMarker> noteMarkers;
     QVector<TimelineTimingPoint> timingPoints;
     QVector<double> measureLineSeconds;
     MuriAnalysisReport muriAnalysisReport;
+    miacode::chart_version::Version chartVersion;
+    QString chartTitle;
+    QString chartArtist;
+    QString chartDifficultyLabel;
+    QString chartDesigner;
+    CompletionDisplay completionDisplay = CompletionDisplay::Automatic;
+    int clockCount = 0;
+    double clockBpm = 0.0;
+
+    double lastMarkerEndSecond() const;
+};
+
+struct VideoExportTask : VideoExportChartData {
+    miacode::preview::scene::PreviewHudFontSettings hudFontSettings;
+    QString outputPath;
+    VideoExportOutputMode outputMode = VideoExportOutputMode::Mp4;
+    QString chartPath;
+    // A non-empty path selects a second playfield. The host freezes the full
+    // document before launch and the worker builds secondChart from that text.
+    QString secondChartPath;
+    int secondDifficultyId = 0;
+    QString secondChartTextUtf8;
+    std::shared_ptr<const VideoExportChartData> secondChart;
+    QString backgroundMediaPath;
+    QString trackPath;
+    QString skinDirectory;
     bool muriAnalysisEnabled = true;
     MuriRenderOptions muriRenderOptions;
     double staticTapOnSlideThresholdSeconds =
@@ -300,7 +322,6 @@ struct VideoExportTask {
     double fireworkBrightness = miacode::preview_video::kFireworkBrightnessDefault;
     PreviewFireworkStyle fireworkStyle = PreviewFireworkStyle::Standard;
     QString infoStyle = QStringLiteral("default");
-    CompletionDisplay completionDisplay = CompletionDisplay::Automatic;
     bool smoothBrightness = miacode::preview_video::kSmoothBrightnessDefault;
     bool outlineAutomatic = true;
     PreviewOutlineVariant outlineVariant = PreviewOutlineVariant::Line;
@@ -360,25 +381,13 @@ struct VideoExportTask {
     // round-trips back onto the task via buildVideoExportTaskFromSnapshot.
     IntroBannerSpec intro;
     QString introSoundFileName;
-    // Chart metadata for the optional top-left chart info HUD. Populated
-    // from the active SimaiDocument at task-construction time; the worker
-    // re-derives these from the snapshot's chart text + difficulty id
-    // when running out of process (see buildVideoExportTaskFromSnapshot).
-    // chartDifficultyLabel is pre-formatted as e.g. "MAS 13+".
-    miacode::chart_version::Version chartVersion;
-    QString chartTitle;
-    QString chartArtist;
-    QString chartDifficultyLabel;
-    QString chartDesigner;
     miacode::preview_gameplay::CenterDisplayMode centerDisplayMode =
         miacode::preview_gameplay::kDefaultCenterDisplayMode;
     int skinLoadWaitMs = 2000;
-    int clockCount = 0;
     // Count-in on/off, independent of the clock_count VALUE above. Default true so
     // CLI / batch / legacy snapshots keep emitting the count-in; the video dialog's
     // "Enable clock_count" checkbox toggles this without touching the value.
     bool clockCountEnabled = true;
-    double clockBpm = 0.0;
 };
 
 struct VideoExportResult {

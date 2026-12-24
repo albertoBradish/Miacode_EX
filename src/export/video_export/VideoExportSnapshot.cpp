@@ -8,10 +8,12 @@
 #include "core/chart/document/ChartClockCount.h"
 #include "core/chart/ChartAssetPaths.h"
 #include "core/chart/model/TimelineMarkerOffset.h"
+#include "core/video/ContentDurationConfig.h"
 #include "core/analysis/MuriAnalyzer.h"
 
 #include <QDir>
 #include <QFileInfo>
+#include <QTranslator>
 #include <QtMath>
 
 namespace {
@@ -120,6 +122,14 @@ QJsonObject VideoExportSnapshot::toJson() const
     chart.insert(QStringLiteral("original_chart_path"), originalChartPath);
     chart.insert(QStringLiteral("project_dir"), projectDir);
     root.insert(QStringLiteral("chart"), chart);
+    if (!secondChartPath.isEmpty()) {
+        root.insert(QStringLiteral("second_chart"), QJsonObject{
+            {QStringLiteral("original_chart_path"), secondChartPath},
+            {QStringLiteral("difficulty_id"), secondDifficultyId},
+            {QStringLiteral("text_utf8"), secondChartTextUtf8},
+            {QStringLiteral("extend_to_end"), secondChartExtendToEnd},
+        });
+    }
 
     QJsonObject hudFonts;
     for (int area = 0; area < static_cast<int>(hudFontSettings.paths.size()); ++area) {
@@ -296,6 +306,18 @@ bool VideoExportSnapshot::fromJson(
     parsed.difficultyName = chart.value(QStringLiteral("difficulty_name")).toString();
     parsed.originalChartPath = chart.value(QStringLiteral("original_chart_path")).toString();
     parsed.projectDir = chart.value(QStringLiteral("project_dir")).toString();
+    if (object.contains(QStringLiteral("second_chart"))) {
+        const auto second = object.value(QStringLiteral("second_chart")).toObject();
+        parsed.secondChartPath = jsonString(second, "original_chart_path");
+        parsed.secondDifficultyId = second.value(QStringLiteral("difficulty_id")).toInt();
+        parsed.secondChartTextUtf8 = jsonString(second, "text_utf8");
+        parsed.secondChartExtendToEnd = second.value(QStringLiteral("extend_to_end")).toBool(true);
+        if (parsed.secondChartPath.trimmed().isEmpty() || parsed.secondChartTextUtf8.isEmpty()
+            || !SimaiDocument::isDifficultyId(parsed.secondDifficultyId)) {
+            if (errorMessage) *errorMessage = QStringLiteral("invalid second_chart snapshot");
+            return false;
+        }
+    }
 
     const QJsonObject hudFonts = object.value(QStringLiteral("hud_fonts")).toObject();
     for (int area = 0; area < static_cast<int>(parsed.hudFontSettings.paths.size()); ++area) {
@@ -512,21 +534,13 @@ bool VideoExportSnapshot::fromJson(
     return true;
 }
 
-bool buildVideoExportTaskFromSnapshot(
-    const VideoExportSnapshot& snapshot,
-    VideoExportTask* task,
-    QString* errorMessage
-)
-{
-    if (task == nullptr) {
-        if (errorMessage != nullptr) {
-            *errorMessage = QStringLiteral("task output is null");
-        }
-        return false;
-    }
+namespace {
 
-    const SimaiDocument document = SimaiDocument::fromText(snapshot.chartTextUtf8);
-    const SimaiDifficultyData* difficulty = document.difficulty(snapshot.difficultyId);
+bool buildChartData(const VideoExportSnapshot& snapshot, const QString& text, int difficultyId,
+                    VideoExportChartData& chart, QString* errorMessage)
+{
+    const SimaiDocument document = SimaiDocument::fromText(text);
+    const SimaiDifficultyData* difficulty = document.difficulty(difficultyId);
     if (difficulty == nullptr) {
         if (errorMessage != nullptr) {
             *errorMessage = QStringLiteral("snapshot difficulty is missing in chart text");
@@ -538,6 +552,18 @@ bool buildVideoExportTaskFromSnapshot(
     const SimaiParseResult nativeResult = SimaiParser::parseForTimeline(
         difficulty->chart,
         timingMetadata);
+    if (!snapshot.secondChartPath.isEmpty()) {
+        if (!nativeResult.errors.isEmpty()) {
+            const auto& issue = nativeResult.errors.constFirst();
+            if (errorMessage) *errorMessage = QStringLiteral("%1:%2: %3")
+                .arg(issue.line).arg(issue.col).arg(issue.message);
+            return false;
+        }
+        if (nativeResult.noteMarkers.isEmpty()) {
+            if (errorMessage) *errorMessage = qtTrId("dialog.batch_export.error.no_markers");
+            return false;
+        }
+    }
     if (snapshot.showHandOrderAnnotations && !nativeResult.annotationErrors.isEmpty()) {
         const SimaiMessage& issue = nativeResult.annotationErrors.constFirst();
         if (errorMessage != nullptr) {
@@ -555,7 +581,76 @@ bool buildVideoExportTaskFromSnapshot(
         return false;
     }
 
+    chart.noteMarkers = shiftedNoteMarkers(nativeResult.noteMarkers, firstSeconds, NonFiniteHandling::Propagate);
+    chart.timingPoints = nativeResult.timingPoints;
+    for (auto& point : chart.timingPoints) point.second += firstSeconds;
+    chart.chartVersion = miacode::chart_version::detect(document, nativeResult.noteMarkers);
+    chart.completionDisplay = resolvedCompletionDisplay(snapshot.completionDisplay, chart.chartVersion.deluxe());
+    chart.clockCount = miacode::chart_clock::clockCountFromDocument(document);
+    chart.clockBpm = miacode::chart_clock::clockBpmForChart(document, difficulty->chart);
+    chart.measureLineSeconds = miacode::preview::scene::buildPreviewMeasureLineSeconds(nativeResult,
+        chart.clockCount, miacode::preview::scene::normalizedMeasureLineMode(snapshot.measureLineMode),
+        snapshot.measureLineCustomBeats, firstSeconds);
+    chart.chartTitle = document.title;
+    chart.chartArtist = document.artist;
+    chart.chartDesigner = document.effectiveDesignerForSlot(difficultyId);
+    chart.chartDifficultyLabel = QStringLiteral("%1 %2")
+        .arg(SimaiDocument::difficultyShortName(difficultyId), difficulty->level.trimmed()).trimmed();
+    if (snapshot.muriAnalysisEnabled) {
+        chart.muriAnalysisReport = MuriAnalyzer::analyze(
+            chart.noteMarkers, snapshot.muriRenderOptions, snapshot.staticTapOnSlideThresholdSeconds);
+    }
+    return true;
+}
+
+} // namespace
+
+double VideoExportChartData::lastMarkerEndSecond() const
+{
+    double end = 0.0;
+    for (const auto& marker : noteMarkers) {
+        end = qMax(end, qMax(marker.second, marker.endSecond));
+        end = qMax(end, qMax(marker.slideTraceSecond, marker.availableSecond));
+        for (const double shoot : marker.slideSegmentShootSeconds) end = qMax(end, shoot);
+    }
+    return end;
+}
+
+double videoExportPartnerDuration(const QString& text, int difficultyId)
+{
+    VideoExportChartData chart;
+    if (!buildChartData(VideoExportSnapshot{}, text, difficultyId, chart, nullptr) || chart.noteMarkers.isEmpty())
+        return 0.0;
+    return miacode::content_duration::totalContentDurationSeconds(chart.lastMarkerEndSecond(), 0.0, true);
+}
+
+bool buildVideoExportTaskFromSnapshot(
+    const VideoExportSnapshot& snapshot,
+    VideoExportTask* task,
+    QString* errorMessage
+)
+{
+    if (!task) {
+        if (errorMessage) *errorMessage = QStringLiteral("task output is null");
+        return false;
+    }
+
     VideoExportTask built;
+    if (!buildChartData(snapshot, snapshot.chartTextUtf8, snapshot.difficultyId, built, errorMessage)) {
+        if (errorMessage && !snapshot.secondChartPath.isEmpty()) errorMessage->prepend(QStringLiteral("A: "));
+        return false;
+    }
+    if (!snapshot.secondChartPath.isEmpty()) {
+        auto second = std::make_shared<VideoExportChartData>();
+        if (!buildChartData(snapshot, snapshot.secondChartTextUtf8, snapshot.secondDifficultyId, *second, errorMessage)) {
+            if (errorMessage) errorMessage->prepend(QStringLiteral("B: "));
+            return false;
+        }
+        built.secondChartPath = snapshot.secondChartPath;
+        built.secondDifficultyId = snapshot.secondDifficultyId;
+        built.secondChartTextUtf8 = snapshot.secondChartTextUtf8;
+        built.secondChart = std::move(second);
+    }
     built.hudFontSettings = snapshot.hudFontSettings;
     built.outputPath = snapshot.outputPath;
     built.outputMode = snapshot.outputMode;
@@ -572,10 +667,6 @@ bool buildVideoExportTaskFromSnapshot(
     }
     built.trackPath = snapshot.trackPath;
     built.skinDirectory = snapshot.skinDirectory;
-    built.noteMarkers =
-        shiftedNoteMarkers(nativeResult.noteMarkers, firstSeconds, NonFiniteHandling::Propagate);
-    built.timingPoints = nativeResult.timingPoints;
-    for (auto& point : built.timingPoints) point.second += firstSeconds;
     built.audioSettings = snapshot.audioSettings;
     built.audioSettings.normalize();
     built.timingSettings = snapshot.timingSettings;
@@ -584,9 +675,7 @@ bool buildVideoExportTaskFromSnapshot(
     built.backgroundBrightnessInner = snapshot.backgroundBrightnessInner;
     built.layoutSquareScale = snapshot.layoutSquareScale;
     built.fireworkBrightness = snapshot.fireworkBrightness;
-    built.chartVersion = miacode::chart_version::detect(document, nativeResult.noteMarkers);
     built.infoStyle = snapshot.infoStyle;
-    built.completionDisplay = resolvedCompletionDisplay(snapshot.completionDisplay, built.chartVersion.deluxe());
     built.outlineAutomatic = false;
     built.fireworkStyle = snapshot.fireworkStyle;
     built.smoothBrightness = snapshot.smoothBrightness;
@@ -602,6 +691,11 @@ bool buildVideoExportTaskFromSnapshot(
     built.staticTapOnSlideThresholdSeconds = snapshot.staticTapOnSlideThresholdSeconds;
     built.exportStartSeconds = qMax(0.0, snapshot.exportStartSeconds);
     built.contentDurationSeconds = qMax(0.0, snapshot.contentDurationSeconds);
+    if (built.secondChart && snapshot.fullRangeExport && snapshot.secondChartExtendToEnd) {
+        const double end = qMax(built.lastMarkerEndSecond(), built.secondChart->lastMarkerEndSecond());
+        const double duration = miacode::content_duration::totalContentDurationSeconds(end, 0.0, true);
+        built.contentDurationSeconds = qMax(built.contentDurationSeconds, duration - built.exportStartSeconds);
+    }
     built.outputWidth = snapshot.outputWidth;
     built.outputHeight = snapshot.outputHeight;
     built.fps = snapshot.fps;
@@ -631,35 +725,11 @@ bool buildVideoExportTaskFromSnapshot(
     built.showMeterHud = snapshot.showMeterHud;
     built.showModsHud = snapshot.showModsHud;
 
-    // Reconstruct chart metadata from the parsed SimaiDocument so the
-    // out-of-process worker can populate the chart info HUD without
-    // shipping the strings separately. Per-difficulty designer takes
-    // precedence over the document-level &des field; the difficulty
-    // label is composed from the short name + per-difficulty level.
-    built.chartTitle = document.title;
-    built.chartArtist = document.artist;
-    built.chartDesigner = document.effectiveDesignerForSlot(snapshot.difficultyId);
-    const QString diffShortName = SimaiDocument::difficultyShortName(snapshot.difficultyId);
-    const QString diffLevel = difficulty->level.trimmed();
-    if (!diffShortName.isEmpty() || !diffLevel.isEmpty()) {
-        built.chartDifficultyLabel = QStringLiteral("%1 %2")
-            .arg(diffShortName, diffLevel)
-            .trimmed();
-    }
     built.intro = snapshot.intro;
     built.introSoundFileName = snapshot.introSoundFileName;
     built.centerDisplayMode = snapshot.centerDisplayMode;
     built.skinLoadWaitMs = qBound(0, snapshot.skinLoadWaitMs, 20000);
-    // The clock_count VALUE is always derived from the chart; the count-in on/off
-    // is a separate flag the snapshot carries (the video dialog's checkbox). The
-    // audio render plan gates the ticks on clockCountEnabled.
-    built.clockCount = miacode::chart_clock::clockCountFromDocument(document);
     built.clockCountEnabled = snapshot.clockCountEnabled;
-    built.clockBpm = miacode::chart_clock::clockBpmForChart(document, difficulty->chart);
-    if (built.muriAnalysisEnabled) {
-        built.muriAnalysisReport = MuriAnalyzer::analyze(
-            built.noteMarkers, built.muriRenderOptions, built.staticTapOnSlideThresholdSeconds);
-    }
 
     *task = built;
     return true;

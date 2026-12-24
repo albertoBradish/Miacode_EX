@@ -1,5 +1,6 @@
 #include "tools/RenderSpecPlatform.h"
 #include "core/scene/PreviewLayerOrder.h"
+#include "export/session/ExportQuickChartPair.h"
 #include "export/session/PreviewQuickD3D11ExportSession.h"
 #include "export/session/PreviewQuickExportSession.h"
 #include "export/video_export/VideoExportQuickRenderBackend.h"
@@ -111,6 +112,75 @@ bool verify(Session& session, const Step& step, bool pipelined)
     ok &= require(black.pixelColor(0, 0) == QColor(Qt::black) && composite.alpha() == 255
             && std::abs(composite.red() - 110) <= 2 && std::abs(composite.green() - 16) <= 2,
         QStringLiteral("debug black is opaque, discards media and composites the chart layer once"));
+
+    // Distinct synthetic outlines expose duplicated, stretched or misaligned panels.
+    state.assets.outlineImage.fill(Qt::red);
+    state.render.layoutSquareScale = 0.8;
+    session.setFrameState(state);
+    auto second = state;
+    second.assets.outlineImage.fill(Qt::blue);
+    session.setSecondFrameState(second);
+    using miacode::video_export::chartPairLayout;
+    for (const QSize output : {QSize(360, 360), QSize(480, 360), QSize(854, 480), QSize(360, 640)}) {
+        session.setFrameSize(output);
+        const auto [a, b] = chartPairLayout(output, false);
+        const auto intro = chartPairLayout(output, true);
+        ok &= require(!a.intersects(b) && a.united(b) == QRect(QPoint(), output)
+            && !intro.first.intersects(intro.second)
+            && intro.first.united(intro.second) == QRect(output.width() / 2, 0, output.width() / 2, output.height()),
+            QStringLiteral("both charts partition the whole stage or the intro's right half"));
+        const auto frame = session.renderFrame(&error);
+        if (!require(frame.size() == output, QStringLiteral("paired render size: %1").arg(error))) return false;
+        const int side = qMin(a.width(), a.height());
+        const auto squareAt = [&](QPoint center, QColor color) {
+            return frame.pixelColor(center) == color
+                && frame.pixelColor(center + QPoint(side / 3, 0)) == color
+                && frame.pixelColor(center + QPoint(0, side / 3)) == color
+                && frame.pixelColor(center + QPoint(side * 45 / 100, 0)) == QColor(Qt::black)
+                && frame.pixelColor(center + QPoint(0, side * 45 / 100)) == QColor(Qt::black);
+        };
+        ok &= require(squareAt(a.center(), Qt::red) && squareAt(b.center(), Qt::blue),
+            QStringLiteral("paired playfields remain centered and square at %1x%2")
+                .arg(output.width()).arg(output.height()));
+    }
+    // Use different scene and HUD times. The two HUDs must both honor the
+    // override, in the same local coordinates, with either information style.
+    session.setFrameSize(QSize(854, 480));
+    session.setLayerFlags(miacode::preview::scene::HudLayer);
+    for (const QString& style : {QStringLiteral("default"), QStringLiteral("auto")}) {
+        state.render.videoHudVersion = miacode::chart_version::resolveVideoHudStyle(style, {});
+        session.setFrameState(state);
+        session.setSecondFrameState(state);
+        session.applyExportFrameTick(3.0, true, false, true, 0, 0.0, 1.25);
+        const auto before = session.renderFrame(&error);
+        session.applyExportFrameTick(3.0, true, false, true, 0, 0.0, 8.75);
+        const auto after = session.renderFrame(&error);
+        if (!require(!before.isNull() && !after.isNull(), error)) return false;
+        const auto changes = [&](const QRect& region) {
+            QRect bounds;
+            for (int y = 0; y < region.height(); ++y) {
+                for (int x = 0; x < region.width(); ++x) {
+                    const QPoint point = region.topLeft() + QPoint(x, y);
+                    if (before.pixel(point) != after.pixel(point)) bounds |= QRect(x, y, 1, 1);
+                }
+            }
+            return bounds;
+        };
+        const auto [left, right] = chartPairLayout(before.size(), false);
+        const auto leftChanges = changes(left);
+        const auto rightChanges = changes(right);
+        ok &= require(!leftChanges.isEmpty() && !rightChanges.isEmpty()
+            && (leftChanges.center() - rightChanges.center()).manhattanLength() <= 2,
+            QStringLiteral("both %1 HUD clocks advance in the same local position").arg(style));
+    }
+    session.setChartLayersVisible(false);
+    state.render.backgroundPolicy = BackgroundPolicy::Normal;
+    session.setFrameState(state);
+    session.setBackgroundFrame(background, true, true, 1.0);
+    const auto pv = session.renderFrame(&error);
+    ok &= require(!pv.isNull() && pv.pixelColor(1, 1) == QColor(Qt::green)
+        && pv.pixelColor(pv.width() - 2, pv.height() - 2) == QColor(Qt::green),
+        QStringLiteral("one full-frame intro background replaces both playfields"));
     return ok;
 }
 

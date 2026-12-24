@@ -2021,6 +2021,34 @@ Restore the backup from %1?</source>
         <source>Export canceled.</source>
         <translation>出力を取り消しました。</translation>
     </message>
+    <message id="video_export.duo">
+        <source>Export two charts side by side (A/B)</source>
+        <translation>2 譜面を同時に出力（協力 A/B）</translation>
+    </message>
+    <message id="video_export.duo.hint">
+        <source>The current chart is A. Both charts share its music, PV, intro and export range.</source>
+        <translation>現在の譜面が A です。音楽、PV、イントロ、出力範囲は A と共通です。</translation>
+    </message>
+    <message id="video_export.duo.current">
+        <source>Use current file</source>
+        <translation>現在のファイルを使用</translation>
+    </message>
+    <message id="video_export.duo.open">
+        <source>Choose chart B…</source>
+        <translation>譜面 B を選択…</translation>
+    </message>
+    <message id="video_export.duo.filter">
+        <source>Simai charts (*.txt)</source>
+        <translation>Simai 譜面 (*.txt)</translation>
+    </message>
+    <message id="video_export.duo.difficulty">
+        <source>B difficulty</source>
+        <translation>B の難易度</translation>
+    </message>
+    <message id="video_export.duo.invalid">
+        <source>Choose a file with a playable second chart.</source>
+        <translation>有効な譜面 B を含むファイルを選択してください。</translation>
+    </message>
     <message id="video_export.hand_order_package">
         <source>Export Hand-Order Breakdown</source>
         <translation>手順分解をエクスポート</translation>

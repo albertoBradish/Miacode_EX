@@ -47,7 +47,7 @@ public:
     std::function<void()> onStartAudition;
     VideoExportTask buildSeedTask(int, bool) override { ++seeds; return task; }
     QList<int> difficultyIds() const override { return {4, 5}; }
-    QString difficultyChartText(int) const override { return {}; }
+    QString difficultyChartText(int) const override { return QStringLiteral("(120){4}1,2,E"); }
     int lastOpenedDifficultyId() const override { return 5; }
     void applySharedTaskSettings(const VideoExportTask&) override {}
     bool startAudition(int, const VideoExportTask&) override
@@ -305,6 +305,26 @@ ApplicationWindow {
         miacode::ui::ExportSession session(notifications, historyRequests, progress, appearance, seedSlot, preview);
         session.enter(5);
         wait();
+        session.setOutputModeIndex(0);
+        session.setDuoEnabled(true);
+        expect(session.duoEnabled() && session.duoDifficulty() == 4 && session.duoChartPath().isEmpty(),
+               "the same document offers the other chart only");
+        const QString partnerPath = QDir(seedDirectory).filePath(QStringLiteral("B.txt"));
+        const double originalEstimate = session.estimatedSizeBytes();
+        QFile partner(partnerPath);
+        expect(partner.open(QIODevice::WriteOnly), "partner file is writable");
+        partner.write("&title=B\n&first=15\n&lv_7=14\n&inote_7=(180){4}5,6,E\n");
+        partner.close();
+        session.browseDuoChart();
+        historyRequests.submitFileResult(historyId, QUrl::fromLocalFile(partnerPath));
+        expect(session.duoDifficulty() == 7 && session.duoChartPath() == partnerPath,
+               "a separate partner file uses its own difficulty list");
+        expect(session.estimatedSizeBytes() > originalEstimate, "a longer partner extends the full export estimate");
+        session.browseDuoChart();
+        session.setDuoEnabled(false);
+        historyRequests.submitFileResult(historyId, QUrl::fromLocalFile(partnerPath));
+        expect(!session.duoEnabled() && session.duoChartPath().isEmpty() && !session.duoDifficulty(),
+               "disabling the pair rejects a late file result");
         session.browseOutputPath();
         expect(folder() == QFileInfo(seed.task.chartPath).absolutePath(), "relative video output starts beside the chart");
         historyRequests.cancelFileRequest(historyId);
@@ -636,11 +656,15 @@ ApplicationWindow {
         expect(session.introStyleIndex() == 2 && session.introPvStartSeconds() == 42.5,
                "launch failure preserves the intro selection for retry");
         seed.launchSucceeds = true;
+        session.setDuoEnabled(true);
         session.startExport();
+        expect(seed.launchedTask.secondChartPath == seed.task.chartPath && seed.launchedTask.secondDifficultyId == 5,
+               "the pair reaches the video launch with the selected chart and difficulty");
         expect(seed.launchedTask.intro.enabled && seed.launchedTask.intro.chartPreview
                    && seed.launchedTask.intro.pvPreviewStartSeconds == 42.5,
                "export receives the selected intro and PV segment");
         emit notifications.videoExportWorkerRunningChanged(false);
+        session.setDuoEnabled(false);
         expect(session.introPvStartSeconds() == 42.5
                    && miacode::app_preferences::loadDialogPreferences().value("intro_style").toString() == "pv_preview",
                "an unsuccessful worker retains the previous successful style in preferences");

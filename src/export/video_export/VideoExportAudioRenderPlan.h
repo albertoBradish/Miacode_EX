@@ -77,6 +77,7 @@ struct VideoExportAudioRenderPlan {
     int frameCount = 0;
     QString sfxDirectory;
     QVector<TimelineNoteMarker> exportMarkers;
+    QVector<TimelineNoteMarker> secondExportMarkers;
     BackgroundTrackRenderPlan backgroundTrack;
     // PV-preview intro: the chosen music segment under the card hold (plus a
     // tail under the wipe for the fade-out), mixed at output 0 with the BGM's

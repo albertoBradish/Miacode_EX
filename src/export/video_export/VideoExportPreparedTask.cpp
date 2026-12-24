@@ -417,7 +417,7 @@ VideoExportResult VideoExportController::exportPreparedTask(
         appendVideoExportLog(QStringLiteral("fail_validation"), result.message);
         return result;
     }
-    if (task.outputWidth < task.outputHeight) {
+    if (!task.secondChart && task.outputWidth < task.outputHeight) {
         result.message = QStringLiteral("Output size currently requires width >= height.");
         result.details = withExportLogPath(result.details);
         appendVideoExportLog(QStringLiteral("fail_validation"), result.message);
@@ -902,7 +902,8 @@ VideoExportResult VideoExportController::exportPreparedTask(
             sceneMarkers,
             exportMuriAnalysisReport,
             frameSize,
-            &quickBootstrapError)) {
+            &quickBootstrapError,
+            task.secondChart && !chartPreviewIntro && !simulatePlay ? &audioRenderPlan.secondExportMarkers : nullptr)) {
         result.message = QStringLiteral("Failed to load export skin assets.");
         result.details = withExportLogPath(
             quickBootstrapError.isEmpty()

@@ -2021,6 +2021,34 @@ Restore the backup from %1?</translation>
         <source>Export canceled.</source>
         <translation>Export canceled.</translation>
     </message>
+    <message id="video_export.duo">
+        <source>Export two charts side by side (A/B)</source>
+        <translation>Export two charts side by side (A/B)</translation>
+    </message>
+    <message id="video_export.duo.hint">
+        <source>The current chart is A. Both charts share its music, PV, intro and export range.</source>
+        <translation>The current chart is A. Both charts share its music, PV, intro and export range.</translation>
+    </message>
+    <message id="video_export.duo.current">
+        <source>Use current file</source>
+        <translation>Use current file</translation>
+    </message>
+    <message id="video_export.duo.open">
+        <source>Choose chart B…</source>
+        <translation>Choose chart B…</translation>
+    </message>
+    <message id="video_export.duo.filter">
+        <source>Simai charts (*.txt)</source>
+        <translation>Simai charts (*.txt)</translation>
+    </message>
+    <message id="video_export.duo.difficulty">
+        <source>B difficulty</source>
+        <translation>B difficulty</translation>
+    </message>
+    <message id="video_export.duo.invalid">
+        <source>Choose a file with a playable second chart.</source>
+        <translation>Choose a file with a playable second chart.</translation>
+    </message>
     <message id="video_export.hand_order_package">
         <source>Export Hand-Order Breakdown</source>
         <translation>Export Hand-Order Breakdown</translation>

@@ -31,6 +31,7 @@ class QQuickWindow;
 class PreviewQuickHudLayer;
 class PreviewQuickSceneRoot;
 class ExportQuickBackgroundItem;
+class ExportQuickChartPair;
 
 struct PreviewQuickExportRenderStats {
     qint64 renderNs = 0;
@@ -51,6 +52,8 @@ public:
 
     void setBackgroundFrame(const QImage& image, bool cacheable, bool fullFrame, qreal brightness);
     void setFrameState(const miacode::preview::scene::PreviewFrameState& state);
+    // Mount after initialize(), before the first frame.
+    void setSecondFrameState(const miacode::preview::scene::PreviewFrameState& state);
     void applyExportFrameTick(
         double playheadSeconds,
         bool showTimestamp,
@@ -164,6 +167,7 @@ private:
     QQuickWindow* quickWindow_ = nullptr;
     QQuickItem* rootItem_ = nullptr;
     ExportQuickBackgroundItem* backgroundItem_ = nullptr;
+    ExportQuickChartPair* chartPair_ = nullptr;
     bool backgroundEnabled_ = false;
     bool backgroundFullFrame_ = false;
     qreal backgroundBrightness_ = 1.0;

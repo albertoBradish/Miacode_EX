@@ -16,12 +16,69 @@ bool require(bool condition, const char* message)
     return condition;
 }
 bool near(double a, double b) { return std::abs(a - b) < 1e-6; }
+
+bool verifyPairedSnapshot()
+{
+    VideoExportSnapshot source;
+    source.chartTextUtf8 = QStringLiteral("&title=A\n&first=0.25\n&lv_5=12\n&inote_5=(120){4}1,2,\nE\n");
+    source.difficultyId = 5;
+    source.outputPath = QStringLiteral("pair.mp4");
+    source.contentDurationSeconds = 4.0;
+    source.intro.enabled = true;
+    source.showMeasureLines = true;
+    source.infoStyle = QStringLiteral("auto");
+    bool ok = require(!source.toJson().contains(QStringLiteral("second_chart")),
+        "single-chart snapshots keep their original wire format");
+    source.secondChartPath = QStringLiteral("B/maidata.txt");
+    source.secondDifficultyId = 4;
+    source.secondChartTextUtf8 = QStringLiteral(
+        "&title=B\n&des=B designer\n&first=1.5\n&lv_4=11\n&inote_4=(60){4}5,6,7,8,\nE\n");
+    VideoExportSnapshot restored;
+    VideoExportTask task;
+    QString error;
+    if (!require(VideoExportSnapshot::fromJson(source.toJson(), &restored, &error)
+        && buildVideoExportTaskFromSnapshot(restored, &task, &error) && task.secondChart,
+        "worker can rebuild the second difficulty entirely from frozen text")) return false;
+    const auto& b = *task.secondChart;
+    ok &= require(task.secondChartPath == source.secondChartPath && task.secondDifficultyId == 4
+        && task.secondChartTextUtf8 == source.secondChartTextUtf8
+        && task.chartTitle == QStringLiteral("A") && b.chartTitle == QStringLiteral("B")
+        && b.chartDesigner == QStringLiteral("B designer") && b.chartDifficultyLabel.endsWith(QStringLiteral("11"))
+        && task.infoStyle == source.infoStyle && task.intro.enabled,
+        "the paired HUDs keep distinct metadata and share the selected style and intro");
+    ok &= require(task.noteMarkers.size() == 2 && b.noteMarkers.size() == 4
+        && near(task.noteMarkers.first().second, 0.25) && near(b.noteMarkers.first().second, 1.5)
+        && near(b.noteMarkers.last().second, 4.5) && near(task.contentDurationSeconds, 7.5)
+        && !b.measureLineSeconds.isEmpty() && near(b.measureLineSeconds.first(), 1.5)
+        && !b.timingPoints.isEmpty() && near(b.timingPoints.first().second, 1.5)
+        && b.muriAnalysisReport.sourceSignature != task.muriAnalysisReport.sourceSignature,
+        "each side has its own offset, beat grid and analysis, and the later side gets its full tail");
+    source.secondChartExtendToEnd = false;
+    source.contentDurationSeconds = 1.0;
+    ok &= require(VideoExportSnapshot::fromJson(source.toJson(), &restored, &error)
+        && buildVideoExportTaskFromSnapshot(restored, &task, &error)
+        && near(task.contentDurationSeconds, 1.0) && task.intro.enabled,
+        "a trimmed end is preserved even when the selection starts at zero");
+    source.secondChartExtendToEnd = true;
+    source.fullRangeExport = false;
+    source.exportStartSeconds = 1.5;
+    ok &= require(buildVideoExportTaskFromSnapshot(source, &task, &error)
+        && near(task.exportStartSeconds, 1.5) && near(task.contentDurationSeconds, 1.0),
+        "partial exports keep the same window on both sides");
+    source.secondChartTextUtf8.replace(QStringLiteral("&first=1.5"), QStringLiteral("&first=NaN"));
+    ok &= require(!buildVideoExportTaskFromSnapshot(source, &task, &error) && error.startsWith(QStringLiteral("B:")),
+        "invalid B timing is diagnosed instead of rendering a single chart");
+    source.secondChartTextUtf8.clear();
+    ok &= require(!VideoExportSnapshot::fromJson(source.toJson(), &restored, &error),
+        "a damaged second_chart must never fall back to opening files in the worker");
+    return ok;
+}
 }
 
 int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);
-    bool ok = true;
+    bool ok = verifyPairedSnapshot();
     VideoExportSnapshot source;
     source.chartTextUtf8 = QStringLiteral("&title=Visual Aid Spec\n&first=1.25\n&clock_count=3\n&lv_5=12\n"
         "&inote_5=(120){8}1,1,1,\n(240){8}1,1,1,1,1,1,1,1,1,1,\nE\n");

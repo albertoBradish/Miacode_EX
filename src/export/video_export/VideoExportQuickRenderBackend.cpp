@@ -3,6 +3,7 @@
 #include "core/chart/ChartAssetPaths.h"
 #include "core/chart/IntroConfig.h"
 #include "core/chart/SlideJudgementTiming.h"
+#include "core/analysis/MuriAnalyzer.h"
 #include "core/video/PreviewGameplayConfig.h"
 #include "core/video/PreviewVideoGeometryConfig.h"
 #include "core/scene/PreviewProgressStatsCache.h"
@@ -42,6 +43,32 @@ std::shared_ptr<const miacode::preview::scene::PreviewProgressStatsCache> buildP
     return cache;
 }
 
+void applyChartData(miacode::preview::scene::PreviewFrameState& state,
+                    const VideoExportChartData& chart, const QString& infoStyle,
+                    const QVector<TimelineNoteMarker>& markers, const MuriAnalysisReport& report)
+{
+    state.render.videoHudVersion = miacode::chart_version::resolveVideoHudStyle(infoStyle, chart.chartVersion);
+    if (state.render.showObjectStatsHud && state.render.videoHudVersion) {
+        state.videoHudLogo = miacode::preview::hud::loadVideoHudLogo(*state.render.videoHudVersion);
+    } else {
+        state.videoHudLogo = {};
+    }
+    state.render.completionDisplay = chart.completionDisplay;
+    state.noteMarkers = markers;
+    if (state.render.showSlideJudgementTiming) {
+        state.slideTimingLaunchBeats = std::make_shared<const miacode::slide_judge::LaunchBeatIndex>(chart.noteMarkers);
+    }
+    state.timingPoints = chart.timingPoints;
+    state.measureLineSeconds = chart.measureLineSeconds;
+    // A clip still reports progress against the entire chart.
+    state.progressStatsCache = buildProgressStatsCache(chart.noteMarkers.isEmpty() ? markers : chart.noteMarkers);
+    state.muriAnalysisReport = report;
+    state.chartTitle = chart.chartTitle;
+    state.chartArtist = chart.chartArtist;
+    state.chartDifficultyLabel = chart.chartDifficultyLabel;
+    state.chartDesigner = chart.chartDesigner;
+}
+
 }  // namespace
 
 bool VideoExportQuickRenderBackend::bootstrap(
@@ -50,7 +77,8 @@ bool VideoExportQuickRenderBackend::bootstrap(
     const QVector<TimelineNoteMarker>& noteMarkers,
     const MuriAnalysisReport& muriAnalysisReport,
     const QSize& frameSize,
-    QString* errorMessage)
+    QString* errorMessage,
+    const QVector<TimelineNoteMarker>* secondSceneMarkers)
 {
     assets_.setOutlineSelection(task.outlineVariant, task.outlineImagePath);
     const BackgroundPolicy policy = backgroundPolicyForRenderMode(task.muriRenderOptions.renderMode);
@@ -87,15 +115,6 @@ bool VideoExportQuickRenderBackend::bootstrap(
     frameState_ = miacode::preview::scene::PreviewFrameState();
     frameState_.render.backgroundPolicy = policy;
     frameState_.hudFontSettings = task.hudFontSettings;
-    frameState_.render.videoHudVersion = miacode::chart_version::resolveVideoHudStyle(task.infoStyle, task.chartVersion);
-    if (task.showObjectStatsHud && frameState_.render.videoHudVersion) {
-        frameState_.videoHudLogo = miacode::preview::hud::loadVideoHudLogo(*frameState_.render.videoHudVersion);
-    }
-    frameState_.noteMarkers = noteMarkers;
-    if (task.showSlideJudgementTiming)
-        frameState_.slideTimingLaunchBeats=std::make_shared<const miacode::slide_judge::LaunchBeatIndex>(task.noteMarkers);
-    frameState_.timingPoints = task.timingPoints;
-    frameState_.measureLineSeconds = task.measureLineSeconds;
     frameState_.render.showMeasureLines = task.showMeasureLines;
     frameState_.render.showJudgementSkeleton = task.showJudgementSkeleton;
     frameState_.render.showSlideJudgementTiming = task.showSlideJudgementTiming;
@@ -109,7 +128,6 @@ bool VideoExportQuickRenderBackend::bootstrap(
     frameState_.render.backgroundBrightnessInner = task.backgroundBrightnessInner;
     frameState_.render.layoutSquareScale = normalizedLayoutScale(task.layoutSquareScale);
     frameState_.render.fireworkBrightness = task.fireworkBrightness;
-    frameState_.render.completionDisplay = task.completionDisplay;
     frameState_.render.fireworkStyle = task.fireworkStyle;
     frameState_.render.smoothBrightness = task.smoothBrightness;
     frameState_.render.backgroundScaleMode = task.backgroundScaleMode;
@@ -129,12 +147,22 @@ bool VideoExportQuickRenderBackend::bootstrap(
     frameState_.render.showCpsHud = task.showCpsHud;
     frameState_.render.showMeterHud = task.showMeterHud;
     frameState_.render.showModsHud = task.showModsHud;
-    frameState_.chartTitle = task.chartTitle;
-    frameState_.chartArtist = task.chartArtist;
-    frameState_.chartDifficultyLabel = task.chartDifficultyLabel;
-    frameState_.chartDesigner = task.chartDesigner;
     frameState_.render.centerDisplayMode = task.centerDisplayMode;
     refreshAssetState();
+    secondFrameState_.reset();
+    if (task.secondChart) {
+        auto second = std::make_shared<miacode::preview::scene::PreviewFrameState>(frameState_);
+        const auto& chart = *task.secondChart;
+        const auto& markers = secondSceneMarkers ? *secondSceneMarkers : chart.noteMarkers;
+        MuriAnalysisReport report = chart.muriAnalysisReport;
+        if (markers.size() != chart.noteMarkers.size()) {
+            report = !task.muriAnalysisEnabled || markers.isEmpty() ? MuriAnalysisReport{}
+                : MuriAnalyzer::analyze(markers, task.muriRenderOptions, task.staticTapOnSlideThresholdSeconds);
+        }
+        applyChartData(*second, chart, task.infoStyle, markers, report);
+        secondFrameState_ = std::move(second);
+    }
+    applyChartData(frameState_, task, task.infoStyle, noteMarkers, muriAnalysisReport);
 
     session_.setLayerFlags(miacode::preview::scene::kPreviewExportOverlayRenderLayers);
     session_.setFrameSize(frameSize);
@@ -163,6 +191,7 @@ bool VideoExportQuickRenderBackend::copyRenderStateFrom(const VideoExportQuickRe
         source.assets_.outlineImageMode());
     assets_.setStageMediaAvailable(source.assets_.stageMediaAvailable());
     frameState_ = source.frameState_;
+    secondFrameState_ = source.secondFrameState_;
     lastRenderStats_ = source.lastRenderStats_;
     requestedFormat_ = source.requestedFormat_;
     shareContext_ = source.shareContext_;
@@ -667,8 +696,22 @@ void VideoExportQuickRenderBackend::refreshAssetState()
 void VideoExportQuickRenderBackend::syncSessionStateIfInitialized()
 {
     const auto publish = [this](const auto& state) {
-        if (session_.isInitialized()) session_.setFrameState(state);
-        if (d3d11Session_.isInitialized()) d3d11Session_.setFrameState(state);
+        const auto publishTo = [&](auto& session) {
+            if (!session.isInitialized()) return;
+            session.setFrameState(state);
+            if (!secondFrameState_) return;
+            // The intro can temporarily override the outline, HUD and analysis
+            // mode. Keep chart-dependent styling when copying that presentation.
+            auto second = *secondFrameState_;
+            second.render = state.render;
+            second.render.videoHudVersion = secondFrameState_->render.videoHudVersion;
+            second.render.completionDisplay = secondFrameState_->render.completionDisplay;
+            second.assets = state.assets;
+            second.muriRenderOptions = state.muriRenderOptions;
+            session.setSecondFrameState(second);
+        };
+        publishTo(session_);
+        publishTo(d3d11Session_);
     };
     if (!chartIntroPresentationActive()) {
         publish(frameState_);

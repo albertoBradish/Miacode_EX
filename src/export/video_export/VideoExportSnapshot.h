@@ -22,6 +22,11 @@ struct VideoExportSnapshot {
     int difficultyId = 0;
     QString difficultyName;
     QString originalChartPath;
+    QString secondChartPath;
+    int secondDifficultyId = 0;
+    QString secondChartTextUtf8;
+    // A selection starting at zero still gets the intro. Its end may be trimmed.
+    bool secondChartExtendToEnd = true;
     QString projectDir;
     QString trackPath;
     QString backgroundMediaPath;
@@ -98,3 +103,6 @@ bool buildVideoExportTaskFromSnapshot(
     VideoExportTask* task,
     QString* errorMessage = nullptr
 );
+
+// Reuse the worker's timing and offset rules when estimating a partner chart.
+double videoExportPartnerDuration(const QString& text, int difficultyId);

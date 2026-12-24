@@ -2,29 +2,53 @@
 
 **Miacode EX 是由 albertoBradish 独立维护的非官方改版。** 原版 [MiaCode](https://github.com/Team-MiaCode/MiaCode) 由 Team-MiaCode 开发。EX 的问题请提交到[本项目](https://github.com/albertoBradish/Miacode_EX/issues)。
 
-当前开发分支基于 MiaCode 2.2.0 dev，支持实时预览、手序拆解、模拟游玩、谱库管理和双谱同屏导出。下方公开下载的版本可能与开发分支不同。
+**2.2.0-ex.25** 基于 MiaCode 2.2.0 dev。支持谱面编辑、实时预览、手序拆解、模拟游玩、谱库管理和双谱同屏导出。
 
-[English](README_EN.md) · [最新发布](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [本版源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.19) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
+[English](README_EN.md) · [最新发布](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [本版源码](https://github.com/albertoBradish/Miacode_EX/tree/v2.2.0-ex.25) · [问题反馈](https://github.com/albertoBradish/Miacode_EX/issues)
+
+## Windows 2.2.0-ex.25 下载
+
+Intel、AMD 电脑通常选 **Windows x64**，Windows on Arm 设备选 **Windows ARM64**。Apple 芯片 Mac 当前可下载 ex.18。
+
+| 平台 | 安装包 | 校验文件 |
+|---|---|---|
+| Windows x64 | [下载 7z（136.9 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_x64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_x64.7z.sha256) |
+| Windows ARM64 | [下载 7z（113.9 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_arm64.7z.sha256) |
+| macOS · Apple 芯片 · ex.18 | [下载 7z（129.5 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z.sha256) |
+
+Windows 用户请将压缩包完整解压到可写目录，运行根目录的 `MiaCode.exe`。更新前退出程序，并保留原来的 `runtime/`、`exports/` 和 `logs/`。Mac 用户解压后打开 `MiaCode.app`。
+
+[本版更新说明](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.2.0-ex.25) · [历史版本](https://github.com/albertoBradish/Miacode_EX/releases)
+
+## ex.25 功能演示
+
+### 双谱同屏与同步试听
+
+在「视频导出 → 输出」勾选 **双谱同屏导出（协力 A/B）**。当前难度为 A，B 可以选同一文件的另一难度，也可以导入另一份 `maidata.txt`。在右侧预览拖动进度条，即可检查两边的音符和达成率。
+
+| 分别显示 · Master 与 Expert | 合并显示 · A+B 最高 202% |
+|:---:|:---:|
+| [![示例谱 Orbit Relay 同屏显示两条独立的达成率](docs/images/ex25/duo.png)](docs/images/ex25/duo.png) | [![曲末两张谱合并显示 202.0000%](docs/images/ex25/combined.png)](docs/images/ex25/combined.png) |
+
+同曲同步试听和双谱导出都使用主谱的音乐和 PV，合成各谱的击打音效。双谱视频还共用 A 的片头和导出区间。两张谱保留各自的时间偏移，支持原版和 EX 信息样式。
+
+### 特效设置
+
+划星拖尾、柔和判定和外圈节拍背景默认关闭。每项都可单独选择样式和强度，悬停查看动态效果，保存视频模板即可复用。下图使用光带、柔光和按谱面触发的波纹。
+
+[![左侧选择三项特效的样式和强度，右侧显示交叉划星的实际预览](docs/images/ex25/effects-zh.png)](docs/images/ex25/effects-zh.png)
+
+### 时间轴注释
+
+右键点击拍位可添加、编辑或删除注释。标尺显示摘要，悬停查看全文。例如在谱面中写入 `|Cross`，对应位置就会出现下图中的 Cross 标记。
+
+[![时间轴在对应拍位显示 Break、Cross 和 Chorus 注释](docs/images/ex25/timeline.png)](docs/images/ex25/timeline.png)
 
 ## 手序拆解与模拟游玩
 
 在预览的渲染模式中选择「手序拆解」，点击「自动拆解」或按 Ctrl+Alt+H。选中一段时只标记该段，没有选区时处理当前难度。已有手序会保留，按 Ctrl+Z 可撤销整次标记。
 
 切换到「模拟游玩」可检查双手动作。首次保存时，确认将带手序的谱面保存为同目录的 `maidata_sticking.txt`。原谱保持不变。[使用说明](README_STICKING_ZH.md)
-
-## Windows 2.1.0-ex.19 下载
-
-本次更新仅面向 Windows。macOS 下载保留上一版 2.1.0-ex.18。
-
-| 平台 | 安装包 | 校验文件 |
-|---|---|---|
-| Windows x64 | [下载 7z](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_x64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_x64.7z.sha256) |
-| Windows ARM64 | [下载 7z](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_arm64.7z.sha256) |
-| macOS · Apple 芯片 · ex.18 | [下载 7z（129.5 MiB）](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z.sha256) |
-
-Windows 用户请将整个压缩包解压到可写目录，启动根目录的 `MiaCode.exe`。更新时保留原来的 `runtime/` 目录。Mac 用户解压后打开 `MiaCode.app`。
-
-[本版更新说明](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.19) · [历史版本](https://github.com/albertoBradish/Miacode_EX/releases)
 
 ## EX 信息样式
 
@@ -47,7 +71,7 @@ Windows 用户请将整个压缩包解压到可写目录，启动根目录的 `M
 | BPM、拍号、CPS 和 Mods | 输出 → 更多显示，分别勾选 |
 | 左下角时间戳 | 画面设置 → 显示左下角时间戳 |
 
-**看不到 Logo？** 先确认已选择 EX 信息样式，再勾选「显示物量统计」。方形画面也用这个开关控制 Logo，但会省略物量表和完成度。
+**看不到 Logo？** 先确认已选择 EX 信息样式，再勾选「显示物量统计」。单谱方形画面也用这个开关控制 Logo，但会省略物量表和完成度。
 
 **版本不对？** 自动模式优先读取谱面的 `&metadata` 中的 `version`，再读取 `&version`。例如 `&version=maimai PiNK PLUS` 会匹配上图的旧版标志。没有可识别的版本时，程序根据该难度的音符推断最低适用版本。[查看版本识别规则](docs/specs/preview/CHART_VERSION_DETECTION_ZH.md)
 
@@ -73,7 +97,7 @@ Windows 用户请将整个压缩包解压到可写目录，启动根目录的 `M
 13. 视频导出可同步生成封面，支持选择内置封面模板、用户保存的模板和布局文件；单曲使用触发导出时的预览画面，批量任务使用模板保存的画面时间。允许多选导出。
 14. 封面文字支持描边和阴影，可调整颜色、宽度、透明度、模糊和偏移，并随布局保存、加载和复制。（已合并至官方Dev分支）
 15. 添加“无判定线”选项，可与小节参考线、判定骨骼等辅助显示分别控制。
-16. 视频导出可在「输出」中开关谱面信息和物量统计，在「更多显示」中调整 BPM、小节线、判定骨骼和 Slide 判定时值。
+16. 视频导出可在「输出」中开关谱面信息和物量统计，在「更多显示」中调整 BPM 等信息。小节线和 Slide 判定时值位于「特效设置」。
 17. 支持通过 miacode-ex 命令行查询谱面统计、列出封面模板、导出视频、封面和 BPM；支持 JSON 请求、进度和结果输出，方便批量处理。默认关闭，可在「首选项 → 高级」中开启。
 18. 打开文件时校验谱面格式，支持 .txt、.simai 和包含 maidata.txt 的文件夹，避免把其他类型文件误读为谱面。（已合并至官方Dev分支）
 19. 使用独立的配置、缓存、会话和运行目录，与原版、手序版分别保存数据。可共存。
@@ -99,8 +123,8 @@ Windows 用户请将整个压缩包解压到可写目录，启动根目录的 `M
 39. 删除了原生的“关闭侧栏”等按钮，替换为了快捷工作区预设：你可自由设定工作区的排布，并通过按键快捷切换。（New）
 40. 将阿里巴巴普惠体添加为了新的原生字体，原有的默认字体保留为可选项（New）。
 41. 添加了谱库管理功能：类似于MaiChartManager（https://github.com/MuNET-OSS/MaiChartManager）UI的谱面管理功能。你可以自由创建谱库索引，导入/导出曲包，批量对谱面进行修改，或单纯的快捷打开谱面。你可以通过双击谱库中的谱面快捷打开一张谱面，或Ctrl+左键在不关闭当前谱面的基础上打开另一个曲目的谱面。谱库管理文件为.miabundle文件。（New）
-42. 预览设置-游戏设置中：在Tap流速和Touch流速的基础上，添加了和官方游戏逻辑一致的星星淡入时间(允许-1~1之间的滑条调整，0.1一档）。（New）
-43. 现在你可以为多张谱面/多个难度同时开启多个预览画面并随意排列组合。同时添加了实验性的音频渲染设置"混合预览音频" - 开启后，每个预览都会渲染音频，声场随预览在屏幕中的相对位置进行决定。默认关闭，可在高级设置中开启。（New）
+42. 「特效设置」可调整星星淡入时间，范围为 -1 到 1，步长为 0.1。
+43. 多个预览窗口可以自由排列。同曲同步组共用主谱音乐和 PV。「混合独立播放的预览音频」控制独立窗口能否同时发声。
 44. 🦊狐狸会跟着谱面节拍摇头、摆尾和轻弹身体，随 BPM、播放速度、暂停和时间跳转同步变化。在Drop Time时，还会有特殊动画。
 45. 手序拆解支持自动拆解、人工标注、预览着色和视频导出，可在「模拟游玩」中查看双手动作。
 46. 首选项-高级设置中，添加了水印功能：开启此功能后，导出的视频会按设定的文本与大小添加防盗水印，供特殊需求使用。（New）
@@ -210,6 +234,7 @@ Windows 用户请将整个压缩包解压到可写目录，启动根目录的 `M
 ### 2. Slide 判定时值可视化
 - 支持通过轨迹亮度变化显示 Slide 判定时值。
 - 轨迹逐步恢复亮度，并在**最早可获得 Perfect 的时刻**达到全亮。
+- 勾选「始终从头拍渐变」后，无论有无启动拍都会显示渐变。
 - 支持“有启动拍时从启动拍开始”。
 - 可选择“启动拍前已进入 Perfect 时，从头拍全亮”。
 
@@ -280,9 +305,10 @@ Windows 用户请将整个压缩包解压到可写目录，启动根目录的 `M
 
 ### 6. 批量导出与显示设置
 - **（New）** 批量视频导出的输出文件夹默认设为当前谱面的工作文件夹。
-- 在「输出」中勾选「显示谱面信息」和「显示物量统计」。展开「更多显示」可设置 BPM、小节线、判定骨骼和 Slide 判定时值。
+- 在「输出」中勾选「显示谱面信息」和「显示物量统计」。展开「更多显示」可设置 BPM、拍号等信息。小节线和 Slide 判定时值位于「特效设置」。
 
-### 7. ZIP 打包检查（New）
+### 7. ZIP 打包检查
+- 成功打包后记住高级选项。无 PV 时自动禁用依赖 PV 的设置。
 - 导出 ZIP 时，如谱面存在空难度，将自动显示提示。
 - 默认开启。
 

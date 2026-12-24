@@ -2,29 +2,53 @@
 
 **Miacode EX is an unofficial community fork maintained independently by albertoBradish.** Team-MiaCode develops the original [MiaCode](https://github.com/Team-MiaCode/MiaCode). Please report EX issues [here](https://github.com/albertoBradish/Miacode_EX/issues).
 
-The development branch is based on MiaCode 2.2.0 dev. It includes chart editing and preview, hand assignments, library management, and side-by-side video export. Published downloads may use an earlier version.
+**2.2.0-ex.25** is based on MiaCode 2.2.0 dev. Edit and preview charts, assign hands, simulate play, manage a chart library, and export two charts in one video.
 
-[中文](README.md) · [Latest release](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [Release source](https://github.com/albertoBradish/Miacode_EX/tree/v2.1.0-ex.19) · [Issues](https://github.com/albertoBradish/Miacode_EX/issues)
+[中文](README.md) · [Latest release](https://github.com/albertoBradish/Miacode_EX/releases/latest) · [Release source](https://github.com/albertoBradish/Miacode_EX/tree/v2.2.0-ex.25) · [Issues](https://github.com/albertoBradish/Miacode_EX/issues)
+
+## Windows 2.2.0-ex.25
+
+Choose **Windows x64** for most Intel and AMD PCs or **Windows ARM64** for Windows on Arm. The current Apple silicon download is ex.18.
+
+| Platform | Download | Checksum |
+|---|---|---|
+| Windows x64 | [Download 7z (136.9 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_x64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_x64.7z.sha256) |
+| Windows ARM64 | [Download 7z (113.9 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.2.0-ex.25/Miacode_EX_2.2.0-ex.25_win_arm64.7z.sha256) |
+| macOS · Apple silicon · ex.18 | [Download 7z (129.5 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z.sha256) |
+
+On Windows, extract the entire archive to a writable folder and run `MiaCode.exe` from its root. Before updating, close the app and keep `runtime/`, `exports/`, and `logs/`. On macOS, extract the archive and open `MiaCode.app`.
+
+[Release notes](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.2.0-ex.25) · [All releases](https://github.com/albertoBradish/Miacode_EX/releases)
+
+## What's new in ex.25
+
+### Side-by-side export and synchronized playback
+
+In **Export Video → Output**, enable **Export two charts side by side (A/B)**. A uses the current difficulty. For B, select another difficulty from the same file or import a second `maidata.txt`. Scrub the preview to check both charts and their scores.
+
+| Separate scores · Master and Expert | Combined score · up to 202% |
+|:---:|:---:|
+| [![Orbit Relay with independent achievement values](docs/images/ex25/duo.png)](docs/images/ex25/duo.png) | [![A and B finish with a combined 202.0000%](docs/images/ex25/combined.png)](docs/images/ex25/combined.png) |
+
+Synchronized previews and dual-chart exports use the main chart’s music and video, with note sounds from all linked charts. Both charts keep their own timing offsets. The export shares A’s intro and time range and supports the original and EX layouts.
+
+### Effect settings
+
+Slide trails, soft judgements and the outer beat background are off by default. Pick a style and intensity for each effect, hover to preview it, and save your choices in a video template. The example uses Ribbon, Glow and Waves triggered by chart activity.
+
+[![Effect settings with live previews of crossing slides](docs/images/ex25/effects-en.png)](docs/images/ex25/effects-en.png)
+
+### Timeline comments
+
+Right-click a beat to add, edit or remove a comment. Hover over the ruler to read the full text. Typing `|Cross` in the chart adds the Cross marker shown below.
+
+[![Break, Cross and Chorus aligned with the corresponding beats](docs/images/ex25/timeline.png)](docs/images/ex25/timeline.png)
 
 ## Auto Assign Hands and Simulated Play
 
 In Hand Order mode, select a section or leave the selection empty to process the current difficulty. Press **Ctrl+Alt+H** to assign hands. Existing annotations are preserved. Press **Ctrl+Z** to undo the assignment in one step.
 
 Use Simulated Play to inspect hand movements. When saving a marked chart for the first time, confirm the creation of a separate `maidata_sticking.txt` file. The original `maidata.txt` stays free of hand annotations. The built-in watermark is optional and off by default.
-
-## Windows 2.1.0-ex.19
-
-The macOS download below is the previous version, 2.1.0-ex.18.
-
-| Platform | Download | Checksum |
-|---|---|---|
-| Windows x64 | [Download 7z](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_x64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_x64.7z.sha256) |
-| Windows ARM64 | [Download 7z](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.19/Miacode_EX_2.1.0-ex.19_win_arm64.7z.sha256) |
-| macOS · Apple silicon · ex.18 | [Download 7z (129.5 MiB)](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z) | [SHA-256](https://github.com/albertoBradish/Miacode_EX/releases/download/v2.1.0-ex.18/Miacode_EX_2.1.0-ex.18_mac_arm64.7z.sha256) |
-
-On Windows, extract the entire archive to a writable folder and run `MiaCode.exe` from its root. Keep your `runtime/` folder when updating. On macOS, extract the archive and open `MiaCode.app`.
-
-[Release notes](https://github.com/albertoBradish/Miacode_EX/releases/tag/v2.1.0-ex.19) · [All releases](https://github.com/albertoBradish/Miacode_EX/releases)
 
 ## EX information style
 
@@ -47,7 +71,7 @@ These sample frames come from the public build. **16:9** places information on e
 | BPM, meter, CPS and Mods | Output → More Display Options |
 | Timestamp | Visual Settings → Show bottom-left timestamp |
 
-**Missing logo?** Select an EX style and enable **Show object stats**. This switch also controls the logo in square videos, which omit the achievement and count table.
+**Missing logo?** Select an EX style and enable **Show object stats**. This switch also controls the logo in single-chart square videos, which omit the achievement and count table.
 
 **Unexpected version?** Automatic detection reads the `version` field in `&metadata` first, then `&version`. For example, `&version=maimai PiNK PLUS` selects the logo in the 4:3 example. When neither field identifies a version, the editor infers the earliest version that supports the notes in that difficulty.
 
@@ -78,7 +102,7 @@ You can also pin one of 15 styles from DX through MAGiCAL. The judgment line and
 
 13. **Measure guides.** Choose automatic detection, custom beats per measure, or source line starts.
 14. **Slide judgement skeletons.** Display judgement regions for chained Slides and WiFi branches.
-15. **Slide judgement timing.** Reveal tracks by the earliest Perfect instant, with launch-beat options and native track erasure.
+15. **Slide judgement timing.** Reveal tracks by the earliest Perfect instant, with an option to start the gradient at the head regardless of the launch beat.
 16. **Debug rendering and layer controls.** Add black-background debug rendering and no-guide mode, with debug settings isolated from normal rendering.
 
 ## Preview information & metadata

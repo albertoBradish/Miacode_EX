@@ -1,0 +1,87 @@
+name: Build macOS release asset
+run-name: macOS arm64 · ${{ inputs.tag }}
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Miacode EX release tag
+        required: true
+        type: string
+      runner:
+        description: Apple silicon runner
+        required: true
+        default: macos-26
+        type: choice
+        options: [macos-26, macos-15]
+permissions:
+  contents: read
+jobs:
+  mac:
+    name: macos-arm64
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      CI_PLATFORM: macos-arm64
+      CI_BUILD_DIR: build-macos
+      MIACODE_RELEASE_CHANNEL: release
+      MIACODE_PACKAGE_JOBS: "4"
+      CMAKE_OSX_ARCHITECTURES: arm64
+      CMAKE_OSX_DEPLOYMENT_TARGET: "13.0"
+    steps:
+      - name: Check tag and architecture
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-ex\.[0-9]+$ ]]
+          test "$(uname -m)" = arm64
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          lfs: true
+          submodules: recursive
+          persist-credentials: false
+      - name: Check source version
+        run: |
+          git rev-parse HEAD
+          python3 scripts/release/update-manifest.py verify --tag="$RELEASE_TAG"
+      - uses: actions/cache/restore@v6
+        with:
+          path: .qt/6.11.1
+          key: platform-v1-qt-macos-arm64-6.11.1-${{ hashFiles('scripts/build/package.py') }}
+          restore-keys: platform-v1-qt-macos-arm64-6.11.1-
+      - uses: actions/cache/restore@v6
+        with:
+          path: third_party/ffmpeg/macos
+          key: platform-v1-media-macos-arm64-ffmpeg8.1.2-${{ hashFiles('scripts/ffmpeg/ensure-macos-ffmpeg-dev.sh') }}
+          restore-keys: platform-v1-media-macos-arm64-ffmpeg8.1.2-
+      - name: Dependencies
+        run: |
+          python3 scripts/build/package.py deps
+          test -z "$(git status --porcelain)"
+      - name: Build and test
+        run: python3 scripts/build/package.py build
+      - name: Check packaged app and source revision
+        run: |
+          python3 scripts/build/verify-release.py --dist dist
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, subprocess
+          report, = Path("dist").glob("*-verification.json")
+          proof = json.loads(report.read_text())
+          assert proof["passed"] and proof["platform"] == "macos-arm64"
+          assert proof["revision"] == subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          PY
+      - id: artifact
+        run: python3 scripts/build/package.py artifact
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: |
+            dist/*.7z
+            dist/*.sha256
+            dist/*verification.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14

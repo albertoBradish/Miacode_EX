@@ -45,6 +45,7 @@ CliRequest parseCliRequest(const QStringList& arguments, const QByteArray* suppl
     static const QSet<QString> booleans{QStringLiteral("overwrite"), QStringLiteral("json"), QStringLiteral("ndjson"),
         QStringLiteral("show-bpm"), QStringLiteral("show-cps"), QStringLiteral("show-meter"), QStringLiteral("show-mods"),
         QStringLiteral("slide-judgement-timing"), QStringLiteral("slide-timing-from-launch-beat"), QStringLiteral("slide-timing-early-perfect-from-head"),
+        QStringLiteral("slide-timing-always-gradient"),
         QStringLiteral("show-measure-lines"), QStringLiteral("hide-timestamp"), QStringLiteral("show-object-stats"), QStringLiteral("show-chart-info"), QStringLiteral("intro"), QStringLiteral("no-pv"), QStringLiteral("debug-render"),
         QStringLiteral("intro-chart-preview")};
     static const QSet<QString> strings{QStringLiteral("chart"), QStringLiteral("difficulty"), QStringLiteral("output"),

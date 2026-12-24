@@ -70,6 +70,7 @@ struct VideoExportSnapshot {
     bool showSlideJudgementTiming = false;
     bool slideTimingFromLaunchBeat = false;
     bool slideTimingEarlyPerfectFromHead = false;
+    bool slideTimingAlwaysGradient = false;
     int measureLineMode = 0;
     int measureLineCustomBeats = 4;
     bool showObjectStatsHud = false;

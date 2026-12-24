@@ -10,9 +10,13 @@ Hand Order 版本中，低亮与补间作用于原有手序染色之后的 RGB�
 
 视频导出提供独立开关，默认取预览值，导出试听结束后恢复预览值。设置通过导出快照传给 worker。缺少新字段的旧快照默认关闭。
 
-首选项的预览分组提供“有启动拍时从启动拍开始”，默认关闭，只在亮度辅助开启时生效。开启后，以正式起滑时刻、同一起点 A 区上的 star、tap、hold 头、A 区 touch（含可解析的 A 区 touch hold）作为启动拍。没有匹配时仍从原 star 头拍开始。隐藏头、mine、hold 尾或已经按住的 hold 本体不作为启动拍。时间匹配只容忍浮点计算误差（1 微秒），不采用无理检测的宽松碰撞窗口。
+预览画面菜单和视频导出页的“更多显示”都提供“始终从头拍渐变”，默认关闭。开启后，无论是否有启动拍，轨迹都从原 star 头拍开始渐亮，在最早 Perfect 时全亮。若头拍时已进入 Perfect，则在头拍直接全亮。此时“有启动拍时从启动拍开始”暂时不可用，关闭强制渐变后恢复之前的选择。关闭“显示 Slide 判定时值”时，两项都不生效，选择保留。
 
-匹配到启动拍且最早 Perfect 已到达时，整条轨迹沿用游戏设置的原生淡入，包括恰好在启动拍全亮的情况。星头被击打前也按原生透明度绘制。该规则对两种补间起点都生效，替代旧的“启动拍前已进入 Perfect 时，从头拍全亮”子选项。
+模板使用布尔字段 `slideTimingAlwaysGradient`，预览偏好和视频快照使用 `slide_timing_always_gradient`。缺少该字段时按关闭处理。旧版“从头拍全亮”字段不启用渐变。
+
+“有启动拍时从启动拍开始”默认关闭，只在亮度辅助开启时生效。开启后，以正式起滑时刻、同一起点 A 区上的 star、tap、hold 头、A 区 touch（含可解析的 A 区 touch hold）作为启动拍。没有匹配时仍从原 star 头拍开始。隐藏头、mine、hold 尾或已经按住的 hold 本体不作为启动拍。时间匹配只容忍浮点计算误差（1 微秒），不采用无理检测的宽松碰撞窗口。
+
+未开启“始终从头拍渐变”时，若匹配到启动拍且最早 Perfect 已到达，整条轨迹沿用游戏设置的原生淡入，包括恰好在启动拍全亮的情况。星头被击打前也按原生透明度绘制。该规则对两种补间起点都生效，替代旧的“启动拍前已进入 Perfect 时，从头拍全亮”子选项。
 
 片段导出的启动拍索引来自完整谱面，与范围内实际绘制的音符列表分开保存；范围之外的候选不会因画面裁剪而丢失。
 
@@ -23,7 +27,8 @@ Hand Order 版本中，低亮与补间作用于原有手序染色之后的 RGB�
 ```text
 T = D_last × (1-p_last)
 c = e-T
-a = 匹配的启动拍时刻（额外开关开启时），否则为 h
+开启“始终从头拍渐变”时，忽略启动拍匹配
+a = 匹配的启动拍时刻（开启从启动拍开始时），否则为 h
 若匹配了启动拍且 PerfectStart ≤ 启动拍（容许 1 纳秒舍入差），沿用原生淡入
 否则：b = max(a, PerfectStart)
 u(t) = clamp((t-a)/(b-a), 0, 1)  （b>a）
@@ -61,9 +66,11 @@ SEGA 的[公开玩法说明](https://maimai.sega.com/play/howto/)区分星头、
 ## CLI
 
 ```text
-miacode-handorder stats --chart maidata.txt --slide-judgement-timing --slide-timing-from-launch-beat --json
-miacode-handorder export video --chart maidata.txt --output movie.mp4 --slide-judgement-timing --slide-timing-from-launch-beat
+miacode-ex stats --chart maidata.txt --slide-judgement-timing --slide-timing-always-gradient --json
+miacode-ex export video --chart maidata.txt --output movie.mp4 --slide-judgement-timing --slide-timing-always-gradient
 ```
+
+--slide-timing-always-gradient 优先于 --slide-timing-from-launch-beat。结构化请求使用同名布尔字段（去掉前缀 --）。启用渐变时，usesLaunchBeat 和 fullBrightFromHead 均为 false。
 
 stats 的 slideJudgementTimings 提供形状、源位置、Perfect 窗口和亮度起止时间。沿用原生淡入的条目返回 fullBrightFromHead=true，亮度时间按默认流速、零淡入偏移计算。usesLaunchBeat 表示启用了从匹配启动拍开始补间。所有绝对时刻统一应用 &first 一次。
 

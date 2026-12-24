@@ -497,6 +497,7 @@ QVariantMap Session::previewRenderSettingsFor(bool exportHud) const
         {QStringLiteral("showSlideJudgementTiming"), state_.previewShowSlideJudgementTiming_},
         {QStringLiteral("slideTimingFromLaunchBeat"), state_.previewSlideTimingFromLaunchBeat_},
         {QStringLiteral("slideTimingEarlyPerfectFromHead"), state_.previewSlideTimingEarlyPerfectFromHead_},
+        {QStringLiteral("slideTimingAlwaysGradient"), state_.previewSlideTimingAlwaysGradient_},
         {QStringLiteral("measureLineMode"), state_.previewMeasureLineMode_},
         {QStringLiteral("measureLineCustomBeats"), state_.previewMeasureLineCustomBeats_},
         {QStringLiteral("touchPadAuthoringShortcut"), state_.previewTouchPadAuthoringShortcutEnabled_},
@@ -665,6 +666,9 @@ void Session::setPreviewRenderSetting(const QString& key, const QVariant& value)
     } else if (key == QLatin1String("slideTimingEarlyPerfectFromHead")) {
         state_.previewSlideTimingEarlyPerfectFromHead_ = value.toBool();
         if (canvas != nullptr) canvas->setSlideTimingEarlyPerfectFromHead(state_.previewSlideTimingEarlyPerfectFromHead_);
+    } else if (key == QLatin1String("slideTimingAlwaysGradient")) {
+        state_.previewSlideTimingAlwaysGradient_ = value.toBool();
+        if (canvas != nullptr) canvas->setSlideTimingAlwaysGradient(state_.previewSlideTimingAlwaysGradient_);
     } else if (key == QLatin1String("showSlideJudgementTiming")) {
         state_.previewShowSlideJudgementTiming_ = value.toBool();
         if (canvas != nullptr) canvas->setSlideJudgementTiming(state_.previewShowSlideJudgementTiming_);

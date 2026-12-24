@@ -205,12 +205,32 @@ bool launchBeats()
     const auto equal=miacode::slide_judge::timingForMarker(boundary,&index,true);
     ok &= require(equal.valid && near(equal.perfectStartSecond,.5) && equal.fullBrightFromHead,
         "Perfect starting exactly on the launch beat uses native opacity");
+    const auto equalGradient = miacode::slide_judge::timingForMarker(boundary, &index, true, true);
+    ok &= require(!equalGradient.fullBrightFromHead && !equalGradient.usesLaunchBeat
+        && near(miacode::slide_judge::brightnessProgress(equalGradient, .25), .5),
+        "a forced gradient also covers Perfect starting exactly at launch");
     boundary.slideSegmentDurations[0]+=0.1;
     boundary.endSecond+=0.1;
     const auto later=miacode::slide_judge::timingForMarker(boundary,&index,true);
     ok &= require(later.valid && !later.fullBrightFromHead
         && later.perfectStartSecond>later.brightnessStartSecond,
         "Perfect starting after launch retains launch-to-Perfect interpolation");
+    const auto checkGradient = [&](const TimelineNoteMarker& slide, const auto& beats) {
+        const auto reference = miacode::slide_judge::timingForMarker(slide);
+        for (bool startOnLaunch : {false, true}) {
+            const auto gradient = miacode::slide_judge::timingForMarker(slide, &beats, startOnLaunch, true);
+            const double middle = (reference.headSecond + reference.perfectStartSecond) / 2;
+            ok &= require(gradient.valid && !gradient.usesLaunchBeat && !gradient.fullBrightFromHead
+                && near(gradient.brightnessStartSecond, reference.headSecond)
+                && near(gradient.brightnessCompleteSecond, reference.perfectStartSecond)
+                && near(miacode::slide_judge::brightnessProgress(gradient, middle), .5),
+                "forced gradient follows the original head-to-Perfect interval regardless of launch matching");
+        }
+    };
+    checkGradient(marker, index);
+    checkGradient(marker, noCue);
+    checkGradient(boundary, index);
+    checkGradient(parse(QStringLiteral("1w5[16:1]")), index);
     const auto shifted=miacode::timeline::offset::shiftedNoteMarkers(quick.noteMarkers,-2.5,
         miacode::timeline::offset::NonFiniteHandling::PassThrough);
     const miacode::slide_judge::LaunchBeatIndex shiftedIndex(shifted);
@@ -258,6 +278,22 @@ bool launchBeats()
     ok &= require(fastCache.sync(fastState)
         && fastCache.slideLikeLayer().entries[0].slideTimingGeometry->timing.fullBrightFromHead,
         "cropped exports retain the early Perfect bypass from the full-chart launch index");
+    fastState.render.slideTimingAlwaysGradient = true;
+    ok &= require(fastCache.sync(fastState)
+        && !fastCache.slideLikeLayer().entries[0].slideTimingGeometry->timing.fullBrightFromHead
+        && near(fastCache.slideLikeLayer().entries[0].slideTimingGeometry->timing.brightnessCompleteSecond,
+                timing.perfectStartSecond),
+        "toggling only the gradient rebuilds a cropped scene even with a full-chart launch index");
+    fastState.playheadSeconds = timing.perfectStartSecond / 2;
+    const auto gradientLayer = buildPreviewTrackLayerState(fastState,
+        PreviewActiveMarkerView(fastState.noteMarkers), QRectF(0,0,540,540));
+    ok &= require(std::any_of(gradientLayer.sprites.cbegin(), gradientLayer.sprites.cend(), [](const auto& sprite) {
+        return near(sprite.unrevealedBrightness, .25) && !sprite.revealDirection.isNull();
+    }), "uncached tracks also show the moving brightness front before an early launch");
+    fastState.render.slideTimingAlwaysGradient = false;
+    ok &= require(fastCache.sync(fastState)
+        && fastCache.slideLikeLayer().entries[0].slideTimingGeometry->timing.fullBrightFromHead,
+        "disabling the gradient restores the native fade");
     PreviewFrameState state;
     const auto parsed=SimaiParser::parseForTimeline(QStringLiteral("(120){4}1pp4[2:1],1,\nE"));
     state.noteMarkers=parsed.noteMarkers;
@@ -271,6 +307,11 @@ bool launchBeats()
     ok &= require(cache.sync(state)
         && near(cache.slideLikeLayer().entries[0].slideTimingGeometry->timing.brightnessStartSecond,.5),
         "launch option invalidates the prepared timing cache");
+    state.render.slideTimingAlwaysGradient = true;
+    ok &= require(cache.sync(state)
+        && near(cache.slideLikeLayer().entries[0].slideTimingGeometry->timing.brightnessStartSecond, 0),
+        "forced gradient overrides the saved launch preference on slower tracks");
+    state.render.slideTimingAlwaysGradient = false;
     state.skin.slideTrackImage=QImage(30,18,QImage::Format_ARGB32_Premultiplied);
     state.skin.slideTrackImage.fill(Qt::cyan);
     state.playheadSeconds=.25;

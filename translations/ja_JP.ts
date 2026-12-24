@@ -6310,6 +6310,10 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</sou
         <source>Show Judgement Skeleton</source>
         <translation>判定骨格を表示</translation>
     </message>
+    <message id="preview.canvas.slide_timing_always_gradient">
+        <source>Always brighten from the star head</source>
+        <translation>常に星の頭拍から徐々に点灯</translation>
+    </message>
     <message id="preview.canvas.slide_timing_from_launch_beat">
         <source>Start on a matching launch beat</source>
         <translation>始動拍から補間を開始</translation>

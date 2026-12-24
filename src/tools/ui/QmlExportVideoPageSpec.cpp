@@ -139,6 +139,7 @@ ApplicationWindow {
         property bool showSlideJudgementTiming: false
         property bool slideTimingFromLaunchBeat: false
         property bool slideTimingEarlyPerfectFromHead: false
+        property bool slideTimingAlwaysGradient: false
         property var fontLibraryOptions: [
             { label: "Default font", path: "", family: "" },
             { label: "Example Font (example.ttf)", path: "/fonts/example.ttf", family: "Example Font" }
@@ -694,6 +695,24 @@ bool verifyBatchInputsOwnASettingsTab(QTextStream& err)
     if (moreDisplay) moreDisplay->setProperty("checked",true);
     QCoreApplication::processEvents();
     ok &= require(moreOptions && moreOptions->isVisible(),QStringLiteral("More Display reveals existing export options"),err);
+    auto* gradient = findVisualItem(contentItem, QStringLiteral("exportSlideTimingAlwaysGradientSwitch"));
+    auto* launch = findVisualItem(contentItem, QStringLiteral("exportSlideTimingFromLaunchBeatSwitch"));
+    ok &= require(gradient && launch && gradient->isVisible() && launch->isVisible()
+        && !gradient->isEnabled() && !launch->isEnabled()
+        && gradient->mapToScene(QPointF()).y() + gradient->height() <= launch->mapToScene(QPointF()).y(),
+        QStringLiteral("Slide timing options occupy separate rows and require the parent switch"), err);
+    session->setProperty("showSlideJudgementTiming", true);
+    session->setProperty("slideTimingFromLaunchBeat", true);
+    session->setProperty("slideTimingAlwaysGradient", true);
+    QCoreApplication::processEvents();
+    ok &= require(gradient && launch && gradient->isEnabled() && gradient->property("checked").toBool()
+        && !launch->isEnabled() && !launch->property("checked").toBool()
+        && session->property("slideTimingFromLaunchBeat").toBool(),
+        QStringLiteral("forced gradient overrides the launch switch without clearing its saved setting"), err);
+    session->setProperty("slideTimingAlwaysGradient", false);
+    QCoreApplication::processEvents();
+    ok &= require(launch && launch->isEnabled() && launch->property("checked").toBool(),
+        QStringLiteral("turning off forced gradient restores launch timing"), err);
 
     if (moreDisplay) moreDisplay->setProperty("checked",false);
     QCoreApplication::processEvents();

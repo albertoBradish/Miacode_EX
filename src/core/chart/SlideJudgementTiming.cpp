@@ -44,7 +44,8 @@ double LaunchBeatIndex::startSecondFor(const TimelineNoteMarker& marker) const
         ? *it : marker.second;
 }
 
-Timing timingForMarker(const TimelineNoteMarker& marker, const LaunchBeatIndex* launchBeats, bool startAtLaunchBeat)
+Timing timingForMarker(const TimelineNoteMarker& marker, const LaunchBeatIndex* launchBeats,
+    bool startAtLaunchBeat, bool alwaysGradient)
 {
     Timing result;
     if (marker.type != QLatin1String("slide") && marker.type != QLatin1String("wifi")) return result;
@@ -76,7 +77,8 @@ Timing timingForMarker(const TimelineNoteMarker& marker, const LaunchBeatIndex* 
     result.valid = true;
     result.wifiReference = wifi;
     result.headSecond = head;
-    const double launch = launchBeats ? launchBeats->startSecondFor(marker) : head;
+    // A forced head gradient ignores both launch delay and the early-Perfect native fade.
+    const double launch = launchBeats && !alwaysGradient ? launchBeats->startSecondFor(marker) : head;
     const bool hasLaunch = launch > head + kCoincidenceEpsilon;
     result.usesLaunchBeat = startAtLaunchBeat && hasLaunch;
     result.brightnessStartSecond = result.usesLaunchBeat ? launch : head;

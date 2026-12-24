@@ -427,6 +427,7 @@
         bool previewShowSlideJudgementTiming_ = false;
         bool previewSlideTimingFromLaunchBeat_ = false;
         bool previewSlideTimingEarlyPerfectFromHead_ = false;
+        bool previewSlideTimingAlwaysGradient_ = false;
         int previewMeasureLineMode_ = 0;
         int previewMeasureLineCustomBeats_ = 4;
         bool previewShowObjectStatsHud_ = false;

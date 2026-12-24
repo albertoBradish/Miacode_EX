@@ -213,6 +213,7 @@ void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const Vide
     session_.state_.exportShowTimestamp_ = task.showTimestamp;
     session_.state_.previewSlideTimingFromLaunchBeat_ = task.slideTimingFromLaunchBeat;
     session_.state_.previewSlideTimingEarlyPerfectFromHead_ = task.slideTimingEarlyPerfectFromHead;
+    session_.state_.previewSlideTimingAlwaysGradient_ = task.slideTimingAlwaysGradient;
     session_.state_.previewShowMeasureLines_ = task.showMeasureLines;
     session_.state_.previewShowJudgementSkeleton_ = task.showJudgementSkeleton;
     session_.state_.previewShowSlideJudgementTiming_ = task.showSlideJudgementTiming;
@@ -261,6 +262,7 @@ void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const Vide
         session_.scene_->setSlideJudgementTiming(task.showSlideJudgementTiming);
         session_.scene_->setSlideTimingFromLaunchBeat(task.slideTimingFromLaunchBeat);
         session_.scene_->setSlideTimingEarlyPerfectFromHead(task.slideTimingEarlyPerfectFromHead);
+        session_.scene_->setSlideTimingAlwaysGradient(task.slideTimingAlwaysGradient);
         session_.scene_->setVisualAidSettings(task.showMeasureLines, task.showJudgementSkeleton,
             task.measureLineMode, task.measureLineCustomBeats);
         if (session_.exportPreviewActive_) {
@@ -348,6 +350,7 @@ VideoExportTask miacode::runtime::VideoExportHost::buildVideoExportRenderTask() 
     task.showSlideJudgementTiming = session_.state_.previewShowSlideJudgementTiming_;
     task.slideTimingFromLaunchBeat = session_.state_.previewSlideTimingFromLaunchBeat_;
     task.slideTimingEarlyPerfectFromHead = session_.state_.previewSlideTimingEarlyPerfectFromHead_;
+    task.slideTimingAlwaysGradient = session_.state_.previewSlideTimingAlwaysGradient_;
     task.measureLineMode = session_.state_.previewMeasureLineMode_;
     task.measureLineCustomBeats = session_.state_.previewMeasureLineCustomBeats_;
     task.showObjectStatsHud = session_.exportShowObjectStatsHud_;
@@ -528,6 +531,7 @@ void miacode::runtime::VideoExportHost::endExportPreviewSession()
         session_.scene_->setSlideJudgementTiming(session_.state_.previewShowSlideJudgementTiming_);
         session_.scene_->setSlideTimingFromLaunchBeat(session_.state_.previewSlideTimingFromLaunchBeat_);
         session_.scene_->setSlideTimingEarlyPerfectFromHead(session_.state_.previewSlideTimingEarlyPerfectFromHead_);
+        session_.scene_->setSlideTimingAlwaysGradient(session_.state_.previewSlideTimingAlwaysGradient_);
         session_.scene_->setVisualAidSettings(session_.state_.previewShowMeasureLines_,
             session_.state_.previewShowJudgementSkeleton_, session_.state_.previewMeasureLineMode_,
             session_.state_.previewMeasureLineCustomBeats_);
@@ -850,6 +854,7 @@ bool miacode::runtime::VideoExportHost::startQmlExportAudition(int difficultyId,
         session_.scene_->setSlideJudgementTiming(visualTask.showSlideJudgementTiming);
         session_.scene_->setSlideTimingFromLaunchBeat(visualTask.slideTimingFromLaunchBeat);
         session_.scene_->setSlideTimingEarlyPerfectFromHead(visualTask.slideTimingEarlyPerfectFromHead);
+        session_.scene_->setSlideTimingAlwaysGradient(visualTask.slideTimingAlwaysGradient);
         session_.scene_->setVisualAidSettings(visualTask.showMeasureLines, visualTask.showJudgementSkeleton,
             visualTask.measureLineMode, visualTask.measureLineCustomBeats);
         session_.scene_->setShowObjectStatsHud(visualTask.showObjectStatsHud);

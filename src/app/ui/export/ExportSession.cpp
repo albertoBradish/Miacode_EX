@@ -943,6 +943,8 @@ void ExportSession::adoptPreviewRenderSettings()
         values.value(QStringLiteral("slideTimingFromLaunchBeat"), task_.slideTimingFromLaunchBeat).toBool();
     task_.slideTimingEarlyPerfectFromHead =
         values.value(QStringLiteral("slideTimingEarlyPerfectFromHead"), task_.slideTimingEarlyPerfectFromHead).toBool();
+    task_.slideTimingAlwaysGradient =
+        values.value(QStringLiteral("slideTimingAlwaysGradient"), task_.slideTimingAlwaysGradient).toBool();
 }
 
 void ExportSession::stopAudition()
@@ -1832,6 +1834,14 @@ void ExportSession::setSlideTimingEarlyPerfectFromHead(bool value)
     applyLivePreviewSettings();
 }
 
+void ExportSession::setSlideTimingAlwaysGradient(bool value)
+{
+    if (task_.slideTimingAlwaysGradient == value) return;
+    task_.slideTimingAlwaysGradient = value;
+    if (preview() != nullptr) preview()->setRenderSetting(QStringLiteral("slideTimingAlwaysGradient"), value);
+    emit videoChanged();
+    applyLivePreviewSettings();
+}
 
 void ExportSession::setShowSlideJudgementTiming(bool value)
 {

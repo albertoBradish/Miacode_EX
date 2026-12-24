@@ -125,14 +125,31 @@ AppStickyPopup {
             }
         }
         AppMenuItem {
+            objectName: "previewSlideTimingAlwaysGradientItem"
             visible: root.aidSettings.showSlideJudgementTiming === true
             width: parent.width
+            leftPadding: 12 + Theme.settingsRowSpacing
+            text: qsTrId("preview.canvas.slide_timing_always_gradient")
+            checkable: true
+            checked: root.aidSettings.slideTimingAlwaysGradient === true
+            onTriggered: {
+                root.putAid("slideTimingAlwaysGradient", !root.aidSettings.slideTimingAlwaysGradient)
+                checked = Qt.binding(() => root.aidSettings.slideTimingAlwaysGradient === true)
+            }
+        }
+        AppMenuItem {
+            objectName: "previewSlideTimingFromLaunchBeatItem"
+            visible: root.aidSettings.showSlideJudgementTiming === true
+            enabled: root.aidSettings.slideTimingAlwaysGradient !== true
+            width: parent.width
+            leftPadding: 12 + Theme.settingsRowSpacing
             text: qsTrId("preview.canvas.slide_timing_from_launch_beat")
             checkable: true
-            checked: root.aidSettings.slideTimingFromLaunchBeat === true
+            checked: root.aidSettings.slideTimingAlwaysGradient !== true && root.aidSettings.slideTimingFromLaunchBeat === true
             onTriggered: {
                 root.putAid("slideTimingFromLaunchBeat", !root.aidSettings.slideTimingFromLaunchBeat)
-                checked = Qt.binding(() => root.aidSettings.slideTimingFromLaunchBeat === true)
+                checked = Qt.binding(() => root.aidSettings.slideTimingAlwaysGradient !== true
+                                     && root.aidSettings.slideTimingFromLaunchBeat === true)
             }
         }
     }

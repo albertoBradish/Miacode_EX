@@ -6311,6 +6311,10 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</sou
         <source>Show Judgement Skeleton</source>
         <translation>显示判定骨骼</translation>
     </message>
+    <message id="preview.canvas.slide_timing_always_gradient">
+        <source>Always brighten from the star head</source>
+        <translation>始终从头拍渐变</translation>
+    </message>
     <message id="preview.canvas.slide_timing_from_launch_beat">
         <source>Start on a matching launch beat</source>
         <translation>有启动拍时从启动拍开始</translation>

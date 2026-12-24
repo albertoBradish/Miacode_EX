@@ -133,10 +133,10 @@ bool projectInPathOrder(const QVector<ArrowPlacement>& placements,
 }
 
 PreviewSlideTimingGeometry buildPreviewSlideTimingGeometry(const TimelineNoteMarker& marker,
-    const miacode::slide_judge::LaunchBeatIndex* launchBeats, bool startAtLaunchBeat)
+    const miacode::slide_judge::LaunchBeatIndex* launchBeats, bool startAtLaunchBeat, bool alwaysGradient)
 {
     PreviewSlideTimingGeometry result;
-    result.timing = miacode::slide_judge::timingForMarker(marker,launchBeats,startAtLaunchBeat);
+    result.timing = miacode::slide_judge::timingForMarker(marker, launchBeats, startAtLaunchBeat, alwaysGradient);
     if (!result.timing.valid) return result;
     if (marker.type == QLatin1String("wifi")) {
         if (marker.wifiLanePoints.size() != 3 || marker.wifiTrackAreaPoints.isEmpty()) return {};

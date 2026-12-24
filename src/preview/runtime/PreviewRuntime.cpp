@@ -774,6 +774,13 @@ void PreviewRuntime::setSlideTimingEarlyPerfectFromHead(bool enabled)
     update();
 }
 
+void PreviewRuntime::setSlideTimingAlwaysGradient(bool enabled)
+{
+    if (frameState_.render.slideTimingAlwaysGradient == enabled) return;
+    frameState_.render.slideTimingAlwaysGradient = enabled;
+    update();
+}
+
 void PreviewRuntime::setSlideJudgementTiming(bool enabled)
 {
     if (frameState_.render.showSlideJudgementTiming == enabled) return;

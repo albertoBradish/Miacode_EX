@@ -37,6 +37,7 @@ int main(int argc, char** argv)
     source.showSlideJudgementTiming = true;
     source.slideTimingFromLaunchBeat = true;
     source.slideTimingEarlyPerfectFromHead = true;
+    source.slideTimingAlwaysGradient = true;
     source.starFadeTiming = -0.6;
     source.measureLineMode = 0;
     source.measureLineCustomBeats = 9;
@@ -46,6 +47,7 @@ int main(int argc, char** argv)
     QString error;
     ok &= require(VideoExportSnapshot::fromJson(source.toJson(), &restored, &error), "snapshot restores");
     ok &= require(restored.showMeasureLines && restored.showJudgementSkeleton && restored.showSlideJudgementTiming && restored.slideTimingFromLaunchBeat && restored.slideTimingEarlyPerfectFromHead
+        && restored.slideTimingAlwaysGradient
         && restored.measureLineMode == 0 && restored.measureLineCustomBeats == 9,
         "both independent visibility flags and measure settings survive snapshot transport");
     VideoExportTask task;
@@ -72,6 +74,17 @@ int main(int argc, char** argv)
     ok &= require(miacode::video_export::applyVideoExportTemplateSettings(
         miacode::video_export::videoExportTemplateSettings(plainTask), &templateTarget) && !templateTarget.muriAnalysisEnabled,
         "named templates carry the Muri opt-out");
+    ok &= require(task.slideTimingAlwaysGradient && templateTarget.slideTimingAlwaysGradient,
+        "worker tasks and named templates retain the gradient independently of the legacy full-bright flag");
+    auto oldTemplate = miacode::video_export::videoExportTemplateSettings(task);
+    oldTemplate.remove(QStringLiteral("slideTimingAlwaysGradient"));
+    VideoExportTask legacyTarget = task;
+    ok &= require(miacode::video_export::applyVideoExportTemplateSettings(oldTemplate, &legacyTarget)
+        && !legacyTarget.slideTimingAlwaysGradient && legacyTarget.slideTimingFromLaunchBeat
+        && legacyTarget.slideTimingEarlyPerfectFromHead, "an older template restores its original launch behaviour");
+    oldTemplate.insert(QStringLiteral("slideTimingAlwaysGradient"), QStringLiteral("true"));
+    ok &= require(!miacode::video_export::applyVideoExportTemplateSettings(oldTemplate, &legacyTarget)
+        && !legacyTarget.slideTimingAlwaysGradient, "a non-boolean gradient setting is rejected atomically");
     miacode::video_export::copyVideoExportUserSettings(templateTarget, &plainTask);
     ok &= require(!plainTask.muriAnalysisEnabled && miacode::video_export::applyVideoExportTemplateSettings(
         miacode::video_export::videoExportTemplateSettings(task), &plainTask) && plainTask.muriAnalysisEnabled,
@@ -91,7 +104,8 @@ int main(int argc, char** argv)
     other.showJudgementSkeleton = false;
     miacode::video_export::copyVideoExportUserSettings(task, &other);
     ok &= require(near(other.starFadeTiming, -0.6), "difficulty reseeding retains star fade timing");
-    ok &= require(other.showMeasureLines && other.showJudgementSkeleton && other.showSlideJudgementTiming && other.slideTimingFromLaunchBeat && other.slideTimingEarlyPerfectFromHead && other.measureLineCustomBeats == 9,
+    ok &= require(other.showMeasureLines && other.showJudgementSkeleton && other.showSlideJudgementTiming && other.slideTimingFromLaunchBeat && other.slideTimingEarlyPerfectFromHead
+        && other.slideTimingAlwaysGradient && other.measureLineCustomBeats == 9,
         "difficulty reseeding retains explicit export toggles");
 
     VideoExportSnapshot breakdownSource = source;
@@ -106,13 +120,14 @@ int main(int argc, char** argv)
 
     QJsonObject legacyJson = source.toJson();
     QJsonObject render = legacyJson.value(QStringLiteral("render")).toObject();
-    for (const char* key : {"show_measure_lines", "show_judgement_skeleton", "show_slide_judgement_timing", "slide_timing_from_launch_beat", "slide_timing_early_perfect_from_head", "measure_line_mode", "measure_line_custom_beats"})
+    for (const char* key : {"show_measure_lines", "show_judgement_skeleton", "show_slide_judgement_timing", "slide_timing_from_launch_beat", "slide_timing_early_perfect_from_head", "slide_timing_always_gradient", "measure_line_mode", "measure_line_custom_beats"})
         render.remove(QLatin1String(key));
     render.remove(QStringLiteral("video_watermark"));
     legacyJson.insert(QStringLiteral("render"), render);
     VideoExportSnapshot legacy;
     ok &= require(VideoExportSnapshot::fromJson(legacyJson, &legacy, &error)
-        && !legacy.showMeasureLines && !legacy.showJudgementSkeleton && !legacy.showSlideJudgementTiming && !legacy.slideTimingFromLaunchBeat && !legacy.slideTimingEarlyPerfectFromHead && legacy.measureLineCustomBeats == 4,
+        && !legacy.showMeasureLines && !legacy.showJudgementSkeleton && !legacy.showSlideJudgementTiming && !legacy.slideTimingFromLaunchBeat && !legacy.slideTimingEarlyPerfectFromHead
+        && !legacy.slideTimingAlwaysGradient && legacy.measureLineCustomBeats == 4,
         "legacy snapshots default visual aids off and custom X to four");
     ok &= require(!legacy.videoWatermark.enabled, "legacy snapshots default video watermark off");
     render.insert(QStringLiteral("measure_line_custom_beats"), -8);
@@ -129,6 +144,7 @@ int main(int argc, char** argv)
     frame.render.showSlideJudgementTiming = task.showSlideJudgementTiming;
     frame.render.slideTimingFromLaunchBeat = task.slideTimingFromLaunchBeat;
     frame.render.slideTimingEarlyPerfectFromHead = task.slideTimingEarlyPerfectFromHead;
+    frame.render.slideTimingAlwaysGradient = task.slideTimingAlwaysGradient;
     PreviewQuickExportSession gl;
     PreviewQuickD3D11ExportSession d3d;
     gl.setFrameState(frame);
@@ -139,12 +155,14 @@ int main(int argc, char** argv)
     frame.render.showSlideJudgementTiming = false;
     frame.render.slideTimingFromLaunchBeat = false;
     frame.render.slideTimingEarlyPerfectFromHead = false;
+    frame.render.slideTimingAlwaysGradient = false;
     frame.measureLineSeconds.clear();
     for (double second : {2.2, 2.375, 2.4, 2.2}) {
         gl.applyExportFrameTick(second, false, false, false, 0, 60);
         d3d.applyExportFrameTick(second, false, false, false, 0, 60);
         for (const auto* captured : {&gl.frameState(), &d3d.frameState()}) {
             ok &= require(captured->render.showMeasureLines && captured->render.showJudgementSkeleton && captured->render.showSlideJudgementTiming && captured->render.slideTimingFromLaunchBeat && captured->render.slideTimingEarlyPerfectFromHead
+                && captured->render.slideTimingAlwaysGradient
                 && captured->measureLineSeconds == task.measureLineSeconds && near(captured->playheadSeconds, second),
                 "both explicit-frame export sessions retain captured aid settings through ticks and backward seeks");
         }

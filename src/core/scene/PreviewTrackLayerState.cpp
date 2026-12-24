@@ -307,7 +307,8 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                     if (!fallbackLaunchBeats) fallbackLaunchBeats.emplace(state.noteMarkers);
                     launchIndex=&*fallbackLaunchBeats;
                 }
-                uncachedTiming = buildPreviewSlideTimingGeometry(marker,launchIndex,state.render.slideTimingFromLaunchBeat);
+                uncachedTiming = buildPreviewSlideTimingGeometry(
+                    marker, launchIndex, state.render.slideTimingFromLaunchBeat, state.render.slideTimingAlwaysGradient);
                 timingGeometry = &uncachedTiming;
             }
             if (!timingGeometry->isValid()) {

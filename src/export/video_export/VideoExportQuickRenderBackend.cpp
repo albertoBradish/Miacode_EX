@@ -101,9 +101,7 @@ bool VideoExportQuickRenderBackend::bootstrap(
     frameState_.render.showSlideJudgementTiming = task.showSlideJudgementTiming;
     frameState_.render.slideTimingFromLaunchBeat = task.slideTimingFromLaunchBeat;
     frameState_.render.slideTimingEarlyPerfectFromHead = task.slideTimingEarlyPerfectFromHead;
-    // Draw only the clip's markers, but report the same chart progress as the audition.
-    frameState_.progressStatsCache = buildProgressStatsCache(task.noteMarkers.isEmpty() ? noteMarkers : task.noteMarkers);
-    frameState_.muriAnalysisReport = muriAnalysisReport;
+    frameState_.render.slideTimingAlwaysGradient = task.slideTimingAlwaysGradient;
     frameState_.muriRenderOptions = task.muriRenderOptions;
     frameState_.sceneContentRevision = 1;
     frameState_.media.stageMediaAvailable = stageMediaAvailable;

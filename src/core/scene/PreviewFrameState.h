@@ -260,6 +260,7 @@ struct PreviewRenderState {
     bool showSlideJudgementTiming = false;
     bool slideTimingFromLaunchBeat = false;
     bool slideTimingEarlyPerfectFromHead = false;
+    bool slideTimingAlwaysGradient = false;
     bool showTimestamp = true;
     CompletionDisplay completionDisplay = CompletionDisplay::Both;
     // Present for a video export or its audition, absent in the editing scene.

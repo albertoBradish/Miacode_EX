@@ -24,6 +24,7 @@ struct PreviewPreparedSceneCacheKey {
     bool showSlideTracks = true;
     bool showSlideJudgementTiming = false;
     bool slideTimingFromLaunchBeat = false;
+    bool slideTimingAlwaysGradient = false;
     quintptr slideTimingLaunchBeatIdentity = 0;
     bool showJudgeMarkers = false;
     bool showTouchTrail = false;
@@ -51,6 +52,7 @@ struct PreviewPreparedSceneCacheKey {
             && showSlideTracks == other.showSlideTracks
             && showSlideJudgementTiming == other.showSlideJudgementTiming
             && slideTimingFromLaunchBeat == other.slideTimingFromLaunchBeat
+            && slideTimingAlwaysGradient == other.slideTimingAlwaysGradient
             && slideTimingLaunchBeatIdentity == other.slideTimingLaunchBeatIdentity
             && slideEarlierSecondAndTextOnTop == other.slideEarlierSecondAndTextOnTop
             && tapJudgeTextDistance == other.tapJudgeTextDistance

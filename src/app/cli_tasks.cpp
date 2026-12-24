@@ -90,6 +90,7 @@ QJsonObject capabilities()
         {QStringLiteral("progress"), QStringLiteral("Video/cover --json or --ndjson emit NDJSON progress followed by one result")},
         {QStringLiteral("videoOptions"), QJsonArray{QStringLiteral("rate-mode"), QStringLiteral("quality"), QStringLiteral("size-limit-mb"), QStringLiteral("video-bitrate"),
             QStringLiteral("no-pv"), QStringLiteral("debug-render"), QStringLiteral("intro-style"),
+            QStringLiteral("slide-judgement-timing"), QStringLiteral("slide-timing-from-launch-beat"), QStringLiteral("slide-timing-always-gradient"),
             QStringLiteral("intro-window"), QStringLiteral("intro-pv-start"), QStringLiteral("hand-order")}},
         {QStringLiteral("tasksRequireEnabledIntegration"), true},
         {QStringLiteral("handOrderExportModes"), QJsonArray{QStringLiteral("annotated"), QStringLiteral("original")}},
@@ -169,7 +170,7 @@ bool readChart(const CliRequest& request, ChartInput* chart, QString* error)
     return true;
 }
 
-QJsonObject chartStats(const ChartInput& chart, bool includeSlideTiming, bool fromLaunchBeat)
+QJsonObject chartStats(const ChartInput& chart, bool includeSlideTiming, bool fromLaunchBeat, bool alwaysGradient)
 {
     const auto version = miacode::chart_version::detect(chart.document, chart.parsed.noteMarkers);
     const auto events = miacode::chart::buildScoringEvents(chart.parsed.noteMarkers);
@@ -200,7 +201,7 @@ QJsonObject chartStats(const ChartInput& chart, bool includeSlideTiming, bool fr
         const miacode::slide_judge::LaunchBeatIndex launchBeats(chart.parsed.noteMarkers);
         for (const auto& note : chart.parsed.noteMarkers) {
             if (note.type != QLatin1String("slide") && note.type != QLatin1String("wifi")) continue;
-            const auto timing = miacode::slide_judge::timingForMarker(note,&launchBeats,fromLaunchBeat);
+            const auto timing = miacode::slide_judge::timingForMarker(note, &launchBeats, fromLaunchBeat, alwaysGradient);
             QJsonObject item{{QStringLiteral("line"), note.sourceLine}, {QStringLiteral("column"), note.sourceCol},
                 {QStringLiteral("shape"), note.slideDisplayKey}, {QStringLiteral("valid"), timing.valid}};
             if (timing.valid) {
@@ -344,6 +345,7 @@ bool prepareTask(const CliRequest& request, const ChartInput& chart, const QStri
     snapshot.showSlideJudgementTiming = request.values.value(QStringLiteral("slide-judgement-timing")).toBool();
     snapshot.slideTimingFromLaunchBeat = request.values.value(QStringLiteral("slide-timing-from-launch-beat")).toBool();
     snapshot.slideTimingEarlyPerfectFromHead = request.values.value(QStringLiteral("slide-timing-early-perfect-from-head")).toBool();
+    snapshot.slideTimingAlwaysGradient = request.values.value(QStringLiteral("slide-timing-always-gradient")).toBool();
     snapshot.intro = miacode::chart_banner::forDifficulty(chart.document, chart.difficulty);
     snapshot.intro.jacketPath = miacode::chart_assets::resolveDisplayBackgroundImagePath(chart.path);
     const QJsonValue styleOption = request.values.value(QStringLiteral("intro-style"));
@@ -423,9 +425,9 @@ int runPublicCli(int argc, char** argv, const QStringList& arguments)
     if (command == QLatin1String("help")) return result(request, 0, {{QStringLiteral("text"), QStringLiteral(
         "Miacode EX CLI\n"
         "  miacode-ex help | version | capabilities [--json]\n"
-        "  miacode-ex stats --chart PATH [--difficulty 4] [--slide-judgement-timing] [--slide-timing-from-launch-beat] [--slide-timing-early-perfect-from-head] [--json]\n"
+        "  miacode-ex stats --chart PATH [--difficulty 4] [--slide-judgement-timing] [--slide-timing-from-launch-beat] [--slide-timing-early-perfect-from-head] [--slide-timing-always-gradient] [--json]\n"
         "  miacode-ex presets [--json]\n"
-        "  miacode-ex export video --chart PATH --output FILE.mp4 [--width 1080 --height 1080 --fps 60 --start 0 --duration SECONDS] [--slide-judgement-timing] [--slide-timing-from-launch-beat] [--slide-timing-early-perfect-from-head]\n"
+        "  miacode-ex export video --chart PATH --output FILE.mp4 [--width 1080 --height 1080 --fps 60 --start 0 --duration SECONDS] [--slide-judgement-timing] [--slide-timing-from-launch-beat] [--slide-timing-early-perfect-from-head] [--slide-timing-always-gradient]\n"
         "  miacode-ex export cover --chart PATH --output FILE.png [--preset builtin:card --time SECONDS]\n"
         "  miacode-ex export bpm --chart PATH --output FILE.txt [--format sequence|audio-time|maidata]\n"
         "  miacode-ex --request FILE|- [--json]\n"
@@ -451,7 +453,8 @@ int runPublicCli(int argc, char** argv, const QStringList& arguments)
     if (!readChart(request, &chart, &error)) return result(request, 2, {}, error, QStringLiteral("invalid_chart"));
     if (command == QLatin1String("stats")) return result(request, 0,
         chartStats(chart, request.values.value(QStringLiteral("slide-judgement-timing")).toBool(),
-            request.values.value(QStringLiteral("slide-timing-from-launch-beat")).toBool()));
+            request.values.value(QStringLiteral("slide-timing-from-launch-beat")).toBool(),
+            request.values.value(QStringLiteral("slide-timing-always-gradient")).toBool()));
     QString output;
     if (!checkOutput(request, chart, &output, &error)) return result(request, 3, {}, error, QStringLiteral("output_conflict"));
     const QString type = request.values.value(QStringLiteral("type")).toString();

@@ -51,6 +51,15 @@ int main(int argc, char** argv)
         && video.values.value(QStringLiteral("slide-judgement-timing")).toBool()
         && video.values.value(QStringLiteral("slide-timing-from-launch-beat")).toBool()
         && video.values.value(QStringLiteral("slide-timing-early-perfect-from-head")).toBool(), "video arguments preserve explicit geometry/output/overwrite and slide timing");
+    const QByteArray gradientJson(R"({"schemaVersion":1,"command":"stats","chart":"x","slide-judgement-timing":true,"slide-timing-always-gradient":false})");
+    const auto gradientStats = parse({QStringLiteral("--request=-")}, &gradientJson);
+    expect(gradientStats.error.isEmpty() && gradientStats.values.value(QStringLiteral("slide-timing-always-gradient")).isBool()
+        && !gradientStats.values.value(QStringLiteral("slide-timing-always-gradient")).toBool(),
+        "structured stats requests retain an explicit false gradient flag");
+    const auto gradientVideo = parse({QStringLiteral("export"), QStringLiteral("video"), QStringLiteral("--chart=x"),
+        QStringLiteral("--output=x.mp4"), QStringLiteral("--slide-judgement-timing"), QStringLiteral("--slide-timing-always-gradient")});
+    expect(gradientVideo.error.isEmpty() && gradientVideo.values.value(QStringLiteral("slide-timing-always-gradient")).toBool(),
+        "video requests accept the gradient independently of launch timing");
     expect(!parse({QStringLiteral("export"), QStringLiteral("video"), QStringLiteral("--chart"), QStringLiteral("song")}).error.isEmpty(),
         "export requires an explicit output path");
     for (const QString& number : {QStringLiteral("0"), QStringLiteral("3.5"), QStringLiteral("NaN"), QStringLiteral("90000")})

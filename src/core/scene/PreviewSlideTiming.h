@@ -21,7 +21,8 @@ struct PreviewSlideTimingGeometry {
 };
 
 PreviewSlideTimingGeometry buildPreviewSlideTimingGeometry(const TimelineNoteMarker& marker,
-    const miacode::slide_judge::LaunchBeatIndex* launchBeats = nullptr, bool startAtLaunchBeat = true);
+    const miacode::slide_judge::LaunchBeatIndex* launchBeats = nullptr,
+    bool startAtLaunchBeat = true, bool alwaysGradient = false);
 void applyPreviewSlideTimingBrightness(PreviewSpriteDescriptor* sprite,
     const PreviewSlideTimingGeometry& geometry, const PreviewSlideArrowDistance& arrow,
     double chartSecond, double canvasScale);

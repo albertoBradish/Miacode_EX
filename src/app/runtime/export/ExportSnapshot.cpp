@@ -538,6 +538,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
     built.showSlideJudgementTiming = requestedTask.showSlideJudgementTiming;
     built.slideTimingFromLaunchBeat = requestedTask.slideTimingFromLaunchBeat;
     built.slideTimingEarlyPerfectFromHead = requestedTask.slideTimingEarlyPerfectFromHead;
+    built.slideTimingAlwaysGradient = requestedTask.slideTimingAlwaysGradient;
     built.measureLineMode = requestedTask.measureLineMode;
     built.measureLineCustomBeats = requestedTask.measureLineCustomBeats;
     built.showObjectStatsHud = requestedTask.showObjectStatsHud;
@@ -785,6 +786,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshotForChartDirector
     built.showSlideJudgementTiming = requestedTask.showSlideJudgementTiming;
     built.slideTimingFromLaunchBeat = requestedTask.slideTimingFromLaunchBeat;
     built.slideTimingEarlyPerfectFromHead = requestedTask.slideTimingEarlyPerfectFromHead;
+    built.slideTimingAlwaysGradient = requestedTask.slideTimingAlwaysGradient;
     built.measureLineMode = requestedTask.measureLineMode;
     built.measureLineCustomBeats = requestedTask.measureLineCustomBeats;
     built.showObjectStatsHud = requestedTask.showObjectStatsHud;

@@ -211,6 +211,7 @@ QJsonObject videoExportTemplateSettings(const VideoExportTask& task)
     settings.insert(QStringLiteral("showSlideJudgementTiming"), task.showSlideJudgementTiming);
     settings.insert(QStringLiteral("slideTimingFromLaunchBeat"), task.slideTimingFromLaunchBeat);
     settings.insert(QStringLiteral("slideTimingEarlyPerfectFromHead"), task.slideTimingEarlyPerfectFromHead);
+    settings.insert(QStringLiteral("slideTimingAlwaysGradient"), task.slideTimingAlwaysGradient);
     settings.insert(QStringLiteral("showObjectStatsHud"), task.showObjectStatsHud);
     settings.insert(QStringLiteral("showChartInfoHud"), task.showChartInfoHud);
     settings.insert(QStringLiteral("showBpmHud"), task.showBpmHud);
@@ -275,6 +276,9 @@ bool applyVideoExportTemplateSettings(const QJsonObject& settings, VideoExportTa
     if (settings.contains(QStringLiteral("showSlideJudgementTiming"))) { if (!settings.value(QStringLiteral("showSlideJudgementTiming")).isBool()) return false; candidate.showSlideJudgementTiming = settings.value(QStringLiteral("showSlideJudgementTiming")).toBool(); }
     if (settings.contains(QStringLiteral("slideTimingFromLaunchBeat"))) { if (!settings.value(QStringLiteral("slideTimingFromLaunchBeat")).isBool()) return false; candidate.slideTimingFromLaunchBeat = settings.value(QStringLiteral("slideTimingFromLaunchBeat")).toBool(); }
     if (settings.contains(QStringLiteral("slideTimingEarlyPerfectFromHead"))) { if (!settings.value(QStringLiteral("slideTimingEarlyPerfectFromHead")).isBool()) return false; candidate.slideTimingEarlyPerfectFromHead = settings.value(QStringLiteral("slideTimingEarlyPerfectFromHead")).toBool(); }
+    const auto alwaysGradient = settings.value(QStringLiteral("slideTimingAlwaysGradient"));
+    if (!alwaysGradient.isUndefined() && !alwaysGradient.isBool()) return false;
+    candidate.slideTimingAlwaysGradient = alwaysGradient.toBool(false);
     if (settings.contains(QStringLiteral("showObjectStatsHud"))) { if (!settings.value(QStringLiteral("showObjectStatsHud")).isBool()) return false; candidate.showObjectStatsHud = settings.value(QStringLiteral("showObjectStatsHud")).toBool(); }
     if (settings.contains(QStringLiteral("showChartInfoHud"))) { if (!settings.value(QStringLiteral("showChartInfoHud")).isBool()) return false; candidate.showChartInfoHud = settings.value(QStringLiteral("showChartInfoHud")).toBool(); }
     if (settings.contains(QStringLiteral("showBpmHud"))) { if (!settings.value(QStringLiteral("showBpmHud")).isBool()) return false; candidate.showBpmHud = settings.value(QStringLiteral("showBpmHud")).toBool(); }
@@ -430,6 +434,7 @@ void copyVideoExportUserSettings(const VideoExportTask& source, VideoExportTask*
     target->showSlideJudgementTiming = source.showSlideJudgementTiming;
     target->slideTimingFromLaunchBeat = source.slideTimingFromLaunchBeat;
     target->slideTimingEarlyPerfectFromHead = source.slideTimingEarlyPerfectFromHead;
+    target->slideTimingAlwaysGradient = source.slideTimingAlwaysGradient;
     target->measureLineMode = source.measureLineMode;
     target->measureLineCustomBeats = source.measureLineCustomBeats;
     target->showObjectStatsHud = source.showObjectStatsHud;

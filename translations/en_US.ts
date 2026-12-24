@@ -6311,6 +6311,10 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</tra
         <source>Show Judgement Skeleton</source>
         <translation>Show Judgement Skeleton</translation>
     </message>
+    <message id="preview.canvas.slide_timing_always_gradient">
+        <source>Always brighten from the star head</source>
+        <translation>Always brighten from the star head</translation>
+    </message>
     <message id="preview.canvas.slide_timing_from_launch_beat">
         <source>Start on a matching launch beat</source>
         <translation>Start on a matching launch beat</translation>

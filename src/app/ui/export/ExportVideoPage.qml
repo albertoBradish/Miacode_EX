@@ -858,10 +858,19 @@ Rectangle {
                                     onToggled: if (root.session) root.session.showSlideJudgementTiming = checked
                                 }
                                 AppSwitch {
-                                    objectName: "exportSlideTimingFromLaunchBeatSwitch"
-                                    text: qsTrId("preview.canvas.slide_timing_from_launch_beat")
+                                    objectName: "exportSlideTimingAlwaysGradientSwitch"
+                                    Layout.leftMargin: Theme.settingsRowSpacing
+                                    text: qsTrId("preview.canvas.slide_timing_always_gradient")
                                     enabled: root.session && root.session.showSlideJudgementTiming
-                                    checked: root.session ? root.session.slideTimingFromLaunchBeat : false
+                                    checked: root.session ? root.session.slideTimingAlwaysGradient : false
+                                    onToggled: if (root.session) root.session.slideTimingAlwaysGradient = checked
+                                }
+                                AppSwitch {
+                                    objectName: "exportSlideTimingFromLaunchBeatSwitch"
+                                    Layout.leftMargin: Theme.settingsRowSpacing
+                                    text: qsTrId("preview.canvas.slide_timing_from_launch_beat")
+                                    enabled: root.session && root.session.showSlideJudgementTiming && !root.session.slideTimingAlwaysGradient
+                                    checked: root.session ? !root.session.slideTimingAlwaysGradient && root.session.slideTimingFromLaunchBeat : false
                                     onToggled: if (root.session) root.session.slideTimingFromLaunchBeat = checked
                                 }
                             }

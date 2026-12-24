@@ -197,6 +197,7 @@ bool PreviewPreparedSceneCache::sync(const PreviewFrameState& state)
     nextKey.showSlideTracks = state.muriRenderOptions.showSlideTracks;
     nextKey.showSlideJudgementTiming = state.render.showSlideJudgementTiming;
     nextKey.slideTimingFromLaunchBeat = state.render.slideTimingFromLaunchBeat;
+    nextKey.slideTimingAlwaysGradient = state.render.slideTimingAlwaysGradient;
     nextKey.slideTimingLaunchBeatIdentity = state.render.showSlideJudgementTiming
         ? reinterpret_cast<quintptr>(state.slideTimingLaunchBeats.get()) : 0;
     nextKey.showJudgeMarkers = renderModeAllowsDiagnosticContacts(state.muriRenderOptions.renderMode)
@@ -436,7 +437,8 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 );
                 if (state.render.showSlideJudgementTiming) {
                     slideLikeLayer_.entries.last().slideTimingGeometry =
-                        std::make_shared<const PreviewSlideTimingGeometry>(buildPreviewSlideTimingGeometry(marker,launchIndex,state.render.slideTimingFromLaunchBeat));
+                        std::make_shared<const PreviewSlideTimingGeometry>(buildPreviewSlideTimingGeometry(
+                            marker, launchIndex, state.render.slideTimingFromLaunchBeat, state.render.slideTimingAlwaysGradient));
                 }
             }
             continue;

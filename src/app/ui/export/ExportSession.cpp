@@ -909,6 +909,10 @@ void ExportSession::adoptPreviewRenderSettings()
         values.value(QStringLiteral("scaleMode"), static_cast<int>(task_.backgroundScaleMode)).toInt());
     task_.fireworkBrightness = miacode::preview_video::normalizedFireworkBrightness(fromPercent("fireworkBrightness", task_.fireworkBrightness));
     task_.fireworkStyle = static_cast<PreviewFireworkStyle>(values.value(QStringLiteral("fireworkStyle"), static_cast<int>(task_.fireworkStyle)).toInt());
+    for (const auto& effect : miacode::video_export::kVideoTemplateJudgeEffects) {
+        bool& enabled = task_.muriRenderOptions.*effect.enabled;
+        enabled = values.value(QLatin1String(effect.key), enabled).toBool();
+    }
     task_.infoStyle = values.value(QStringLiteral("infoStyle"), task_.infoStyle).toString();
     task_.completionDisplay = completionDisplayFromId(values.value(QStringLiteral("completionDisplay"), static_cast<int>(task_.completionDisplay)).toInt());
     task_.smoothBrightness = values.value(QStringLiteral("smoothBrightness"), task_.smoothBrightness).toBool();
@@ -2278,6 +2282,8 @@ QJsonObject ExportSession::currentTemplateSettings() const
 {
     VideoExportTask current = task_;
     applyOwnerLiveFields(&current);
+    // Save the actual switches even when plain export suppresses all overlays.
+    if (!current.muriAnalysisEnabled) current.muriRenderOptions = task_.muriRenderOptions;
     auto settings = miacode::video_export::videoExportTemplateSettings(current);
     settings.insert(QStringLiteral("skinDirectoryName"), appearance_->skinDirectoryName());
     settings.insert(QStringLiteral("single_cover_presets"), QJsonArray::fromStringList(singleCoverPresets_));
@@ -2318,6 +2324,11 @@ bool ExportSession::applyTemplateSettings(const QJsonObject& settings)
     for (int i = 0; i < static_cast<int>(std::size(kResolutionPresets)); ++i)
         if (kResolutionPresets[i].width == task_.outputWidth && kResolutionPresets[i].height == task_.outputHeight) resolutionIndex_ = i;
     if (preview() != nullptr) {
+        for (const auto& effect : miacode::video_export::kVideoTemplateJudgeEffects) {
+            const QString key = QString::fromLatin1(effect.key);
+            if (settings.contains(key))
+                preview()->setRenderSetting(key, task_.muriRenderOptions.*effect.enabled);
+        }
         preview()->applyOutlineVariant(task_.outlineVariant, task_.outlineAutomatic, true);
         if (!task_.outlineAutomatic && !task_.outlineImagePath.isEmpty())
             preview()->applyCustomOutlineFileName(QFileInfo(task_.outlineImagePath).fileName(), true);

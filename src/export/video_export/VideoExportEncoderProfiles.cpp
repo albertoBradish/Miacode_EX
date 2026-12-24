@@ -232,6 +232,37 @@ std::optional<QStringList> cappedBitrateArgs(EncoderFamily family, const VideoRa
 
 }  // namespace
 
+QStringList videoEncoderOutputArgs(const VideoEncoderConfig& config, int fps)
+{
+    // Render readback is opaque full-range RGBA. Convert once, with the same
+    // matrix and chroma position that the stream advertises to the player.
+    QString filter = QStringLiteral(
+        "scale=iw:ih:in_range=full:out_range=limited:out_color_matrix=bt709"
+        ":out_h_chr_pos=0:out_v_chr_pos=128:flags=bicubic+accurate_rnd+full_chroma_inp,"
+        "format=yuv420p,"
+        // Reinforce thin strokes on luma only and bound overshoot at black/white.
+        "unsharp=3:3:0.10:3:3:0,limiter=min=16:max=235:planes=1,"
+        // FFmpeg 7 can otherwise propagate unspecified frame primaries and
+        // transfer to the MP4 muxer despite the encoder's output options.
+        "setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709");
+    if (config.needsVaapiHwUpload || config.pixelFormat == QLatin1String("nv12"))
+        filter += QStringLiteral(",format=nv12");
+    if (config.needsVaapiHwUpload) filter += QStringLiteral(",hwupload");
+
+    QStringList args{
+        QStringLiteral("-vf"), filter,
+        QStringLiteral("-g"), QString::number(qMax(1, fps * kVideoGopSeconds)),
+        QStringLiteral("-c:v"), config.codec,
+        QStringLiteral("-color_range"), QStringLiteral("tv"),
+        QStringLiteral("-colorspace"), QStringLiteral("bt709"),
+        QStringLiteral("-color_primaries"), QStringLiteral("bt709"),
+        QStringLiteral("-color_trc"), QStringLiteral("bt709"),
+        QStringLiteral("-chroma_sample_location"), QStringLiteral("left"),
+    };
+    if (!config.needsVaapiHwUpload) args << QStringLiteral("-pix_fmt") << config.pixelFormat;
+    return args + config.codecArgs;
+}
+
 std::optional<VideoEncoderConfig> configureVideoEncoder(
     const QString& codec,
     VideoRateControl control,

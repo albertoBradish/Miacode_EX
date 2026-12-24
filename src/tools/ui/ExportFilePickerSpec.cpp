@@ -432,7 +432,13 @@ ApplicationWindow {
     {
         miacode::ui::ExportSession session(notifications, historyRequests, progress, appearance, seedSlot, preview);
         seed.task.contentDurationSeconds = 60;
+        const auto originalSeed = seed.task;
+        seed.task.fireworkStyle = PreviewFireworkStyle::Modern;
+        seed.task.fireworkBrightness = 0.75;
+        seed.task.judgeEffectStyle = PreviewJudgeEffectStyle::Starry;
+        seed.task.muriRenderOptions.showChartReviewTapJudgeOverlay = true;
         session.enter(5); wait();
+        seed.task = originalSeed;
         session.setCoverPresetChecked(QStringLiteral("builtin:card"), true, false);
         session.setCoverPresetChecked(QStringLiteral("builtin:pure_chart_frame"), true, false);
         session.setCoverPresetChecked(QStringLiteral("builtin:card"), true, false);
@@ -466,6 +472,9 @@ ApplicationWindow {
         session.saveVideoTemplate(QStringLiteral("Review 4K"));
         auto templates = miacode::app_preferences::loadDialogPreferences().value("templates").toObject();
         const auto saved = templates.value("Review 4K").toObject();
+        expect(saved.value("fireworkStyle").toInt(-1) == 1 && saved.value("fireworkBrightness").toDouble() == 0.75
+            && saved.value("judgeEffectStyle").toInt(-1) == 1 && saved.value("judgeEffectTap").toBool(),
+            "named templates save both skin effects, brightness and judgement switches");
         expect(saved.value("resolution_width").toInt() == 3840 && saved.value("showCpsHud").toBool()
             && !saved.contains("outputPath") && !saved.contains("chartPath") && !saved.contains("exportStartSeconds"),
             "templates retain display and encoding settings while excluding chart, range and destination");
@@ -487,6 +496,8 @@ ApplicationWindow {
         QFile portable(templatePath); expect(portable.open(QIODevice::ReadOnly), "template file is written");
         const auto wrapper = QJsonDocument::fromJson(portable.readAll()).object(); portable.close();
         expect(wrapper.value("version").toInt() == 1 && wrapper.value("kind").toString() == QLatin1String("better-miacode-video-template"), "template file has an explicit format and version");
+        expect(wrapper.value("settings").toObject().value("fireworkStyle").toInt(-1) == 1,
+            "the portable wrapper retains the named template's firework style");
         for (const QString& name : {QStringLiteral("double.miatemplate.json"), QStringLiteral("reverse.json.miatemplate")}) {
             session.exportVideoTemplate();
             historyRequests.submitFileResult(historyId, QUrl::fromLocalFile(parent.filePath(name)));
@@ -498,8 +509,15 @@ ApplicationWindow {
                    && !QFileInfo::exists(parent.filePath(name)),
                    "video templates remove legacy JSON suffixes without changing their content");
         }
+        session.leave();
+        session.enter(5); wait();
         session.setResolutionIndex(0);
         session.importVideoTemplate(); historyRequests.submitFileResult(historyId, QUrl::fromLocalFile(templatePath));
+        const auto imported = miacode::app_preferences::loadDialogPreferences()
+            .value("templates").toObject().value("portable").toObject();
+        expect(imported.value("fireworkStyle").toInt(-1) == 1 && imported.value("fireworkBrightness").toDouble() == 0.75
+            && imported.value("judgeEffectStyle").toInt(-1) == 1 && imported.value("judgeEffectTap").toBool(),
+            "import applies the effect settings before saving the named copy");
         expect(session.outputWidth() == 3840 && session.videoTemplates().size() >= 2
             && session.rateModeIndex() == 2 && session.videoBitrateMbps() == 6.25 && !session.includePv()
             && session.introStyleIndex() == 2,

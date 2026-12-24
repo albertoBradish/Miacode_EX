@@ -223,6 +223,9 @@ QJsonObject videoExportTemplateSettings(const VideoExportTask& task)
     settings.insert(QStringLiteral("backgroundBrightnessInner"), task.backgroundBrightnessInner);
     settings.insert(QStringLiteral("layoutSquareScale"), task.layoutSquareScale);
     settings.insert(QStringLiteral("fireworkBrightness"), task.fireworkBrightness);
+    settings.insert(QStringLiteral("fireworkStyle"), static_cast<int>(task.fireworkStyle));
+    for (const auto& effect : kVideoTemplateJudgeEffects)
+        settings.insert(QString::fromLatin1(effect.key), task.muriRenderOptions.*effect.enabled);
     settings.insert(QStringLiteral("tapFlowSpeed"), task.tapFlowSpeed);
     settings.insert(QStringLiteral("touchFlowSpeed"), task.touchFlowSpeed);
     settings.insert(QStringLiteral("starFadeTiming"), task.starFadeTiming);
@@ -267,6 +270,19 @@ bool applyVideoExportTemplateSettings(const QJsonObject& settings, VideoExportTa
     candidate.muriAnalysisEnabled = muriEnabled.toBool(true);
     candidate.intro.enabled = introEnabled.toBool(candidate.intro.enabled);
     candidate.allowHandOrderWatermark = watermarkAllowed.toBool(true);
+    const auto fireworkStyle = settings.value(QStringLiteral("fireworkStyle"));
+    if (!fireworkStyle.isUndefined()) {
+        const int style = fireworkStyle.toInt(-1);
+        if (style != static_cast<int>(PreviewFireworkStyle::Standard)
+            && style != static_cast<int>(PreviewFireworkStyle::Modern)) return false;
+        candidate.fireworkStyle = static_cast<PreviewFireworkStyle>(style);
+    }
+    for (const auto& effect : kVideoTemplateJudgeEffects) {
+        const auto value = settings.value(QLatin1String(effect.key));
+        if (value.isUndefined()) continue;
+        if (!value.isBool()) return false;
+        candidate.muriRenderOptions.*effect.enabled = value.toBool();
+    }
     candidate.intro.previewWindowMode = settings.value(QStringLiteral("intro_follow_drop")).toBool()
         ? miacode::chart_preview::IntroWindowMode::FollowDrop : miacode::chart_preview::IntroWindowMode::Automatic;
     if (settings.contains(QStringLiteral("smoothBrightness"))) { if (!settings.value(QStringLiteral("smoothBrightness")).isBool()) return false; candidate.smoothBrightness = settings.value(QStringLiteral("smoothBrightness")).toBool(); }
@@ -330,7 +346,8 @@ bool applyVideoExportTemplateSettings(const QJsonObject& settings, VideoExportTa
         || candidate.touchFlowSpeed <= 0 || candidate.touchFlowSpeed > 100
         || candidate.measureLineCustomBeats < 1 || candidate.measureLineCustomBeats > 10000) return false;
     if (candidate.layoutSquareScale < 0.1 || candidate.layoutSquareScale > 1
-        || candidate.fireworkBrightness < 0.5 || candidate.fireworkBrightness > 1.2
+        || candidate.fireworkBrightness < miacode::preview_video::kFireworkBrightnessMin
+        || candidate.fireworkBrightness > miacode::preview_video::kFireworkBrightnessMax
         || candidate.intro.pvPreviewBrightness < 0 || candidate.intro.pvPreviewBrightness > 1
         || candidate.measureLineMode < 0 || candidate.measureLineMode > 2) return false;
     *task = std::move(candidate);
@@ -414,6 +431,12 @@ void copyVideoExportUserSettings(const VideoExportTask& source, VideoExportTask*
     target->layoutSquareScale = source.layoutSquareScale;
     target->fireworkBrightness = source.fireworkBrightness;
     target->fireworkStyle = source.fireworkStyle;
+    target->judgeEffectStyle = source.judgeEffectStyle;
+    target->tapJudgeTextDistance = source.tapJudgeTextDistance;
+    target->slideEarlierSecondAndTextOnTop = source.slideEarlierSecondAndTextOnTop;
+    target->centerDisplayMode = source.centerDisplayMode;
+    for (const auto& effect : kVideoTemplateJudgeEffects)
+        target->muriRenderOptions.*effect.enabled = source.muriRenderOptions.*effect.enabled;
     target->infoStyle = source.infoStyle;
     target->completionDisplay = source.completionDisplay;
     target->outlineAutomatic = source.outlineAutomatic;

@@ -1056,6 +1056,7 @@ bool miacode::runtime::VideoExportHost::exportHandOrderPackage(
         const auto settings = QJsonDocument::fromJson(templateFile.readAll()).object()
             .value(QStringLiteral("settings")).toObject();
         VideoExportTask task;
+        task.muriRenderOptions = styledMuri;
         if (!miacode::video_export::applyVideoExportTemplateSettings(settings, &task))
             return fail(qtTrId("video_template.invalid"));
 
@@ -1071,7 +1072,7 @@ bool miacode::runtime::VideoExportHost::exportHandOrderPackage(
         task.encoding.videoBitrateKbps = 6000;
         task.showHandOrderAnnotations = task.handOrderExportMode == HandOrderExportMode::Annotated;
         task.staticTapOnSlideThresholdSeconds = timing;
-        task.muriRenderOptions = videoExportMuriOptions(task.muriAnalysisEnabled, styledMuri);
+        task.muriRenderOptions = videoExportMuriOptions(task.muriAnalysisEnabled, task.muriRenderOptions);
         task.outputPath = staging.filePath(QStringLiteral("P%1 %2.mp4").arg(index + 1).arg(qtTrId(part.label)));
         auto& snapshot = snapshots[index];
         if (!buildVideoExportSnapshot(task, &snapshot, errorMessage, difficultyId)) return false;

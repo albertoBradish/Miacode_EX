@@ -827,8 +827,6 @@ VideoExportResult VideoExportController::exportPreparedTask(
     // the audio track is already encoded and is only muxed.
     args << QStringLiteral("-i") << encodedAudioPath;
     const bool introPvUnderlay = introAudioEnabled && task.intro.pvPreview && hasMedia && !mediaIsImage;
-    QStringList filterParts;
-    filterParts << QStringLiteral("[0:v]null[vout]");
 
     const SystemMemoryInfo memoryInfo = querySystemMemoryInfo();
     appendVideoExportLog(QStringLiteral("memory_snapshot"), memoryInfoToLog(memoryInfo));
@@ -1042,18 +1040,9 @@ VideoExportResult VideoExportController::exportPreparedTask(
     appendVideoExportLog(
         QStringLiteral("frame_composition"),
         QStringLiteral("backend=gpu readback=opaque_rgba stage_media=%1").arg(mediaPath));
-    const QString mappedVideoPad = encoderConfig.needsVaapiHwUpload
-        ? QStringLiteral("[vout_hw]")
-        : QStringLiteral("[vout]");
-    if (encoderConfig.needsVaapiHwUpload) {
-        filterParts << QStringLiteral("[vout]format=nv12,hwupload[vout_hw]");
-    }
-
     args << QStringLiteral("-filter_threads") << QString::number(filterThreads);
-    args << QStringLiteral("-filter_complex_threads") << QString::number(filterThreads);
-    args << QStringLiteral("-filter_complex") << filterParts.join(';');
     args << QStringLiteral("-map")
-         << mappedVideoPad
+         << QStringLiteral("0:v:0")
          << QStringLiteral("-map")
          << QStringLiteral("1:a:0")
          // Output -r already enforces CFR; -fps_mode is unavailable in FFmpeg 5.0.
@@ -1062,13 +1051,7 @@ VideoExportResult VideoExportController::exportPreparedTask(
          // The pipe carries exactly frameCount frames (see frame_conservation). A
          // -frames:v limit here made ffmpeg drop the last copied AAC packet behind
          // a hardware encoder's output delay.
-         << QStringLiteral("-g")
-         << QString::number(qMax(1, task.fps * miacode::video_export::kVideoGopSeconds))
-         << QStringLiteral("-c:v")
-         << encoderConfig.codec;
-    if (!encoderConfig.needsVaapiHwUpload) {
-        args << QStringLiteral("-pix_fmt") << encoderConfig.pixelFormat;
-    }
+         << videoEncoderOutputArgs(encoderConfig, task.fps);
     args << QStringLiteral("-c:a") << QStringLiteral("copy");
     if (previewCapped) {
         // Only the capped frame count is rendered; -shortest trims the (still
@@ -1078,7 +1061,6 @@ VideoExportResult VideoExportController::exportPreparedTask(
     if (!encoderConfig.isHardware) {
         args << QStringLiteral("-threads") << QString::number(effectiveEncoderThreads);
     }
-    args << encoderConfig.codecArgs;
     args << encodedTempPath;
     appendVideoExportLog(
         QStringLiteral("ffmpeg_encode_args"),

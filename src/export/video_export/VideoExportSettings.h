@@ -56,6 +56,18 @@ void applyVideoExportIntroStyle(const QString& token, IntroBannerSpec& intro);
 void applyVideoExportPreferences(const QJsonObject& settings, VideoExportTask* task);
 void appendVideoExportPreferences(QJsonObject* settings, const VideoExportTask& task);
 
+// Templates carry only the four visible switches, never an analysis or play profile.
+struct VideoTemplateJudgeEffect {
+    const char* key;
+    bool MuriRenderOptions::*enabled;
+};
+inline constexpr VideoTemplateJudgeEffect kVideoTemplateJudgeEffects[] = {
+    {"judgeEffectSlide", &MuriRenderOptions::showChartReviewSlideJudgeOverlay},
+    {"judgeEffectTap", &MuriRenderOptions::showChartReviewTapJudgeOverlay},
+    {"judgeEffectBreak", &MuriRenderOptions::showChartReviewBreakJudgeOverlay},
+    {"judgeEffectTouch", &MuriRenderOptions::showChartReviewTouchJudgeOverlay},
+};
+
 QJsonObject videoExportTemplateSettings(const VideoExportTask& task);
 bool applyVideoExportTemplateSettings(const QJsonObject& settings, VideoExportTask* task);
 bool hasHandOrderAnnotations(const QVector<TimelineNoteMarker>& markers);

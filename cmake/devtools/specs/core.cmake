@@ -125,6 +125,12 @@ miacode_add_dev_tool(video_export_runtime_policy_spec TEST
     INCLUDES src
 )
 
+miacode_add_dev_tool(video_export_encoder_spec TEST
+    SOURCES src/tools/video_export/VideoExportEncoderSpec.cpp
+    LIBS miacode_export Qt6::Core
+    INCLUDES src
+)
+
 miacode_add_dev_tool(raw_video_pipe_frame_conservation_spec TEST
     SOURCES
         src/tools/video_export/RawVideoPipeFrameConservationSpec.cpp

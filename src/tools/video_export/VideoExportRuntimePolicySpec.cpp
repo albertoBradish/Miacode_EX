@@ -19,6 +19,64 @@ bool require(bool condition, const QString& message, QTextStream& err)
     return true;
 }
 
+bool verifyTemplateEffects(QTextStream& err)
+{
+    using namespace miacode::video_export;
+    VideoExportTask source;
+    source.fireworkStyle = PreviewFireworkStyle::Modern;
+    source.fireworkBrightness = 1.2;
+    source.judgeEffectStyle = PreviewJudgeEffectStyle::Starry;
+    source.tapJudgeTextDistance = PreviewTapJudgeTextDistance::Outer;
+    source.slideEarlierSecondAndTextOnTop = !source.slideEarlierSecondAndTextOnTop;
+    source.centerDisplayMode = miacode::preview_gameplay::CenterDisplayMode::Combo;
+    source.muriRenderOptions.showChartReviewSlideJudgeOverlay = false;
+    source.muriRenderOptions.showChartReviewTapJudgeOverlay = true;
+    source.muriRenderOptions.showChartReviewBreakJudgeOverlay = true;
+    source.muriRenderOptions.showChartReviewTouchJudgeOverlay = true;
+    const auto settings = videoExportTemplateSettings(source);
+    const auto matches = [&source](const VideoExportTask& task) {
+        return task.fireworkStyle == source.fireworkStyle && task.fireworkBrightness == source.fireworkBrightness
+            && task.judgeEffectStyle == source.judgeEffectStyle && task.tapJudgeTextDistance == source.tapJudgeTextDistance
+            && task.slideEarlierSecondAndTextOnTop == source.slideEarlierSecondAndTextOnTop
+            && task.centerDisplayMode == source.centerDisplayMode
+            && !task.muriRenderOptions.showChartReviewSlideJudgeOverlay
+            && task.muriRenderOptions.showChartReviewTapJudgeOverlay
+            && task.muriRenderOptions.showChartReviewBreakJudgeOverlay
+            && task.muriRenderOptions.showChartReviewTouchJudgeOverlay;
+    };
+    VideoExportTask restored;
+    restored.muriRenderOptions.renderMode = RenderMode::Debug;
+    if (!require(applyVideoExportTemplateSettings(settings, &restored) && matches(restored)
+            && restored.muriRenderOptions.renderMode == RenderMode::Debug, "template effect round-trip", err)) return false;
+    VideoExportTask reseeded;
+    copyVideoExportUserSettings(restored, &reseeded);
+    if (!require(matches(reseeded) && reseeded.muriRenderOptions.renderMode == RenderMode::Native,
+            "difficulty change copies effects without changing analysis mode", err)) return false;
+    auto legacy = settings;
+    legacy.remove("fireworkStyle");
+    legacy.remove("judgeEffectTap");
+    restored.muriRenderOptions.showChartReviewTapJudgeOverlay = false;
+    if (!require(applyVideoExportTemplateSettings(legacy, &restored)
+            && restored.fireworkStyle == PreviewFireworkStyle::Modern
+            && !restored.muriRenderOptions.showChartReviewTapJudgeOverlay,
+            "missing v1 effect keys retain current choices", err)) return false;
+    for (const auto& invalid : {QJsonValue(-1), QJsonValue(2), QJsonValue(0.5), QJsonValue(true),
+                                QJsonValue(QStringLiteral("1")), QJsonValue(QJsonValue::Null)}) {
+        auto broken = settings;
+        broken.insert("fireworkStyle", invalid);
+        VideoExportTask unchanged;
+        if (!require(!applyVideoExportTemplateSettings(broken, &unchanged) && unchanged.fireworkBrightness == 1.0,
+                "invalid firework style rejects the entire template", err)) return false;
+    }
+    auto broken = settings;
+    broken.insert("judgeEffectTouch", 1);
+    VideoExportTask unchanged;
+    return require(!applyVideoExportTemplateSettings(broken, &unchanged)
+            && unchanged.fireworkStyle == PreviewFireworkStyle::Standard
+            && !unchanged.muriRenderOptions.showChartReviewTapJudgeOverlay,
+            "malformed judgement toggle cannot partially apply", err);
+}
+
 bool verifyPolicy(QTextStream& err)
 {
     using miacode::video_export::shouldRequestOffscreenPboReadback;
@@ -165,7 +223,7 @@ int main(int argc, char* argv[])
     QTextStream err(stderr);
     QTextStream out(stdout);
 
-    if (!verifyPolicy(err)) {
+    if (!verifyTemplateEffects(err) || !verifyPolicy(err)) {
         return 1;
     }
 

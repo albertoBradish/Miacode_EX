@@ -339,7 +339,7 @@ bool fileIsExecutable(const QString& path);
 QString resolveFfmpegExecutable();
 QString resolveFfprobeExecutable(const QString& ffmpegPath);
 bool hasEncoderToken(const QString& encodersOutput, const QString& encoderName);
-bool probeHardwareEncoderRuntime(
+bool probeVideoEncoderRuntime(
     const QString& ffmpegPath,
     const VideoEncoderConfig& candidate,
     int outputWidth,
@@ -347,8 +347,8 @@ bool probeHardwareEncoderRuntime(
     int fps,
     QString* detail
 );
-// Picks the first available encoder that can carry the plan, probing hardware
-// candidates with their final options. Quality plans fall back to the plan's
+// Picks the first available encoder that can carry the plan, probing hardware first
+// with the final output options. Quality plans fall back to the plan's
 // reference bitrate on an encoder whose constant-quality mode fails.
 VideoEncoderConfig chooseVideoEncoder(
     const QString& ffmpegPath,
@@ -361,6 +361,7 @@ VideoEncoderConfig chooseVideoEncoder(
 );
 
 // VideoExportEncoderProfiles.cpp
+QStringList videoEncoderOutputArgs(const VideoEncoderConfig& config, int fps);
 // Encoder options for one rate control, or nullopt when this encoder cannot honour it.
 std::optional<VideoEncoderConfig> configureVideoEncoder(
     const QString& codec,

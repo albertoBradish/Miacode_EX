@@ -299,7 +299,7 @@ QString resolveVaapiDevicePath()
     return {};
 }
 
-bool probeHardwareEncoderRuntime(
+bool probeVideoEncoderRuntime(
     const QString& ffmpegPath,
     const VideoEncoderConfig& candidate,
     int outputWidth,
@@ -333,20 +333,14 @@ bool probeHardwareEncoderRuntime(
     }
     args << QStringLiteral("-f") << QStringLiteral("lavfi")
          << QStringLiteral("-i")
-         << QStringLiteral("color=c=black:s=%1x%2:r=%3:d=%4")
+         << QStringLiteral("color=c=black:s=%1x%2:r=%3:d=%4,format=rgba")
                 .arg(probeSize.width())
                 .arg(probeSize.height())
                 .arg(safeFps)
                 .arg(QString::number(probeDurationSeconds, 'f', 3))
          << QStringLiteral("-an")
          << QStringLiteral("-frames:v") << QString::number(probeFrameCount);
-    if (candidate.needsVaapiHwUpload) {
-        args << QStringLiteral("-vf") << QStringLiteral("format=nv12,hwupload");
-    } else {
-        args << QStringLiteral("-pix_fmt") << candidate.pixelFormat;
-    }
-    args << QStringLiteral("-c:v") << candidate.codec;
-    args << candidate.codecArgs;
+    args << videoEncoderOutputArgs(candidate, safeFps);
     args << QStringLiteral("-f") << QStringLiteral("null") << QStringLiteral("-");
 
     probe.start(ffmpegPath, args, QIODevice::ReadOnly);
@@ -474,7 +468,12 @@ VideoEncoderConfig chooseVideoEncoder(
     }
     const int preferred = hardwareCandidates.indexOf(preferredHardwareEncoder().toLower());
     if (preferred > 0) hardwareCandidates.move(preferred, 0);
-    for (const QString& codec : hardwareCandidates) {
+    // Probe software fallback with the same RGBA conversion and final options.
+    QStringList candidates = hardwareCandidates;
+    for (const QString& codec : softwareCodecs) {
+        if (hasEncoderToken(available, codec)) candidates.append(codec);
+    }
+    for (const QString& codec : candidates) {
         for (const VideoRateControl control : controls) {
             const std::optional<VideoEncoderConfig> candidate = configure(codec, control);
             const QString attempt = QStringLiteral("%1/%2").arg(codec, videoRateControlToken(control));
@@ -484,27 +483,17 @@ VideoEncoderConfig chooseVideoEncoder(
             }
             QString detail;
             if (exportConfig.skipEncoderRuntimeProbe
-                || probeHardwareEncoderRuntime(ffmpegPath, *candidate, outputWidth, outputHeight, fps, &detail)) {
-                rememberPreferredHardwareEncoder(codec);
+                || probeVideoEncoderRuntime(ffmpegPath, *candidate, outputWidth, outputHeight, fps, &detail)) {
+                if (candidate->isHardware) rememberPreferredHardwareEncoder(codec);
                 attempts.append(QStringLiteral("%1:%2").arg(attempt, exportConfig.skipEncoderRuntimeProbe
                     ? QStringLiteral("probe_skipped") : QStringLiteral("ready")));
-                return selected(*candidate, QStringLiteral("hardware"));
+                return selected(*candidate, candidate->isHardware
+                    ? QStringLiteral("hardware") : QStringLiteral("software_fallback"));
             }
             attempts.append(QStringLiteral("%1:unavailable(%2)").arg(attempt, truncateForLog(detail, 180)));
         }
     }
 
-    // Software encoding is reached after every hardware candidate is unavailable.
-    for (const QString& codec : softwareCodecs) {
-        if (!hasEncoderToken(available, codec)) {
-            continue;
-        }
-        for (const VideoRateControl control : controls) {
-            if (const auto candidate = configure(codec, control)) {
-                return selected(*candidate, QStringLiteral("software_fallback"));
-            }
-        }
-    }
     if (probeLog) *probeLog = QStringLiteral("encoder_probe no_available_encoder rate=%1 runtime=%2")
         .arg(videoRateControlToken(plan.control), truncateForLog(attempts.join(QLatin1Char(';')), 2400));
     return {};

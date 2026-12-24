@@ -264,7 +264,10 @@ PreviewStageMediaHost::InnerVideoSinkRefresh PreviewStageMediaHost::refreshInner
     const QVideoFrame frame = showInner ? lastVideoFrame_ : QVideoFrame();
     for (const auto& binding : std::as_const(videoOutputs_)) {
         if (!binding.innerSink || binding.innerSink == binding.sink) continue;
-        binding.innerSink->setVideoFrame(frame);
+        if (showInner)
+            pushVideoFrameToSink(binding.innerSink, frame, /*forceRepush=*/true);
+        else
+            binding.innerSink->setVideoFrame(QVideoFrame());
         result = showInner ? InnerVideoSinkRefresh::Primed : InnerVideoSinkRefresh::Cleared;
     }
     return result;
@@ -616,4 +619,33 @@ void PreviewStageMediaHost::loadVideoMedia(const QString& path)
     emit mediaStateChanged();
     emit diagnosticsChanged();
     return;
+}
+
+QVideoSink* PreviewStageMediaHost::resolveVideoSink(QObject* videoOutputObject)
+{
+    if (videoOutputObject == nullptr) {
+        return nullptr;
+    }
+    const QVariant sinkVariant = videoOutputObject->property("videoSink");
+    return sinkVariant.isValid() ? qobject_cast<QVideoSink*>(sinkVariant.value<QObject*>()) : nullptr;
+}
+
+void PreviewStageMediaHost::pushVideoFrameToSink(QVideoSink* sink, const QVideoFrame& frame, bool forceRepush)
+{
+    if (sink == nullptr || !frame.isValid()) {
+        return;
+    }
+    if (forceRepush && sink->videoFrame() == frame) {
+        // Force a sink-level change when QQuickVideoOutput dropped its cached frame
+        // (clearOutput, hide/show, or sceneGraphInvalidated) while the sink still holds it.
+        sink->setVideoFrame(QVideoFrame());
+    }
+    sink->setVideoFrame(frame);
+}
+
+void PreviewStageMediaHost::refreshVideoOutputFrames()
+{
+    if (lastVideoFrame_.isValid()) {
+        pushVideoOutputFrame(lastVideoFrame_, /*forceRepush=*/true);
+    }
 }

@@ -381,8 +381,10 @@ bool testWindowLayout(QTextStream& out)
     const int begin = qml.indexOf(QStringLiteral("readonly property int editorRailBaseWidth:"));
     const int end = qml.indexOf(QStringLiteral("readonly property int editorRailDisplayLineCount:"), begin);
     if (begin < 0 || end < begin) return false;
-    const int marginBegin = qml.indexOf(QStringLiteral("readonly property real editorRailRightMargin:"));
-    const int marginEnd = qml.indexOf(QStringLiteral("signal normalizeChartRequested()"), marginBegin);
+    // Extract the complete rail bindings, including the production scale and
+    // scene origin. The overwrite shortcut below them belongs to the workbench.
+    const int marginBegin = qml.indexOf(QStringLiteral("property int editorRailSceneRevision:"));
+    const int marginEnd = qml.indexOf(QStringLiteral("component EditorScrollThumb:"), marginBegin);
     const int alignBegin = qml.indexOf(QStringLiteral("function alignRailCoordinate("));
     const int alignEnd = qml.indexOf(QStringLiteral("function overviewMarkerTop("), alignBegin);
     if (marginBegin < 0 || marginEnd < marginBegin || alignBegin < 0 || alignEnd < alignBegin) return false;
@@ -394,6 +396,7 @@ bool testWindowLayout(QTextStream& out)
     component.setData((QStringLiteral(R"(
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Window
 import EditorProbe 1.0
 import MiaCode.UI
 Item {
@@ -401,7 +404,6 @@ Item {
     width: 700
     height: 500
 )") + qml.mid(begin, end - begin)
-        + QStringLiteral("readonly property real editorRailSceneX: root.mapToItem(null, 0, 0).x\n")
         + qml.mid(marginBegin, marginEnd - marginBegin)
         + qml.mid(alignBegin, alignEnd - alignBegin) + QStringLiteral(R"(
     Editor {
@@ -433,8 +435,14 @@ Item {
     auto* rail = root->findChild<QQuickItem*>(QStringLiteral("rail"));
     out << "mounted_dpr=" << root->property("editorRailDevicePixelRatio").toDouble()
         << " editor_width=" << editor->width() << " rail_width=" << rail->width() << Qt::endl;
-    const bool passed = std::isfinite(root->property("editorRailDevicePixelRatio").toDouble())
-        && rail->width() > 0 && editor->width() > 600;
+    const double ratio = root->property("editorRailDevicePixelRatio").toDouble();
+    const int physicalWidth = root->property("editorRailPhysicalWidth").toInt();
+    const double rightEdge = (root->property("editorRailSceneX").toDouble() + rail->x() + rail->width()) * ratio;
+    const bool passed = std::isfinite(ratio) && ratio > 0 && rail->width() > 0 && editor->width() > 600
+        && physicalWidth > 0 && physicalWidth % 3 == 0
+        && qAbs(rail->width() * ratio - physicalWidth) < 1e-5
+        && qAbs(rail->x() - editor->width()) < 1e-5
+        && qAbs(rightEdge - std::round(rightEdge)) < 1e-5;
     root->setParentItem(nullptr);
     return passed;
 }

@@ -15,6 +15,7 @@
 #include <QImage>
 #include <QPainter>
 #include <QTextStream>
+#include <QtMath>
 
 using namespace miacode::preview::scene;
 
@@ -59,6 +60,56 @@ bool verifyCompletionDisplay(QTextStream& err)
         state.hudStatsSnapshot.deluxeRate = 87.654;
         ok &= require((original != paint(state)) == (mode != CompletionDisplay::Standard),
                       "DELUXE changes rendered pixels only when its rate is visible", err);
+    }
+    return ok;
+}
+
+bool verifyDuoAchievement(QTextStream& err)
+{
+    using miacode::chart_version::Family;
+    using miacode::chart_version::Version;
+    bool ok = true;
+    for (const bool ex : {false, true}) {
+        for (const QSize size : {QSize(427, 480), QSize(480, 480), QSize(360, 720), QSize(640, 360)}) {
+            PreviewFrameState frame;
+            frame.render.showTimestamp = false;
+            frame.render.showObjectStatsHud = false;
+            frame.render.completionDisplay = CompletionDisplay::Standard;
+            if (ex) frame.render.videoHudVersion = Version{Family::Prism, true};
+            const auto render = [&] {
+                QImage image(size, QImage::Format_ARGB32_Premultiplied);
+                image.fill(Qt::transparent);
+                QPainter painter(&image);
+                miacode::preview::hud::paintPreviewHudOverlay(painter, frame, size);
+                return image;
+            };
+            const QImage blank = render();
+            frame.render.duoAchievement = DuoAchievementMode::Separate;
+            const QImage zero = render();
+            frame.hudStatsSnapshot.deluxeRate = 101.0;
+            const QImage played = render();
+            ok &= require(zero != blank && played != zero,
+                "separate achievements render and advance even with object statistics off", err);
+            frame.hudStatsSnapshot.tapPlayed = 123;
+            frame.hudStatsSnapshot.totalNotes = 999;
+            ok &= require(render() == played, "separate achievements never enable note counts", err);
+            frame.render.duoAchievement = DuoAchievementMode::Combined;
+            ok &= require(render() == blank, "B omits the shared achievement", err);
+            frame.hudStatsSnapshot.combinedAchievement = 202.0;
+            const QImage total = render();
+            ok &= require(total != blank && total != played, "A draws the shared total on its own", err);
+            frame.hudStatsSnapshot.deluxeRate = 99.0;
+            ok &= require(render() == total, "the total replaces the individual rate", err);
+            applyChartIntroPresentation(frame);
+            ok &= require(render() == blank, "a preview intro clears an already computed combined rate", err);
+            frame.render.duoAchievement = DuoAchievementMode::Separate;
+            frame.render.showObjectStatsHud = true;
+            const QImage withStats = render();
+            frame.hudStatsSnapshot.finaleRate = 83.5;
+            ok &= require(withStats != render(), "separate HUDs retain the selected rate with counts on", err);
+            applyChartIntroPresentation(frame);
+            ok &= require(render() == blank, "a preview intro hides both the rate and counts", err);
+        }
     }
     return ok;
 }
@@ -387,9 +438,28 @@ bool verifyHudSpacing(QTextStream& err)
                 QVector<QPair<int, int>> bands;
                 for (int y = 0; y < image.height(); ++y) {
                     const auto* pixels = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+                    int left = 0;
+                    int right = image.width();
+                    int inkThreshold = 16;
+                    if (frame.render.showDebugInfo) {
+                        // The card fill, border and divider span whole scanlines.
+                        // Sample the clear space between columns and apply the
+                        // same 16/255 glyph coverage over that translucent base.
+                        while (left < right && !qAlpha(pixels[left])) ++left;
+                        while (left < right && !qAlpha(pixels[right - 1])) --right;
+                        const int inset = qCeil(9.0 * image.height() / 1080.0);
+                        if (right - left <= 2 * inset) continue;
+                        const int quarter = (right - left) / 4;
+                        int base = 255;
+                        for (int x = left + quarter; x < right - quarter; ++x)
+                            base = qMin(base, qAlpha(pixels[x]));
+                        inkThreshold = base + qMax(1, qRound(16.0 * (255 - base) / 255.0));
+                        left += inset;
+                        right -= inset;
+                    }
                     bool ink = false;
-                    for (int x = 0; x < image.width(); ++x) {
-                        if (qAlpha(pixels[x]) >= 16) { ink = true; break; }
+                    for (int x = left; x < right; ++x) {
+                        if (qAlpha(pixels[x]) >= inkThreshold) { ink = true; break; }
                     }
                     if (!ink) continue;
                     if (bands.isEmpty() || y > bands.last().second + 1) bands.append({y, y});
@@ -434,6 +504,7 @@ int main(int argc, char** argv)
     QTextStream err(stderr);
     bool ok = verifyHudSpacing(err);
     ok &= verifyCompletionDisplay(err);
+    ok &= verifyDuoAchievement(err);
     ok &= verifyVideoHudLayout(err);
     ok &= require(previewHudDefaultFontForArea(PreviewHudFontArea::Timestamp, 14).family().contains(
         QStringLiteral("PuHuiTi"), Qt::CaseInsensitive), "default HUD resolves the bundled Alibaba font", err);

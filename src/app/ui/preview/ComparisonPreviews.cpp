@@ -103,6 +103,20 @@ void ComparisonPreviews::setPresentationActive(bool value)
     emit presentationActiveChanged();
 }
 
+void ComparisonPreviews::setOutputDeviceId(const QString& id)
+{
+    if (outputDeviceId_ == id) return;
+    outputDeviceId_ = id;
+    // Release the shared device before the main transport changes endpoints.
+    for (auto* item : items_) {
+        if (!item->audio_) continue;
+        item->audio_->setOutputRoute(0, 0);
+        item->audio_.reset();
+        item->audioReady_ = item->audioFailed_ = item->sounding_ = false;
+        item->audioRevision_ = item->outputFade_ = 0;
+    }
+}
+
 void ComparisonPreviews::setMixAudio(bool value)
 {
     if (mixAudio_ == value) return;
@@ -820,6 +834,7 @@ void ComparisonPreview::warmAudio(bool retry)
     if (audio_ && !(retry && audioFailed_)) return;
     if (!audio_) {
         audio_ = std::make_unique<QtPreviewSfxRuntime>(nullptr, true);
+        audio_->setOutputDeviceId(owner_.outputDeviceId_);
         audio_->setOutputRoute(0, 0);
         connect(audio_.get(), &QtPreviewSfxRuntime::commandCompleted, this,
             [this](const QtPreviewSfxRuntime::Completion& done) {

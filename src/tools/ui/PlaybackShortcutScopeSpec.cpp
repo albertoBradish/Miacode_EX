@@ -1,4 +1,5 @@
 #include "app/ui/chrome/EditorInputContext.h"
+#include "app/ui/chrome/ShortcutBinding.h"
 #include "app/ui/chrome/ShortcutModel.h"
 #include "app/services/ShortcutRegistry.h"
 
@@ -17,6 +18,7 @@
 int main(int argc, char** argv)
 {
     QGuiApplication app(argc, argv);
+    qmlRegisterType<miacode::ui::ShortcutBinding>("MiaCode.UI", 1, 0, "ShortcutBinding");
     QTemporaryDir storage;
     miacode::ui::ShortcutRegistry registry(storage.filePath("shortcuts.json"));
     miacode::ui::ShortcutModel shortcuts(registry);
@@ -100,7 +102,8 @@ Window {
     };
     if (!window) { out << component.errorString(); return 1; }
     input.setWindow(window);
-    check(shortcuts.sequence("preview.play_pause_non_text") == "Space",
+    check(shortcuts.sequence("preview.play_pause_non_text").value<QKeySequence>()
+              == QKeySequence(QStringLiteral("Space"), QKeySequence::PortableText),
           "outside-editor playback is a registered Space binding");
 
     for (auto* active : {window, window->findChild<QQuickWindow*>("detachedPreviewWindow"),
@@ -155,7 +158,7 @@ Window {
         shortcuts.setShortcutText("preview.stop_or_play", "Space");
         press(Qt::Key_Space);
         check(toggled() == 0 && window->property("stops").toInt() == 1
-                  && shortcuts.sequence("preview.play_pause_non_text").isEmpty(),
+                  && shortcuts.sequence("preview.play_pause_non_text") == QVariant(QString()),
               "assigning Space to another command takes it from outside-editor playback");
         window->setProperty("stops", 0);
         shortcuts.resetShortcut("preview.stop_or_play");
@@ -208,7 +211,7 @@ Window {
     shortcuts.resetShortcut("preview.stop_or_play");
 
     const QString normalizeId = QStringLiteral("editor.normalize_chart");
-    check(shortcuts.sequence(normalizeId).isEmpty()
+    check(shortcuts.sequence(normalizeId) == QVariant(QString())
               && typeFrom("source", Qt::Key_N).toLower() == "n",
           "normalization has no default binding");
     check(shortcuts.setShortcutText(normalizeId, "N")

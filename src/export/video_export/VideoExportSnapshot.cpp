@@ -15,6 +15,7 @@
 #include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
+#include <QStringDecoder>
 #include <QTranslator>
 #include <QtMath>
 
@@ -152,6 +153,7 @@ QJsonObject VideoExportSnapshot::toJson() const
         root.insert(QStringLiteral("second_chart"), QJsonObject{
             {QStringLiteral("original_chart_path"), secondChartPath},
             {QStringLiteral("difficulty_id"), secondDifficultyId},
+            {QStringLiteral("combine_achievement"), combineDuoAchievement},
             {QStringLiteral("text_utf8"), secondChartTextUtf8},
             {QStringLiteral("extend_to_end"), secondChartExtendToEnd},
         });
@@ -342,6 +344,7 @@ bool VideoExportSnapshot::fromJson(
         const auto second = object.value(QStringLiteral("second_chart")).toObject();
         parsed.secondChartPath = jsonString(second, "original_chart_path");
         parsed.secondDifficultyId = second.value(QStringLiteral("difficulty_id")).toInt();
+        parsed.combineDuoAchievement = second.value(QStringLiteral("combine_achievement")).toBool(false);
         parsed.secondChartTextUtf8 = jsonString(second, "text_utf8");
         parsed.secondChartExtendToEnd = second.value(QStringLiteral("extend_to_end")).toBool(true);
         if (parsed.secondChartPath.trimmed().isEmpty() || parsed.secondChartTextUtf8.isEmpty()
@@ -677,6 +680,35 @@ double VideoExportChartData::lastMarkerEndSecond() const
     return end;
 }
 
+QString readVideoExportChartText(const QString& path, bool* usedSystemEncoding)
+{
+    if (usedSystemEncoding != nullptr) {
+        *usedSystemEncoding = false;
+    }
+
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return QString();
+    }
+
+    const QByteArray bytes = file.readAll();
+    if (bytes.startsWith("\xEF\xBB\xBF")) {
+        return QString::fromUtf8(bytes.mid(3));
+    }
+
+    QStringDecoder utf8Decoder(QStringConverter::Utf8);
+    const QString utf8Text = utf8Decoder.decode(bytes);
+    if (!utf8Decoder.hasError()) {
+        return utf8Text;
+    }
+
+    if (usedSystemEncoding != nullptr) {
+        *usedSystemEncoding = true;
+    }
+    QStringDecoder systemDecoder(QStringConverter::System);
+    return systemDecoder.decode(bytes);
+}
+
 double videoExportPartnerDuration(const QString& text, int difficultyId)
 {
     VideoExportChartData chart;
@@ -709,6 +741,7 @@ bool buildVideoExportTaskFromSnapshot(
         }
         built.secondChartPath = snapshot.secondChartPath;
         built.secondDifficultyId = snapshot.secondDifficultyId;
+        built.combineDuoAchievement = snapshot.combineDuoAchievement;
         built.secondChartTextUtf8 = snapshot.secondChartTextUtf8;
         built.secondChart = std::move(second);
     }

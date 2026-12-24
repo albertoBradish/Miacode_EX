@@ -8,6 +8,11 @@ Rectangle {
     required property var hostWindow
     required property var windowChrome
 
+    signal toggleSidebarRequested()
+    signal toggleBottomRequested()
+    property bool sidebarActive: false
+    property bool bottomActive: false
+    property bool bottomPanelEnabled: true
     signal workspaceSlotRequested(int index)
     property var workspaceSlotTitles: []
     signal openRequested()
@@ -35,13 +40,64 @@ Rectangle {
     property bool integratedInTitleBar: false
     property real titleBarLeadingInset: 0
     property bool previewSettingsVisible: true
+    property real titleFullWidth: 0
+
+    readonly property int buttonIconSize: Theme.toolbarButtonIconSize
+    readonly property int buttonWidth: Theme.toolbarButtonWidth
+    readonly property int buttonHeight: Theme.toolbarButtonHeight
+    readonly property int buttonSpacing: Theme.toolbarButtonSpacing
+    readonly property real titleGap: 16
+
+    TextMetrics {
+        id: audioSettingsMetrics
+        font.family: Theme.uiFont
+        font.pixelSize: Theme.uiFontSize
+        text: qsTrId("action.audio_settings")
+    }
+
+    TextMetrics {
+        id: previewSettingsMetrics
+        font.family: Theme.uiFont
+        font.pixelSize: Theme.uiFontSize
+        text: qsTrId("action.video_settings")
+    }
+
+    TextMetrics {
+        id: detachedPreviewMetrics
+        font.family: Theme.uiFont
+        font.pixelSize: Theme.uiFontSize
+        text: qsTrId("preview.window.show")
+    }
+
+    TextMetrics {
+        id: handOrderMetrics
+        font.family: Theme.uiFont
+        font.pixelSize: Theme.uiFontSize
+        text: qsTrId("hand_order.analyze")
+    }
+
+    readonly property int rightButtonCount: 5 + (root.previewSettingsVisible ? 2 : 1)
+        + (root.handOrderBreakdown ? 1 : 0)
+    readonly property real expandedRightRowWidth: 5 * root.buttonWidth + (rightButtonCount - 1) * root.buttonSpacing
+        + (root.handOrderBreakdown ? Theme.toolbarLabeledButtonWidth(handOrderMetrics) : 0)
+        + (root.previewSettingsVisible
+            ? Theme.toolbarLabeledButtonWidth(audioSettingsMetrics) + Theme.toolbarLabeledButtonWidth(previewSettingsMetrics)
+            : Theme.toolbarLabeledButtonWidth(detachedPreviewMetrics))
+    readonly property real collapsedRightRowWidth: rightButtonCount * root.buttonWidth
+        + (rightButtonCount - 1) * root.buttonSpacing
+    readonly property real expandedTrailingActionsWidth: expandedRightRowWidth + rightActions.anchors.rightMargin
+    readonly property real collapsedTrailingActionsWidth: collapsedRightRowWidth + rightActions.anchors.rightMargin
+    readonly property bool settingsLabelsCollapsed: root.integratedInTitleBar
+        ? root.titleFullWidth > Math.max(0,
+            root.width - root.leadingActionsRight - root.expandedTrailingActionsWidth - 2 * root.titleGap)
+        : root.width < root.leadingActionsRight + root.expandedTrailingActionsWidth + 16
 
     readonly property Item documentActionsItem: leftActions
     readonly property Item workspaceActionsItem: rightActions
     readonly property real leadingActionsRight: leftActions.x + leftActions.width
     readonly property real trailingActionsWidth: width - rightActions.x
     readonly property real minimumWidth: leftActions.anchors.leftMargin + leftActions.width
-        + 16 + rightActions.width + rightActions.anchors.rightMargin
+        + 16 + root.collapsedTrailingActionsWidth
 
     implicitHeight: root.integratedInTitleBar ? 32 : Theme.windowChromeRowHeight
     color: root.integratedInTitleBar
@@ -49,7 +105,10 @@ Rectangle {
            : Theme.chromeSurfaceColor(Theme.colors.background.activityBar)
 
     component ToolBarButton: IconButton {
-        height: root.integratedInTitleBar ? implicitHeight : root.height
+        width: label.length > 0 ? implicitWidth : root.buttonWidth
+        height: Math.min(root.buttonHeight, root.height)
+        iconWidth: root.buttonIconSize
+        iconHeight: root.buttonIconSize
         anchors.verticalCenter: parent.verticalCenter
         stateColors: Theme.chromeStateColors
     }
@@ -72,7 +131,7 @@ Rectangle {
                                : Theme.chromePadding)
                             : (Theme.activityButtonSize - openButton.width) / 2
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 5
+        spacing: root.buttonSpacing
         z: 1
 
         ToolBarButton {
@@ -89,7 +148,6 @@ Rectangle {
             enabled: root.currentFolderAvailable
             onClicked: root.openCurrentFolderRequested()
         }
-        Item { width: 6; height: 1 }
         ToolBarButton {
             objectName: "saveCurrentEditorButton"
             iconSource: Qt.resolvedUrl("icons/save.svg")
@@ -104,7 +162,6 @@ Rectangle {
             enabled: root.wholeDocumentSaveEnabled
             onClicked: root.saveWholeDocumentRequested()
         }
-        Item { width: 6; height: 1 }
         ToolBarButton {
             property bool preservesEditTarget: true
             iconSource: Qt.resolvedUrl("icons/undo.svg")
@@ -127,14 +184,14 @@ Rectangle {
         anchors.right: parent.right
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 5
+        spacing: root.buttonSpacing
         z: 1
 
         ToolBarButton {
             objectName: "handOrderSolveButton"
             visible: root.handOrderBreakdown
             iconSource: Qt.resolvedUrl("icons/tools.svg")
-            label: qsTrId("hand_order.analyze")
+            label: root.settingsLabelsCollapsed ? "" : qsTrId("hand_order.analyze")
             tooltip: qsTrId("hand_order.workflow.context_help")
                 + (root.shortcuts && root.shortcuts.revision >= 0 && root.shortcuts.displayText("hand_order.analyze")
                     ? "\n" + root.shortcuts.displayText("hand_order.analyze") : "")
@@ -145,14 +202,14 @@ Rectangle {
         ToolBarButton {
             visible: root.previewSettingsVisible
             iconSource: Qt.resolvedUrl("icons/audio-settings.svg")
-            label: qsTrId("action.audio_settings")
+            label: root.settingsLabelsCollapsed ? "" : qsTrId("action.audio_settings")
             tooltip: qsTrId("action.audio_settings")
             onClicked: root.audioSettingsRequested()
         }
         ToolBarButton {
             visible: root.previewSettingsVisible
             iconSource: Qt.resolvedUrl("icons/preview-settings.svg")
-            label: qsTrId("action.video_settings")
+            label: root.settingsLabelsCollapsed ? "" : qsTrId("action.video_settings")
             tooltip: qsTrId("action.video_settings")
             onClicked: root.previewSettingsRequested()
         }
@@ -160,9 +217,27 @@ Rectangle {
             objectName: "showDetachedPreviewButton"
             visible: !root.previewSettingsVisible
             iconSource: Qt.resolvedUrl("icons/preview-detach.svg")
-            label: qsTrId("preview.window.show")
-            tooltip: label
+            label: root.settingsLabelsCollapsed ? "" : qsTrId("preview.window.show")
+            tooltip: qsTrId("preview.window.show")
             onClicked: root.showDetachedPreviewRequested()
+        }
+        ToolBarButton {
+            objectName: "toggleSidebarButton"
+            iconSource: Qt.resolvedUrl("icons/panel-left.svg")
+            filledIconSource: Qt.resolvedUrl("icons/panel-left-fill.svg")
+            tooltip: root.sidebarActive ? qsTrId("qml.close_sidebar") : qsTrId("qml.open_sidebar")
+            highlightWhenActive: false
+            active: root.sidebarActive
+            onClicked: root.toggleSidebarRequested()
+        }
+        ToolBarButton {
+            iconSource: Qt.resolvedUrl("icons/panel-bottom.svg")
+            filledIconSource: Qt.resolvedUrl("icons/panel-bottom-fill.svg")
+            tooltip: root.bottomActive ? qsTrId("qml.close_bottom_panel") : qsTrId("qml.open_bottom_panel")
+            highlightWhenActive: false
+            enabled: root.bottomPanelEnabled
+            active: root.bottomActive
+            onClicked: root.toggleBottomRequested()
         }
         Repeater {
             model: 3

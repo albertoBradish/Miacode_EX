@@ -129,6 +129,54 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>Settings could not be saved. Check configuration directory permissions and try again.</source>
         <translation>設定の保存に失敗しました。設定フォルダーの権限を確認して、やり直してください。</translation>
     </message>
+    <message id="video_export.duo.pick_difficulty">
+        <source>Choose difficulty for chart B</source>
+        <translation>譜面 B の難易度を選択</translation>
+    </message>
+    <message id="video_export.duo.achievement">
+        <source>Achievement</source>
+        <translation>達成率</translation>
+    </message>
+    <message id="video_export.duo.separate">
+        <source>Show separately</source>
+        <translation>個別に表示</translation>
+    </message>
+    <message id="video_export.duo.combined">
+        <source>Show total (up to 202%)</source>
+        <translation>合計を表示（最大 202%）</translation>
+    </message>
+    <message id="about.ex.unofficial">
+        <source>Unofficial fork</source>
+        <translation>非公式改変版</translation>
+    </message>
+    <message id="about.ex.notice">
+        <source>Miacode EX is an independent community fork maintained by albertoBradish. Team-MiaCode develops the original MiaCode and does not publish this fork. Please report EX issues to the EX project.</source>
+        <translation>Miacode EX は albertoBradish が独自に保守する非公式改変版です。原版 MiaCode の開発元 Team-MiaCode による配布ではありません。改変版の不具合は EX プロジェクトにご報告ください。</translation>
+    </message>
+    <message id="about.ex.base">
+        <source>Upstream base</source>
+        <translation>ベースバージョン</translation>
+    </message>
+    <message id="about.ex.source">
+        <source>EX source</source>
+        <translation>EX ソース</translation>
+    </message>
+    <message id="about.ex.feedback">
+        <source>EX feedback</source>
+        <translation>EX 不具合報告</translation>
+    </message>
+    <message id="about.ex.upstream_site">
+        <source>Official MiaCode</source>
+        <translation>MiaCode 公式サイト</translation>
+    </message>
+    <message id="about.ex.upstream_source">
+        <source>Original source</source>
+        <translation>原版ソース</translation>
+    </message>
+    <message id="about.ex.upstream_docs">
+        <source>Original docs</source>
+        <translation>原版マニュアル</translation>
+    </message>
     <message id="about.version">
         <source>Version: %1</source>
         <translation>バージョン：%1</translation>
@@ -200,6 +248,22 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
     <message id="about.build_type">
         <source>Release Channel</source>
         <translation>リリースチャンネル</translation>
+    </message>
+    <message id="about.link.docs">
+        <source>Documentation</source>
+        <translation>ドキュメント</translation>
+    </message>
+    <message id="about.link.github">
+        <source>GitHub</source>
+        <translation>GitHub</translation>
+    </message>
+    <message id="about.link.website">
+        <source>Official Website</source>
+        <translation>公式サイト</translation>
+    </message>
+    <message id="about.links_group">
+        <source>Links</source>
+        <translation>リンク</translation>
     </message>
     <message id="about.platform">
         <source>Release Platform</source>
@@ -1396,6 +1460,10 @@ Failed: %2</source>
     <message id="dialog.preferences.blur_materials">
         <source>Blur materials</source>
         <translation>ぼかしマテリアル</translation>
+    </message>
+    <message id="dialog.preferences.animations">
+        <source>Interface animations</source>
+        <translation>インターフェースアニメーション</translation>
     </message>
     <message id="dialog.preferences.interface_layout">
         <source>Interface layout</source>
@@ -4033,6 +4101,18 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Mute Break star-tail judgement sound</source>
         <translation>Break 星の終端判定音をミュート</translation>
     </message>
+    <message id="qml.audio_output_device">
+        <source>Output device</source>
+        <translation>出力デバイス</translation>
+    </message>
+    <message id="qml.audio_output_device_system_default">
+        <source>System default</source>
+        <translation>システム既定</translation>
+    </message>
+    <message id="qml.audio_output_device_unavailable">
+        <source>Unavailable</source>
+        <translation>利用不可</translation>
+    </message>
     <message id="qml.navigate_back">
         <source>Back</source>
         <translation>後退</translation>
@@ -4404,6 +4484,14 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
     <message id="shortcut.transform.reset_tap_notes">
         <source>Reset Tap Notes</source>
         <translation>タップノーツをリセット</translation>
+    </message>
+    <message id="shortcut.wheel_down">
+        <source>Wheel Down</source>
+        <translation>ホイール下</translation>
+    </message>
+    <message id="shortcut.wheel_up">
+        <source>Wheel Up</source>
+        <translation>ホイール上</translation>
     </message>
     <message id="sidebar.add_difficulty">
         <source>+ Add Diff.</source>
@@ -7268,6 +7356,10 @@ Held %8 · Slides %9 · Overlap %10</source>
 <message id="hand_order.solve.unresolved"><source>The remaining notes need manual assignment.</source><translation>残りのノーツは手動で設定してください。</translation></message>
 <message id="hand_order.solve.partial"><source>Assigned %1. Review %2 unassigned.</source><translation>%1 か所を設定しました。残り %2 か所は手動で設定してください。</translation></message>
 <message id="hand_order.solve.done"><source>Assigned hands in %1 places.</source><translation>%1 か所の運指を設定しました。</translation></message>
+    <message id="qml.clear_shortcut">
+        <source>Clear Shortcut</source>
+        <translation>ショートカットを解除</translation>
+    </message>
 </context>
 <context>
     <!-- Qt loads qtbase texts for the system locale; this context keeps the

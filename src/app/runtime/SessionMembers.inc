@@ -282,7 +282,7 @@
         qint64 qtPreviewLastTimelineCadenceMs_ = -1;
         qint64 qtPreviewLastTimelineCadenceFlushNs_ = -1;
         bool previewFollowBindingCacheValid_ = false;
-        TimelineQuickModel::PreviewFollowBinding previewFollowBindingCache_;
+        miacode::timeline::model::Model::FollowBinding previewFollowBindingCache_;
         bool pendingPreviewPlaybackStart_ = false;
         bool pendingPreviewPlaybackResumeFromPause_ = false;
         quint64 pendingPreviewPlaybackRevision_ = 0;
@@ -328,6 +328,7 @@
         quint64 previewStartupAudioGeneration_ = 0;
         quint64 previewStartupPendingPrepareSequence_ = 0;
         quint64 previewStartupPendingRetainedSequence_ = 0;
+        qint64 previewStartupCommitPostedMonotonicNs_ = 0;
         quint64 previewPlayingSeekAudioGeneration_ = 0;
         quint64 previewPlayingSeekPendingSequence_ = 0;
         bool previewPlayingSeekCenterView_ = false;
@@ -461,6 +462,7 @@
         // the 本地预设 — otherwise saving a new chart would silently discard them.
         bool previewAudioSettingsEditedWithoutProject_ = false;
         bool breakSlideTailCheerMutedPreference_ = false;
+        QString audioOutputDeviceIdPreference_;
         PreviewTimingSettings softwarePreviewTimingSettings_;
         PreviewTimingSettings previewTimingSettings_;
         int editorTextFontPointSize_ = 0;
@@ -651,7 +653,7 @@
     qint64& qtPreviewLastTimelineCadenceMs_ = state_.qtPreviewLastTimelineCadenceMs_;
     qint64& qtPreviewLastTimelineCadenceFlushNs_ = state_.qtPreviewLastTimelineCadenceFlushNs_;
     bool& previewFollowBindingCacheValid_ = state_.previewFollowBindingCacheValid_;
-    TimelineQuickModel::PreviewFollowBinding& previewFollowBindingCache_ = state_.previewFollowBindingCache_;
+    miacode::timeline::model::Model::FollowBinding& previewFollowBindingCache_ = state_.previewFollowBindingCache_;
     const bool& previewStartupSyncPending_ = state_.previewStartupSyncPending_;
     const bool& previewLateVideoStartPending_ = state_.previewLateVideoStartPending_;
     const double& previewStartupPreparedSecond_ = state_.previewStartupPreparedSecond_;
@@ -762,6 +764,7 @@
     PreviewAudioSettings& softwarePreviewAudioSettings_ = state_.softwarePreviewAudioSettings_;
     PreviewAudioSettings& previewAudioSettings_ = state_.previewAudioSettings_;
     bool& breakSlideTailCheerMutedPreference_ = state_.breakSlideTailCheerMutedPreference_;
+    QString& audioOutputDeviceIdPreference_ = state_.audioOutputDeviceIdPreference_;
     PreviewTimingSettings& softwarePreviewTimingSettings_ = state_.softwarePreviewTimingSettings_;
     PreviewTimingSettings& previewTimingSettings_ = state_.previewTimingSettings_;
     int& editorTextFontPointSize_ = state_.editorTextFontPointSize_;

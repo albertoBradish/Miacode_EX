@@ -63,7 +63,7 @@ Window {
     }
     property real rhythmWeight: rhythmPlaying && visible
         ? (animationState === "interaction" ? 0.18 : 1) : 0
-    Behavior on rhythmWeight { NumberAnimation { duration: 300; easing.type: Easing.InOutSine } }
+    Behavior on rhythmWeight { NumberAnimation { duration: Theme.animDuration(300); easing.type: Easing.InOutSine } }
     onRhythmPlayingChanged: {
         // An explicit click gesture owns its two-second lifetime even when
         // playback starts or stops. Its timer returns to the current idle/dance.
@@ -267,7 +267,7 @@ Window {
 
     FrameAnimation {
         property real elapsed: 0
-        running: petWindow.visible
+        running: petWindow.visible && Theme.animationsEnabled
         onTriggered: {
             elapsed += frameTime
             if (petWindow.throttleAuxiliary && elapsed < 1 / 31)

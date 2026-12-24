@@ -11,7 +11,6 @@ Item {
     required property var pages
     property bool compact: false
     property bool opensDrawer: false
-    property string pendingChartEditor: ""
     readonly property bool popupActive: efficientMode ? efficientSidebar.popupActive : chartSidebar.popupActive
     readonly property bool efficientMode: preferences.efficientSidebarEnabled
     readonly property bool primarySidebarVisible: compact || viewState.sidebarVisible
@@ -42,7 +41,7 @@ Item {
     // Primary Sidebar；紧凑布局直接关闭当前覆盖层。
     function activateView(viewId, panelPresented) {
         const pageAlreadyActive = viewId === "export" ? root.pages.activePageId === "export"
-            : viewId === "chart" ? !root.pages.overlayActive && !root.viewState.netEditorActive
+            : viewId === "chart" ? !root.pages.overlayActive
             : true
         const presented = opensDrawer ? viewState.compactPanel === "sidebar" : panelPresented
         if (viewState.activeSidebarView === viewId && pageAlreadyActive && presented) {
@@ -55,36 +54,22 @@ Item {
             return
         }
 
-        if (viewId === "chart" && root.documentSession.hasDocument) {
-            const lastChartEditor = root.viewState.lastChartEditor()
-            if (root.pages.overlayActive) {
-                root.pendingChartEditor = lastChartEditor
-                root.pages.rememberEditorReturnTarget(lastChartEditor)
-                if (!root.pages.leaveOverlayPage())
-                    root.pendingChartEditor = ""
-            } else if (lastChartEditor.length > 0) {
-                root.viewState.activateEditor(lastChartEditor)
+        if (viewId === "export") {
+            if (root.pages.activePageId === "export") {
+                viewState.activeSidebarView = "export"
+                revealPanel()
+            } else if (root.documentSession.hasDocument) {
+                root.pages.rememberEditorReturnTarget(root.viewState.activeEditorKey)
+                root.pages.openVideoExportPage()
             }
+            return
         }
+
+        if (viewId === "chart" && root.pages.overlayActive)
+            root.pages.leaveOverlayPage()
 
         viewState.activeSidebarView = viewId
         revealPanel()
-
-        if (viewId === "export" && root.documentSession.hasDocument) {
-            root.pages.rememberEditorReturnTarget(root.viewState.activeEditorKey)
-            root.pages.openVideoExportPage()
-        }
-    }
-
-    Connections {
-        target: root.pages
-        function onOverlayPageLeft() {
-            const key = root.pendingChartEditor
-            root.pendingChartEditor = ""
-            if (key.length > 0 && root.viewState.containsEditor(key))
-                root.viewState.activateEditor(key)
-        }
-        function onNavigationRejected() { root.pendingChartEditor = "" }
     }
 
     Item {
@@ -97,6 +82,7 @@ Item {
 
         ChartFieldSidebar {
             id: chartSidebar
+            rowStateColors: Theme.sidebarRowStateColors(root.compact, false)
             color: root.compact ? "transparent" : Theme.surfaceColor(Theme.colors.background.panel)
             anchors.fill: parent
             visible: !root.efficientMode && root.viewState.activeSidebarView === "chart"
@@ -109,6 +95,7 @@ Item {
 
         EfficientSidebar {
             id: efficientSidebar
+            compact: root.compact
             anchors.fill: parent
             visible: root.efficientMode && root.viewState.activeSidebarView === "chart"
             nativeMaterialActive: !root.compact && Theme.nativeMaterialActive
@@ -122,6 +109,7 @@ Item {
 
         UtilitySidebarPage {
             id: networkSidebar
+            rowStateColors: Theme.sidebarRowStateColors(root.compact, false)
             anchors.fill: parent
             visible: root.viewState.activeSidebarView === "network"
             mode: "network"
@@ -131,6 +119,7 @@ Item {
 
         UtilitySidebarPage {
             id: toolsSidebar
+            rowStateColors: Theme.sidebarRowStateColors(root.compact, false)
             anchors.fill: parent
             visible: root.viewState.activeSidebarView === "tools"
             mode: "tools"
@@ -141,6 +130,7 @@ Item {
 
         ExportSidebarPage {
             id: exportSidebar
+            rowStateColors: Theme.sidebarRowStateColors(root.compact, false)
             normalizeDefault: root.preferences.autoNormalizeEnabled === true
             color: root.compact ? "transparent" : Theme.surfaceColor(Theme.colors.background.panel)
             anchors.fill: parent

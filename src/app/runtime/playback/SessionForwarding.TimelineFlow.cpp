@@ -226,9 +226,9 @@ bool Session::seekPreviewToEditorLocation(int difficultyId, int line, int column
         return false;
     }
     // A click can arrive before the deferred timeline update after an edit.
-    playback_->refreshTimelineQuickModelFromCurrentText();
+    playback_->refreshTimelineModel();
     double second = 0.0;
-    const auto& lines = state_.timeline_.timelineQuickModel_.snapshot().lines;
+    const auto& lines = state_.timeline_.model_.snapshot().lines;
     if (column == 1 && line >= 1 && line <= lines.size()) {
         // Empty and comment-only lines still have a parser entry time.
         second = qMax(0.0, lines.at(line - 1).startSecond);
@@ -243,7 +243,7 @@ bool Session::seekPreviewToEditorLocation(int difficultyId, int line, int column
     const bool previousSuppressTimelineCursorSync = suppressTimelineCursorSync_;
     suppressTimelineCursorSync_ = true;
     seekPreviewDiscreteToSecond(second, true);
-    if (state_.timeline_.timelineQuickStateBridge_ != nullptr) {
+    if (state_.timeline_.stateBridge_ != nullptr) {
         deferTimelineCursorBridgeUpdate(second, false);
     }
     suppressTimelineCursorSync_ = previousSuppressTimelineCursorSync;

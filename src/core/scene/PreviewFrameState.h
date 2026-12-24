@@ -19,6 +19,7 @@
 #include "core/analysis/MuriRenderOptions.h"
 #include "core/analysis/MuriTypes.h"
 #include "core/scene/PreviewProgressStatsCache.h"
+#include "core/scene/PreviewFrameRateMonitor.h"
 #include "core/scene/PreviewHudState.h"
 #include "core/video/PreviewRenderSettings.h"
 #include "core/video/PreviewEffects.h"
@@ -242,6 +243,8 @@ struct PreviewAssetState {
     double layoutRingDiameterRatio = 0.0;
 };
 
+enum class DuoAchievementMode { Off, Separate, Combined };
+
 struct PreviewRenderState {
     bool operator==(const PreviewRenderState&) const = default;
     BackgroundPolicy backgroundPolicy = BackgroundPolicy::Normal;
@@ -268,6 +271,7 @@ struct PreviewRenderState {
     bool slideTimingAlwaysGradient = false;
     bool showTimestamp = true;
     CompletionDisplay completionDisplay = CompletionDisplay::Both;
+    DuoAchievementMode duoAchievement = DuoAchievementMode::Off;
     // Present for a video export or its audition, absent in the editing scene.
     std::optional<miacode::chart_version::Version> videoHudVersion;
     bool showObjectStatsHud = false;
@@ -334,21 +338,7 @@ struct PreviewFrameState {
     quint64 sceneContentRevision = 0;
     quint64 sceneStorageGeneration = 0;
     double fpsDisplay = 0.0;
-    double tickFpsDisplay = 0.0;
-    double updateRequestFpsDisplay = 0.0;
-    // Smoothness-perception metrics (window-scoped, same window as the FPS
-    // averages). Average FPS hides spiky frames; these surface them.
-    //  - *MaxMsDisplay   : worst single inter-event interval in the window.
-    //  - *StutterCountDisplay : count of intervals in the window that
-    //                           exceeded `kStutterMultiplier × target_ms`.
-    // Read by PreviewQuickHudLayer; populated by PreviewRuntime after each
-    // recordIntervalSample() call.
-    double presentMaxMsDisplay = 0.0;
-    double tickMaxMsDisplay = 0.0;
-    double updateRequestMaxMsDisplay = 0.0;
-    int presentStutterCountDisplay = 0;
-    int tickStutterCountDisplay = 0;
-    int updateRequestStutterCountDisplay = 0;
+    PreviewFrameMetrics renderMetrics;
     double framePacingTargetFps = 0.0;
     double displayRefreshRate = 0.0;
     qint64 tickCount = 0;
@@ -374,6 +364,8 @@ inline void applyChartIntroPresentation(PreviewFrameState& state)
     render.showSlideJudgementTiming = false;
     render.showTimestamp = false;
     render.showObjectStatsHud = false;
+    render.duoAchievement = DuoAchievementMode::Off;
+    state.hudStatsSnapshot.combinedAchievement.reset();
     render.showChartInfoHud = false;
     render.showBpmHud = false;
     render.showCpsHud = false;

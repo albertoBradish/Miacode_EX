@@ -150,7 +150,7 @@ QVector<PreviewHudFontAreaChoice> previewHudFontAreaChoices()
          "BPM: 174.00  CPS: 8  Meter: 4/4  Mods: NONE"},
         {PreviewHudFontArea::DebugInfo,
          "dialog.video_export.option.hud_font_area.debug",
-         "Present: 60.0 FPS  max=17ms"},
+         "60.0 FPS  16.7 ms  144 Hz"},
     };
 }
 

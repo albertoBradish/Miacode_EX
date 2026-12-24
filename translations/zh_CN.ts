@@ -129,6 +129,54 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
         <source>Settings could not be saved. Check configuration directory permissions and try again.</source>
         <translation>设置保存失败，请检查配置目录权限后重试。</translation>
     </message>
+    <message id="video_export.duo.pick_difficulty">
+        <source>Choose difficulty for chart B</source>
+        <translation>选择 B 谱难度</translation>
+    </message>
+    <message id="video_export.duo.achievement">
+        <source>Achievement</source>
+        <translation>达成率</translation>
+    </message>
+    <message id="video_export.duo.separate">
+        <source>Show separately</source>
+        <translation>分别显示</translation>
+    </message>
+    <message id="video_export.duo.combined">
+        <source>Show total (up to 202%)</source>
+        <translation>合并显示（最高 202%）</translation>
+    </message>
+    <message id="about.ex.unofficial">
+        <source>Unofficial fork</source>
+        <translation>非官方改版</translation>
+    </message>
+    <message id="about.ex.notice">
+        <source>Miacode EX is an independent community fork maintained by albertoBradish. Team-MiaCode develops the original MiaCode and does not publish this fork. Please report EX issues to the EX project.</source>
+        <translation>Miacode EX 是由 albertoBradish 独立维护的民间改版。原版 MiaCode 由 Team-MiaCode 开发。EX 由改版维护者自行发布，相关问题请向 EX 项目反馈。</translation>
+    </message>
+    <message id="about.ex.base">
+        <source>Upstream base</source>
+        <translation>上游基线</translation>
+    </message>
+    <message id="about.ex.source">
+        <source>EX source</source>
+        <translation>EX 源码</translation>
+    </message>
+    <message id="about.ex.feedback">
+        <source>EX feedback</source>
+        <translation>EX 问题反馈</translation>
+    </message>
+    <message id="about.ex.upstream_site">
+        <source>Official MiaCode</source>
+        <translation>MiaCode 官网</translation>
+    </message>
+    <message id="about.ex.upstream_source">
+        <source>Original source</source>
+        <translation>原版源码</translation>
+    </message>
+    <message id="about.ex.upstream_docs">
+        <source>Original docs</source>
+        <translation>原版使用文档</translation>
+    </message>
     <message id="about.version">
         <source>Version: %1</source>
         <translation>版本号：%1</translation>
@@ -200,6 +248,22 @@ Classic mode: All functions are on one page, similar to the layout in earlier ve
     <message id="about.build_type">
         <source>Release Channel</source>
         <translation>发行渠道</translation>
+    </message>
+    <message id="about.link.docs">
+        <source>Documentation</source>
+        <translation>使用文档</translation>
+    </message>
+    <message id="about.link.github">
+        <source>GitHub</source>
+        <translation>GitHub</translation>
+    </message>
+    <message id="about.link.website">
+        <source>Official Website</source>
+        <translation>官方网站</translation>
+    </message>
+    <message id="about.links_group">
+        <source>Links</source>
+        <translation>相关链接</translation>
     </message>
     <message id="about.platform">
         <source>Release Platform</source>
@@ -1396,6 +1460,10 @@ Failed: %2</source>
     <message id="dialog.preferences.blur_materials">
         <source>Blur materials</source>
         <translation>模糊材质</translation>
+    </message>
+    <message id="dialog.preferences.animations">
+        <source>Interface animations</source>
+        <translation>界面动画</translation>
     </message>
     <message id="dialog.preferences.interface_layout">
         <source>Interface layout</source>
@@ -4033,6 +4101,18 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Mute Break star-tail judgement sound</source>
         <translation>静音 Break 星星尾判音</translation>
     </message>
+    <message id="qml.audio_output_device">
+        <source>Output device</source>
+        <translation>输出设备</translation>
+    </message>
+    <message id="qml.audio_output_device_system_default">
+        <source>System default</source>
+        <translation>跟随系统默认</translation>
+    </message>
+    <message id="qml.audio_output_device_unavailable">
+        <source>Unavailable</source>
+        <translation>不可用</translation>
+    </message>
     <message id="qml.navigate_back">
         <source>Back</source>
         <translation>后退</translation>
@@ -4404,6 +4484,14 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
     <message id="shortcut.transform.reset_tap_notes">
         <source>Reset Tap Notes</source>
         <translation>重置摆键</translation>
+    </message>
+    <message id="shortcut.wheel_down">
+        <source>Wheel Down</source>
+        <translation>滚轮向下</translation>
+    </message>
+    <message id="shortcut.wheel_up">
+        <source>Wheel Up</source>
+        <translation>滚轮向上</translation>
     </message>
     <message id="sidebar.add_difficulty">
         <source>+ Add Diff.</source>
@@ -7269,6 +7357,10 @@ Held %8 · Slides %9 · Overlap %10</source>
 <message id="hand_order.solve.unresolved"><source>The remaining notes need manual assignment.</source><translation>剩余音符需要手动标记。</translation></message>
 <message id="hand_order.solve.partial"><source>Assigned %1. Review %2 unassigned.</source><translation>已标记 %1 处，另有 %2 处需要手动标记。</translation></message>
 <message id="hand_order.solve.done"><source>Assigned hands in %1 places.</source><translation>已标记 %1 处手序。</translation></message>
+    <message id="qml.clear_shortcut">
+        <source>Clear Shortcut</source>
+        <translation>清除快捷键</translation>
+    </message>
 </context>
 <context>
     <!-- Qt loads qtbase texts for the system locale; this context keeps the

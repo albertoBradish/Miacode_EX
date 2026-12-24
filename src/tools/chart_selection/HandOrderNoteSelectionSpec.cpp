@@ -5,7 +5,7 @@
 #include "core/chart/transform/ChartNoteSelection.h"
 #include "core/chart/transform/HandOrderScreenSplit.h"
 #include "core/chart/transform/HandOrderAlternation.h"
-#include "timeline/TimelineQuickModel.h"
+#include "timeline/model/Model.h"
 
 #include <QCoreApplication>
 #include <QTextStream>
@@ -48,7 +48,7 @@ int main(int argc, char** argv)
     using namespace miacode::chart_selection;
     // Synthetic forms follow HAND_ORDER_ANNOTATION_SPEC_ZH and HandOrderEditSpec.
     const QString source = QStringLiteral("(120){4}1~l/5~r,2~m,(180){8}3h[4:1]~m,1-3-7[1:1]~l,4~r,E");
-    TimelineQuickModel model;
+    miacode::timeline::model::Model model;
     model.rebuildFromText(source, 0.0);
     const auto all = model.noteSourceRanges();
     const auto span = [&](const QString& token) {
@@ -121,7 +121,7 @@ int main(int argc, char** argv)
         // A1/A8 share the D1 axis. The unselected A2 Slide would make the
         // envelope's full start set invalid, so it must not influence the axis.
         const QString screenSource = QStringLiteral("(120){4}1p4[8:1],2-6[8:1]~m,8q5[8:1],E");
-        TimelineQuickModel screenModel;
+        miacode::timeline::model::Model screenModel;
         screenModel.rebuildFromText(screenSource, 0.0);
         const auto screenRanges = screenModel.noteSourceRanges();
         const NoteRanges selectedSlides{screenRanges.first(), screenRanges.last()};
@@ -171,7 +171,7 @@ int main(int argc, char** argv)
         expect(applied(alternating, tx) == QStringLiteral("(120){8}4~r,5~l,4~r,6~l,4~r,7~l,,6~l,E")
             && sameNativeTiming(alternating, applied(alternating, tx)), "comma slots including rests alternate from the first note half-screen");
         const QString sparse = QStringLiteral("(120){8}5,1,6,2,7,,8,E");
-        TimelineQuickModel sparseModel; sparseModel.rebuildFromText(sparse,0);
+        miacode::timeline::model::Model sparseModel; sparseModel.rebuildFromText(sparse,0);
         const auto spans = sparseModel.noteSourceRanges();
         const auto selected = controller.alternateHandOrderSelection(sparse, {spans[0],spans[2],spans[5]});
         expect(applied(sparse,selected) == QStringLiteral("(120){8}5~l,1,6~l,2,7,,8~l,E"),
@@ -208,7 +208,7 @@ int main(int argc, char** argv)
             "one-click interaction keeps an isolated eighth-note rebound on one hand");
     }
     const QString slides = QStringLiteral("(120){4}1-3-7[1:1]~l,2~m,1-5[4:1]~r,E");
-    TimelineQuickModel slideModel;
+    miacode::timeline::model::Model slideModel;
     slideModel.rebuildFromText(slides, 0.0);
     const auto slideRanges = slideModel.noteSourceRanges();
     const auto bisect = command(slides, {slideRanges.first(), slideRanges.last()}, QStringLiteral("hand_order.bisect_annotation"));

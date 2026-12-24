@@ -10,7 +10,23 @@ Item {
     required property var tabs
     required property string currentTabId
 
-    readonly property int edgePadding: 4
+    readonly property int edgePadding: 6
+    readonly property real outlineWidth: 1 / Screen.devicePixelRatio
+    readonly property Item activeTab: {
+        const index = root.tabs.indexOf(root.currentTabId)
+        return index >= 0 && index < tabRepeater.count ? tabRepeater.itemAt(index) : null
+    }
+
+    function revealTab(tab) {
+        if (!tab || !tabScroll.interactive) return
+        if (tab.x < tabScroll.contentX)
+            tabScroll.contentX = tab.x
+        else if (tab.x + tab.width > tabScroll.contentX + tabScroll.width)
+            tabScroll.contentX = tab.x + tab.width - tabScroll.width
+    }
+    onActiveTabChanged: Qt.callLater(root.revealTab, activeTab)
+    onWidthChanged: Qt.callLater(root.revealTab, activeTab)
+
     readonly property int rowVerticalMargin:
         edgePadding - (Theme.controlMinHeight - Theme.controlHighlightHeight) / 2
     readonly property int rowHorizontalMargin: edgePadding - Theme.chromeInsetX
@@ -41,6 +57,24 @@ Item {
         interactive: contentWidth > width
         clip: interactive
 
+        // Track the active dock tab without taking pointer ownership from its drag handler.
+        Rectangle {
+            y: tabRow.height - height
+            x: root.activeTab ? root.activeTab.x : 0
+            width: root.activeTab ? root.activeTab.width : 0
+            height: 2 * root.outlineWidth
+            color: Theme.colors.accent.primary
+            z: 1
+            Behavior on x {
+                enabled: Theme.animationsEnabled && root.visible
+                NumberAnimation { duration: Theme.tabSlideDuration; easing.type: Easing.OutCubic }
+            }
+            Behavior on width {
+                enabled: Theme.animationsEnabled && root.visible
+                NumberAnimation { duration: Theme.tabSlideDuration; easing.type: Easing.OutCubic }
+            }
+        }
+
         Row {
             id: tabRow
             spacing: 4
@@ -50,18 +84,12 @@ Item {
                 model: root.tabs
 
                 DockPanelTab {
+                    id: dockTab
                     required property string modelData
                     panelId: modelData
                     workspace: root.workspace
                     checked: panelId === root.currentTabId
-                    onActiveFocusChanged: {
-                        if (!activeFocus || !tabScroll.interactive)
-                            return
-                        if (x < tabScroll.contentX)
-                            tabScroll.contentX = x
-                        else if (x + width > tabScroll.contentX + tabScroll.width)
-                            tabScroll.contentX = x + width - tabScroll.width
-                    }
+                    onActiveFocusChanged: if (activeFocus) root.revealTab(dockTab)
                 }
             }
         }

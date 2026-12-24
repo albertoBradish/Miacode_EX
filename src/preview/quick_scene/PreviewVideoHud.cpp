@@ -25,6 +25,7 @@ namespace {
 
 using miacode::chart_version::Family;
 using miacode::chart_version::Version;
+using miacode::preview::scene::DuoAchievementMode;
 using miacode::preview::scene::PreviewFrameState;
 using miacode::preview::scene::PreviewHudFontArea;
 
@@ -284,7 +285,8 @@ Layout layoutFor(const QRectF& stage, const QRectF& playfield, const PreviewFram
     const bool twoTimingRows = (state.render.showBpmHud || state.render.showMeterHud)
         && (state.render.showCpsHud || state.render.showModsHud);
     const qreal timingHeight = 74 + (twoTimingRows ? kCompactTimingRowHeight : 0);
-    const bool bothRates = resolvedCompletionDisplay(state.render.completionDisplay, deluxe) == CompletionDisplay::Both;
+    const bool bothRates = state.render.showObjectStatsHud && state.render.duoAchievement != DuoAchievementMode::Combined
+        && resolvedCompletionDisplay(state.render.completionDisplay, deluxe) == CompletionDisplay::Both;
     return {
         placeInCorner(stage, playfield, {kColumnWidth, 251}, kCornerInset, false, false),
         placeInCorner(stage, playfield, {246, timingHeight}, timingInset, false, true),
@@ -589,9 +591,12 @@ void drawCompletion(QPainter& painter, const PreviewFrameState& state, Version v
     placement.apply(painter);
     const auto area = PreviewHudFontArea::ObjectStats;
     const QColor ink = labelInk(palette.jewel);
-    drawVersionBadge(painter, state, version, palette, kColumnWidth, placement.compact);
-    const auto display = resolvedCompletionDisplay(state.render.completionDisplay, version.deluxe());
-    const bool both = display == CompletionDisplay::Both;
+    if (state.render.showObjectStatsHud)
+        drawVersionBadge(painter, state, version, palette, kColumnWidth, placement.compact);
+    if (state.render.duoAchievement == DuoAchievementMode::Combined && !state.hudStatsSnapshot.combinedAchievement) return;
+    const auto display = state.render.showObjectStatsHud
+        ? resolvedCompletionDisplay(state.render.completionDisplay, version.deluxe()) : CompletionDisplay::Modern;
+    const bool both = state.render.duoAchievement != DuoAchievementMode::Combined && display == CompletionDisplay::Both;
     const auto title = fontFor(state, area, both ? 23 : 25, QFont::Bold);
     const auto integerFont = fontFor(state, area, both ? 51 : 67, QFont::Black);
     const auto decimalFont = fontFor(state, area, both ? 35 : 46, QFont::Black);
@@ -618,7 +623,11 @@ void drawCompletion(QPainter& painter, const PreviewFrameState& state, Version v
     };
 
     const auto& stats = state.hudStatsSnapshot;
-    const qreal firstHeaderY = both ? 117 : 123;
+    if (stats.combinedAchievement) {
+        rate(QStringLiteral("A+B"), *stats.combinedAchievement, 4, state.render.showObjectStatsHud ? 123 : 32);
+        return;
+    }
+    const qreal firstHeaderY = !state.render.showObjectStatsHud ? 32 : (both ? 117 : 123);
     if (display != CompletionDisplay::Standard)
         rate(QStringLiteral("DELUXE RATE"), stats.deluxeRate, 4, firstHeaderY);
     if (display != CompletionDisplay::Modern)
@@ -750,11 +759,15 @@ void paintVideoHud(QPainter& painter, const scene::PreviewFrameState& state, con
     const auto palette = paletteFor(version);
     const auto playfield = scene::playfieldRectForStage(stage, state.render.layoutSquareScale);
     const double second = scene::previewFrameStateHudPlayheadSeconds(state);
+    const bool showDuoRate = state.render.duoAchievement == DuoAchievementMode::Separate
+        || state.hudStatsSnapshot.combinedAchievement.has_value();
     if (stage.width() == stage.height()) {
         drawSquareTiming(painter, state, palette, stage, playfield, second);
         const bool showBadge = state.render.showObjectStatsHud
             && (!state.videoHudLogo.isNull() || version.officialSortKey());
-        if (showBadge) {
+        if (showDuoRate) {
+            drawCompletion(painter, state, version, palette, layoutFor(stage, playfield, state, version.deluxe()).score);
+        } else if (showBadge) {
             constexpr qreal badgeWidth = 216;
             const auto badge = placeInCorner(stage, playfield, {badgeWidth, 82}, kCornerInset, true, false);
             QPainterStateGuard badgeGuard(&painter);
@@ -772,8 +785,9 @@ void paintVideoHud(QPainter& painter, const scene::PreviewFrameState& state, con
     if (timing)
         drawTiming(painter, state, palette, layout.timing, second);
     if (state.render.showTimestamp) drawTimestamp(painter, state, palette, layout.stamp, second);
-    if (state.render.showObjectStatsHud) {
+    if (state.render.showObjectStatsHud || showDuoRate)
         drawCompletion(painter, state, version, palette, layout.score);
+    if (state.render.showObjectStatsHud) {
         drawCounts(painter, state, palette, layout.counts);
     }
     if (state.render.showChartInfoHud || timing || state.render.showTimestamp || state.render.showObjectStatsHud)

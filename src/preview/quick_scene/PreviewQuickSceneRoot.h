@@ -157,7 +157,10 @@ private:
     struct PresentationBinding {
         // Written during scene synchronization and consumed by the same render thread.
         bool fireworkInFrame = false;
+        bool previewFrameInSwap = false;
         std::atomic<bool> fireworkPresented{false};
+        QMutex swapTimestampsMutex;
+        QVector<qint64> pendingPreviewSwapTimestampsNs;
 #if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
         std::atomic<int> pendingPresentCount{0};
 #endif

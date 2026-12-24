@@ -31,6 +31,8 @@ class ExportSession final : public QObject, public miacode::ExportPagePort
     // itself never constructs a Widgets dialog.
     Q_PROPERTY(QObject* uiRequests READ uiRequests CONSTANT)
     Q_PROPERTY(bool pageSessionActive READ pageSessionActive NOTIFY pageSessionActiveChanged)
+    Q_PROPERTY(bool preparationPending READ preparationPending NOTIFY preparationPendingChanged)
+    Q_PROPERTY(bool auditionDeferred READ auditionDeferred WRITE setAuditionDeferred NOTIFY auditionDeferredChanged)
     Q_PROPERTY(int selectedDifficultyId READ selectedDifficultyId NOTIFY selectedDifficultyIdChanged)
     Q_PROPERTY(QString activeTab READ activeTab WRITE setActiveTab NOTIFY activeTabChanged)
     Q_PROPERTY(QString settingsTab READ settingsTab WRITE setSettingsTab NOTIFY settingsTabChanged)
@@ -44,6 +46,7 @@ class ExportSession final : public QObject, public miacode::ExportPagePort
     Q_PROPERTY(QString duoChartPath READ duoChartPath NOTIFY outputChanged)
     Q_PROPERTY(QVariantList duoDifficulties READ duoDifficulties NOTIFY outputChanged)
     Q_PROPERTY(int duoDifficulty READ duoDifficulty WRITE setDuoDifficulty NOTIFY outputChanged)
+    Q_PROPERTY(bool combineDuoAchievement READ combineDuoAchievement WRITE setCombineDuoAchievement NOTIFY outputChanged)
     Q_PROPERTY(bool handOrderPublish READ handOrderPublish WRITE setHandOrderPublish NOTIFY outputChanged)
     Q_PROPERTY(bool handOrderPackageEnabled READ handOrderPackageEnabled WRITE setHandOrderPackageEnabled NOTIFY outputChanged)
     Q_PROPERTY(QString singleCoverPreset READ singleCoverPreset WRITE setSingleCoverPreset NOTIFY outputChanged)
@@ -176,10 +179,13 @@ public:
     double dropEndSeconds() const;
     Q_INVOKABLE void adoptDropRange();
     QObject* uiRequests() { return uiRequests_; }
+    bool preparationPending() const { return preparationPending_; }
+    bool auditionDeferred() const { return auditionDeferred_; }
+    void setAuditionDeferred(bool deferred);
     bool pageSessionActive() const override { return pageSessionActive_; }
     bool rangePreviewAvailable() const
     {
-        return pageSessionActive_ && activeTab_ == QLatin1String("export") && unavailableReason_.isEmpty();
+        return pageSessionActive_ && !preparationPending_ && activeTab_ == QLatin1String("export") && unavailableReason_.isEmpty();
     }
     bool rangePlaybackEnabled() const { return rangePlaybackEnabled_; }
     void setRangePlaybackEnabled(bool enabled);
@@ -317,6 +323,8 @@ public:
     QVariantList duoDifficulties() const;
     int duoDifficulty() const { return duoDifficulty_; }
     void setDuoDifficulty(int id);
+    bool combineDuoAchievement() const { return combineDuoAchievement_; }
+    void setCombineDuoAchievement(bool enabled);
     Q_INVOKABLE void browseIntroBackground();
     Q_INVOKABLE void importIntroSound();
     Q_INVOKABLE void openIntroSoundDirectory();
@@ -401,6 +409,8 @@ public:
 signals:
     void templatesChanged();
     void pageSessionActiveChanged();
+    void preparationPendingChanged();
+    void auditionDeferredChanged();
     void introPreviewStateChanged();
     void selectedDifficultyIdChanged();
     void activeTabChanged();
@@ -425,6 +435,10 @@ private:
     QJsonObject currentTemplateSettings() const;
     bool applyTemplateSettings(const QJsonObject& settings);
     void seedFromDifficulty(int difficultyId);
+    void preparePreview(int difficultyId);
+    void applySeedTask(int difficultyId, VideoExportTask seededTask);
+    void setPreparationPending(bool pending);
+    void scheduleAuditionSync();
     void rebuildDifficultyList();
     void syncAudition();
     void applyLivePreviewSettings();
@@ -433,6 +447,7 @@ private:
     void adoptPreviewRenderSettings();
     void stopAudition();
     void applyPreferences();
+    void applyPreferences(const QJsonObject& settings);
     void savePreferences() const;
     void completeIntroSelection(const QString& style);
     void setUnavailableReason(const QString& reason);
@@ -474,14 +489,16 @@ private:
     }
     miacode::ShellNotifications* notifications_ = nullptr;
     bool pageSessionActive_ = false;
+    bool preparationPending_ = false;
+    bool auditionDeferred_ = false;
+    bool auditionSyncPending_ = false;
     bool rangePlaybackEnabled_ = false;
     // Set while this session pushes its own task into the shared preview state, so the
     // echoed previewRenderSettingsChanged is not read back as someone else's write.
     bool pushingSharedSettings_ = false;
     bool exportRunning_ = false;
     bool hasSeededTask_ = false;
-    // enter() queues seed one tick later; leave/selectDifficulty bump this
-    // so a stale tick cannot land after the page is gone.
+    // Entry, difficulty changes, and exit invalidate outstanding seed results.
     quint64 pagePrepareGeneration_ = 0;
     bool batchExportRunning_ = false;
     bool handOrderPackageEnabled_ = false;
@@ -489,12 +506,17 @@ private:
     QString duoChartPath_;
     QList<int> duoDifficultyIds_;
     int duoDifficulty_ = 0;
+    bool combineDuoAchievement_ = false;
     double duoDuration_ = 0.0;
     void refreshDuoDuration();
     quint64 duoPickerGeneration_ = 0;
     bool handOrderPublish_ = false;
     bool handOrderPackageRunning_ = false;
     bool batchCancellationRequested_ = false;
+    bool fontLibraryRefreshPending_ = false;
+    bool suppressEstimateSignal_ = false;
+    mutable QVariantList introSoundOptionsCache_;
+    mutable bool introSoundOptionsCacheValid_ = false;
     mutable QVariantList fontLibraryOptionsCache_;
     mutable QString fontLibraryOptionsCacheDefaultLabel_;
     mutable bool fontLibraryOptionsCacheValid_ = false;

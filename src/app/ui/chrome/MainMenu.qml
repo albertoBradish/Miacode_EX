@@ -29,7 +29,7 @@ Item {
     property bool handOrderKeyboardEnabled: false
     readonly property bool leftHandOwnsAltW: root.documentSession.handOrderFeaturesEnabled === true && root.commands.canTransform && !root.shortcuts.captureActive
         && (root.handOrderKeyboardEnabled || root.Window.window?.sourceEditorFocused === true)
-        && root.shortcuts.revision >= 0 && root.shortcuts.sequence("hand_order.set_left") === "Alt+W"
+        && root.shortcuts.revision >= 0 && root.shortcuts.gestureText("hand_order.set_left") === "Alt+W"
     // Re-read each time the menu opens rather than kept live: the list only
     // changes when a document is opened, and a menu nobody is looking at has no
     // reason to hold a copy.

@@ -45,6 +45,38 @@ bool verifyPairedSnapshot()
         && buildVideoExportTaskFromSnapshot(restored, &task, &error) && task.secondChart,
         "worker can rebuild the second difficulty entirely from frozen text")) return false;
     const auto& b = *task.secondChart;
+    ok &= require(!task.combineDuoAchievement, "the default keeps separate achievements");
+    {
+        auto combined = source;
+        combined.combineDuoAchievement = true;
+        combined.secondChartTextUtf8.append(QStringLiteral("&inote_5=(120){4}1,\nE\n"));
+        VideoExportSnapshot wire;
+        VideoExportTask pair;
+        ok &= require(VideoExportSnapshot::fromJson(combined.toJson(), &wire, &error)
+            && buildVideoExportTaskFromSnapshot(wire, &pair, &error) && pair.combineDuoAchievement
+            && pair.secondChart && pair.secondDifficultyId == 4 && pair.secondChart->noteMarkers.size() == 4,
+            "combined achievement and B slot survive the wire even if B also contains the A slot");
+        combined.secondChartPath.clear();
+        ok &= require(VideoExportSnapshot::fromJson(combined.toJson(), &wire, &error)
+            && buildVideoExportTaskFromSnapshot(wire, &pair, &error) && !pair.combineDuoAchievement && !pair.secondChart,
+            "single-chart snapshots never inherit the dual rate option");
+        PreviewProgressStatsCache left;
+        PreviewProgressStatsCache right;
+        auto hit = task.noteMarkers.first();
+        hit.isBreak = true;
+        left.rebuild({hit});
+        hit.second = 2.0;
+        right.rebuild({b.noteMarkers.first(), hit});
+        const auto rate = [&](double second) {
+            return combinedDuoAchievement(left.hudStatsAt(second), right.hudStatsAt(second));
+        };
+        ok &= require(near(rate(0), 0.0) && near(rate(1), 101.0)
+            && near(rate(1.75), 101.0 + 100.0 / 6.0) && near(rate(3), 202.0) && near(rate(1), 101.0),
+            "A+B adds independent realtime DX rates and break bonuses, including after a backwards seek");
+        PreviewHudStats excessive;
+        excessive.deluxeRate = 102.0;
+        ok &= require(near(combinedDuoAchievement(excessive, excessive), 202.0), "the total never exceeds 202 percent");
+    }
     ok &= require(task.beatDrop == *source.editorBeatDrop && !b.beatDrop.isValid(),
         "Drop uses frozen media seconds without applying the first offset twice or leaking across players");
     {

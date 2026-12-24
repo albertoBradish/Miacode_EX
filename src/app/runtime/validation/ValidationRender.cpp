@@ -5,7 +5,7 @@
 
 #include "preview/runtime/PreviewRuntime.h"
 #include "preview/stage_media/PreviewStageMediaHost.h"
-#include "timeline/quick/TimelineQuickStateBridge.h"
+#include "timeline/view/State.h"
 #include "core/analysis/MuriPanelEntries.h"
 
 #include <QtCore>
@@ -77,8 +77,8 @@ void miacode::runtime::ValidationHost::applyAlignedMuriAnalysisReportToViews()
     const MuriAnalysisReport timelinePromptReport = state_.ignoreMuriIssuePrompts_
         ? MuriAnalysisReport()
         : muriPromptReportForTimelineDots(alignedReport, alignedStaticReferences);
-    if (state_.timeline_.timelineQuickStateBridge_ != nullptr) {
-        state_.timeline_.timelineQuickStateBridge_->setMuriAnalysisReport(timelinePromptReport);
+    if (state_.timeline_.stateBridge_ != nullptr) {
+        state_.timeline_.stateBridge_->setMuriAnalysisReport(timelinePromptReport);
     }
     if (state_.scene_ != nullptr) {
         state_.scene_->setMuriAnalysisReport(
@@ -109,8 +109,8 @@ void miacode::runtime::ValidationHost::applyMuriRenderOptions()
     if (!state_.exportPreviewActive_) {
         if (state_.scene_ != nullptr)
             state_.scene_->setShowHandOrderAnnotations(state_.previewShowHandOrderAnnotations_);
-        if (state_.timeline_.timelineQuickStateBridge_ != nullptr)
-            state_.timeline_.timelineQuickStateBridge_->setShowHandOrderAnnotations(state_.previewShowHandOrderAnnotations_);
+        if (state_.timeline_.stateBridge_ != nullptr)
+            state_.timeline_.stateBridge_->setShowHandOrderAnnotations(state_.previewShowHandOrderAnnotations_);
     }
     state_.muriRenderOptions_.showSlideTracks = state_.showSlideTracks_;
     state_.muriRenderOptions_.showJudgeMarkers = state_.showJudgeMarkers_;
@@ -119,8 +119,8 @@ void miacode::runtime::ValidationHost::applyMuriRenderOptions()
     state_.muriRenderOptions_.playTapFlowSpeed = state_.previewTapFlowSpeed_;
     state_.muriRenderOptions_.playTouchFlowSpeed = state_.previewTouchFlowSpeed_;
 
-    if (state_.timeline_.timelineQuickStateBridge_ != nullptr) {
-        state_.timeline_.timelineQuickStateBridge_->setShowSlideTracks(state_.muriRenderOptions_.showSlideTracks);
+    if (state_.timeline_.stateBridge_ != nullptr) {
+        state_.timeline_.stateBridge_->setShowSlideTracks(state_.muriRenderOptions_.showSlideTracks);
     }
     if (state_.scene_ != nullptr) {
         state_.scene_->setMuriRenderOptions(state_.muriRenderOptions_);

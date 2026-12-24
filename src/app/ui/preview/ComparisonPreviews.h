@@ -150,6 +150,7 @@ public:
     void setPresentationActive(bool value);
     bool mixAudio() const { return mixAudio_; }
     void setMixAudio(bool value);
+    void setOutputDeviceId(const QString& id);
     Q_INVOKABLE void focusPanelAudio(const QString& panelId);
     Q_INVOKABLE void setMainPan(double pan);
     bool synchronize() const { return synchronize_; }
@@ -194,6 +195,7 @@ private:
     QList<std::shared_ptr<PreviewOutputRoute>> closingAudioRoutes_;
     QPointer<ComparisonPreview> focused_;
     bool mixAudio_ = false;
+    QString outputDeviceId_;
     double mainPan_ = 0;
     double mainOutputGain_ = -1, mainOutputPan_ = 0;
     bool synchronize_ = true;

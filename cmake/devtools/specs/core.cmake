@@ -262,13 +262,13 @@ qt_add_resources(ui_text_locale_spec "ui_text_spec_i18n"
 add_dependencies(ui_text_locale_spec miacode_lrelease)
 
 miacode_add_dev_tool(native_chrome_policy_spec TEST
-    SOURCES
-        src/tools/ui/NativeChromePolicySpec.cpp
-        src/app/quick_shell/QuickShellPopupPosition.h
-        src/app/ui/chrome/NativeWindowThemePolicy.h
-    LIBS Qt6::Core
+    SOURCES src/tools/ui/NativeChromePolicySpec.cpp src/app/ui/theme/ThemeVariantResolver.cpp
+    LIBS Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml
     INCLUDES src
 )
+target_compile_definitions(native_chrome_policy_spec PRIVATE
+    "MIACODE_SOURCE_ROOT=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
+set_tests_properties(native_chrome_policy_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 miacode_add_dev_tool(ui_text_preferences_spec TEST
     SOURCES
@@ -500,6 +500,6 @@ miacode_add_dev_tool(hand_order_note_selection_spec TEST
 
 miacode_add_dev_tool(timeline_note_selection_interaction_spec TEST
     SOURCES src/tools/timeline/TimelineNoteSelectionInteractionSpec.cpp
-    LIBS miacode_timeline_quick Qt6::Core Qt6::Gui Qt6::Quick Qt6::Test
+    LIBS miacode_timeline_view Qt6::Core Qt6::Gui Qt6::Quick Qt6::Test
     INCLUDES src)
 set_tests_properties(timeline_note_selection_interaction_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

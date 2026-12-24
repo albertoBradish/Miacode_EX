@@ -12,7 +12,7 @@ target_compile_definitions(timeline_model_spec PRIVATE
 if(MIACODE_BUILD_APP)
 miacode_add_dev_tool(timeline_hand_order_skin_spec TEST NATIVE_RENDER
     SOURCES src/tools/timeline/TimelineHandOrderSkinSpec.cpp
-    LIBS miacode_timeline_quick Qt6::OpenGL Qt6::Widgets
+    LIBS miacode_timeline_view Qt6::OpenGL Qt6::Widgets
     INCLUDES src
 )
 target_compile_definitions(timeline_hand_order_skin_spec PRIVATE

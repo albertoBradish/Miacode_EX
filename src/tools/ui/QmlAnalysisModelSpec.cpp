@@ -3,7 +3,7 @@
 
 #include "app/services/AnalysisProjection.h"
 #include "app/services/AnalysisService.h"
-#include "timeline/TimelineAnalysisPublication.h"
+#include "timeline/model/AnalysisPublication.h"
 
 namespace {
 bool require(bool condition, const QString& message, QTextStream& err)
@@ -49,7 +49,7 @@ bool verifyAnalysisObserversSeeCompleteProvenance(QTextStream& err)
     ObservedAnalysisPublicationState observed;
     int notificationCount = 0;
 
-    miacode::timeline::publishTimelineAnalysisState(
+    miacode::timeline::model::publishAnalysis(
         [&] { published.validationRevision = kRevision; },
         [&] {
             published.muriDifficultyId = kDifficultyId;

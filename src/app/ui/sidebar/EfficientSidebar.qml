@@ -13,8 +13,8 @@ Rectangle {
     required property var commands
     required property var pages
     property bool nativeMaterialActive: Theme.nativeMaterialActive
-    readonly property var navigationStateColors: nativeMaterialActive
-        ? Theme.compensatedStateColorsFor(Theme.colors.listState) : Theme.colors.listState
+    property bool compact: false
+    readonly property var navigationStateColors: Theme.sidebarRowStateColors(root.compact, root.nativeMaterialActive)
     readonly property bool popupActive: difficulties.popupActive
     readonly property Item cornerSourceItem: heading
     readonly property Item navigationContentItem: difficulties
@@ -58,6 +58,10 @@ Rectangle {
                 enabled: root.documentSession.hasDocument
                 selected: root.viewState.metadataEditorActive && !root.pages.overlayActive
                 onClicked: {
+                    if (root.pages.overlayActive) {
+                        root.viewState.requestMetadataEditorFromOverlay()
+                        return
+                    }
                     root.viewState.openMetadataEditor()
                 }
             }

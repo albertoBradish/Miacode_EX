@@ -1,6 +1,6 @@
 #include "core/chart/transform/ChartNoteSelection.h"
 #include "core/chart/parser/SimaiParser.h"
-#include "timeline/TimelineQuickModel.h"
+#include "timeline/model/Model.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -15,7 +15,7 @@ int main(int argc, char** argv)
         if (!condition) { ++failures; qWarning() << "FAIL:" << label; }
     };
     const QString text = QStringLiteral("(150){8}<HS*2>1/2/3,4,,(240){16}5h[4:2]/A1,1-5-3[4:4], || 注释,/7\nE");
-    TimelineQuickModel model;
+    miacode::timeline::model::Model model;
     model.rebuildFromText(text, 0.0);
     const auto all = model.noteSourceRanges();
     const auto range = [&](const QString& token) {
@@ -59,20 +59,20 @@ int main(int argc, char** argv)
         expect(same, "cut never moves a surviving note in time");
     }
     const QString split = QStringLiteral("(120){4}1/2`3,\nE");
-    TimelineQuickModel splitModel;
+    miacode::timeline::model::Model splitModel;
     splitModel.rebuildFromText(split, 0.0);
     const int middle = split.indexOf(QLatin1Char('2'), 9);
     expect(deleteSelectedNotes(split, {{middle, middle + 1}}, splitModel.noteSourceRanges())
         == QStringLiteral("(120){4}1`3,\nE"), "separator repair preserves the original each-group boundary");
     const QString packed = QStringLiteral("(120){4}123,\nE");
-    TimelineQuickModel packedModel;
+    miacode::timeline::model::Model packedModel;
     packedModel.rebuildFromText(packed, 0.0);
     expect(deleteSelectedNotes(packed, {{9, 10}}, packedModel.noteSourceRanges())
         == QStringLiteral("(120){4}13,\nE"), "packed lanes remain independent during deletion");
     expect(copySelectedNotes(text, {}, all).isEmpty() && deleteSelectedNotes(text, {}, all) == text,
         "an empty collection has no clipboard or document effect");
     const QString target = QStringLiteral("(120){4}<HS*3>6,|| 3/8\n7,8,\nE");
-    TimelineQuickModel targetModel;
+    miacode::timeline::model::Model targetModel;
     targetModel.rebuildFromText(target, 0);
     const int caret = target.indexOf(QStringLiteral("7,"));
     const auto pasted = pasteNoteFragment(target, caret, caret, copied, {}, targetModel.noteSourceRanges());
@@ -96,13 +96,13 @@ int main(int argc, char** argv)
     expect(replace.error.isEmpty() && parsedReplace.ok && parsedReplace.noteMarkers.size() == 4,
         "noncontiguous collection replacement inserts the copied fragment once");
     const QString defaultHs = QStringLiteral("(120){4}2,\nE");
-    TimelineQuickModel defaultHsModel;
+    miacode::timeline::model::Model defaultHsModel;
     defaultHsModel.rebuildFromText(defaultHs, 0);
     const auto plain = copySelectedNotes(defaultHs, {{8,9}}, defaultHsModel.noteSourceRanges());
     expect(plain.contains(QStringLiteral("<HS*1>")) && !plain.trimmed().endsWith(QLatin1Char('E')),
         "plain clipboard fragment explicitly resets inherited HS and has no terminal marker");
     const QString grouped = QStringLiteral("(120){4}1/3,4h[4:1],|| words\n8,\nE");
-    TimelineQuickModel groupedModel;
+    miacode::timeline::model::Model groupedModel;
     groupedModel.rebuildFromText(grouped, 0);
     for (int at : {grouped.indexOf(QLatin1Char('/')), grouped.indexOf(QStringLiteral("h[")) + 2,
         grouped.indexOf(QStringLiteral("words")) + 2, grouped.indexOf(QStringLiteral(",4h"))}) {
@@ -112,7 +112,7 @@ int main(int argc, char** argv)
             "pasting at separators, within tokens, after notes or in comments preserves original tokens and remains valid");
     }
     const QString slideText = QStringLiteral("(120){4}1bx-5[4:1]*-3[8:1]/3,1?w5[8:1],\nE");
-    TimelineQuickModel slideModel;
+    miacode::timeline::model::Model slideModel;
     slideModel.rebuildFromText(slideText, 0);
     const auto slideObjects = slideModel.noteObjects();
     const auto slideNotes = slideModel.noteSourceRanges();

@@ -8,6 +8,7 @@
 #include "common/CrashRecovery.h"
 #include "common/DebugLog.h"
 #include "common/DebugOptions.h"
+#include "common/quick/WindowPresentation.h"
 
 #include <QCoreApplication>
 #include <QEvent>
@@ -15,12 +16,8 @@
 #include <QKeyEvent>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QScreen>
 #include <QString>
-
-namespace {
-
-
-}  // namespace
 
 miacode::runtime::ShellHost::ShellHost(::Session& session)
     : session_(session)
@@ -29,16 +26,66 @@ miacode::runtime::ShellHost::ShellHost(::Session& session)
 void Session::attachRootWindow(QWindow* window)
 {
     QCoreApplication::instance()->removeEventFilter(this);
-
+    QObject::disconnect(rootWindowScreenConnection_);
+    QObject::disconnect(rootWindowRefreshRateConnection_);
+    QObject::disconnect(rootWindowVisibilityConnection_);
+    if (auto presentation = miacode::quick::windowPresentation(
+            qobject_cast<QQuickWindow*>(rootWindow_.data()))) {
+        presentation->setFrameRateRequest(&rootWindowPresentationRequestOwner_, 0.0);
+        presentation->setFrameRateRequest(this, 0.0);
+    }
     rootWindow_ = window;
 
     if (window != nullptr) {
         QCoreApplication::instance()->installEventFilter(this);
+        const auto bindScreen = [this](QScreen* screen) {
+            QObject::disconnect(rootWindowRefreshRateConnection_);
+            if (screen != nullptr) {
+                rootWindowRefreshRateConnection_ = connect(screen, &QScreen::refreshRateChanged,
+                    this, [this] {
+                        refreshRootWindowPresentationRequest();
+                        refreshPreviewFrameRateTimers();
+                    });
+            }
+            refreshRootWindowPresentationRequest();
+            refreshPreviewFrameRateTimers();
+        };
+        rootWindowScreenConnection_ = connect(window, &QWindow::screenChanged, this,
+            bindScreen);
+        rootWindowVisibilityConnection_ = connect(window, &QWindow::visibilityChanged,
+            this, [this] { refreshRootWindowPresentationRequest(); });
+        bindScreen(window->screen());
     }
+    refreshRootWindowPresentationRequest();
+    if (playback_ != nullptr) playback_->refreshWindowPresentationRequests();
 }
 
-bool Session::eventFilter(QObject*, QEvent* event)
+void Session::refreshRootWindowPresentationRequest()
 {
+    auto* root = qobject_cast<QQuickWindow*>(rootWindow_.data());
+    auto presentation = miacode::quick::windowPresentation(root);
+    if (!presentation) {
+        return;
+    }
+    const bool foreground = QGuiApplication::applicationState() == Qt::ApplicationActive;
+    const bool interactive = foreground && root->isVisible() && root->isExposed()
+        && root->visibility() != QWindow::Minimized;
+    presentation->setFrameRateRequest(
+        &rootWindowPresentationRequestOwner_,
+        interactive ? presentation->maximumRefreshRate() : 0.0);
+}
+
+bool Session::eventFilter(QObject* watched, QEvent* event)
+{
+    if (event->type() == QEvent::ApplicationActivate
+        || event->type() == QEvent::ApplicationDeactivate
+        || (watched == rootWindow_.data()
+            && (event->type() == QEvent::Expose
+                || event->type() == QEvent::Show
+                || event->type() == QEvent::Hide
+                || event->type() == QEvent::WindowStateChange))) {
+        refreshRootWindowPresentationRequest();
+    }
     if (event->type() == QEvent::ApplicationDeactivate) {
         // Alt+Tab eats the Ctrl release, so leaving the app ends the hold too.
         if (editorSyncController_ != nullptr) {

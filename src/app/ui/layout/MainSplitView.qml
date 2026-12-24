@@ -68,7 +68,9 @@ Item {
     readonly property Item settingsDialogParent: root.previewDetached
         ? detachedPreviewWindow.Overlay.overlay : root.Overlay.overlay
     property bool previewSurfaceMoving: false
-    readonly property rect activityBarMaterialRect: Qt.rect(0, 0, navigationRail.width, height)
+    readonly property rect activityBarMaterialRect: Qt.rect(0, 0,
+        navigationRail.width + (workspaceDock.nativeFrameItem?.sidebarMaterialWidth ?? 0), height)
+    readonly property bool bottomPanelAnimating: workspaceDock.nativeFrameItem?.bottomPanelAnimating ?? false
     readonly property real minimumEditorWidth: Math.max(editorPane.minimumWidth,
         workspaceDock.nativeFrameItem?.bottomMinimumWidth ?? 0)
     readonly property real minimumWorkspaceWidth: previewDetached || !previewPanelShown ? minimumEditorWidth
@@ -120,6 +122,12 @@ Item {
     onTimelineGuideActiveChanged: {
         if (timelineGuideActive)
             workspaceDock.activate("timeline")
+    }
+
+    function showBottomPanel() {
+        root.preferences.bottomPanelVisible = true
+        if (!root.bottomPanelEffectivelyVisible && root.timelineSession.timelineTabVisible)
+            workspaceDock.setPanelShown("timeline", true)
     }
 
     function showMediaToolsMenu() {
@@ -217,8 +225,8 @@ Item {
         preview.closeMenus()
         root.previewSurfaceMoving = true
         detachedPreviewWindow.windowChrome.saveWindowState()
-        root.preferences.previewDetached = false
         detachedPreviewWindow.hide()
+        root.preferences.previewDetached = false
         root.Window.window.requestActivate()
         Qt.callLater(root.finishPreviewMove)
     }
@@ -226,7 +234,7 @@ Item {
     Connections {
         target: root.Window.window
         function onVisibleChanged() {
-            if (root.Window.window.visible && root.previewDetached && root.previewPanelShown)
+            if (root.Window.window.visible && root.previewDetached && root.previewPanelShown && !detachedPreviewWindow.visible)
                 root.detachPreview()
         }
     }
@@ -274,7 +282,7 @@ Item {
     component WorkbenchPreviewPane: PreviewPane {
         anchors.fill: parent
         documentAvailable: root.documentSession.hasDocument
-        surfaceActive: visible && !root.previewSurfaceMoving
+        surfaceActive: visible && detached === root.previewDetached
         visible: root.previewPanelShown && detached === root.previewDetached
         transportMirrored: root.previewOnLeft
         previewSession: root.previewSession
@@ -304,19 +312,21 @@ Item {
         detached: true
     }
 
-    ApplicationWindow {
+    AppWindow {
         id: detachedPreviewWindow
-        readonly property bool panelMaximizeKeyActive: detachedPreviewWindow.visible && workspaceDock.keyboardAllowed(detachedPreviewWindow)
+        readonly property bool panelMaximizeKeyActive: visible && workspaceDock.keyboardAllowed(detachedPreviewWindow)
         objectName: "detachedPreviewWindow"
-        readonly property Item backdropSource: detachedSceneContent
-        property var windowChrome: null
+        platform: root.Window.window ? root.Window.window.platform : null
+        windowChrome: root.Window.window
+            ? root.Window.window.applicationContext.detachedPreviewWindowChrome : null
         property bool alwaysOnTop: true
         onAlwaysOnTopChanged: if (windowChrome) windowChrome.setAlwaysOnTop(alwaysOnTop)
-        onWindowChromeChanged: if (windowChrome) windowChrome.setAlwaysOnTop(alwaysOnTop)
+        staysOnTop: alwaysOnTop
+        fallbackColor: Theme.colors.background.panel
+        manageTopMaterialRegion: true
+        topMaterialThickness: detachedTitleBar.visible
+            ? detachedTitleBar.height + detachedToolBar.height : 0
         readonly property bool settingsInTitleBar: Qt.platform.os !== "windows"
-        readonly property bool nativeMaterialActive: windowChrome
-            && windowChrome.nativeMaterialAvailable && Theme.blurMaterialsEnabled
-            && !Theme.backgroundActive
         readonly property string captionTitle: root.documentTitle.length > 0
             ? (root.documentSession.dirty ? "* " : "") + root.documentTitle
             : qsTrId("preview.window.title")
@@ -329,169 +339,125 @@ Item {
         minimumWidth: Math.min(Screen.desktopAvailableWidth, Math.ceil(preview.minimumWidth * Theme.uiScale))
         minimumHeight: Math.min(Screen.desktopAvailableHeight,
             Math.ceil((preview.minimumHeight + detachedTitleBar.height + detachedToolBar.height) * Theme.uiScale))
-        flags: {
-            let value = Qt.Window
-            if (Qt.platform.os !== "windows" && alwaysOnTop)
-                value |= Qt.WindowStaysOnTopHint
-            if (root.Window.window.platform.captionButtons) {
-                value |= Qt.CustomizeWindowHint
-                        | Qt.WindowTitleHint
-                        | Qt.WindowSystemMenuHint
-                        | Qt.WindowMinimizeButtonHint
-                        | Qt.WindowMaximizeButtonHint
-                        | Qt.WindowCloseButtonHint
+        onClosing: root.dockPreview()
+
+        WindowTitleBar {
+            id: detachedTitleBar
+            color: Theme.chromeSurfaceColor(Theme.colors.background.titleBar,
+                detachedPreviewWindow.nativeMaterialActive)
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            visible: detachedPreviewWindow.visibility !== Window.FullScreen
+            height: visible ? implicitHeight : 0
+            hostWindow: detachedPreviewWindow
+            windowChrome: detachedPreviewWindow.windowChrome
+            platform: detachedPreviewWindow.platform
+            applicationMenusVisible: false
+            titleText: detachedPreviewWindow.captionTitle
+
+            Row {
+                id: detachedSettingsActions
+                parent: detachedPreviewWindow.settingsInTitleBar ? detachedTitleBar.trailingHost : detachedToolBar
+                x: detachedPreviewWindow.settingsInTitleBar ? 0 : parent.width - width - 8
+                height: parent.height
+                spacing: Theme.toolbarButtonSpacing
+                z: 2
+
+                TextMetrics {
+                    id: detachedAudioSettingsMetrics
+                    font.family: Theme.uiFont
+                    font.pixelSize: Theme.uiFontSize
+                    text: qsTrId("action.audio_settings")
+                }
+
+                TextMetrics {
+                    id: detachedPreviewSettingsMetrics
+                    font.family: Theme.uiFont
+                    font.pixelSize: Theme.uiFontSize
+                    text: qsTrId("action.video_settings")
+                }
+
+                readonly property real expandedActionsWidth:
+                    Theme.toolbarLabeledButtonWidth(detachedAudioSettingsMetrics)
+                    + Theme.toolbarLabeledButtonWidth(detachedPreviewSettingsMetrics)
+                    + Theme.toolbarButtonWidth + 2 * Theme.toolbarButtonSpacing
+                readonly property bool settingsLabelsCollapsed: detachedPreviewWindow.settingsInTitleBar
+                    ? detachedTitleBar.fullTitleWidth > Math.max(0,
+                        detachedTitleBar.width
+                        - (detachedTitleBar.leadingToolAreaWidth + detachedTitleBar.menuGap)
+                        - (detachedTitleBar.captionButtonsWidth + expandedActionsWidth + 8 + detachedTitleBar.menuGap))
+                    : detachedToolBar.width < expandedActionsWidth + 16
+
+                component DetachedToolButton: IconButton {
+                    width: label.length > 0 ? implicitWidth : Theme.toolbarButtonWidth
+                    height: Math.min(Theme.toolbarButtonHeight, detachedSettingsActions.height)
+                    iconWidth: Theme.toolbarButtonIconSize
+                    iconHeight: Theme.toolbarButtonIconSize
+                    anchors.verticalCenter: parent.verticalCenter
+                    stateColors: Theme.chromeStateColorsFor(detachedPreviewWindow.nativeMaterialActive)
+                }
+
+                DetachedToolButton {
+                    objectName: "detachedPreviewAudioSettingsButton"
+                    iconSource: Qt.resolvedUrl("icons/audio-settings.svg")
+                    label: detachedSettingsActions.settingsLabelsCollapsed ? "" : qsTrId("action.audio_settings")
+                    tooltip: qsTrId("action.audio_settings")
+                    onClicked: root.audioSettingsRequested()
+                }
+
+                DetachedToolButton {
+                    objectName: "detachedPreviewPreviewSettingsButton"
+                    iconSource: Qt.resolvedUrl("icons/preview-settings.svg")
+                    label: detachedSettingsActions.settingsLabelsCollapsed ? "" : qsTrId("action.video_settings")
+                    tooltip: qsTrId("action.video_settings")
+                    onClicked: root.previewSettingsRequested()
+                }
+
+                DetachedToolButton {
+                    objectName: "detachedPreviewAlwaysOnTopButton"
+                    iconSource: Qt.resolvedUrl("icons/pin.svg")
+                    filledIconSource: Qt.resolvedUrl("icons/pin-filled.svg")
+                    highlightWhenActive: false
+                    checkable: true
+                    checked: detachedPreviewWindow.alwaysOnTop
+                    tooltip: checked ? qsTrId("preview.window.disable_always_on_top")
+                                     : qsTrId("preview.window.always_on_top")
+                    Accessible.name: qsTrId("preview.window.always_on_top")
+                    onToggled: detachedPreviewWindow.alwaysOnTop = checked
+                }
             }
-            if (Qt.platform.os === "linux")
-                value |= Qt.FramelessWindowHint
-            if (Qt.platform.os === "osx")
-                value |= Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint
-            return value
-        }
-        // Allocate the alpha surface before WindowChrome creates the native handle.
-        color: Qt.platform.os === "osx" || Qt.platform.os === "windows"
-            ? "transparent" : Theme.colors.background.panel
-        background: null
-        font.family: Theme.uiFont
-        font.pixelSize: Theme.uiFontSize
-        topPadding: 0
-        leftPadding: 0
-        rightPadding: 0
-        bottomPadding: 0
-        palette.window: Theme.colors.background.surface
-        palette.windowText: Theme.colors.text.primary
-        palette.base: Theme.colors.background.surface
-        palette.text: Theme.colors.text.primary
-        palette.button: Theme.colors.background.panel
-        palette.buttonText: Theme.colors.text.primary
-        palette.highlight: Theme.colors.state.textSelection
-        palette.highlightedText: Theme.colors.text.active
-        palette.disabled.text: Theme.colors.text.disabled
-        palette.disabled.buttonText: Theme.colors.text.disabled
-        onClosing: workspaceDock.setPanelShown("preview", false)
-        onActiveChanged: if (active && visible) workspaceDock.activePanel = "preview"
-
-        Binding {
-            target: detachedPreviewWindow.windowChrome
-            property: "materialRegions"
-            when: (Qt.platform.os === "osx" || Qt.platform.os === "windows") && target !== null
-            value: detachedPreviewWindow.visible && detachedTitleBar.visible
-                && Theme.blurMaterialsEnabled && !Theme.backgroundActive
-                ? [{ rect: Qt.rect(0, 0, detachedPreviewWindow.width,
-                    (detachedTitleBar.height + detachedToolBar.height) * Theme.uiScale) }]
-                : []
-            restoreMode: Binding.RestoreNone
         }
 
-        UiScaleSurface {
-            id: detachedSceneContent
+        Rectangle {
+            id: detachedToolBar
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: detachedTitleBar.bottom
+            visible: !detachedPreviewWindow.settingsInTitleBar && detachedTitleBar.visible
+            height: visible ? Theme.windowChromeRowHeight : 0
+            color: Theme.chromeSurfaceColor(Theme.colors.background.activityBar,
+                detachedPreviewWindow.nativeMaterialActive)
 
-            WindowBackground {
+            WindowGestureArea {
                 anchors.fill: parent
-                nativeMaterialActive: detachedPreviewWindow.nativeMaterialActive
-            }
-
-            WindowTitleBar {
-                id: detachedTitleBar
-                color: Theme.chromeSurfaceColor(Theme.colors.background.titleBar,
-                    detachedPreviewWindow.nativeMaterialActive)
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                visible: detachedPreviewWindow.visibility !== Window.FullScreen
-                height: visible ? implicitHeight : 0
                 hostWindow: detachedPreviewWindow
                 windowChrome: detachedPreviewWindow.windowChrome
-                platform: root.Window.window.platform
-                applicationMenusVisible: false
-                titleText: detachedPreviewWindow.captionTitle
-                nativeHeight: detachedPreviewWindow.windowChrome
-                    ? detachedPreviewWindow.windowChrome.titleBarHeight / Theme.uiScale : 0
-                leadingInset: detachedPreviewWindow.windowChrome
-                    ? detachedPreviewWindow.windowChrome.titleBarLeadingInset / Theme.uiScale : 0
-                leadingToolAreaWidth: leadingInset
-                trailingToolAreaWidth: detachedPreviewWindow.settingsInTitleBar
-                    ? detachedSettingsActions.width + 8 : 0
-
-                Row {
-                    id: detachedSettingsActions
-                    parent: detachedPreviewWindow.settingsInTitleBar ? detachedTitleBar : detachedToolBar
-                    anchors.right: parent.right
-                    anchors.rightMargin: detachedPreviewWindow.settingsInTitleBar
-                        ? detachedTitleBar.captionButtonsWidth + 8 : 8
-                    anchors.verticalCenter: parent.verticalCenter
-                    height: parent.height
-                    spacing: 5
-                    z: 2
-
-                    IconButton {
-                        objectName: "detachedPreviewAudioSettingsButton"
-                        height: Math.min(implicitHeight, detachedSettingsActions.height)
-                        anchors.verticalCenter: parent.verticalCenter
-                        stateColors: Theme.chromeStateColorsFor(detachedPreviewWindow.nativeMaterialActive)
-                        iconSource: Qt.resolvedUrl("icons/audio-settings.svg")
-                        label: qsTrId("action.audio_settings")
-                        tooltip: qsTrId("action.audio_settings")
-                        onClicked: root.audioSettingsRequested()
-                    }
-
-                    IconButton {
-                        objectName: "detachedPreviewPreviewSettingsButton"
-                        height: Math.min(implicitHeight, detachedSettingsActions.height)
-                        anchors.verticalCenter: parent.verticalCenter
-                        stateColors: Theme.chromeStateColorsFor(detachedPreviewWindow.nativeMaterialActive)
-                        iconSource: Qt.resolvedUrl("icons/preview-settings.svg")
-                        label: qsTrId("action.video_settings")
-                        tooltip: qsTrId("action.video_settings")
-                        onClicked: root.previewSettingsRequested()
-                    }
-
-                    IconButton {
-                        objectName: "detachedPreviewAlwaysOnTopButton"
-                        height: Math.min(implicitHeight, detachedSettingsActions.height)
-                        anchors.verticalCenter: parent.verticalCenter
-                        stateColors: Theme.chromeStateColorsFor(detachedPreviewWindow.nativeMaterialActive)
-                        iconSource: Qt.resolvedUrl("icons/pin.svg")
-                        filledIconSource: Qt.resolvedUrl("icons/pin-filled.svg")
-                        checkable: true
-                        checked: detachedPreviewWindow.alwaysOnTop
-                        tooltip: checked ? qsTrId("preview.window.disable_always_on_top")
-                                         : qsTrId("preview.window.always_on_top")
-                        Accessible.name: qsTrId("preview.window.always_on_top")
-                        onToggled: detachedPreviewWindow.alwaysOnTop = checked
-                    }
-                }
             }
+        }
 
-            Rectangle {
-                id: detachedToolBar
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: detachedTitleBar.bottom
-                visible: !detachedPreviewWindow.settingsInTitleBar && detachedTitleBar.visible
-                height: visible ? Theme.windowChromeRowHeight : 0
-                color: Theme.chromeSurfaceColor(Theme.colors.background.activityBar,
-                    detachedPreviewWindow.nativeMaterialActive)
+        Item {
+            id: detachedPreviewContent
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: detachedToolBar.bottom
+            anchors.bottom: parent.bottom
 
-                WindowGestureArea {
-                    anchors.fill: parent
-                    hostWindow: detachedPreviewWindow
-                    windowChrome: detachedPreviewWindow.windowChrome
-                }
-            }
-
-            Item {
-                id: detachedPreviewContent
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: detachedToolBar.bottom
-                anchors.bottom: parent.bottom
-
-                DockPanelGrip {
-                    anchors.top: parent.top
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    workspace: workspaceDock
-                    panelId: "preview"
-                }
+            DockPanelGrip {
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                workspace: workspaceDock
+                panelId: "preview"
             }
         }
 
@@ -704,10 +670,60 @@ Item {
             previewSession: root.previewSession
             previewSettings: root.previewSettings
         }
+
+        // Passive bottom-edge hover zone so the closed bottom panel can be
+        // reopened in place without obstructing editor text, scrollbars, or clicks.
+        Item {
+            id: bottomPanelRevealZone
+            readonly property bool available:
+                (root.viewState.difficultyEditorActive || root.viewState.latencyEditorActive)
+                && root.timelineSession.panelVisible
+                && !root.bottomPanelEffectivelyVisible
+                && !root.bottomPanelAnimating
+                && !root.pages.overlayActive
+                && !root.exportVideoActive
+            readonly property bool reveal: available
+                && !workspaceDock.maximizedPanel
+                && (bottomRevealHover.hovered || bottomRevealPill.hovered || bottomRevealPill.visualFocus)
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            width: 112
+            height: 36
+            z: 5
+            visible: available
+
+            HoverHandler {
+                id: bottomRevealHover
+                blocking: false
+            }
+
+            SidebarEdgePill {
+                id: bottomRevealPill
+                buttonObjectName: "bottomPanelRevealButton"
+                horizontal: true
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 8
+                iconSource: Qt.resolvedUrl("icons/chevron-down.svg")
+                iconRotation: 180
+                tooltip: qsTrId("qml.open_bottom_panel")
+                interactive: bottomPanelRevealZone.reveal
+                opacity: bottomPanelRevealZone.reveal ? 1 : 0
+                visible: opacity > 0.01
+
+                Behavior on opacity {
+                    NumberAnimation { duration: Theme.animDuration(140); easing.type: Easing.OutCubic }
+                }
+
+                onClicked: root.showBottomPanel()
+            }
+        }
     }
 
     BottomPanel {
         panelId: "validation"
+        preferences: root.preferences
         parent: workspaceDock.hostFor("validation")
         anchors.fill: parent
         visible: root.syntaxVisible
@@ -717,6 +733,7 @@ Item {
 
     BottomPanel {
         panelId: "muri"
+        preferences: root.preferences
         parent: workspaceDock.hostFor("muri")
         anchors.fill: parent
         visible: root.muriVisible
@@ -726,6 +743,7 @@ Item {
 
     BottomPanel {
         panelId: "play_checks"
+        preferences: root.preferences
         parent: workspaceDock.hostFor("play_checks")
         anchors.fill: parent
         visible: root.playChecksVisible
@@ -791,5 +809,15 @@ Item {
             handOrderCommandsEnabled: root.previewSession.handOrderFeaturesEnabled && root.canTransform
             onChartTransformRequested: opId => root.applyChartTransform(opId, "timeline")
         }
+    }
+
+    // Defer installing the export preview audition until the bottom panel exit
+    // animation finishes so its render-thread work does not stall the collapse.
+    Binding {
+        target: root.pages.exportSession
+        property: "auditionDeferred"
+        value: root.bottomPanelAnimating
+        when: root.pages && root.pages.exportSession !== null
+        restoreMode: Binding.RestoreNone
     }
 }

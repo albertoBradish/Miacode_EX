@@ -1,7 +1,7 @@
-#include "timeline/quick/TimelineQuickItem.h"
-#include "timeline/quick/TimelineQuickStateBridge.h"
-#include "timeline/TimelineQuickModel.h"
-#include "timeline/TimelineSceneStateBuilder.h"
+#include "timeline/view/TimelineItem.h"
+#include "timeline/view/State.h"
+#include "timeline/model/Model.h"
+#include "timeline/scene/SceneBuilder.h"
 
 #include <QGuiApplication>
 #include <QQuickWindow>
@@ -22,29 +22,29 @@ int main(int argc, char** argv)
     const auto expect = [&](bool pass, const char* label) {
         ok &= pass; QTextStream(pass ? stdout : stderr) << (pass ? "PASS " : "FAIL ") << label << '\n';
     };
-    TimelineQuickModel model;
+    miacode::timeline::model::Model model;
     model.rebuildFromText(QStringLiteral("(120){4}1,5,2h[4:1],6,E"), 0);
     QQuickWindow window;
     window.resize(1000, 400);
-    TimelineQuickStateBridge bridge;
-    TimelineQuickItem item(window.contentItem());
+    miacode::timeline::view::State bridge;
+    miacode::timeline::view::TimelineItem item(window.contentItem());
     item.setSize(QSizeF(1000,400));
     item.setStateBridge(&bridge);
     bridge.setFollowProgressEnabled(false);
     bridge.setTimelineData(model.snapshot());
     window.show(); window.requestActivate();
     QTest::qWait(100);
-    miacode::timeline::TimelineSceneBuildRequest request;
+    miacode::timeline::BuildRequest request;
     request.snapshot = bridge.renderSnapshot(); request.viewportSize = QSize(1000,400);
     request.zoomScale = bridge.zoomScale(); request.contentScale = bridge.contentScale();
     request.horizontalScrollValue = bridge.horizontalScrollValue(); request.fitViewportHeight = true;
-    const auto state = miacode::timeline::TimelineSceneStateBuilder::build(request);
+    const auto state = miacode::timeline::SceneBuilder::build(request);
     expect(!state.noteHitAreas.isEmpty(), "synthetic timeline exposes native note hit geometry");
     if (state.noteHitAreas.isEmpty()) return 1;
     const auto hit = state.noteHitAreas.first();
     const QPoint center = (hit.rect.center() - QPointF(bridge.horizontalScrollValue(),0)).toPoint();
     const QPoint from = center - QPoint(7,7), to = center + QPoint(7,7);
-    QSignalSpy selections(&bridge,&TimelineQuickStateBridge::noteSelectionRequested);
+    QSignalSpy selections(&bridge,&miacode::timeline::view::State::noteSelectionRequested);
     const auto press = [&](const QPoint& p, Qt::KeyboardModifiers modifiers) { QTest::mousePress(&window,Qt::LeftButton,modifiers,p); };
     const auto release = [&](const QPoint& p) { QTest::mouseRelease(&window,Qt::LeftButton,Qt::ShiftModifier,p); QCoreApplication::processEvents(); };
     press(from,Qt::ShiftModifier); QTest::mouseMove(&window,to); release(to);
@@ -74,7 +74,7 @@ int main(int argc, char** argv)
         request.playheadSeconds = bridge.playheadSeconds();
         request.horizontalScrollValue = bridge.horizontalScrollValue();
         request.playheadUpperLimitSeconds = bridge.playheadUpperLimitSeconds();
-        return TimelineSceneStateBuilder::build(request);
+        return SceneBuilder::build(request);
     };
     const std::array orders{
         QStringLiteral("natural"), QStringLiteral("rotated"),
@@ -97,16 +97,16 @@ int main(int argc, char** argv)
         "time zoom leaves glyph dimensions unchanged");
     bridge.setZoomScale(largeZoom);
 
-    QSignalSpy seeks(&item, &TimelineQuickItem::headerNavigateRequested);
-    QSignalSpy commentRequests(&item, &TimelineQuickItem::commentRequested);
+    QSignalSpy seeks(&item, &miacode::timeline::view::TimelineItem::headerNavigateRequested);
+    QSignalSpy commentRequests(&item, &miacode::timeline::view::TimelineItem::commentRequested);
     for (const auto& mode : {QStringLiteral("horizontal"), QStringLiteral("falling"), QStringLiteral("rising")}) {
         bridge.setAxisMode(mode);
         bridge.setPlayheadSeconds(0.1, true);
         const auto anchoredScene = buildState();
         const auto viewport = item.chartViewport();
-        expect(qAbs(viewport.value("start").toDouble() - TimelineSceneStateBuilder::sceneXToSecond(
+        expect(qAbs(viewport.value("start").toDouble() - SceneBuilder::sceneXToSecond(
                     anchoredScene, anchoredScene.timelineLeft)) < 1e-6
-            && qAbs(viewport.value("end").toDouble() - TimelineSceneStateBuilder::sceneXToSecond(
+            && qAbs(viewport.value("end").toDouble() - SceneBuilder::sceneXToSecond(
                     anchoredScene, anchoredScene.viewportSize.width())) < 1e-6,
             "review uses the actual scroll and time axis in all three orientations");
         // The overlay removes time scroll from scene coordinates before projecting to the screen.
@@ -122,7 +122,7 @@ int main(int argc, char** argv)
         const auto seekCountBefore = seeks.size();
         commentRequests.clear();
         QTest::mouseClick(&window, Qt::RightButton, Qt::NoModifier, clicked);
-        const double expectedClick = TimelineSceneStateBuilder::sceneXToChartSecond(
+        const double expectedClick = SceneBuilder::sceneXToChartSecond(
             anchoredScene, anchoredScene.axisProjection().toAxis(clicked).x());
         expect(commentRequests.size() == 1 && seeks.size() == seekCountBefore
                 && qAbs(commentRequests.first()[0].toDouble() - expectedClick) < 1e-6,
@@ -160,7 +160,7 @@ int main(int argc, char** argv)
             const QPoint ruler = transform.map(QPointF(position.x(), scene.timelineTop / 2.0)).toPoint();
             const auto seekCount = seeks.size();
             QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, ruler);
-            const double rulerSecond = TimelineSceneStateBuilder::sceneXToSecond(scene, axis.toAxis(ruler).x());
+            const double rulerSecond = SceneBuilder::sceneXToSecond(scene, axis.toAxis(ruler).x());
             expect(seeks.size() == seekCount + 1 && qAbs(seeks.last()[0].toDouble() - rulerSecond) < 1e-6,
                 "projected ruler click seeks to the corresponding second");
         }
@@ -171,7 +171,7 @@ int main(int argc, char** argv)
     const QPointF anchor(240, 170);
     const auto secondAtAnchor = [&] {
         const auto scene = buildState();
-        return TimelineSceneStateBuilder::sceneXToSecond(scene, scene.axisProjection().toAxis(anchor).x());
+        return SceneBuilder::sceneXToSecond(scene, scene.axisProjection().toAxis(anchor).x());
     };
     const auto wheel = [&](const QPoint& pixels, const QPoint& angle) {
         QWheelEvent event(anchor, window.mapToGlobal(anchor.toPoint()), pixels, angle,

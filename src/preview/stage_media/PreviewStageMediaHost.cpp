@@ -46,22 +46,9 @@
 
 using namespace miacode::preview::psmh_detail;
 
-namespace {
-
-constexpr int kVideoFrameIntervalWindowSize = 120;
-
-QVideoSink* videoSinkFor(QObject* output)
-{
-    return output ? qobject_cast<QVideoSink*>(output->property("videoSink").value<QObject*>()) : nullptr;
-}
-
-}  // namespace
-
 PreviewStageMediaHost::PreviewStageMediaHost(QObject* parent)
     : QObject(parent)
 {
-    videoFrameIntervalsMs_.resize(kVideoFrameIntervalWindowSize);
-    videoFrameIntervalsMs_.fill(0.0);
     pvMemoryElapsed_.start();
 }
 
@@ -99,20 +86,22 @@ void PreviewStageMediaHost::attachVideoOutputObject(QObject* videoOutputObject)
 void PreviewStageMediaHost::attachVideoOutputObjects(QObject* videoOutputObject, QObject* innerVideoOutputObject)
 {
     if (!videoOutputObject) return;
-    for (const auto& binding : std::as_const(videoOutputs_)) {
-        if (binding.output == videoOutputObject && binding.innerOutput == innerVideoOutputObject) return;
+    const VideoOutputBinding binding{videoOutputObject, innerVideoOutputObject,
+        resolveVideoSink(videoOutputObject), resolveVideoSink(innerVideoOutputObject)};
+    // Replacing a surface must not disconnect the other chart's consumers.
+    for (const auto& current : std::as_const(videoOutputs_)) {
+        if (current.output == binding.output && current.innerOutput == binding.innerOutput
+            && current.sink == binding.sink && current.innerSink == binding.innerSink) {
+            return;
+        }
     }
     detachVideoOutputObjects(videoOutputObject, nullptr);
-    videoOutputs_.removeIf([](const VideoOutputBinding& binding) { return binding.output.isNull(); });
-    const VideoOutputBinding binding{videoOutputObject, innerVideoOutputObject,
-        videoSinkFor(videoOutputObject), videoSinkFor(innerVideoOutputObject)};
+    videoOutputs_.removeIf([](const VideoOutputBinding& current) { return current.output.isNull(); });
     videoOutputs_.append(binding);
-    if (lastVideoFrame_.isValid()) {
-        if (binding.sink) binding.sink->setVideoFrame(lastVideoFrame_);
-        if (backgroundScaleMode_ == PreviewBackgroundScaleMode::InnerCircleFitOuterFill
-            && binding.innerSink && binding.innerSink != binding.sink) {
-            binding.innerSink->setVideoFrame(lastVideoFrame_);
-        }
+    pushVideoFrameToSink(binding.sink, lastVideoFrame_, /*forceRepush=*/true);
+    if (backgroundScaleMode_ == PreviewBackgroundScaleMode::InnerCircleFitOuterFill
+        && binding.innerSink != binding.sink) {
+        pushVideoFrameToSink(binding.innerSink, lastVideoFrame_, /*forceRepush=*/true);
     }
     recordPvMemoryBoundary(PvMemoryBoundary::OutputAttach);
 }
@@ -155,13 +144,14 @@ void PreviewStageMediaHost::clearVideoOutputFrames()
     }
 }
 
-void PreviewStageMediaHost::pushVideoOutputFrame(const QVideoFrame& frame)
+void PreviewStageMediaHost::pushVideoOutputFrame(const QVideoFrame& frame, bool forceRepush)
 {
     const bool useInner = backgroundScaleMode_ == PreviewBackgroundScaleMode::InnerCircleFitOuterFill;
-    for (const auto& binding : std::as_const(videoOutputs_)) {
-        if (binding.sink) binding.sink->setVideoFrame(frame);
-        if (useInner && binding.innerSink && binding.innerSink != binding.sink)
-            binding.innerSink->setVideoFrame(frame);
+    const auto bindings = videoOutputs_;
+    for (const auto& binding : bindings) {
+        pushVideoFrameToSink(binding.sink, frame, forceRepush);
+        if (useInner && binding.innerSink != binding.sink)
+            pushVideoFrameToSink(binding.innerSink, frame, forceRepush);
     }
 }
 

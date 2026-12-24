@@ -23,7 +23,7 @@ Item {
     readonly property bool sourceEditorFocused: root.Window.window?.sourceEditorFocused === true
     readonly property bool handOrderCommandsEnabled: root.previewSession?.handOrderFeaturesEnabled === true && root.sourceEditorFocused && root.menuCommands.canTransform
     readonly property bool leftHandOwnsAltW: root.handOrderCommandsEnabled && root.shortcutModel.revision >= 0
-        && root.shortcutModel.sequence("hand_order.set_left") === "Alt+W"
+        && root.shortcutModel.gestureText("hand_order.set_left") === "Alt+W"
     signal closeEditorRequested()
     signal workspaceMenuRequested(Item anchor)
 

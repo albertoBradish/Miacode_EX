@@ -8,6 +8,8 @@ Item {
 
     property int frame: 0
     property real fps: 60
+    // Live preview enables asynchronous image loading; headless export keeps it synchronous.
+    property bool asynchronousMedia: false
 
     // The chart 曲绘 (background image). Empty -> miacode logo fallback.
     property url backgroundImage: ""
@@ -167,7 +169,7 @@ Item {
         source: root.pvPreviewMode || root.backgroundSuppressed ? "" : root.effectiveBackdrop
         fillMode: Image.PreserveAspectCrop
         visible: false
-        asynchronous: false
+        asynchronous: root.asynchronousMedia
         smooth: true
         mipmap: true
     }
@@ -184,7 +186,7 @@ Item {
         id: blurredTex
         anchors.fill: parent
         sourceItem: blurredBg
-        live: !root.pvPreviewMode
+        live: !root.pvPreviewMode && root.cardOpacity() > 0 && bgFill.status === Image.Ready
         hideSource: true
         visible: false
     }
@@ -214,7 +216,7 @@ Item {
         fillMode: Image.PreserveAspectCrop
         visible: root.pvPreviewMode && !root.pvPreviewVideoUnderlay
                  && root.frame < root.mergeFrame && status === Image.Ready
-        asynchronous: false
+        asynchronous: root.asynchronousMedia
         smooth: true
         mipmap: true
     }
@@ -261,6 +263,7 @@ Item {
         width: height
         frame: root.frame
         fps: root.fps
+        asynchronousMedia: root.asynchronousMedia
         externalTemplate: root.bannerTemplateData
         jacketImage: root.backgroundImage
         logoImage: root.logoImage
@@ -306,6 +309,7 @@ Item {
         anchors.alignWhenCentered: false
         scale: Math.max(root.width / width, root.height / height)
         assetsRoot: "qrc:/intro/assets"
+        asynchronousMedia: root.asynchronousMedia
         frame: root.frame
         cycleStartFrame: root.currentCycleStart()
         enterTrimFrames: root.frame < root.cycle1End ? root.cycle1EnterTrim : 0

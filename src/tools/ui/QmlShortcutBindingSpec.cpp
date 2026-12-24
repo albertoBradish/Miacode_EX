@@ -1,5 +1,6 @@
 #include "app/ui/document/ChartTransformCommands.h"
 #include "app/ui/chrome/ShortcutCommands.h"
+#include "app/ui/chrome/ShortcutBinding.h"
 #include "app/ui/chrome/ShortcutModel.h"
 #include "app/ui/chrome/EditorInputContext.h"
 #include "app/services/ShortcutRegistry.h"
@@ -314,9 +315,9 @@ Window {
                                           : component.errorString(), out, failed)) return;
     QObject* timeline = window->property("timeline").value<QObject*>();
     QObject* bindings = window->property("shortcutBindings").value<QObject*>();
-    // The old component has no target property: key presses still exercise its
-    // production bindings and expose the missing command route.
-    bindings->setProperty("timelineStateBridge", QVariant::fromValue(timeline));
+    if (!expect(bindings && timeline
+            && bindings->setProperty("timelineStateBridge", QVariant::fromValue(timeline)),
+            QStringLiteral("the timeline state bridge is connected to the shortcut owner"), out, failed)) return;
     window->requestActivate();
     QTest::qWait(100);
     const auto press = [&](Qt::Key key) {
@@ -403,6 +404,7 @@ int main(int argc, char** argv)
 {
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
+    qmlRegisterType<miacode::ui::ShortcutBinding>("MiaCode.UI", 1, 0, "ShortcutBinding");
     Q_UNUSED(app);
     QTextStream out(stdout);
     int failed = 0;
@@ -471,21 +473,20 @@ int main(int argc, char** argv)
     expect(!boundIds.isEmpty() && boundIds.size() == uniqueIds.size(),
            QStringLiteral("the bound command table has no duplicate ids"), out, &failed);
 
-    // Portable text is what QML's Shortcut.sequence parses; native text is what
-    // a menu row shows. They are different strings on macOS and must not be
-    // swapped at the call site.
-    const QString portable = model.sequence(QStringLiteral("transform.mirror_lr"));
+    // Qt consumes typed keys. Gesture storage and menu labels use distinct spellings.
+    const auto binding = model.sequence(QStringLiteral("transform.mirror_lr"));
+    const QString portable = model.gestureText(QStringLiteral("transform.mirror_lr"));
     const QString native = model.displayText(QStringLiteral("transform.mirror_lr"));
     expect(!portable.isEmpty() && !native.isEmpty()
-               && portable == QKeySequence(portable, QKeySequence::PortableText)
-                                  .toString(QKeySequence::PortableText),
-           QStringLiteral("a binding is exposed in both portable and display spellings"), out, &failed);
+               && binding.metaType() == QMetaType::fromType<QKeySequence>()
+               && portable == binding.value<QKeySequence>().toString(QKeySequence::PortableText),
+           QStringLiteral("a typed binding matches its portable spelling and has a display label"), out, &failed);
 
     // An unknown id falls back to what the caller supplied rather than binding
     // something arbitrary, and stays empty when nothing was supplied.
-    expect(model.sequence(QStringLiteral("no.such.command")).isEmpty()
+    expect(model.sequence(QStringLiteral("no.such.command")) == QVariant(QString())
                && model.sequence(QStringLiteral("no.such.command"), QStringLiteral("Ctrl+B"))
-                      == QStringLiteral("Ctrl+B"),
+                      == QVariant::fromValue(QKeySequence(QStringLiteral("Ctrl+B"), QKeySequence::PortableText)),
            QStringLiteral("an unknown id stays inert unless the caller supplies a fallback"),
            out, &failed);
 
@@ -569,8 +570,8 @@ int main(int argc, char** argv)
                && registry.defaultShortcutText(QStringLiteral("ui.zoom_reset")) == QStringLiteral("Ctrl+Alt+0")
                && !editableIds.contains(QStringLiteral("editor.font_increase"))
                && !editableIds.contains(QStringLiteral("editor.font_decrease"))
-               && model.sequence(QStringLiteral("editor.font_increase")).isEmpty()
-               && model.sequence(QStringLiteral("editor.font_decrease")).isEmpty(),
+               && model.sequence(QStringLiteral("editor.font_increase")) == QVariant(QString())
+               && model.sequence(QStringLiteral("editor.font_decrease")) == QVariant(QString()),
            QStringLiteral("UI scale commands replace editor font shortcuts without leaving duplicate legacy bindings"),
            out, &failed);
     QStringList shiftedEqualsDefaults;
@@ -595,7 +596,11 @@ int main(int argc, char** argv)
            QStringLiteral("preview shortcut defaults match the v1 C and X bindings"), out, &failed);
 
     {
+        QTemporaryDir storage;
+        miacode::ui::ShortcutRegistry fixtureRegistry(storage.filePath("shortcuts.json"));
+        miacode::ui::ShortcutModel fixtureShortcuts(fixtureRegistry);
         QQmlEngine engine;
+        engine.rootContext()->setContextProperty("fixtureShortcuts", &fixtureShortcuts);
         QQmlComponent component(&engine);
         component.setData(QByteArray(R"QML(
 import QtQuick
@@ -629,40 +634,16 @@ Window {
         function stop() {}
         function adjustRate(direction) {}
     }
-    QtObject {
-        id: bindings
-        objectName: "shortcutFixture"
-        property int revision: 1
-        property bool captureActive: false
-        property string autoKey: "Ctrl+Alt+H"
-        property string handKey: "Alt+W"
-        property string nativeKey: "Ctrl+Alt+5"
-        property string bisectKey: "Alt+C"
-        property string swapKey: "Alt+Q"
-        property string cKey: "Ctrl+Shift+C"
-        property string xKey: "Ctrl+Shift+X"
-        function sequence(id, fallback) {
-            if (id === "hand_order.analyze") return autoKey
-            if (id === "hand_order.set_left") return handKey
-            if (id === "hand_order.split_native_slide") return nativeKey
-            if (id === "hand_order.bisect_annotation") return bisectKey
-            if (id === "hand_order.swap_hands") return swapKey
-            if (id === "preview.stop_or_play") return cKey
-            if (id === "preview.play_pause_global") return xKey
-            return ""
-        }
-    }
     QtObject { id: commandSource; function shortcutCommandIds() { return ["hand_order.set_left", "hand_order.analyze", "hand_order.split_native_slide", "hand_order.bisect_annotation", "hand_order.swap_hands"] } }
     TextInput { anchors.fill: parent; focus: true }
     Chrome.ShortcutBindings {
-        shortcuts: bindings; commands: commandSource; previewSession: preview
+        shortcuts: fixtureShortcuts; commands: commandSource; previewSession: preview
         chartCommandsEnabled: true
         handOrderCommandsEnabled: shortcutWindow.handAllowed
         handOrderAnalyzeEnabled: shortcutWindow.autoAllowed
         onChartTransformRequested: id => { if (id === "hand_order.analyze") shortcutWindow.autoStarts++; else if (id === "hand_order.split_native_slide") shortcutWindow.nativeSplits++; else shortcutWindow.hands++ }
         playbackCommandsEnabled: playbackAllowed
     }
-    function rebind() { bindings.autoKey = "Ctrl+Alt+Y"; bindings.handKey = "Ctrl+Alt+4"; bindings.nativeKey = "Ctrl+Alt+6"; bindings.cKey = "Ctrl+Alt+J"; bindings.xKey = "Ctrl+Alt+K"; bindings.revision++ }
 }
 )QML").replace("MIACODE_CHROME_DIR", MIACODE_SOURCE_ROOT "/src/app/ui/chrome"), QUrl());
         QScopedPointer<QObject> object(component.create());
@@ -739,7 +720,12 @@ Window {
             expect(window->property("hands").toInt() == 1,
                 QStringLiteral("retired basic-layout shortcut cannot edit a chart"), out, &failed);
             window->setProperty("handAllowed", true);
-            QMetaObject::invokeMethod(window, "rebind");
+            expect(fixtureShortcuts.setShortcutText("hand_order.analyze", "Ctrl+Alt+Y")
+                       && fixtureShortcuts.setShortcutText("hand_order.set_left", "Ctrl+Alt+4")
+                       && fixtureShortcuts.setShortcutText("hand_order.split_native_slide", "Ctrl+Alt+6")
+                       && fixtureShortcuts.setShortcutText("preview.stop_or_play", "Ctrl+Alt+J")
+                       && fixtureShortcuts.setShortcutText("preview.play_pause_global", "Ctrl+Alt+K"),
+                   QStringLiteral("the live registry accepts all five fixture bindings"), out, &failed);
             QCoreApplication::processEvents();
             press(Qt::Key_B, Qt::ControlModifier | Qt::AltModifier);
             press(Qt::Key_G, Qt::ControlModifier | Qt::AltModifier);
@@ -763,7 +749,7 @@ Window {
             expect(window->property("hands").toInt() == 2 && window->property("nativeSplits").toInt() == 2,
                    QStringLiteral("empty selection or non-editor focus disables both annotation and native slide editing"), out, &failed);
             window->setProperty("handAllowed", true);
-            window->findChild<QObject*>("shortcutFixture")->setProperty("captureActive", true);
+            fixtureShortcuts.setCaptureActive(true);
             press(Qt::Key_C, Qt::AltModifier);
             press(Qt::Key_Q, Qt::AltModifier);
             press(Qt::Key_4, Qt::ControlModifier | Qt::AltModifier);
@@ -771,7 +757,7 @@ Window {
             press(Qt::Key_G, Qt::ControlModifier | Qt::AltModifier);
             expect(window->property("hands").toInt() == 2 && window->property("nativeSplits").toInt() == 2,
                    QStringLiteral("shortcut preference capture cannot trigger either chart-editing command"), out, &failed);
-            window->findChild<QObject*>("shortcutFixture")->setProperty("captureActive", false);
+            fixtureShortcuts.setCaptureActive(false);
             window->setProperty("handAllowed", false);
             press(Qt::Key_H, Qt::ControlModifier | Qt::AltModifier);
             press(Qt::Key_Y, Qt::ControlModifier | Qt::AltModifier);

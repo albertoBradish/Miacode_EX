@@ -39,6 +39,7 @@ signals:
 
     void editorPreferencesChanged();
     void muriPromptPreferenceChanged();
+    void audioOutputDevicesChanged();
     void videoExportWorkerRunningChanged(bool running);
     void videoExportCompleted();
     void videoExportSucceeded(const QString& outputPath);

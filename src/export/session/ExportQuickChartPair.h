@@ -41,7 +41,7 @@ public:
     void applyGeometry(QSize output, bool chartPreview, bool fullBackground,
                        ExportQuickBackgroundItem* firstBackground, PreviewQuickSceneRoot* firstScene,
                        PreviewQuickHudLayer* firstHud);
-    void sync(const miacode::preview::scene::PreviewFrameState& first,
+    void sync(miacode::preview::scene::PreviewFrameState& first,
               miacode::preview::scene::PreviewRenderLayerFlags layers,
               bool backgroundVisible, bool fullBackground, qreal brightness);
 

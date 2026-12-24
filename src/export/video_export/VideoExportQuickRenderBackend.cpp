@@ -163,6 +163,9 @@ bool VideoExportQuickRenderBackend::bootstrap(
     refreshAssetState();
     secondFrameState_.reset();
     if (task.secondChart) {
+        using miacode::preview::scene::DuoAchievementMode;
+        frameState_.render.duoAchievement = task.combineDuoAchievement
+            ? DuoAchievementMode::Combined : DuoAchievementMode::Separate;
         auto second = std::make_shared<miacode::preview::scene::PreviewFrameState>(frameState_);
         const auto& chart = *task.secondChart;
         const auto& markers = secondSceneMarkers ? *secondSceneMarkers : chart.noteMarkers;
@@ -521,6 +524,7 @@ bool VideoExportQuickRenderBackend::chartIntroPresentationActive() const
 
 void VideoExportQuickRenderBackend::setIntroFrame(int authoringFrame, bool active, double outputSecond)
 {
+    const bool pairCoverChanged = secondFrameState_ && introActive_ != active;
     const bool wasChartIntro = chartIntroPresentationActive();
     const bool wasSplit = wasChartIntro && introSegmentVisible();
     introAuthoringFrame_ = authoringFrame;
@@ -534,7 +538,7 @@ void VideoExportQuickRenderBackend::setIntroFrame(int authoringFrame, bool activ
     } else {
         session_.setIntroFrame(authoringFrame, active);
     }
-    if (wasChartIntro != chartIntro || wasSplit != split) syncSessionStateIfInitialized();
+    if (pairCoverChanged || wasChartIntro != chartIntro || wasSplit != split) syncSessionStateIfInitialized();
 }
 
 bool VideoExportQuickRenderBackend::renderFrameOffscreenPboStep(
@@ -727,6 +731,13 @@ void VideoExportQuickRenderBackend::syncSessionStateIfInitialized()
         publishTo(session_);
         publishTo(d3d11Session_);
     };
+    // The classic and PV covers hide both rates until the main HUD returns.
+    if (secondFrameState_ && introActive_ && !(intro_.pvPreview && intro_.chartPreview)) {
+        auto cover = frameState_;
+        cover.render.duoAchievement = miacode::preview::scene::DuoAchievementMode::Off;
+        publish(cover);
+        return;
+    }
     if (!chartIntroPresentationActive()) {
         publish(frameState_);
         return;

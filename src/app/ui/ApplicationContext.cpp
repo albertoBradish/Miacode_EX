@@ -52,6 +52,9 @@ ApplicationContext::ApplicationContext(miacode::ApplicationServices& services,
     connect(&document_, &DocumentModel::difficultyCloseAccepted, &comparisons_,
             [this](int difficulty) { comparisons_.closeForSong(services_.workspace().songIdentity(), difficulty); });
     preview_.setComparisons(&comparisons_);
+    comparisons_.setOutputDeviceId(audioSettings_.selectedOutputDeviceId());
+    connect(&audioSettings_, &AudioSettingsModel::outputDeviceChanging,
+            &comparisons_, &ComparisonPreviews::setOutputDeviceId);
     comparisons_.setSpectrumLoader(miacode::audio_decode::decodeTrackSpectrum);
     preview_.setStructure(&chartStructure_);
     const auto syncComparisonDrops = [this] {
@@ -119,6 +122,8 @@ ApplicationContext::ApplicationContext(miacode::ApplicationServices& services,
             &preferences_, &WorkbenchSettings::reloadEditorSettings);
     connect(&services.shellNotifications(), &miacode::ShellNotifications::muriPromptPreferenceChanged,
             &analysis_, &AnalysisModel::refreshPreferences);
+    connect(&services.shellNotifications(), &miacode::ShellNotifications::audioOutputDevicesChanged,
+            &audioSettings_, &AudioSettingsModel::refreshOutputDevices);
     connect(&document_, &DocumentModel::metadataChanged,
             this, [this] { editor_.setWholeBpm(document_.wholeBpm()); });
     connect(&document_, &DocumentModel::documentReplaced,
@@ -149,6 +154,7 @@ QObject* ApplicationContext::editor() { return &editor_; }
 QObject* ApplicationContext::editorSync() { return &services_.editorSync(); }
 QObject* ApplicationContext::shortcuts() { return &shortcuts_; }
 QObject* ApplicationContext::windowChrome() const { return windowChrome_; }
+QObject* ApplicationContext::detachedPreviewWindowChrome() const { return detachedPreviewWindowChrome_; }
 QObject* ApplicationContext::chartDropBridge() const { return chartDropBridge_; }
 QObject* ApplicationContext::platform() { return &platform_; }
 
@@ -184,6 +190,11 @@ void ApplicationContext::refreshChartTools()
 void ApplicationContext::setWindowChrome(QObject* chrome)
 {
     windowChrome_ = chrome;
+}
+
+void ApplicationContext::setDetachedPreviewWindowChrome(QObject* chrome)
+{
+    detachedPreviewWindowChrome_ = chrome;
 }
 
 void ApplicationContext::setChartDropBridge(QObject* bridge)

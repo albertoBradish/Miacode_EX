@@ -90,7 +90,11 @@ ApplicationWindow {
         property var difficulties: []
         property int selectedDifficultyId: 5
         property string activeTab: "export"
-        property string settingsTab: "intro"
+        property string settingsTab: "output"
+        property bool preparationPending: false
+        property bool hasLibraryBatch: false
+        property var libraryBatchLabels: ({})
+        readonly property bool rangePreviewAvailable: !preparationPending && activeTab === "export"
         // ExportSession::setActiveTab owns this transition in production.
         // Preserve that model contract when the harness writes the property.
         onActiveTabChanged: {
@@ -104,8 +108,31 @@ ApplicationWindow {
         property bool handOrderPackageAvailable: false
         property bool duoEnabled: false
         property string duoChartPath: ""
-        property var duoDifficulties: [{value: 7, label: "UTAGE"}]
-        property int duoDifficulty: 7
+        property var duoDifficulties: []
+        property int duoDifficulty: 0
+        property bool combineDuoAchievement: false
+        property int duoBrowseRequests: 0
+        onDuoEnabledChanged: {
+            if (duoEnabled) {
+                useCurrentDuoChart()
+            } else {
+                duoChartPath = ""
+                duoDifficulties = []
+                duoDifficulty = 0
+                combineDuoAchievement = false
+            }
+        }
+        function useCurrentDuoChart() {
+            duoChartPath = ""
+            duoDifficulties = [{value: 4, label: "EXPERT"}]
+            duoDifficulty = 4
+        }
+        function browseDuoChart() {
+            ++duoBrowseRequests
+            duoChartPath = "B/maidata.txt"
+            duoDifficulties = [{value: 5, label: "MASTER"}, {value: 7, label: "UTAGE"}]
+            duoDifficulty = 5
+        }
         property bool handOrderPackageEnabled: false
         property bool handOrderPublish: false
         property var singleCoverPresets: []
@@ -115,6 +142,9 @@ ApplicationWindow {
         property var singleCoverPresetOptions: [{label: "None", value: ""}, {label: "Card", value: "builtin:card"}]
         property string outputPath: "out.mp4"
         property int outputModeIndex: 0
+        property var outputModeOptions: [{value: 0, label: "MP4"}, {value: 1, label: "WAV"},
+                                         {value: 2, label: "MP4 + WAV"}]
+        property bool includePv: true
         property int resolutionIndex: 0
         property var resolutionOptions: [{ label: "1024x1024", width: 1024, height: 1024 }]
         property int fps: 60
@@ -134,6 +164,11 @@ ApplicationWindow {
         property real estimatedSizeBytes: 96600000
         property bool showObjectStatsHud: false
         property bool showChartInfoHud: false
+        property bool showBpmHud: false
+        property bool showCpsHud: false
+        property bool showMeterHud: false
+        property bool showModsHud: false
+        property bool showJudgementSkeleton: false
         property int handOrderModeIndex: 0
         property var handOrderModeOptions: [
             { value: 0, label: "Follow preview" },
@@ -160,6 +195,20 @@ ApplicationWindow {
         property string introFontBodyPath: ""
         property int introFontImportRequests: 0
         property bool introPvPreview: false
+        property int introStyleIndex: 0
+        property int introWindowModeIndex: 0
+        property real introPvBrightness: 0.8
+        property real introPvStartSeconds: 0
+        property real introPvSegmentSeconds: 3.5
+        property real introPvMusicSeconds: 3.5
+        property bool introPvVideoAvailable: false
+        property bool introPvSegmentDragging: false
+        property bool introAuditionLoop: false
+        property bool introAuditionPlaying: false
+        property string introSourceLabel: ""
+        property bool dropAvailable: false
+        property real dropStartSeconds: 0
+        property real dropEndSeconds: 0
         property string introSoundLabel: "Intro music"
         property var introSoundOptions: [
             { label: "Default", fileName: "" },
@@ -185,6 +234,7 @@ ApplicationWindow {
         property bool applyingAtomicRange: false
 
         signal rangeChanged()
+        signal introChanged()
 
         onExportStartSecondsChanged: {
             if (applyingAtomicRange)
@@ -256,6 +306,7 @@ ApplicationWindow {
         objectName: "fakePreviewSession"
         property bool handOrderFeaturesEnabled: true
         property real positionSeconds: 120.0
+        property real lowerBoundSeconds: 0
         property bool playing: true
         property var scrubCalls: []
         function beginScrub() {
@@ -324,6 +375,7 @@ ApplicationWindow {
         property var skinOptions: [{ id: "skin", label: "Standard" }, { id: "skinDX", label: "DX" }]
         property int skinIndex: 0
         property var skinJudgeEffectOptions: ["Standard", "Starry"]
+        property var fireworkStyleOptions: [{value: 0, label: "Standard"}, {value: 1, label: "Modern"}]
         property int skinJudgeEffectIndex: 0
         property var outlineOptions: [
             { id: "point", label: "Point" },
@@ -365,6 +417,7 @@ ApplicationWindow {
     }
 
     ExportVideoPage {
+        objectName: "exportPage"
         anchors.fill: parent
         pages: pages
         previewSession: previewSession
@@ -462,6 +515,26 @@ bool verifyRealExportPageControls(QTextStream& err)
 
     QObject* session = root->findChild<QObject*>(QStringLiteral("fakeExportSession"));
     QObject* previewSettings = root->findChild<QObject*>(QStringLiteral("fakePreviewSettings"));
+    auto* exportPage = root->findChild<QQuickItem*>("exportPage");
+    auto* introTab = findVisualItem(exportPage, "exportSettingsTab_intro");
+    auto* templates = findVisualItem(exportPage, "videoTemplateButton");
+    auto* range = findVisualItem(exportPage, "exportRangeSelector");
+    if (!require(session && exportPage && introTab && templates
+            && range && range->isVisible()
+            && session->property("settingsTab") == "output"
+            && !findVisualItem(exportPage, "introDisplayFontCombo")
+            && !findVisualItem(exportPage, "exportBatchSettingsPage"),
+            QStringLiteral("the output tab defers both intro and batch forms until first activation"), err)) return false;
+    session->setProperty("preparationPending", true);
+    QCoreApplication::processEvents();
+    if (!require(!exportPage->property("settingsAvailable").toBool() && !templates->isEnabled()
+            && !range->isVisible(),
+            QStringLiteral("preparation hides editing controls and disables templates"), err)) return false;
+    session->setProperty("preparationPending", false);
+    if (!require(exportPage->property("settingsAvailable").toBool() && templates->isEnabled() && range->isVisible()
+            && QMetaObject::invokeMethod(introTab, "click")
+            && QTest::qWaitFor([&] { return findVisualItem(exportPage, "introDisplayFontCombo") != nullptr; }),
+            QStringLiteral("activating the intro tab after preparation creates its controls"), err)) return false;
     QObject* displayFontCombo = root->findChild<QObject*>(QStringLiteral("introDisplayFontCombo"));
     QObject* bodyFontCombo = root->findChild<QObject*>(QStringLiteral("introBodyFontCombo"));
     QObject* introFontImportButton = root->findChild<QObject*>(QStringLiteral("introFontImportButton"));
@@ -562,6 +635,8 @@ bool verifyRealExportPageControls(QTextStream& err)
 
     session->setProperty("settingsTab", QStringLiteral("gameplay"));
     QCoreApplication::processEvents();
+    ok &= require(findVisualItem(exportPage, "introDisplayFontCombo") == displayFontCombo,
+        QStringLiteral("the first intro form survives navigation away from the tab"), err);
     auto* fade = root->findChild<QQuickItem*>(QStringLiteral("previewStarFadeTimingSlider"));
     ok &= require(fade && !fade->isVisible(), QStringLiteral("star timing left the gameplay tab"), err);
     ok &= require(fade && fade->property("from").toDouble() == -1.0 && fade->property("to").toDouble() == 1.0
@@ -724,6 +799,8 @@ bool verifyBatchInputsOwnASettingsTab(QTextStream& err)
                       QStringLiteral("the settings tab row renders its shared tabs"), err);
     ok &= require(findVisualItem(contentItem, QStringLiteral("exportSettingsTab_batch")) == nullptr,
                   QStringLiteral("single-export mode offers no batch settings tab"), err);
+    ok &= require(!findVisualItem(contentItem, "exportBatchSettingsPage"),
+                  QStringLiteral("the batch form is not constructed on single-export entry"), err);
     const qreal singleExportViewportHeight = flickable->height();
 
     session->setProperty("activeTab", QStringLiteral("batch"));
@@ -794,7 +871,7 @@ bool verifyBatchInputsOwnASettingsTab(QTextStream& err)
                   QStringLiteral("output settings expose the hand-order export choice"), err);
     ok &= require(findVisualItem(contentItem, QStringLiteral("exportSettingsTab_batch")) == nullptr,
                   QStringLiteral("the batch settings tab disappears with batch mode"), err);
-    ok &= require(!batchPage->isVisible(),
+    ok &= require(findVisualItem(contentItem, "exportBatchSettingsPage") == batchPage && !batchPage->isVisible(),
                   QStringLiteral("single-export mode never shows the batch-only inputs"), err);
     auto* publishCheck = findVisualItem(contentItem, QStringLiteral("exportHandOrderPublishCheck"));
     auto* packageCheck = findVisualItem(contentItem, QStringLiteral("exportHandOrderPackageCheck"));
@@ -805,12 +882,38 @@ bool verifyBatchInputsOwnASettingsTab(QTextStream& err)
     auto* duoCheck = findVisualItem(contentItem, QStringLiteral("exportDuoCheck"));
     auto* duoControls = findVisualItem(contentItem, QStringLiteral("exportDuoControls"));
     session->setProperty("outputModeIndex", 0);
-    session->setProperty("duoEnabled", true);
+    if (!require(duoCheck && duoCheck->isEnabled() && !duoCheck->property("checked").toBool()
+            && QMetaObject::invokeMethod(duoCheck, "click") && session->property("duoEnabled").toBool(),
+            QStringLiteral("the duo checkbox activates the second chart controls"), err)) return false;
     QCoreApplication::processEvents();
     ok &= require(duoCheck && duoCheck->isVisible() && duoControls && duoControls->isVisible()
                       && packageCheck && !packageCheck->isVisible(),
                   QStringLiteral("duo export has a separate second chart and never creates a package"), err);
-    session->setProperty("duoEnabled", false);
+    auto* browse = findVisualItem(duoControls, "exportBrowseDuoChart");
+    auto* difficulty = findVisualItem(duoControls, "exportDuoDifficulty");
+    auto* achievement = findVisualItem(duoControls, "exportDuoAchievement");
+    if (!require(browse && browse->isVisible() && difficulty && achievement
+            && difficulty->property("count").toInt() == 1 && session->property("duoDifficulty").toInt() == 4
+            && achievement->property("count").toInt() == 2 && achievement->property("currentIndex").toInt() == 0
+            && !session->property("combineDuoAchievement").toBool(),
+            QStringLiteral("duo defaults to another difficulty and separate achievement"), err)) return false;
+    ok &= require(QMetaObject::invokeMethod(browse, "click") && session->property("duoBrowseRequests").toInt() == 1
+            && session->property("duoChartPath") == "B/maidata.txt" && difficulty->property("count").toInt() == 2
+            && QMetaObject::invokeMethod(difficulty, "activated", Q_ARG(int, 1))
+            && session->property("duoDifficulty").toInt() == 7,
+            QStringLiteral("the browse button requests B once and its combo submits the difficulty ID"), err);
+    ok &= require(QMetaObject::invokeMethod(achievement, "activated", Q_ARG(int, 1))
+            && session->property("combineDuoAchievement").toBool()
+            && achievement->property("currentIndex").toInt() == 1
+            && QMetaObject::invokeMethod(achievement, "activated", Q_ARG(int, 0))
+            && !session->property("combineDuoAchievement").toBool(),
+            QStringLiteral("both achievement options write back their boolean values"), err);
+    session->setProperty("exportRunning", true);
+    ok &= require(!browse->isEnabled() && !difficulty->isEnabled() && !achievement->isEnabled(),
+                  QStringLiteral("export locks all B controls while running"), err);
+    session->setProperty("exportRunning", false);
+    ok &= require(QMetaObject::invokeMethod(duoCheck, "click") && !session->property("duoEnabled").toBool(),
+                  QStringLiteral("unchecking duo restores single export"), err);
     QCoreApplication::processEvents();
     ok &= require(packageCheck && packageCheck->isVisible() && !packageCheck->property("checked").toBool()
                     && handOrderMode && handOrderMode->isVisible(),

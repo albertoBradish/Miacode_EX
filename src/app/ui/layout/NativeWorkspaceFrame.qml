@@ -23,6 +23,26 @@ Item {
         Math.max(1, workspaceSplit.width - (nativePreview.visible ? Theme.splitDividerThickness : 0))
     property real sidebarDragWidth: 0
     property bool sidebarResizing: false
+    property bool animationReady: false
+    property real bottomPanelReveal: owner.bottomPanelEffectivelyVisible ? 1 : 0
+    readonly property bool bottomPanelAnimating:
+        Math.abs(bottomPanelReveal - (owner.bottomPanelEffectivelyVisible ? 1 : 0)) > 0.005
+    readonly property real targetBottomHeight: Math.max(bottomPanelSnap.minimumSize,
+        Math.min(bottomPanelSnap.maximumSize, centerSplit.height * owner.preferences.bottomPanelHeightRatio))
+
+    Behavior on bottomPanelReveal {
+        enabled: Theme.animationsEnabled && nativeLayout.animationReady
+            && nativeLayout.editorVisible && !centerSplit.resizing
+        NumberAnimation { duration: Theme.panelSlideDuration; easing.type: Easing.OutCubic }
+    }
+
+    // Keep the native material ahead of the last frames presented during collapse.
+    readonly property real sidebarMaterialWidth: !owner.preferences.efficientSidebarEnabled || owner.compact ? 0
+        : sidebarToggle.width + (sidebarResizing ? Math.min(width, sidebarRail.width + 64)
+            : sidebarMaterialRelease.running || sidebarMotion.running
+                ? Math.max(sidebarRail.width, owner.preferences.sidebarWidth) : sidebarRail.width)
+    Timer { id: sidebarMaterialRelease; interval: 60 }
+    Component.onCompleted: Qt.callLater(() => { nativeLayout.animationReady = true })
     anchors.fill: parent
     readonly property int orientation: Qt.Horizontal
 
@@ -91,8 +111,22 @@ Item {
 
     Item {
         id: sidebarRail
-        visible: !owner.compact && owner.viewState.sidebarVisible
-        width: visible ? (nativeLayout.sidebarResizing ? nativeLayout.sidebarDragWidth : owner.preferences.sidebarWidth) : 0
+        visible: width > 0.5
+        clip: true
+        width: !owner.compact && owner.viewState.sidebarVisible
+            ? (nativeLayout.sidebarResizing ? nativeLayout.sidebarDragWidth : owner.preferences.sidebarWidth) : 0
+        Behavior on width {
+            enabled: Theme.animationsEnabled && nativeLayout.animationReady
+                && !nativeLayout.sidebarResizing && !owner.compact
+            NumberAnimation {
+                id: sidebarMotion
+                duration: Theme.panelSlideDuration
+                easing.type: Easing.OutCubic
+                onRunningChanged: {
+                    if (!running && !owner.viewState.sidebarVisible) sidebarMaterialRelease.restart()
+                }
+            }
+        }
         height: parent.height
 
         DockNode {
@@ -159,15 +193,19 @@ Item {
 
             DockNode {
                 id: nativeBottom
-                visible: owner.bottomPanelEffectivelyVisible
+                visible: nativeLayout.bottomPanelReveal > 0.005
+                enabled: owner.bottomPanelEffectivelyVisible
+                clip: nativeLayout.bottomPanelAnimating
                 workspace: workspaceDock
                 tree: nativeLayout.centerTree.second
                 path: nativeLayout.centerPath + "1"
                 keepTabStrip: true
                 SplitView.fillHeight: !workspaceDock.panelDocked("editor")
-                SplitView.minimumHeight: bottomPanelSnap.constrained
+                SplitView.minimumHeight: nativeLayout.bottomPanelAnimating ? nativeLayout.targetBottomHeight * nativeLayout.bottomPanelReveal
+                    : bottomPanelSnap.constrained
                     ? bottomPanelSnap.targetSize : bottomPanelSnap.minimumSize
-                SplitView.maximumHeight: bottomPanelSnap.constrained
+                SplitView.maximumHeight: nativeLayout.bottomPanelAnimating ? nativeLayout.targetBottomHeight * nativeLayout.bottomPanelReveal
+                    : bottomPanelSnap.constrained
                     ? bottomPanelSnap.targetSize : bottomPanelSnap.maximumSize
             }
         }
@@ -208,15 +246,15 @@ Item {
         splitView: centerSplit
         resizedItem: nativeBottom
         resizeDirection: -1
-        minimumSize: owner.bottomPanelEffectivelyVisible
+        minimumSize: owner.bottomPanelEffectivelyVisible || nativeLayout.bottomPanelAnimating
             ? Math.max(owner.bottomMinimumHeight,
                 centerSplit.height * owner.preferences.bottomPanelMinimumHeightRatio) : 0
-        maximumSize: owner.bottomPanelEffectivelyVisible
+        maximumSize: owner.bottomPanelEffectivelyVisible || nativeLayout.bottomPanelAnimating
             ? Math.max(owner.bottomMinimumHeight, Math.min(
                 centerSplit.height * owner.preferences.bottomPanelMaximumHeightRatio,
                 centerSplit.height - (nativeLayout.editorVisible ? nativeEditor.SplitView.minimumHeight : 0)
                     - Theme.splitDividerThickness)) : 0
-        snapAvailable: dragAvailable
+        snapAvailable: dragAvailable && !nativeLayout.bottomPanelAnimating
         readonly property bool lineSnapAvailable: dragAvailable
             && !owner.previewDetached && !owner.previewSurfaceMoving
             && nativePreview.visible && preview.visible && owner.transportItem?.visible === true
@@ -410,8 +448,7 @@ Item {
     Binding {
         target: nativeBottom.SplitView
         property: "preferredHeight"
-        value: owner.bottomPanelEffectivelyVisible
-            ? centerSplit.height * owner.preferences.bottomPanelHeightRatio : 0
+        value: nativeLayout.targetBottomHeight * nativeLayout.bottomPanelReveal
         when: !centerSplit.resizing
         restoreMode: Binding.RestoreNone
     }

@@ -5,7 +5,7 @@
 #include "app/runtime/ContentDurationConfig.h"
 #include "preview/runtime/PreviewRuntime.h"
 #include "core/scene/PreviewProgressStatsCache.h"
-#include "timeline/quick/TimelineQuickStateBridge.h"
+#include "timeline/view/State.h"
 
 #include <QtCore>
 #ifdef Q_OS_WIN
@@ -19,10 +19,10 @@ double miacode::runtime::PlaybackCoordinator::previewContentDurationSeconds() co
 {
     double chartEndSeconds = 0.0;
     bool zeroTimeChartHasNotes = false;
-    if (state_.timeline_.timelineQuickStateBridge_ != nullptr) {
-        chartEndSeconds = qMax(chartEndSeconds, state_.timeline_.timelineQuickStateBridge_->durationSeconds());
+    if (state_.timeline_.stateBridge_ != nullptr) {
+        chartEndSeconds = qMax(chartEndSeconds, state_.timeline_.stateBridge_->durationSeconds());
         if (chartEndSeconds <= 0.0) {
-            for (const auto& line : state_.timeline_.timelineQuickStateBridge_->renderSnapshot().lines) {
+            for (const auto& line : state_.timeline_.stateBridge_->renderSnapshot().lines) {
                 if (!line.notes.isEmpty()) { zeroTimeChartHasNotes = true; break; }
             }
         }

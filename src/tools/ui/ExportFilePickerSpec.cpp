@@ -41,6 +41,7 @@ class Engine final : public miacode::ExportEngine {
 public:
     VideoExportTask task;
     VideoExportTask launchedTask;
+    int launchedDifficulty = 0;
     miacode::preview_video::PreviewEffects sharedEffects;
     miacode::preview_video::PreviewEffects auditionEffects;
     bool launchSucceeds = false;
@@ -63,8 +64,9 @@ public:
     void clearAudition() override {}
     void stopAudition() override {}
     void setAuditionClockCountEnabled(int, bool) override {}
-    bool launchVideoExport(const VideoExportTask& requested, int, QString*) override
+    bool launchVideoExport(const VideoExportTask& requested, int difficulty, QString*) override
     {
+        launchedDifficulty = difficulty;
         launchedTask = requested;
         return launchSucceeds;
     }
@@ -324,10 +326,40 @@ ApplicationWindow {
         expect(session.duoDifficulty() == 7 && session.duoChartPath() == partnerPath,
                "a separate partner file uses its own difficulty list");
         expect(session.estimatedSizeBytes() > originalEstimate, "a longer partner extends the full export estimate");
+        const auto multiPath = QDir(seedDirectory).filePath(QStringLiteral("B-multi.txt"));
+        QFile multiple(multiPath);
+        expect(multiple.open(QIODevice::WriteOnly), "multi-difficulty partner is writable");
+        multiple.write("&title=AB\n&inote_3=\n&inote_4=(120){4}4,4,E\n&inote_5=(120){4}5,5,E\n");
+        multiple.close();
+        QSignalSpy choices(&historyRequests, &miacode::UiRequestService::choiceRequested);
+        const auto pick = [&](const QString& answer) {
+            session.browseDuoChart();
+            historyRequests.submitFileResult(historyId, QUrl::fromLocalFile(multiPath));
+            expect(choices.size() == 1 && session.duoDifficulty() == 7 && session.duoChartPath() == partnerPath,
+                "multiple playable slots request a choice without replacing B");
+            if (choices.isEmpty()) return;
+            const auto offer = choices.takeFirst();
+            expect(offer.at(1).toMap().value("choices").toList().size() == 3,
+                "only playable slots and cancel are offered");
+            historyRequests.submitChoiceResult(offer.first().toString(), answer);
+        };
+        pick(QStringLiteral("cancel"));
+        expect(session.duoDifficulty() == 7 && session.duoChartPath() == partnerPath,
+            "cancelling a difficulty choice preserves the previous file and slot");
+        pick(QStringLiteral("4"));
+        expect(session.selectedDifficultyId() == 5 && session.duoDifficulty() == 4
+            && session.duoChartPath() == multiPath && !session.combineDuoAchievement(),
+            "A keeps its difficulty and B uses the chosen slot even when it also offers A's difficulty");
+        session.setCombineDuoAchievement(true);
+        session.startExport();
+        expect(seed.launchedDifficulty == 5 && seed.launchedTask.secondDifficultyId == 4
+            && seed.launchedTask.secondChartPath == multiPath && seed.launchedTask.combineDuoAchievement,
+            "the selected B difficulty and combined rate reach the launch together");
         session.browseDuoChart();
         session.setDuoEnabled(false);
         historyRequests.submitFileResult(historyId, QUrl::fromLocalFile(partnerPath));
-        expect(!session.duoEnabled() && session.duoChartPath().isEmpty() && !session.duoDifficulty(),
+        expect(!session.duoEnabled() && session.duoChartPath().isEmpty() && !session.duoDifficulty()
+               && !session.combineDuoAchievement(),
                "disabling the pair rejects a late file result");
         session.browseOutputPath();
         expect(folder() == QFileInfo(seed.task.chartPath).absolutePath(), "relative video output starts beside the chart");

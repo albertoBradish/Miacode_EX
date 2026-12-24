@@ -12,7 +12,7 @@
 #include <QVariantMap>
 #include <memory>
 
-class TimelineQuickModel;
+namespace miacode::timeline::model { class Model; }
 
 namespace miacode {
 class ChartWorkspace;
@@ -149,7 +149,7 @@ private:
     ChartWorkspaceFileService& files_;
     Input input_;
     std::optional<Result> result_;
-    std::unique_ptr<TimelineQuickModel> editorDropTimeline_;
+    std::unique_ptr<miacode::timeline::model::Model> editorDropTimeline_;
     QHash<int, EditState> edits_;
     QThreadPool pool_;
     QTimer debounce_;

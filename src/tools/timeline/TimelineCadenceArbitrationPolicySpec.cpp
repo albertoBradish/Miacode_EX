@@ -1,6 +1,6 @@
 #include <QTextStream>
 
-#include "timeline/TimelineCadenceArbitrationPolicy.h"
+#include "timeline/view/Cadence.h"
 
 namespace {
 

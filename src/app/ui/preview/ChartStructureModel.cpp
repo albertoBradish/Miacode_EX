@@ -8,7 +8,7 @@
 #include "common/TaskCancellation.h"
 #include "core/chart/ChartAssetPaths.h"
 #include "core/chart/model/TimelineMarkerOffset.h"
-#include "timeline/TimelineQuickModel.h"
+#include "timeline/model/Model.h"
 
 #include <QDataStream>
 #include <QCryptographicHash>
@@ -615,7 +615,7 @@ std::optional<chart_preview::MediaRange> ChartStructureModel::dropRangeForEditor
     if (!firstValid) return std::nullopt;
 
     if (!editorDropTimeline_) {
-        editorDropTimeline_ = std::make_unique<TimelineQuickModel>();
+        editorDropTimeline_ = std::make_unique<miacode::timeline::model::Model>();
         editorDropTimeline_->rebuildFromText(input_.chart, input_.first, input_.timing);
     }
     return editorDropTimeline_->resolveMediaRangeForSelection(start, end, mediaDuration());

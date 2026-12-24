@@ -19,7 +19,7 @@
 #include "common/DebugOptions.h"
 #include "core/video/PreviewInteractionConfig.h"
 #include "preview/runtime/PreviewRuntime.h"
-#include "timeline/quick/TimelineQuickStateBridge.h"
+#include "timeline/view/State.h"
 #include "preview/stage_media/PreviewStageMediaHost.h"
 #include "core/scene/PreviewProgressStatsCache.h"
 #include "core/chart/transform/ChartBatchTransform.h"
@@ -186,7 +186,7 @@ void Session::finishFrameBootstrap(const std::function<void(const QString&)>& lo
     });
 
     // Watchdog, not the visual cadence. The timeline's playback sampling is driven by
-    // TimelineQuickItem's afterAnimating hook (bridge::renderCadenceTick, connected in
+    // miacode::timeline::view::TimelineItem's afterAnimating hook (bridge::renderCadenceTick, connected in
     // MainWindow.FrameBootstrap.cpp), which is phase-locked to the frame being synced.
     // Driving the sample from this free-running timer instead was the timeline judder: the
     // timer's phase drifts against vsync (~2.3us/frame measured), so sample->present latency
@@ -248,8 +248,8 @@ void Session::finishFrameBootstrap(const std::function<void(const QString&)>& lo
     logStartupStage("timers_ready");
 
     loadPortableState();
-    if (state_.timeline_.timelineQuickStateBridge_ != nullptr) {
-        state_.timeline_.timelineQuickStateBridge_->setShowHandOrderAnnotations(
+    if (state_.timeline_.stateBridge_ != nullptr) {
+        state_.timeline_.stateBridge_->setShowHandOrderAnnotations(
             previewShowHandOrderAnnotations_);
     }
     logStartupStage("portable_state_loaded");

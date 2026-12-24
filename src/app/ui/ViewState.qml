@@ -2,6 +2,7 @@ import QtQuick
 
 QtObject {
     signal difficultyEditorActivationRequested(int difficultyId)
+    signal metadataEditorActivationRequested()
     signal applicationEditorActivationRequested(string key)
     signal editorPresentationCleared()
     signal metadataOverlayExitRequested()
@@ -150,6 +151,10 @@ QtObject {
         }
         openEditorTabs = openEditorTabs.concat(keys)
         openDifficultyEditor(currentId)
+    }
+
+    function requestMetadataEditorFromOverlay() {
+        metadataEditorActivationRequested()
     }
 
     function openLatencyEditor() {

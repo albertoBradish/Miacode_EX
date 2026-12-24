@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 
 #include <QFont>
 #include <QString>
@@ -30,7 +31,15 @@ struct PreviewHudStats {
     double deluxeRate = 0.0;
     int deluxeBreakCurrent = 0;
     int deluxeBreakTotal = 0;
+    // Set only on the playfield that draws the pair's shared achievement.
+    std::optional<double> combinedAchievement;
 };
+
+inline double combinedDuoAchievement(const PreviewHudStats& a, const PreviewHudStats& b)
+{
+    // Each DX rate includes its own break bonus and its own denominator.
+    return qBound(0.0, a.deluxeRate + b.deluxeRate, 202.0);
+}
 
 enum class PreviewHudFontArea {
     ChartInfo,

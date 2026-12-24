@@ -50,7 +50,7 @@ void ExportQuickChartPair::applyGeometry(QSize output, bool chartPreview, bool f
     hud_->setSize(b.size());
 }
 
-void ExportQuickChartPair::sync(const miacode::preview::scene::PreviewFrameState& first,
+void ExportQuickChartPair::sync(miacode::preview::scene::PreviewFrameState& first,
                                 miacode::preview::scene::PreviewRenderLayerFlags layers,
                                 bool backgroundVisible, bool fullBackground, qreal brightness)
 {
@@ -60,6 +60,10 @@ void ExportQuickChartPair::sync(const miacode::preview::scene::PreviewFrameState
     state_.render.showObjectStatsHud = first.render.showObjectStatsHud;
     state_.media = first.media;
     miacode::preview::scene::refreshPreviewFrameStateHudStatsSnapshot(state_);
+    if (first.render.duoAchievement == miacode::preview::scene::DuoAchievementMode::Combined) {
+        first.hudStatsSnapshot.combinedAchievement = miacode::preview::scene::combinedDuoAchievement(
+            first.hudStatsSnapshot, state_.hudStatsSnapshot);
+    }
     background_->setVisible(backgroundVisible && !fullBackground);
     if (backgroundVisible && !fullBackground) background_->setFrameState(state_, false, brightness);
     scene_->setLayerFlags(layers);

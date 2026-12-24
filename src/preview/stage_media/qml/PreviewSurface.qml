@@ -65,6 +65,14 @@ Item {
         logger.logPreviewInteraction(action, payload)
     }
 
+    function refreshActiveVideoOutput() {
+        if (attachedMediaHost && visible && hostWindow && hostWindow.visible
+                && hostWindow.visibility !== Window.Minimized
+                && attachedMediaHost.refreshVideoOutputFrames) {
+            attachedMediaHost.refreshVideoOutputFrames()
+        }
+    }
+
     function syncVideoOutputBinding() {
         const videoOutput = previewStageMedia.videoOutputObject
         const innerVideoOutput = previewStageMedia.innerVideoOutputObject
@@ -77,8 +85,6 @@ Item {
                 attachedMediaHost.detachVideoOutputObjects(attachedVideoOutputObject, attachedInnerVideoOutputObject)
             else
                 attachedMediaHost.detachVideoOutputObject(attachedVideoOutputObject)
-            attachedVideoOutputObject?.clearOutput()
-            attachedInnerVideoOutputObject?.clearOutput()
             logSurface(
                 "preview_surface_video_output_detach",
                 "has_video_output=" + (attachedVideoOutputObject ? 1 : 0)
@@ -125,8 +131,14 @@ Item {
     onRuntimeChanged: logSurface("preview_surface_runtime_changed")
     onXChanged: geometryLogTimer.restart()
     onYChanged: geometryLogTimer.restart()
-    onWidthChanged: geometryLogTimer.restart()
-    onHeightChanged: geometryLogTimer.restart()
+    onWidthChanged: {
+        syncVideoOutputBinding()
+        geometryLogTimer.restart()
+    }
+    onHeightChanged: {
+        syncVideoOutputBinding()
+        geometryLogTimer.restart()
+    }
     Component.onCompleted: {
         syncVideoOutputBinding()
         geometryLogTimer.restart()
@@ -162,6 +174,15 @@ Item {
             root.syncVideoOutputBinding()
             root.logSurface("preview_surface_window_visible_changed")
         }
+
+        function onVisibilityChanged() {
+            root.syncVideoOutputBinding()
+            root.refreshActiveVideoOutput()
+        }
+
+        function onSceneGraphInitialized() {
+            root.refreshActiveVideoOutput()
+        }
     }
 
     Rectangle {
@@ -173,6 +194,8 @@ Item {
     PreviewRuntimeQml.PreviewStageMediaItem {
         id: previewStageMedia
         anchors.fill: parent
+        z: 0
+        surfaceActive: root.visible
         mediaHost: root.mediaHost
         scaleMode: root.chartPreviewSplit ? 0 : (mediaHost ? mediaHost.backgroundScaleMode : 0)
         visible: !root.chartPreviewSplit || root.introStyle.pvPreviewVideoUnderlay
@@ -259,7 +282,7 @@ Item {
         Loader {
             id: introOverlayLoader
             active: introOverlayLayer.visible
-            source: "qrc:/intro/qml/IntroOverlay.qml"
+            asynchronous: true
             width: root.chartPreviewStyle ? Math.max(1, introOverlayLayer.width * height
                 / Math.max(1, introOverlayLayer.height)) : 1920
             height: 1080
@@ -268,6 +291,14 @@ Item {
                 : Math.max(introOverlayLayer.width / width, introOverlayLayer.height / height)
             x: introOverlayLayer.width / 2 - width / 2
             y: introOverlayLayer.height / 2 - height / 2
+            function syncOverlaySource() {
+                if (active)
+                    setSource("qrc:/intro/qml/IntroOverlay.qml", { asynchronousMedia: true })
+                else
+                    source = ""
+            }
+            Component.onCompleted: syncOverlaySource()
+            onActiveChanged: syncOverlaySource()
             onLoaded: {
                 introOverlayLayer.syncIntroOverlayData()
                 introOverlayLayer.syncIntroOverlayFrame()

@@ -1,6 +1,8 @@
 miacode_add_dev_tool(playback_shortcut_scope_spec TEST
     SOURCES
         src/tools/ui/PlaybackShortcutScopeSpec.cpp
+        src/app/ui/chrome/ShortcutBinding.cpp
+        src/app/ui/chrome/ShortcutBinding.h
         src/app/ui/chrome/EditorInputContext.cpp
         src/app/ui/chrome/EditorInputContext.h
         src/app/services/ShortcutRegistry.cpp
@@ -176,6 +178,8 @@ miacode_add_dev_tool(qml_analysis_model_spec TEST
 miacode_add_dev_tool(qml_shortcut_binding_spec TEST
     SOURCES
         src/tools/ui/QmlShortcutBindingSpec.cpp
+        src/app/ui/chrome/ShortcutBinding.cpp
+        src/app/ui/chrome/ShortcutBinding.h
         src/app/ui/chrome/EditorInputContext.cpp
         src/app/ui/chrome/EditorInputContext.h
         src/app/ui/chrome/ShortcutModel.cpp
@@ -190,6 +194,14 @@ miacode_add_dev_tool(qml_shortcut_binding_spec TEST
 )
 target_compile_definitions(qml_shortcut_binding_spec PRIVATE
     "MIACODE_SOURCE_ROOT=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
+# The chrome components import MiaCode.UI. Its generated qmldir resolves
+# scripts at the module's resource URL even when a spec loads QML from disk.
+foreach(shortcut_spec IN ITEMS playback_shortcut_scope_spec qml_shortcut_binding_spec)
+    qt_add_resources(${shortcut_spec} "${shortcut_spec}_qml_scripts"
+        PREFIX "/qt/qml/MiaCode/UI"
+        FILES src/app/ui/layout/WorkbenchLayouts.js "${MIACODE_THEME_PALETTE_SCRIPT}"
+              src/app/ui/chrome/PreviewShortcuts.qml src/app/ui/theme/Theme.qml)
+endforeach()
 
 # The timeline half of the same push: the QSG surface has to tell the window
 # it is writable before playback may move the playhead. Links the real

@@ -307,6 +307,7 @@ struct VideoExportTask : VideoExportChartData {
     // document before launch and the worker builds secondChart from that text.
     QString secondChartPath;
     int secondDifficultyId = 0;
+    bool combineDuoAchievement = false;
     QString secondChartTextUtf8;
     std::shared_ptr<const VideoExportChartData> secondChart;
     // An engaged, empty range represents a Drop cleared in the editor.

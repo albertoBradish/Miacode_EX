@@ -9,6 +9,7 @@
 #include "app/ui/document/DifficultyOptions.h"
 
 #include "core/chart/document/SimaiDocument.h"
+#include "core/chart/parser/SimaiParser.h"
 
 #include "app/services/JobProgressService.h"
 #include "app/ui/preferences/LocaleService.h"
@@ -94,6 +95,7 @@ ExportSession::ExportSession(miacode::ShellNotifications& notifications,
     connect(&miacode::LocaleService::instance(), &miacode::LocaleService::languageChanged,
             this, [this](const QString&) {
                 fontLibraryOptionsCacheValid_ = false;
+                introSoundOptionsCacheValid_ = false;
                 emit localeLabelsChanged();
                 emit outputChanged();
                 emit fontLibraryChanged();
@@ -162,9 +164,14 @@ ExportSession::ExportSession(miacode::ShellNotifications& notifications,
     connect(&notifications, &miacode::ShellNotifications::presentationChanged,
             this, &ExportSession::introPreviewStateChanged);
     // The size estimate follows everything that feeds planVideoRate.
-    connect(this, &ExportSession::outputChanged, this, &ExportSession::estimateChanged);
-    connect(this, &ExportSession::rangeChanged, this, &ExportSession::estimateChanged);
-    connect(this, &ExportSession::introChanged, this, &ExportSession::estimateChanged);
+    const auto emitEstimateIfUnblocked = [this]() {
+        if (!suppressEstimateSignal_) {
+            emit estimateChanged();
+        }
+    };
+    connect(this, &ExportSession::outputChanged, this, emitEstimateIfUnblocked);
+    connect(this, &ExportSession::rangeChanged, this, emitEstimateIfUnblocked);
+    connect(this, &ExportSession::introChanged, this, emitEstimateIfUnblocked);
     connect(this, &ExportSession::rangeChanged, this, [this]() {
         if (rangePlaybackEnabled_ && !hasPendingSelectionRangeExport_) {
             emit playbackRangeRequested(true, exportStartSeconds(), exportEndSeconds());
@@ -427,6 +434,9 @@ bool ExportSession::introLevelTextRender() const
 
 QVariantList ExportSession::introSoundOptions() const
 {
+    if (introSoundOptionsCacheValid_) {
+        return introSoundOptionsCache_;
+    }
     QVariantList list;
     list.append(QVariantMap{
         {QStringLiteral("label"),
@@ -434,20 +444,21 @@ QVariantList ExportSession::introSoundOptions() const
         {QStringLiteral("fileName"), QString()},
     });
     const QString musicDirectory = miacode::preview_sfx::assetMusicDirectory();
-    if (musicDirectory.isEmpty()) {
-        return list;
+    if (!musicDirectory.isEmpty()) {
+        const QFileInfoList entries = QDir(musicDirectory).entryInfoList(
+            miacode::preview_sfx::supportedIntroSoundFileExtensions(),
+            QDir::Files,
+            QDir::Name | QDir::IgnoreCase);
+        for (const QFileInfo& entry : entries) {
+            list.append(QVariantMap{
+                {QStringLiteral("label"), entry.fileName()},
+                {QStringLiteral("fileName"), entry.fileName()},
+            });
+        }
     }
-    const QFileInfoList entries = QDir(musicDirectory).entryInfoList(
-        miacode::preview_sfx::supportedIntroSoundFileExtensions(),
-        QDir::Files,
-        QDir::Name | QDir::IgnoreCase);
-    for (const QFileInfo& entry : entries) {
-        list.append(QVariantMap{
-            {QStringLiteral("label"), entry.fileName()},
-            {QStringLiteral("fileName"), entry.fileName()},
-        });
-    }
-    return list;
+    introSoundOptionsCache_ = list;
+    introSoundOptionsCacheValid_ = true;
+    return introSoundOptionsCache_;
 }
 
 int ExportSession::introSoundIndex() const
@@ -571,6 +582,7 @@ int ExportSession::resolveDefaultDifficultyId(int previousActiveDifficultyId) co
 
 void ExportSession::enter(int previousActiveDifficultyId)
 {
+    auditionSyncPending_ = false;
     if (!pageSessionActive_) {
         pageSessionActive_ = true;
         emit pageSessionActiveChanged();
@@ -582,20 +594,44 @@ void ExportSession::enter(int previousActiveDifficultyId)
         emit selectedDifficultyIdChanged();
     }
     rebuildDifficultyList();
-    // PageHost marks the QML page after this returns. Seed waits one tick.
+    // PageHost marks the page after entry; reuse live timeline data synchronously
+    // when available, and defer audition install until the shell panel transition settles.
     const quint64 generation = ++pagePrepareGeneration_;
-    QTimer::singleShot(0, this, [this, generation]() {
-        if (!pageSessionActive_ || generation != pagePrepareGeneration_) {
-            return;
+    if (difficultyExists(selectedDifficultyId_) && engine() != nullptr) {
+        if (auto cached = engine()->tryBuildCachedSeedTask(selectedDifficultyId_, task_.muriAnalysisEnabled); cached.has_value()) {
+            applySeedTask(selectedDifficultyId_, std::move(*cached));
+            setPreparationPending(false);
+            QTimer::singleShot(0, this, [this, generation]() {
+                if (!pageSessionActive_ || generation != pagePrepareGeneration_) {
+                    return;
+                }
+                scheduleAuditionSync();
+            });
+        } else {
+            setPreparationPending(true);
+            QTimer::singleShot(0, this, [this, generation]() {
+                if (!pageSessionActive_ || generation != pagePrepareGeneration_) {
+                    return;
+                }
+                preparePreview(selectedDifficultyId_);
+            });
         }
-        seedFromDifficulty(selectedDifficultyId_);
-        syncAudition();
-    });
-    // Re-scan once per real page entry so imports made by another QML surface
-    // are visible, while repeated property reads during this entry share the
-    // materialized option list.
-    fontLibraryOptionsCacheValid_ = false;
-    emit fontLibraryChanged();
+    } else {
+        setPreparationPending(true);
+        QTimer::singleShot(0, this, [this, generation]() {
+            if (!pageSessionActive_ || generation != pagePrepareGeneration_) {
+                return;
+            }
+            preparePreview(selectedDifficultyId_);
+        });
+    }
+    // Re-scan once per real page entry, deferred until the Intro tab is opened.
+    fontLibraryRefreshPending_ = true;
+    if (settingsTab_ == QLatin1String("intro")) {
+        fontLibraryRefreshPending_ = false;
+        fontLibraryOptionsCacheValid_ = false;
+        emit fontLibraryChanged();
+    }
 }
 
 void ExportSession::leave()
@@ -609,10 +645,10 @@ void ExportSession::leave()
     }
     setRangePlaybackEnabled(false);
     ++pagePrepareGeneration_;
-    if (!hasSeededTask_) {
-        clearPendingSelectionRangeExport();
-    }
+    auditionSyncPending_ = false;
+    clearPendingSelectionRangeExport();
     pageSessionActive_ = false;
+    setPreparationPending(false);
     emit pageSessionActiveChanged();
     emit rangePlaybackStateChanged();
     savePreferences();
@@ -664,8 +700,7 @@ void ExportSession::replaceDocument(int preferredDifficultyId)
     rebuildDifficultyList();
 
     if (pageSessionActive_) {
-        seedFromDifficulty(selectedDifficultyId_);
-        syncAudition();
+        preparePreview(selectedDifficultyId_);
     }
     if (!difficultyExists(selectedDifficultyId_)) {
         emit outputChanged();
@@ -689,9 +724,7 @@ void ExportSession::selectDifficulty(int difficultyId)
     if (!pageSessionActive_) {
         return;
     }
-    ++pagePrepareGeneration_;
-    seedFromDifficulty(selectedDifficultyId_);
-    syncAudition();
+    preparePreview(selectedDifficultyId_);
 }
 
 void ExportSession::setActiveTab(const QString& tabId)
@@ -719,7 +752,7 @@ void ExportSession::setActiveTab(const QString& tabId)
     emit batchChanged();
     emit rangePlaybackStateChanged();
     if (pageSessionActive_) {
-        syncAudition();
+        scheduleAuditionSync();
     }
 }
 
@@ -733,6 +766,11 @@ void ExportSession::setSettingsTab(const QString& tabId)
         return;
     }
     settingsTab_ = next;
+    if (settingsTab_ == QLatin1String("intro") && fontLibraryRefreshPending_) {
+        fontLibraryRefreshPending_ = false;
+        fontLibraryOptionsCacheValid_ = false;
+        emit fontLibraryChanged();
+    }
     emit settingsTabChanged();
 }
 
@@ -755,16 +793,18 @@ void ExportSession::refreshFromDocument()
     }
     rebuildDifficultyList();
     if (pageSessionActive_) {
-        ++pagePrepareGeneration_;
-        seedFromDifficulty(selectedDifficultyId_);
-        syncAudition();
+        preparePreview(selectedDifficultyId_);
     }
     emit batchChanged();
 }
 
 void ExportSession::applyPreferences()
 {
-    const QJsonObject settings = miacode::app_preferences::loadDialogPreferences();
+    applyPreferences(miacode::app_preferences::loadDialogPreferences());
+}
+
+void ExportSession::applyPreferences(const QJsonObject& settings)
+{
     // Keep the established first-run defaults shared with the Widgets dialog.
     task_.clockCountEnabled = false;
     task_.intro.mode = QStringLiteral("auto");
@@ -837,8 +877,89 @@ void ExportSession::seedFromDifficulty(int difficultyId)
         emit dropChanged();
         return;
     }
+    applySeedTask(difficultyId, engine()->buildSeedTask(difficultyId, task_.muriAnalysisEnabled));
+}
+
+void ExportSession::setPreparationPending(bool pending)
+{
+    if (preparationPending_ == pending) {
+        return;
+    }
+    preparationPending_ = pending;
+    emit preparationPendingChanged();
+    emit rangePlaybackStateChanged();
+}
+
+void ExportSession::setAuditionDeferred(bool deferred)
+{
+    if (auditionDeferred_ == deferred) {
+        return;
+    }
+    auditionDeferred_ = deferred;
+    emit auditionDeferredChanged();
+    if (!auditionDeferred_ && pageSessionActive_ && !preparationPending_ && auditionSyncPending_) {
+        auditionSyncPending_ = false;
+        syncAudition();
+    }
+}
+
+void ExportSession::scheduleAuditionSync()
+{
+    if (!pageSessionActive_ || preparationPending_) {
+        return;
+    }
+    if (auditionDeferred_) {
+        auditionSyncPending_ = true;
+        return;
+    }
+    auditionSyncPending_ = false;
+    syncAudition();
+}
+
+void ExportSession::preparePreview(int difficultyId)
+{
+    const quint64 generation = ++pagePrepareGeneration_;
+    if (!difficultyExists(difficultyId) || engine() == nullptr) {
+        setPreparationPending(false);
+        seedFromDifficulty(difficultyId);
+        scheduleAuditionSync();
+        return;
+    }
+    auto* const sourceEngine = engine();
+    if (auto cached = sourceEngine->tryBuildCachedSeedTask(difficultyId, task_.muriAnalysisEnabled); cached.has_value()) {
+        applySeedTask(difficultyId, std::move(*cached));
+        setPreparationPending(false);
+        scheduleAuditionSync();
+        return;
+    }
+    setPreparationPending(true);
+    const auto isCurrent = [this, sourceEngine, difficultyId, generation]() {
+        return pageSessionActive_ && generation == pagePrepareGeneration_
+            && difficultyId == selectedDifficultyId_ && engine() == sourceEngine;
+    };
+    sourceEngine->requestSeedTask(difficultyId, this, isCurrent,
+        [this, difficultyId, isCurrent](std::optional<VideoExportTask> task) {
+            if (!isCurrent()) {
+                return;
+            }
+            if (!task.has_value()) {
+                // A workspace revision changed during preparation. Re-capture
+                // the latest document without publishing the old result.
+                QTimer::singleShot(0, this, [this, difficultyId, isCurrent]() {
+                    if (isCurrent())
+                        preparePreview(difficultyId);
+                });
+                return;
+            }
+            applySeedTask(difficultyId, std::move(*task));
+            setPreparationPending(false);
+            scheduleAuditionSync();
+        }, task_.muriAnalysisEnabled);
+}
+
+void ExportSession::applySeedTask(int difficultyId, VideoExportTask seededTask)
+{
     setUnavailableReason(QString());
-    VideoExportTask seededTask = engine()->buildSeedTask(difficultyId, task_.muriAnalysisEnabled);
     detectedIntroMode_ = normalizedIntroBannerMode(seededTask.intro.mode);
     if (hasSeededTask_) {
         miacode::video_export::copyVideoExportUserSettings(task_, &seededTask);
@@ -860,16 +981,20 @@ void ExportSession::seedFromDifficulty(int difficultyId)
     refreshIntroWindow(false);
     emit dropChanged();
     adoptPreviewRenderSettings();
-    emit outputChanged();
-    emit videoChanged();
-    emit introChanged();
-    emit rangeChanged();
-    emit batchChanged();
+    {
+        const QScopedValueRollback suppress(suppressEstimateSignal_, true);
+        emit outputChanged();
+        emit videoChanged();
+        emit introChanged();
+        emit rangeChanged();
+        emit batchChanged();
+    }
+    emit estimateChanged();
 }
 
 void ExportSession::syncAudition()
 {
-    if (engine() == nullptr || !pageSessionActive_) {
+    if (engine() == nullptr || !pageSessionActive_ || preparationPending_) {
         return;
     }
     if (!difficultyExists(selectedDifficultyId_)) {
@@ -1011,6 +1136,7 @@ VideoExportTask ExportSession::buildRequestedTask() const
     if (duoEnabled_ && activeTab_ == QLatin1String("export") && videoExportProducesMp4(task.outputMode)) {
         task.secondChartPath = duoChartPath_.isEmpty() ? task.chartPath : duoChartPath_;
         task.secondDifficultyId = duoDifficulty_;
+        task.combineDuoAchievement = combineDuoAchievement_;
     }
     applyOwnerLiveFields(&task);
     if (task.effects.usesDrop() && activeTab_ == QLatin1String("export") && chartPreviewContextProvider_) {
@@ -1049,17 +1175,23 @@ void ExportSession::refreshDuoDuration()
         if (context.document)
             duoDuration_ = videoExportPartnerDuration(context.document->toText(), duoDifficulty_);
     } else {
-        QFile file(duoChartPath_);
-        if (file.open(QIODevice::ReadOnly))
-            duoDuration_ = videoExportPartnerDuration(QString::fromUtf8(file.readAll()), duoDifficulty_);
+        duoDuration_ = videoExportPartnerDuration(readVideoExportChartText(duoChartPath_), duoDifficulty_);
     }
 }
 
 void ExportSession::setDuoDifficulty(int id)
 {
     if (!duoEnabled_ || exportRunning_ || !duoDifficultyIds_.contains(id) || id == duoDifficulty_) return;
+    ++duoPickerGeneration_;
     duoDifficulty_ = id;
     refreshDuoDuration();
+    emit outputChanged();
+}
+
+void ExportSession::setCombineDuoAchievement(bool enabled)
+{
+    if (!duoEnabled_ || exportRunning_ || combineDuoAchievement_ == enabled) return;
+    combineDuoAchievement_ = enabled;
     emit outputChanged();
 }
 
@@ -1077,6 +1209,7 @@ void ExportSession::setDuoEnabled(bool enabled)
     duoChartPath_.clear();
     duoDifficultyIds_.clear();
     duoDifficulty_ = 0;
+    combineDuoAchievement_ = false;
     duoDuration_ = 0.0;
     emit outputChanged();
 }
@@ -1107,29 +1240,56 @@ void ExportSession::browseDuoChart()
         if (!self || path.isEmpty() || self->exportRunning_ || !self->duoEnabled_
             || generation != self->duoPickerGeneration_) return;
         const QFileInfo info(path);
-        if (info == QFileInfo(self->task_.chartPath)) {
-            self->useCurrentDuoChart();
-            return;
-        }
+        const bool currentFile = info == QFileInfo(self->task_.chartPath);
         QList<int> ids;
-        QFile file(path);
-        if (info.isFile() && file.open(QIODevice::ReadOnly)) {
-            const auto document = SimaiDocument::fromText(QString::fromUtf8(file.readAll()));
-            for (int id : document.difficultyIds()) {
-                const auto* slot = document.difficulty(id);
-                if (slot && !slot->chart.trimmed().isEmpty()) ids.append(id);
-            }
+        QVariantList choices;
+        SimaiDocument document;
+        if (currentFile) {
+            if (!self->engine()) return;
+            const auto context = self->chartPreviewContext();
+            if (context.document) document = *context.document;
+        } else if (info.isFile()) {
+            document = SimaiDocument::fromText(readVideoExportChartText(path));
+        }
+        const auto timing = miacode::simai::buildTimingMetadata(document);
+        const auto candidates = currentFile ? self->engine()->difficultyIds() : document.difficultyIds();
+        for (int id : candidates) {
+            if (currentFile && id == self->selectedDifficultyId_) continue;
+            const auto* slot = document.difficulty(id);
+            if (!currentFile && !slot) continue;
+            const QString body = currentFile ? self->engine()->difficultyChartText(id) : slot->chart;
+            if (body.trimmed().isEmpty()) continue;
+            const auto parsed = SimaiParser::parseForTimeline(body, timing);
+            if (!parsed.errors.isEmpty() || parsed.noteMarkers.isEmpty()) continue;
+            ids.append(id);
+            const QString label = SimaiDocument::difficultyName(id)
+                + (slot ? QStringLiteral("  ") + slot->level.trimmed() : QString());
+            choices.append(QVariantMap{{"id", QString::number(id)}, {"label", label.trimmed()}});
         }
         if (ids.isEmpty()) {
             self->uiRequests_->postNotice(miacode::NoticeSeverity::Error,
                 miacode::localizedText("video_export.duo.open"), miacode::localizedText("video_export.duo.invalid"));
             return;
         }
-        self->duoChartPath_ = info.absoluteFilePath();
-        self->duoDifficultyIds_ = ids;
-        self->duoDifficulty_ = ids.contains(self->selectedDifficultyId_) ? self->selectedDifficultyId_ : ids.first();
-        self->refreshDuoDuration();
-        emit self->outputChanged();
+        // Commit the file and slot together. Dismissal leaves the previous B intact.
+        const auto select = [self, generation, ids, filePath = currentFile ? QString() : info.absoluteFilePath()]
+            (const QString& choice) {
+            if (!self || !self->duoEnabled_ || self->exportRunning_ || generation != self->duoPickerGeneration_) return;
+            const int id = choice.toInt();
+            if (!ids.contains(id)) return;
+            self->duoChartPath_ = filePath;
+            self->duoDifficultyIds_ = ids;
+            self->duoDifficulty_ = id;
+            self->refreshDuoDuration();
+            emit self->outputChanged();
+        };
+        if (ids.size() == 1) {
+            select(QString::number(ids.first()));
+            return;
+        }
+        choices.append(QVariantMap{{"id", "cancel"}, {"label", qtTrId("action.cancel")}, {"default", true}});
+        self->uiRequests_->requestChoice(miacode::localizedText("video_export.duo.pick_difficulty"),
+            info.fileName(), choices, QStringLiteral("cancel"), select);
     });
 }
 
@@ -1159,7 +1319,7 @@ void ExportSession::setHandOrderPublish(bool enabled)
 
 void ExportSession::startExport()
 {
-    if (engine() == nullptr || exportRunning_) {
+    if (engine() == nullptr || exportRunning_ || preparationPending_) {
         return;
     }
     if (jobProgress_ != nullptr && jobProgress_->active()) {
@@ -1537,6 +1697,7 @@ void ExportSession::applyIntroSoundImport(const QString& selectedPath)
         }
     }
 
+    introSoundOptionsCacheValid_ = false;
     emit introSoundOptionsChanged();
     setIntroSoundFileName(importedName);
 }
@@ -1552,6 +1713,7 @@ void ExportSession::openIntroSoundDirectory()
 void ExportSession::refreshIntroSoundOptions()
 {
     // Files may have been added or removed in the folder since the list was built.
+    introSoundOptionsCacheValid_ = false;
     emit introSoundOptionsChanged();
     emit introChanged();
 }

@@ -1,12 +1,12 @@
 #include "tools/RenderSpecPlatform.h"
 #include "core/chart/parser/HandOrderAnnotationSyntax.h"
 #include "core/chart/parser/SimaiParser.h"
-#include "timeline/TimelineNoteAssets.h"
+#include "timeline/scene/NoteAssets.h"
 #include "core/scene/PreviewSkinSelectors.h"
-#include "timeline/TimelineQuickModel.h"
-#include "timeline/TimelineSceneStateBuilder.h"
-#include "timeline/quick/TimelineQuickItem.h"
-#include "timeline/quick/TimelineQuickStateBridge.h"
+#include "timeline/model/Model.h"
+#include "timeline/scene/SceneBuilder.h"
+#include "timeline/view/TimelineItem.h"
+#include "timeline/view/State.h"
 
 #include <QApplication>
 #include <QDir>
@@ -34,7 +34,7 @@ bool sameStops(const QVector<HandOrderTrackStop>& a, const QVector<HandOrderTrac
     return true;
 }
 
-bool sameHands(const TimelineRenderNote& quick, const TimelineNoteMarker& marker)
+bool sameHands(const miacode::timeline::model::Note& quick, const TimelineNoteMarker& marker)
 {
     if (quick.slideBranchIndex != marker.slideBranchIndex || quick.handOrderHead != marker.handOrderHead
         || quick.handOrderWifiMode != marker.handOrderWifiMode
@@ -45,14 +45,14 @@ bool sameHands(const TimelineRenderNote& quick, const TimelineNoteMarker& marker
     return true;
 }
 
-QVector<TimelineRenderNote> notes(const TimelineRenderSnapshot& snapshot)
+QVector<miacode::timeline::model::Note> notes(const miacode::timeline::model::Snapshot& snapshot)
 {
-    QVector<TimelineRenderNote> result;
+    QVector<miacode::timeline::model::Note> result;
     for (const auto& line : snapshot.lines) result += line.notes;
     return result;
 }
 
-bool hasType(const QVector<miacode::timeline::TimelineSceneSprite>& sprites, const QString& prefix)
+bool hasType(const QVector<miacode::timeline::Sprite>& sprites, const QString& prefix)
 {
     return std::any_of(sprites.cbegin(), sprites.cend(),
         [&](const auto& sprite) { return sprite.spriteType.startsWith(prefix); });
@@ -61,7 +61,7 @@ bool hasType(const QVector<miacode::timeline::TimelineSceneSprite>& sprites, con
 // Exercise the real timeline QSG item and texture cache without a desktop window.
 class OffscreenTimeline {
 public:
-    bool initialize(TimelineQuickStateBridge* bridge)
+    bool initialize(miacode::timeline::view::State* bridge)
     {
         const auto fail = [](const char* reason) {
             QTextStream(stderr) << "Offscreen initialization: " << reason << '\n';
@@ -83,7 +83,7 @@ public:
         framebuffer = std::make_unique<QOpenGLFramebufferObject>(QSize(1400, 320), format);
         if (!framebuffer->isValid()) return fail("framebuffer");
         window->setRenderTarget(QQuickRenderTarget::fromOpenGLTexture(framebuffer->texture(), framebuffer->size()));
-        item = new TimelineQuickItem(window->contentItem());
+        item = new miacode::timeline::view::TimelineItem(window->contentItem());
         item->setSize(QSizeF(1400, 320));
         item->setStateBridge(bridge);
         return true;
@@ -117,7 +117,7 @@ private:
     std::unique_ptr<QQuickRenderControl> control;
     std::unique_ptr<QQuickWindow> window;
     std::unique_ptr<QOpenGLFramebufferObject> framebuffer;
-    TimelineQuickItem* item = nullptr;
+    miacode::timeline::view::TimelineItem* item = nullptr;
 };
 }
 
@@ -146,7 +146,7 @@ int main(int argc, char** argv)
     for (const QString& token : tokens) {
         const QString chart = "(120){4}" + token + ",\nE";
         const auto parsed = SimaiParser::validateSyntax(chart);
-        TimelineQuickModel model;
+        miacode::timeline::model::Model model;
         model.rebuildFromText(chart, 0.0);
         const auto quick = notes(model.snapshot());
         bool matches = parsed.ok && parsed.annotationErrors.isEmpty() && quick.size() == parsed.noteMarkers.size();
@@ -156,7 +156,7 @@ int main(int argc, char** argv)
     }
     for (const QString& token : {QStringLiteral("1~[head=l]"), QStringLiteral("1~bad"),
              QStringLiteral("1-5[4:1]~[track=split:0:l&0:r]")}) {
-        TimelineQuickModel model;
+        miacode::timeline::model::Model model;
         model.rebuildFromText("(120){4}" + token + ",2~r,", 0.0);
         const auto quick = notes(model.snapshot());
         expect(quick.size() == 2 && quick.first().handOrderHead == HandOrderHand::Unspecified
@@ -165,7 +165,7 @@ int main(int argc, char** argv)
             "invalid annotations retain native notes without assigning a false hand: " + token);
     }
 
-    TimelineQuickModel incremental;
+    miacode::timeline::model::Model incremental;
     const QString before = "(120){4}1~l,2h[4:1]~r,3-7[4:1]~[head=m;track=0:l|0.5:r],";
     const int editAt = before.indexOf("~l") + 1;
     QString after = before;
@@ -215,9 +215,9 @@ int main(int argc, char** argv)
     const QString chart = "(120){4}1~l/8~r,2~r,3~m/6~w,4h[2:1]~l,"
         "A1~l/B2~r/Cf~m,Ch[2:1]~r,,1-5[2:1]~[head=l;track=0:l|0.5:r],"
         "5w1[4:1]~[head=r;track=split:0:l&0:r],4w8[4:1]~[track=single:0:m],,E";
-    TimelineQuickModel model;
+    miacode::timeline::model::Model model;
     model.rebuildFromText(chart, 0.0);
-    TimelineQuickStateBridge bridge;
+    miacode::timeline::view::State bridge;
     bridge.setTimelineData(model.snapshot());
     const auto revision = bridge.notesRevision();
     bridge.setShowHandOrderAnnotations(false);
@@ -230,7 +230,7 @@ int main(int argc, char** argv)
     OffscreenTimeline renderer;
     expect(renderer.initialize(&bridge), "real offscreen timeline QSG initializes");
     if (!ok) return 1;
-    bridge.setQuickViewportSize(QSize(1400, 320));
+    bridge.setViewport(QSize(1400, 320));
     bridge.setZoomScale(1.5);
     bridge.setHorizontalScrollValue(600.0);
     for (const QString& skin : {QStringLiteral("skinSD"), QStringLiteral("skinDX")}) {
@@ -252,12 +252,12 @@ int main(int argc, char** argv)
                 expect(assets.noteIcons.contains("hand_order/" + hand + '/' + type),
                     skin + " preserves native material variants for " + hand + '/' + type);
         }
-        miacode::timeline::TimelineSceneBuildRequest request;
+        miacode::timeline::BuildRequest request;
         request.snapshot = model.snapshot();
         request.viewportSize = QSize(1400, 320);
         request.skinDirectory = directory;
         request.showHandOrderAnnotations = true;
-        const auto scene = miacode::timeline::TimelineSceneStateBuilder::build(request);
+        const auto scene = miacode::timeline::SceneBuilder::build(request);
         expect(hasType(scene.noteSprites, "hand_order/l/") && hasType(scene.noteSprites, "hand_order/r/")
             && hasType(scene.noteSprites, "hand_order/m/") && hasType(scene.noteSprites, "hand_order/w/")
             && hasType(scene.trackSprites, "wifi_single_badge"),
@@ -267,12 +267,12 @@ int main(int argc, char** argv)
             skin + " emits annotated tracks and hold bodies");
 
         for (bool wifi : {false, true}) {
-            TimelineQuickModel trackModel;
+            miacode::timeline::model::Model trackModel;
             trackModel.rebuildFromText(wifi
                 ? "(120){4}1w5[2:1]~[track=split:0:l|0.5:r&0:r|0.75:l],E"
                 : "(120){4}1!-5[2:1]~[track=0:l|0.5:r],E", 0.0);
             request.snapshot = trackModel.snapshot();
-            const auto trackScene = miacode::timeline::TimelineSceneStateBuilder::build(request);
+            const auto trackScene = miacode::timeline::SceneBuilder::build(request);
             bool correct = trackScene.trackSprites.size() > 4;
             bool sawFirst = false, sawSecond = false, sawLast = false;
             if (correct) {
@@ -306,7 +306,7 @@ int main(int argc, char** argv)
         expect(!original.isNull() && !colored.isNull() && original != colored,
             skin + " changes actual timeline pixels when hand-order visibility is enabled");
         expect(restored == original, skin + " returns exactly to the original raster after disabling annotations");
-        TimelineQuickModel plainModel;
+        miacode::timeline::model::Model plainModel;
         plainModel.rebuildFromText(miacode::hand_order::stripAnnotations(chart), 0.0);
         bridge.setTimelineData(plainModel.snapshot());
         bridge.setShowHandOrderAnnotations(true);

@@ -16,6 +16,7 @@ Item {
     readonly property var sceneWindow: root.Window.window
     function closePopups() {
         settingsMenu?.close()
+        zoomButton?.closeMenu()
         if (commentMenu) {
             commentMenu.pending = null
             commentMenu.close()
@@ -26,7 +27,6 @@ Item {
     onVisibleChanged: if (!visible) closePopups()
     property bool guideSettingsActive: false
     property bool verticalTimeline: false
-    readonly property real timelineRulerRightLimit: verticalTimeline ? 0 : Math.max(0, brightnessButton.x - 2)
     readonly property var structure: root.previewSession?.structure ?? null
     readonly property string dropLabel: qsTrId("timeline.drop_region")
 
@@ -133,20 +133,17 @@ Item {
         value: root.verticalTimeline ? (root.preferences.timelineVerticalDirection ?? "falling") : "horizontal"
     }
 
-    TimelineQuickItem {
+    TimelineView {
         id: timelineItem
         objectName: "timelineQuickItem"
 
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.topMargin: root.verticalTimeline ? brightnessButton.height : 0
         anchors.bottom: parent.bottom
         enabled: visible
         stateBridge: root.timelineSession.stateBridge
         lowPerformanceMode: root.preferences.lowPerformanceMode ?? false
-        headerRightLimit: root.timelineRulerRightLimit
-        headerMarkerRightLimit: root.timelineRulerRightLimit
         onHeaderNavigateRequested: second => root.timelineSession.headerNavigate(second)
         onCommentRequested: (second, position) => commentMenu.showAt(second, position)
         onTimelineWheelNavigateRequested: second => root.timelineSession.wheelNavigate(second)
@@ -314,27 +311,109 @@ Item {
         }
     }
 
-    IconButton {
-        id: brightnessButton
+    Item {
+        id: timelineControlsDock
 
-        width: implicitWidth
-        height: implicitHeight
-        x: root.width - 4 - width + horizontalInset
-        y: root.verticalTimeline
-            ? 0
-            : timelineItem.y + Math.max(0, (timelineItem.timelineTop - height) / 2)
+        anchors.right: timelineItem.right
+        anchors.bottom: timelineItem.bottom
+        anchors.rightMargin: 10
+        anchors.bottomMargin: 8
+        z: 5
         visible: timelineItem.visible
-        iconSource: Qt.resolvedUrl("icons/sliders-horizontal.svg")
-        filledIconSource: Qt.resolvedUrl("icons/sliders-horizontal-fill.svg")
-        tooltip: qsTrId("qml.timeline_settings")
-        active: settingsMenu.active
-        Accessible.description: qsTrId("qml.open_timeline_settings")
-        onClicked: {
-            if (settingsMenu.active) {
-                settingsMenu.close()
-                return
+        implicitWidth: dockRow.implicitWidth + 8
+        implicitHeight: Math.max(zoomButton.height, brightnessButton.implicitHeight) + 6
+
+        readonly property bool engaged: dockHover.hovered
+            || dockBlocker.containsMouse
+            || zoomButton.hovered
+            || zoomButton.activeFocus
+            || zoomButton.menuActive
+            || brightnessButton.hovered
+            || brightnessButton.activeFocus
+            || settingsMenu.active
+            || root.guideSettingsActive
+
+        opacity: engaged ? 0.96 : 0.48
+
+        Behavior on opacity {
+            enabled: Theme.animationsEnabled
+            NumberAnimation { duration: Theme.animDuration(150); easing.type: Easing.OutCubic }
+        }
+
+        HoverHandler {
+            id: dockHover
+        }
+
+        MouseArea {
+            id: dockBlocker
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            preventStealing: true
+            onPressed: mouse => { mouse.accepted = true }
+            onWheel: wheel => { wheel.accepted = true }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.controlRadius + 2
+            readonly property color baseTone: Theme.colors.background.elevated
+            color: Qt.rgba(
+                baseTone.r,
+                baseTone.g,
+                baseTone.b,
+                Theme.darkTheme
+                    ? (timelineControlsDock.engaged ? 0.84 : 0.62)
+                    : (timelineControlsDock.engaged ? 0.90 : 0.72))
+            border.width: 1 / Screen.devicePixelRatio
+            border.color: Theme.floatingBorderColor
+            border.pixelAligned: false
+
+            Behavior on color {
+                enabled: Theme.animationsEnabled
+                ColorAnimation { duration: Theme.animDuration(150); easing.type: Easing.OutCubic }
             }
-            settingsMenu.openAt(brightnessButton)
+        }
+
+        Row {
+            id: dockRow
+            anchors.centerIn: parent
+            spacing: 4
+
+            TimelineZoomControl {
+                id: zoomButton
+                anchors.verticalCenter: parent.verticalCenter
+                borderless: true
+                height: Theme.compactControlHeight
+                stateBridge: root.timelineSession.stateBridge
+            }
+
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1 / Screen.devicePixelRatio
+                height: 14
+                color: Theme.floatingBorderColor
+            }
+
+            IconButton {
+                id: brightnessButton
+                anchors.verticalCenter: parent.verticalCenter
+                compact: true
+                iconSource: Qt.resolvedUrl("icons/sliders-horizontal-fill.svg")
+                filledIconSource: Qt.resolvedUrl("icons/sliders-horizontal-fill.svg")
+                iconWidth: 15
+                iconHeight: 15
+                tooltip: qsTrId("qml.timeline_settings")
+                active: settingsMenu.active
+                Accessible.description: qsTrId("qml.open_timeline_settings")
+                onClicked: {
+                    if (settingsMenu.active) {
+                        settingsMenu.close()
+                        return
+                    }
+                    settingsMenu.openAt(brightnessButton)
+                }
+            }
         }
     }
 

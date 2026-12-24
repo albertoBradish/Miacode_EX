@@ -1,4 +1,4 @@
-#include "timeline/quick/TimelineQuickTextureCachePolicy.h"
+#include "timeline/render/TexturePolicy.h"
 #include "preview/quick_scene/PreviewTextureGenerationPolicy.h"
 
 #include <QCoreApplication>
@@ -22,7 +22,7 @@ namespace timeline_texture {
 int verifyTimelineTexturePolicy()
 {
 
-    using miacode::timeline::quick::timelineTextureCacheFlushRequired;
+    using miacode::timeline::render::timelineTextureCacheFlushRequired;
 
     constexpr qsizetype textureLimit = 8192;
     constexpr qint64 byteLimit = 64LL * 1024 * 1024;
@@ -45,7 +45,7 @@ int verifyTimelineTexturePolicy()
         "texture byte overflow must request a flush");
 
     if (ok) {
-        QTextStream(stdout) << "timeline_quick_texture_cache_policy_spec ok" << Qt::endl;
+        QTextStream(stdout) << "timeline_render_texture_cache_policy_spec ok" << Qt::endl;
     }
     return ok ? 0 : 1;
 }

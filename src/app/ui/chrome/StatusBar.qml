@@ -20,8 +20,14 @@ Rectangle {
 
     signal updateActivated()
 
+    readonly property bool lightWallpaperSurface: Theme.backgroundActive && !Theme.darkTheme && Theme.surfaceOpacity < 0.65
+    readonly property color statusTextColor: lightWallpaperSurface ? Theme.colors.text.primary : Theme.colors.text.status
+    readonly property var badgeStateColors: (!Theme.darkTheme && !root.lightWallpaperSurface)
+        ? ({ hover: Qt.rgba(1, 1, 1, 0.16), pressed: Qt.rgba(1, 1, 1, 0.26), selected: Qt.rgba(1, 1, 1, 0.20) })
+        : Theme.colors.buttonState
+
     implicitHeight: 23
-    color: Theme.surfaceColor(Theme.colors.background.statusBar)
+    color: Theme.surfaceColor(root.lightWallpaperSurface ? Theme.colors.background.panel : Theme.colors.background.statusBar)
 
     Rectangle {
         anchors.left: parent.left
@@ -45,18 +51,28 @@ Rectangle {
         }
         Item { Layout.fillWidth: root.documentName.length === 0 }
 
-        StatusText {
-            id: updateStatus
+        AbstractButton {
+            id: updateBadge
             objectName: "statusBarUpdateBadge"
             visible: root.updateAvailable
             text: qsTrId("status.update_available").arg(root.updateVersion)
-            color: Theme.colors.text.status
             Layout.preferredWidth: implicitWidth
+            Layout.fillHeight: true
+            implicitWidth: implicitContentWidth + leftPadding + rightPadding
+            leftPadding: Theme.chromePadding
+            rightPadding: Theme.chromePadding
+            hoverEnabled: true
+            focusPolicy: Qt.TabFocus
+            Accessible.name: text
+            onClicked: root.updateActivated()
 
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.updateActivated()
+            contentItem: StatusText { text: updateBadge.text; verticalAlignment: Text.AlignVCenter }
+            background: HoverChrome {
+                fillBounds: true
+                stateColors: root.badgeStateColors
+                hovered: updateBadge.hovered
+                pressed: updateBadge.down
+                focused: updateBadge.visualFocus
             }
         }
 
@@ -64,12 +80,13 @@ Rectangle {
             objectName: "statusBarHandOrder"
             visible: root.difficultyActive && text.length > 0
             text: root.handOrderService?.message ?? ""
-            tooltipText: text
+            HoverHandler { id: handOrderHover }
+            Tooltip { visible: handOrderHover.hovered; text: root.handOrderService?.message ?? "" }
             elide: Text.ElideRight
             Layout.minimumWidth: 0
             Layout.preferredWidth: Math.min(implicitWidth, Math.max(0, root.width - 100
                 - cursorStatus.implicitWidth - beatStatus.implicitWidth - formatStatus.implicitWidth
-                - (updateStatus.visible ? updateStatus.implicitWidth : 0)
+                - (updateBadge.visible ? updateBadge.implicitWidth : 0)
                 - (metadataStatus.visible ? metadataStatus.implicitWidth : 0)))
         }
         StatusText {
@@ -89,9 +106,10 @@ Rectangle {
             id: beatStatus
             objectName: "statusBarSelectionBeats"
             text: root.selectionBeatText
-            tooltipText: root.selectionBeatTooltip
             visible: root.difficultyActive && text.length > 0
             Layout.preferredWidth: implicitWidth
+            HoverHandler { id: beatHover; enabled: root.selectionBeatTooltip.length > 0 }
+            Tooltip { visible: beatHover.hovered && root.selectionBeatTooltip.length > 0; text: root.selectionBeatTooltip }
         }
         StatusText {
             id: formatStatus
@@ -102,18 +120,8 @@ Rectangle {
     }
 
     component StatusText: Text {
-        id: statusText
-        property string tooltipText: ""
-        color: enabled ? Theme.colors.text.status : Theme.colors.text.disabled
+        color: enabled ? root.statusTextColor : Theme.colors.text.disabled
         font.family: Theme.uiFont
         font.pixelSize: Theme.secondaryFontSize
-
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            visible: statusText.tooltipText.length > 0
-            ToolTip.visible: containsMouse
-            ToolTip.text: statusText.tooltipText
-        }
     }
 }

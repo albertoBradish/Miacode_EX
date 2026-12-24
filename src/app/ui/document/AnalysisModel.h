@@ -21,11 +21,21 @@ public:
     void setSnapshot(const miacode::AnalysisSnapshot& snapshot);
     AnalysisRow row(int index) const;
     QVector<AnalysisDecoration> decorationRows() const;
+    int totalRowCount() const { return snapshot_.muriPanelEntries.size(); }
     int warningCount() const { return warningCount_; }
-    int issueCount() const { return rowCount() - warningCount_; }
+    int issueCount() const { return totalRowCount() - warningCount_; }
+    bool showErrors() const { return showErrors_; }
+    bool showWarnings() const { return showWarnings_; }
+    bool setShowErrors(bool show);
+    bool setShowWarnings(bool show);
 
 private:
+    void rebuildFilteredIndices();
+
     miacode::AnalysisSnapshot snapshot_;
+    bool showErrors_ = true;
+    bool showWarnings_ = true;
+    QVector<int> filteredIndices_;
     int warningCount_ = 0;
     mutable bool decorationsReady_ = false;
     mutable QVector<AnalysisDecoration> decorationRows_;
@@ -42,6 +52,8 @@ class AnalysisModel final : public QObject
     Q_PROPERTY(QVariantList playRows READ playRows NOTIFY playChanged)
     Q_PROPERTY(int playIssueCount READ playIssueCount NOTIFY playChanged)
     Q_PROPERTY(bool playPending READ playPending NOTIFY playChanged)
+    Q_PROPERTY(bool muriShowErrors READ muriShowErrors WRITE setMuriShowErrors NOTIFY muriFilterChanged)
+    Q_PROPERTY(bool muriShowWarnings READ muriShowWarnings WRITE setMuriShowWarnings NOTIFY muriFilterChanged)
     Q_PROPERTY(bool pending READ pending NOTIFY changed)
     Q_PROPERTY(bool validationPending READ validationPending NOTIFY changed)
     Q_PROPERTY(bool available READ available NOTIFY changed)
@@ -56,9 +68,13 @@ public:
 
     QVariantList validationRows() const;
     QAbstractItemModel* muriRows() { return &muriRows_; }
-    int muriRowCount() const { return muriRows_.rowCount(); }
+    int muriRowCount() const { return muriRows_.totalRowCount(); }
     int muriWarningCount() const { return muriRows_.warningCount(); }
     int muriIssueCount() const { return muriRows_.issueCount(); }
+    bool muriShowErrors() const { return muriRows_.showErrors(); }
+    void setMuriShowErrors(bool show);
+    bool muriShowWarnings() const { return muriRows_.showWarnings(); }
+    void setMuriShowWarnings(bool show);
     QVector<AnalysisDecoration> muriDecorationRows() const { return muriRows_.decorationRows(); }
     QVariantList playRows() const;
     int playIssueCount() const;
@@ -78,6 +94,7 @@ public:
 
 signals:
     void changed();
+    void muriFilterChanged();
     void playChanged();
     void rowActivated(int difficultyId, qulonglong revision, int line, int column, int endColumn, double second, bool playCheck);
 

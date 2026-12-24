@@ -872,6 +872,25 @@ bool verifyWifiHandOrderColorsWholeTrackAndAllStars(QTextStream& err)
 
 bool verifyTouchHandOrderKeepsMaterialsAndHoldOutline(QTextStream& err)
 {
+    // Each corner or fan is clipped into two hand-coloured halves. Only
+    // the centre point remains a single Either sprite.
+    const auto verifySplit = [&](const auto& plain, const auto& tinted) {
+        if (!require(plain.size() == 5 && tinted.size() == 9,
+                     QStringLiteral("four split pieces and one centre point"), err)) return false;
+        for (int i = 0; i < 9; ++i) {
+            const auto& part = tinted.at(i);
+            const auto& original = plain.at(i / 2);
+            const auto expected = i == 8 ? HandOrderHand::Either
+                : i % 2 ? HandOrderHand::Right : HandOrderHand::Left;
+            if (!require(part.handOrderHand == expected && part.image == original.image
+                         && part.center == original.center && part.effect == original.effect
+                         && (i == 8 || (part.handOrderClipOrigin == plain.last().center
+                             && part.handOrderClipNormal == QPointF(i % 2 ? 1 : -1, 0))),
+                         QStringLiteral("split Touch preserves art, material and the shared clipping centre"),
+                         err)) return false;
+        }
+        return true;
+    };
     PreviewFrameState state;
     state.skin.touchPointImage = solidImage(32, 32);
     state.skin.touchPointBreakImage = solidImage(33, 33);
@@ -913,18 +932,7 @@ bool verifyTouchHandOrderKeepsMaterialsAndHoldOutline(QTextStream& err)
         state.render.showHandOrderAnnotations = true;
         const auto coloredTouch = miacode::preview::scene::buildPreviewTouchLayerState(
             state, PreviewActiveMarkerView(state.noteMarkers), rect).sprites;
-        if (!require(originalTouch.size() == 5 && coloredTouch.size() == originalTouch.size(),
-                     QStringLiteral("touch emits its four corners and centre"), err)) {
-            return false;
-        }
-        for (int index = 0; index < coloredTouch.size(); ++index) {
-            if (!require(coloredTouch.at(index).handOrderHand == HandOrderHand::Either
-                             && coloredTouch.at(index).image == originalTouch.at(index).image
-                             && coloredTouch.at(index).effect == originalTouch.at(index).effect,
-                         QStringLiteral("touch hand tint keeps variant art and Break effect"), err)) {
-                return false;
-            }
-        }
+        if (!verifySplit(originalTouch, coloredTouch)) return false;
 
         marker.type = QStringLiteral("touch_hold");
         marker.endSecond = 2.0;
@@ -936,21 +944,12 @@ bool verifyTouchHandOrderKeepsMaterialsAndHoldOutline(QTextStream& err)
         state.render.showHandOrderAnnotations = true;
         const auto coloredHold = miacode::preview::scene::buildPreviewTouchHoldLayerState(
             state, PreviewActiveMarkerView(state.noteMarkers), rect);
-        if (!require(originalHold.sprites.size() == 5
-                         && coloredHold.sprites.size() == originalHold.sprites.size()
-                         && originalHold.arcs.size() == 1
+        if (!verifySplit(originalHold.sprites, coloredHold.sprites)) return false;
+        if (!require(originalHold.arcs.size() == 1
                          && coloredHold.arcs.size() == 1
                          && coloredHold.arcs.constFirst().image == originalHold.arcs.constFirst().image,
                      QStringLiteral("touch hold keeps its original progress outline"), err)) {
             return false;
-        }
-        for (int index = 0; index < coloredHold.sprites.size(); ++index) {
-            if (!require(coloredHold.sprites.at(index).handOrderHand == HandOrderHand::Either
-                             && coloredHold.sprites.at(index).image == originalHold.sprites.at(index).image
-                             && coloredHold.sprites.at(index).effect == originalHold.sprites.at(index).effect,
-                         QStringLiteral("touch hold hand tint keeps fan art and Break effect"), err)) {
-                return false;
-            }
         }
     }
     return true;

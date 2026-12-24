@@ -21,6 +21,7 @@
 #include "core/scene/PreviewProgressStatsCache.h"
 #include "core/scene/PreviewHudState.h"
 #include "core/video/PreviewRenderSettings.h"
+#include "core/video/PreviewEffects.h"
 #include "core/chart/model/TimelineData.h"
 #include "core/chart/ChartVersion.h"
 
@@ -246,6 +247,7 @@ struct PreviewRenderState {
     double layoutSquareScale = miacode::preview_video::kLayoutSquareScaleDefault;
     double fireworkBrightness = miacode::preview_video::kFireworkBrightnessDefault;
     PreviewFireworkStyle fireworkStyle = PreviewFireworkStyle::Standard;
+    miacode::preview_video::PreviewEffects effects;
     bool smoothBrightness = miacode::preview_video::kSmoothBrightnessDefault;
     PreviewBackgroundScaleMode backgroundScaleMode = PreviewBackgroundScaleMode::FillCrop;
     double tapFlowSpeed = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;

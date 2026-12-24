@@ -9,6 +9,12 @@ class PreviewTextureRepository;
 class PreviewQuickBackdropLayer
 {
 public:
+    QSGNode* updateBeatNode(
+        QSGNode* oldNode,
+        const miacode::preview::scene::PreviewFrameState& state,
+        const QSize& renderSize
+    ) const;
+
     QSGNode* updateNode(
         QSGNode* oldNode,
         const miacode::preview::scene::PreviewFrameState& state,

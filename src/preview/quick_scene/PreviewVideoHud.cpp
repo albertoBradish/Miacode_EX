@@ -706,6 +706,12 @@ void drawCounts(QPainter& painter, const PreviewFrameState& state, const Palette
 
 namespace miacode::preview::hud {
 
+std::pair<QColor, QColor> videoHudThemeColors(Version version)
+{
+    const auto colors = paletteFor(version);
+    return {colors.primary, colors.secondary};
+}
+
 QImage loadVideoHudLogo(Version version)
 {
     const QString dataRoot = miacode::runtime_paths::dataDirectory();

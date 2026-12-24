@@ -21,6 +21,123 @@ AppTabPages {
             root.previewSettings.setValue(key, value)
     }
 
+    component EffectRow: ColumnLayout {
+        id: row
+        required property string group
+        required property string title
+        required property var options
+        readonly property var setting: root.values.effects?.[group] ?? ({})
+        readonly property int strength: setting.intensity ?? 70
+        Layout.fillWidth: true
+        spacing: Theme.settingsRowSpacing
+
+        function change(field, value) {
+            const patch = {}
+            patch[field] = value
+            root.previewSettings.setEffect(row.group, patch)
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: width >= toggle.implicitWidth + 330 ? 2 : 1
+            columnSpacing: 22
+            rowSpacing: 4
+            AppSwitch {
+                id: toggle
+                objectName: "effectToggle_" + row.group
+                Layout.minimumWidth: implicitWidth
+                sectionTitle: true
+                indicatorOnRight: false
+                text: row.title
+                checked: row.setting.enabled === true
+                onToggled: row.change("enabled", checked)
+            }
+            LabeledSlider {
+                objectName: "effectIntensity_" + row.group
+                label: qsTrId("effects.strength")
+                labelWidth: Math.min(78, Math.ceil(labelMetrics.width) + 4)
+                value: row.strength
+                onMoved: function(v) { row.change("intensity", Math.round(v)) }
+                TextMetrics {
+                    id: labelMetrics
+                    text: qsTrId("effects.strength")
+                    font.family: Theme.uiFont
+                    font.pixelSize: Theme.uiFontSize
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: row.options
+                delegate: AbstractButton {
+                    id: tile
+                    required property int index
+                    required property string modelData
+                    readonly property bool selected: (row.setting.style ?? 0) === index
+                    objectName: "effectStyle_" + row.group + "_" + index
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
+                    implicitHeight: 102
+                    padding: 3
+                    hoverEnabled: true
+                    Accessible.name: row.title + " " + modelData
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.checked: selected
+                    onClicked: row.change("style", index)
+                    background: Rectangle {
+                        color: Theme.colors.background.surface
+                        radius: Theme.controlRadius
+                        border.width: tile.selected || tile.visualFocus ? 2 : 1
+                        border.color: tile.selected || tile.visualFocus ? Theme.colors.accent.primary
+                                    : tile.hovered ? Theme.colors.border.control : Theme.colors.border.normal
+                    }
+                    contentItem: ColumnLayout {
+                        spacing: 0
+                        Rectangle {
+                            id: crop
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            color: "#101924"
+                            clip: true
+                            Loader {
+                                id: thumb
+                                active: tile.visible && !!root.previewSettings?.effectRuntime
+                                source: Qt.resolvedUrl("EffectThumbnail.qml")
+                                width: Math.max(174, Math.min(352, crop.width * (row.group === "trail" ? 1.32 : 1.5)))
+                                height: width
+                                x: Math.round((crop.width - width) / 2)
+                                y: Math.round(crop.height / 2 - height * (row.group === "trail" ? 0.5 : 0.09))
+                                onLoaded: {
+                                    item.sourceRuntime = Qt.binding(() => root.previewSettings.effectRuntime)
+                                    item.sample = Qt.binding(() => ({
+                                        group: row.group, style: tile.index, intensity: row.strength
+                                    }))
+                                    item.animating = Qt.binding(() => tile.hovered || tile.visualFocus)
+                                }
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.max(26, implicitHeight + 4)
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            text: tile.modelData
+                            font.family: Theme.uiFont
+                            font.pixelSize: Theme.uiFontSize
+                            font.weight: tile.selected ? Font.DemiBold : Font.Normal
+                            color: tile.selected ? Theme.colors.accent.primary : Theme.colors.text.primary
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     function flowSpeedLabel(speed) {
         const oneDecimal = Math.round(speed * 10) / 10
         return Math.abs(speed - oneDecimal) < 0.001 ? speed.toFixed(1) : speed.toFixed(2)
@@ -430,6 +547,36 @@ AppTabPages {
             ]
             currentValue: root.values.completionDisplay ?? 0
             onPicked: function(value) { root.put("completionDisplay", value) }
+        }
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: false
+        Layout.alignment: Qt.AlignTop
+        spacing: 14
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font.family: Theme.uiFont
+            font.pixelSize: Theme.secondaryFontSize
+            color: Theme.colors.text.secondary
+            text: qsTrId("effects.hint")
+        }
+        EffectRow {
+            group: "trail"
+            title: qsTrId("effects.trail")
+            options: [qsTrId("effects.ribbon"), qsTrId("effects.sparkles"), qsTrId("effects.ghosts")]
+        }
+        EffectRow {
+            group: "judge"
+            title: qsTrId("effects.judge")
+            options: [qsTrId("effects.glow"), qsTrId("effects.ripple")]
+        }
+        EffectRow {
+            group: "beat"
+            title: qsTrId("effects.beat")
+            options: [qsTrId("effects.breathe"), qsTrId("effects.wave"), qsTrId("effects.bars")]
         }
     }
 }

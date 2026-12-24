@@ -12,6 +12,7 @@
 #include "common/RuntimePaths.h"
 #include "core/chart/document/SimaiDocument.h"
 #include "export/video_export/VideoExportSettings.h"
+#include "tools/ui/FakePreviewBackend.h"
 #include <QFile>
 #include <QJsonDocument>
 
@@ -40,6 +41,8 @@ class Engine final : public miacode::ExportEngine {
 public:
     VideoExportTask task;
     VideoExportTask launchedTask;
+    miacode::preview_video::PreviewEffects sharedEffects;
+    miacode::preview_video::PreviewEffects auditionEffects;
     bool launchSucceeds = false;
     bool batchLaunchSucceeds = false;
     BatchResult batchResult;
@@ -49,9 +52,10 @@ public:
     QList<int> difficultyIds() const override { return {4, 5}; }
     QString difficultyChartText(int) const override { return QStringLiteral("(120){4}1,2,E"); }
     int lastOpenedDifficultyId() const override { return 5; }
-    void applySharedTaskSettings(const VideoExportTask&) override {}
-    bool startAudition(int, const VideoExportTask&) override
+    void applySharedTaskSettings(const VideoExportTask& requested) override { sharedEffects = requested.effects; }
+    bool startAudition(int, const VideoExportTask& requested) override
     {
+        auditionEffects = requested.effects;
         if (!onStartAudition) return false;
         onStartAudition();
         return true;
@@ -457,6 +461,10 @@ ApplicationWindow {
         seed.task.fireworkBrightness = 0.75;
         seed.task.judgeEffectStyle = PreviewJudgeEffectStyle::Starry;
         seed.task.muriRenderOptions.showChartReviewTapJudgeOverlay = true;
+        seed.task.effects.trail = {true, 2, 81};
+        seed.task.effects.judge = {true, 1, 38};
+        seed.task.effects.beat = {false, 2, 25};
+        const auto templateEffects = seed.task.effects;
         session.enter(5); wait();
         seed.task = originalSeed;
         session.setCoverPresetChecked(QStringLiteral("builtin:card"), true, false);
@@ -492,6 +500,8 @@ ApplicationWindow {
         session.saveVideoTemplate(QStringLiteral("Review 4K"));
         auto templates = miacode::app_preferences::loadDialogPreferences().value("templates").toObject();
         const auto saved = templates.value("Review 4K").toObject();
+        expect(saved.value("effects").toObject() == templateEffects.toJson(),
+            "named templates retain style and intensity even for disabled effects");
         expect(saved.value("fireworkStyle").toInt(-1) == 1 && saved.value("fireworkBrightness").toDouble() == 0.75
             && saved.value("judgeEffectStyle").toInt(-1) == 1 && saved.value("judgeEffectTap").toBool(),
             "named templates save both skin effects, brightness and judgement switches");
@@ -532,9 +542,14 @@ ApplicationWindow {
         session.leave();
         session.enter(5); wait();
         session.setResolutionIndex(0);
+        seed.sharedEffects = {};
+        expect(seed.auditionEffects == originalSeed.effects, "the new audition starts with the current preview choices");
         session.importVideoTemplate(); historyRequests.submitFileResult(historyId, QUrl::fromLocalFile(templatePath));
         const auto imported = miacode::app_preferences::loadDialogPreferences()
             .value("templates").toObject().value("portable").toObject();
+        expect(imported.value("effects").toObject() == templateEffects.toJson()
+            && seed.sharedEffects == templateEffects && seed.auditionEffects == templateEffects,
+            "a portable template updates shared settings and the audition before its named copy is saved");
         expect(imported.value("fireworkStyle").toInt(-1) == 1 && imported.value("fireworkBrightness").toDouble() == 0.75
             && imported.value("judgeEffectStyle").toInt(-1) == 1 && imported.value("judgeEffectTap").toBool(),
             "import applies the effect settings before saving the named copy");
@@ -542,11 +557,28 @@ ApplicationWindow {
             && session.rateModeIndex() == 2 && session.videoBitrateMbps() == 6.25 && !session.includePv()
             && session.introStyleIndex() == 2,
             "the portable template restores the custom bitrate, independent PV and intro style");
-        const QString legacyTemplatePath = parent.filePath(QStringLiteral("portable-legacy.json"));
-        expect(QFile::copy(templatePath, legacyTemplatePath), "legacy suffix fixture is created");
+        const auto importFixture = [&](const QString& name, const QJsonObject& settings) {
+            auto fixture = wrapper;
+            fixture.insert("settings", settings);
+            const QByteArray data = QJsonDocument(fixture).toJson();
+            QFile file(parent.filePath(name));
+            expect(file.open(QIODevice::WriteOnly) && file.write(data) == data.size(), "template fixture is written");
+            file.close();
+            session.importVideoTemplate();
+            historyRequests.submitFileResult(historyId, QUrl::fromLocalFile(file.fileName()));
+        };
+        auto fixtureSettings = wrapper.value("settings").toObject();
+        fixtureSettings.insert("effects", QJsonObject{{"judge", QJsonObject{{"style", -1}}}});
         session.setResolutionIndex(0);
-        session.importVideoTemplate(); historyRequests.submitFileResult(historyId, QUrl::fromLocalFile(legacyTemplatePath));
-        expect(session.outputWidth() == 3840, "legacy JSON suffix remains importable");
+        importFixture("broken.miatemplate", fixtureSettings);
+        expect(session.resolutionIndex() == 0 && seed.sharedEffects == templateEffects
+            && seed.auditionEffects == templateEffects
+            && !miacode::app_preferences::loadDialogPreferences().value("templates").toObject().contains("broken"),
+            "invalid effects leave the current session, audition and saved templates untouched");
+        fixtureSettings.remove("effects");
+        importFixture("portable-legacy.json", fixtureSettings);
+        expect(session.outputWidth() == 3840 && seed.sharedEffects == originalSeed.effects
+            && seed.auditionEffects == originalSeed.effects, "legacy JSON templates clear optional effects in both views");
         auto displayTask = seed.task;
         for (const auto choice : {CompletionDisplay::Automatic, CompletionDisplay::Standard,
                                   CompletionDisplay::Modern, CompletionDisplay::Both}) {
@@ -641,15 +673,23 @@ ApplicationWindow {
         preferences.insert("intro_pv_brightness", 0.35);
         miacode::app_preferences::saveDialogPreferences(preferences);
         seed.task.contentDurationSeconds = 120.0;
-        miacode::ui::ExportSession session(notifications, historyRequests, progress, appearance, seedSlot, preview);
+        miacode::test::FakeBackendRate live;
+        miacode::test::FakeSurface surface(live);
+        miacode::PreviewSurface* livePreview = &surface;
+        miacode::ui::ExportSession session(notifications, historyRequests, progress, appearance, seedSlot, livePreview);
         session.enter(5);
         wait();
+        miacode::preview_video::PreviewEffects effects;
+        effects.beat = {true, 2, 49};
+        live.renderSettings.insert("effects", effects.toJson().toVariantMap());
+        emit notifications.previewRenderSettingsChanged();
         expect(session.introEnabled() && session.introStyleIndex() == 1
                    && session.introPvStartSeconds() == 0.0,
                "a new export restores the saved PV style and resolves its own range");
         session.setIntroStyleIndex(2);
         session.setIntroPvStartSeconds(42.5);
         session.selectDifficulty(4);
+        expect(seed.auditionEffects == effects, "difficulty changes retain effects edited after entering export");
         expect(session.introEnabled() && session.introStyleIndex() == 2 && session.introPvStartSeconds() == 42.5,
                "changing difficulty preserves the pending intro selection");
         session.startExport();
@@ -660,6 +700,7 @@ ApplicationWindow {
         session.startExport();
         expect(seed.launchedTask.secondChartPath == seed.task.chartPath && seed.launchedTask.secondDifficultyId == 5,
                "the pair reaches the video launch with the selected chart and difficulty");
+        expect(seed.launchedTask.effects == effects, "paired video launch freezes the selected effects");
         expect(seed.launchedTask.intro.enabled && seed.launchedTask.intro.chartPreview
                    && seed.launchedTask.intro.pvPreviewStartSeconds == 42.5,
                "export receives the selected intro and PV segment");
@@ -703,7 +744,10 @@ ApplicationWindow {
                "batch cancellation before any success does not replace the saved style");
         seed.batchResult.canceled = false;
         seed.batchResult.successCount = 2;
+        effects.trail = {true, 1, 61};
+        live.renderSettings.insert("effects", effects.toJson().toVariantMap());
         session.startExport();
+        expect(seed.launchedTask.effects == effects, "a batch freezes the live effects at launch");
         expect(seed.launchedTask.intro.pvPreviewStartSeconds == 42.5
                    && session.introEnabled() && session.introStyleIndex() == 1
                    && session.introPvStartSeconds() == 0.0,

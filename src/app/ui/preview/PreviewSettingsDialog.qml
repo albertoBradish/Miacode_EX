@@ -16,7 +16,8 @@ AppDialog {
     readonly property real sidebarWidth: root.width < 650 ? 140 : 180
     readonly property int settingsRowHeight: Theme.controlMinHeight + 10
     readonly property int sectionSpacing: 2 * Theme.settingsRowSpacing
-    readonly property var pageTitles: root.previewSettings ? [root.previewSettings.videoGroupLabel, root.previewSettings.gameplayGroupLabel, root.previewSettings.skinGroupLabel] : []
+    readonly property var pageTitles: root.previewSettings ? [root.previewSettings.videoGroupLabel,
+        root.previewSettings.gameplayGroupLabel, root.previewSettings.skinGroupLabel, qsTrId("effects.title")] : []
 
     title: qsTrId("action.video_settings")
     preferredWidth: 960
@@ -51,7 +52,7 @@ AppDialog {
     }
 
     function openPage(pageId) {
-        root.currentPageIndex = pageId === "gameplay" ? 1 : pageId === "skin" ? 2 : 0;
+        root.currentPageIndex = pageId === "gameplay" ? 1 : pageId === "skin" ? 2 : pageId === "effects" ? 3 : 0;
         root.open();
     }
 

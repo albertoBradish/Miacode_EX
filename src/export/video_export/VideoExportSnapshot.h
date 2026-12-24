@@ -38,6 +38,7 @@ struct VideoExportSnapshot {
     double layoutSquareScale = miacode::preview_video::kLayoutSquareScaleDefault;
     double fireworkBrightness = miacode::preview_video::kFireworkBrightnessDefault;
     PreviewFireworkStyle fireworkStyle = PreviewFireworkStyle::Standard;
+    miacode::preview_video::PreviewEffects effects;
     QString infoStyle = QStringLiteral("default");
     CompletionDisplay completionDisplay = CompletionDisplay::Both;
     bool smoothBrightness = miacode::preview_video::kSmoothBrightnessDefault;

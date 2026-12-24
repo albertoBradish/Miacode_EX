@@ -234,6 +234,7 @@ void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const Vide
     session_.state_.infoStyle_ = task.infoStyle;
     session_.state_.completionDisplay_ = task.completionDisplay;
     session_.previewFireworkStyle_ = task.fireworkStyle;
+    session_.state_.previewEffects_ = task.effects;
     session_.previewSmoothBrightness_ = task.smoothBrightness;
     session_.previewBackgroundScaleMode_ = task.backgroundScaleMode;
     session_.previewTapFlowSpeed_ = miacode::preview_gameplay::normalizePreviewTimingFlowSpeed(task.tapFlowSpeed);
@@ -280,6 +281,7 @@ void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const Vide
         session_.scene_->setLayoutSquareScale(session_.previewLayoutSquareScale_);
         session_.scene_->setFireworkBrightness(session_.previewFireworkBrightness_);
         session_.scene_->setFireworkStyle(session_.previewFireworkStyle_);
+        session_.scene_->setEffects(session_.state_.previewEffects_);
         session_.scene_->setSmoothBrightness(session_.previewSmoothBrightness_);
         session_.scene_->setBackgroundScaleMode(session_.previewBackgroundScaleMode_);
         session_.scene_->setTapFlowSpeed(session_.previewTapFlowSpeed_);
@@ -327,6 +329,7 @@ VideoExportTask miacode::runtime::VideoExportHost::buildVideoExportRenderTask() 
     task.layoutSquareScale = session_.previewLayoutSquareScale_;
     task.fireworkBrightness = session_.previewFireworkBrightness_;
     task.fireworkStyle = session_.previewFireworkStyle_;
+    task.effects = session_.state_.previewEffects_;
     task.smoothBrightness = session_.previewSmoothBrightness_;
     task.infoStyle = session_.state_.infoStyle_;
     task.completionDisplay = session_.state_.completionDisplay_;
@@ -525,6 +528,7 @@ void miacode::runtime::VideoExportHost::endExportPreviewSession()
     teardownExportPreviewAuditionScene();
     if (session_.scene_ != nullptr) {
         session_.scene_->setSuppressDebugInfo(false);
+        session_.scene_->setEffects(session_.state_.previewEffects_);
         session_.scene_->setMuriRenderOptions(session_.muriRenderOptions_);
         session_.scene_->setShowTimestamp(session_.previewShowTimestamp_);
         session_.scene_->setShowHandOrderAnnotations(session_.previewShowHandOrderAnnotations_);
@@ -843,6 +847,7 @@ bool miacode::runtime::VideoExportHost::startQmlExportAudition(int difficultyId,
         session_.scene_->setLayoutSquareScale(visualTask.layoutSquareScale);
         session_.scene_->setFireworkBrightness(visualTask.fireworkBrightness);
         session_.scene_->setFireworkStyle(visualTask.fireworkStyle);
+        session_.scene_->setEffects(visualTask.effects);
         session_.scene_->setSmoothBrightness(visualTask.smoothBrightness);
         session_.scene_->setBackgroundScaleMode(visualTask.backgroundScaleMode);
         session_.scene_->setTapFlowSpeed(visualTask.tapFlowSpeed);

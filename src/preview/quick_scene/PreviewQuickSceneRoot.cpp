@@ -39,7 +39,7 @@
 
 namespace {
 
-constexpr int kPreviewQuickSceneLayerSlotCount = 24;
+constexpr int kPreviewQuickSceneLayerSlotCount = 25;
 constexpr qint64 kNoteLayersEmptyAnomalyLogIntervalMs = 2000;
 
 class PreviewQuickRootNode final : public QSGNode
@@ -1198,6 +1198,15 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         [&](QSGNode* oldChild) {
             return stageBackgroundLayer_.updateNode(oldChild, *state, renderSize, window(), textures,
                                                     backgroundColor_, innerBrightnessOnly_, stageBrightnessEnabled_);
+        });
+    updateLayerSlotProfiled(
+        layerSlotAt(root, slotIndex++),
+        state->render.effects.beat.active()
+            && miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::BackdropLayer),
+        "beat_background",
+        layerStatsForFrame,
+        [&](QSGNode* oldChild) {
+            return backdropLayer_.updateBeatNode(oldChild, *state, renderSize);
         });
     updateCenterDisplaySlot(
         layerSlotAt(root, slotIndex++),

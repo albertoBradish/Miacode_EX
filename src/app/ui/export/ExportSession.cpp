@@ -66,6 +66,13 @@ double minimumExportRangeSecondsForChart(double chartDurationSeconds)
     return qMin(kMinimumExportRangeSeconds, qMax(0.0, chartDurationSeconds));
 }
 
+void readPreviewEffects(const QVariantMap& settings, VideoExportTask& task)
+{
+    const auto value = settings.value(QStringLiteral("effects"));
+    if (value.isValid())
+        task.effects.applyJson(QJsonObject::fromVariantMap(value.toMap()));
+}
+
 }  // namespace
 
 ExportSession::ExportSession(miacode::ShellNotifications& notifications,
@@ -917,6 +924,7 @@ void ExportSession::adoptPreviewRenderSettings()
         values.value(QStringLiteral("scaleMode"), static_cast<int>(task_.backgroundScaleMode)).toInt());
     task_.fireworkBrightness = miacode::preview_video::normalizedFireworkBrightness(fromPercent("fireworkBrightness", task_.fireworkBrightness));
     task_.fireworkStyle = static_cast<PreviewFireworkStyle>(values.value(QStringLiteral("fireworkStyle"), static_cast<int>(task_.fireworkStyle)).toInt());
+    readPreviewEffects(values, task_);
     for (const auto& effect : miacode::video_export::kVideoTemplateJudgeEffects) {
         bool& enabled = task_.muriRenderOptions.*effect.enabled;
         enabled = values.value(QLatin1String(effect.key), enabled).toBool();
@@ -973,6 +981,7 @@ void ExportSession::applyOwnerLiveFields(VideoExportTask* task) const
         return;
     }
     const auto renderSettings = preview()->renderSettings();
+    readPreviewEffects(renderSettings, *task);
     task->infoStyle = renderSettings.value(QStringLiteral("infoStyle"), task->infoStyle).toString();
     task->completionDisplay = completionDisplayFromId(renderSettings.value(
         QStringLiteral("completionDisplay"), static_cast<int>(task->completionDisplay)).toInt());

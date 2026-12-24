@@ -379,6 +379,7 @@
         QString infoStyle_ = QStringLiteral("default");
         CompletionDisplay completionDisplay_ = CompletionDisplay::Automatic;
         PreviewFireworkStyle previewFireworkStyle_ = PreviewFireworkStyle::Standard;
+        miacode::preview_video::PreviewEffects previewEffects_;
         bool previewSmoothBrightness_ = miacode::preview_video::kSmoothBrightnessDefault;
         // The preview appearance values that used to live here now belong to
         // miacode::PreviewAppearanceState (owned by ApplicationServices).

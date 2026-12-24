@@ -27,6 +27,8 @@ bool verifyPairedSnapshot()
     source.intro.enabled = true;
     source.showMeasureLines = true;
     source.infoStyle = QStringLiteral("auto");
+    source.effects.beat = {true, 0, 56};
+    source.effects.trail = {true, 1, 82};
     bool ok = require(!source.toJson().contains(QStringLiteral("second_chart")),
         "single-chart snapshots keep their original wire format");
     source.secondChartPath = QStringLiteral("B/maidata.txt");
@@ -40,6 +42,8 @@ bool verifyPairedSnapshot()
         && buildVideoExportTaskFromSnapshot(restored, &task, &error) && task.secondChart,
         "worker can rebuild the second difficulty entirely from frozen text")) return false;
     const auto& b = *task.secondChart;
+    ok &= require(restored.effects == source.effects && task.effects == source.effects,
+        "paired export freezes one effects configuration for both charts");
     ok &= require(task.secondChartPath == source.secondChartPath && task.secondDifficultyId == 4
         && task.secondChartTextUtf8 == source.secondChartTextUtf8
         && task.chartTitle == QStringLiteral("A") && b.chartTitle == QStringLiteral("B")
@@ -95,6 +99,9 @@ int main(int argc, char** argv)
     source.slideTimingFromLaunchBeat = true;
     source.slideTimingEarlyPerfectFromHead = true;
     source.slideTimingAlwaysGradient = true;
+    source.effects.trail = {false, 1, 20};
+    source.effects.judge = {true, 0, 78};
+    source.effects.beat = {true, 0, 34};
     source.starFadeTiming = -0.6;
     source.measureLineMode = 0;
     source.measureLineCustomBeats = 9;
@@ -109,6 +116,8 @@ int main(int argc, char** argv)
         "both independent visibility flags and measure settings survive snapshot transport");
     VideoExportTask task;
     ok &= require(buildVideoExportTaskFromSnapshot(restored, &task, &error), "worker rebuilds visual-aid task");
+    ok &= require(task.effects == source.effects && restored.effects == source.effects,
+        "the worker receives enabled effects and the retained settings of disabled effects");
     ok &= require(near(restored.starFadeTiming, -0.6) && near(task.starFadeTiming, -0.6), "worker retains star fade timing");
     ok &= require(task.videoWatermark.enabled && task.videoWatermark.text == source.videoWatermark.text
         && task.videoWatermark.fontSize == 72, "worker receives the captured watermark text and size");
@@ -180,13 +189,24 @@ int main(int argc, char** argv)
     for (const char* key : {"show_measure_lines", "show_judgement_skeleton", "show_slide_judgement_timing", "slide_timing_from_launch_beat", "slide_timing_early_perfect_from_head", "slide_timing_always_gradient", "measure_line_mode", "measure_line_custom_beats"})
         render.remove(QLatin1String(key));
     render.remove(QStringLiteral("video_watermark"));
+    render.remove(QStringLiteral("effects"));
     legacyJson.insert(QStringLiteral("render"), render);
     VideoExportSnapshot legacy;
+    legacy.effects = source.effects;
     ok &= require(VideoExportSnapshot::fromJson(legacyJson, &legacy, &error)
         && !legacy.showMeasureLines && !legacy.showJudgementSkeleton && !legacy.showSlideJudgementTiming && !legacy.slideTimingFromLaunchBeat && !legacy.slideTimingEarlyPerfectFromHead
         && !legacy.slideTimingAlwaysGradient && legacy.measureLineCustomBeats == 4,
         "legacy snapshots default visual aids off and custom X to four");
     ok &= require(!legacy.videoWatermark.enabled, "legacy snapshots default video watermark off");
+    ok &= require(legacy.effects == miacode::preview_video::PreviewEffects{},
+        "legacy snapshots reset all optional effects even when reusing a snapshot");
+    auto invalidSnapshot = source.toJson();
+    auto invalidRender = invalidSnapshot.value("render").toObject();
+    invalidRender.insert("effects", QJsonObject{{"judge", QJsonObject{{"enabled", 1}}}});
+    invalidSnapshot.insert("render", invalidRender);
+    ok &= require(!VideoExportSnapshot::fromJson(invalidSnapshot, &legacy, &error)
+        && error.contains("effects") && legacy.effects == miacode::preview_video::PreviewEffects{}
+        && !legacy.showMeasureLines, "a malformed effect must not partially replace a worker snapshot");
     render.insert(QStringLiteral("measure_line_custom_beats"), -8);
     render.insert(QStringLiteral("measure_line_mode"), 85);
     legacyJson.insert(QStringLiteral("render"), render);
@@ -202,6 +222,7 @@ int main(int argc, char** argv)
     frame.render.slideTimingFromLaunchBeat = task.slideTimingFromLaunchBeat;
     frame.render.slideTimingEarlyPerfectFromHead = task.slideTimingEarlyPerfectFromHead;
     frame.render.slideTimingAlwaysGradient = task.slideTimingAlwaysGradient;
+    frame.render.effects = task.effects;
     PreviewQuickExportSession gl;
     PreviewQuickD3D11ExportSession d3d;
     gl.setFrameState(frame);
@@ -213,6 +234,7 @@ int main(int argc, char** argv)
     frame.render.slideTimingFromLaunchBeat = false;
     frame.render.slideTimingEarlyPerfectFromHead = false;
     frame.render.slideTimingAlwaysGradient = false;
+    frame.render.effects = {};
     frame.measureLineSeconds.clear();
     for (double second : {2.2, 2.375, 2.4, 2.2}) {
         gl.applyExportFrameTick(second, false, false, false, 0, 60);
@@ -220,6 +242,7 @@ int main(int argc, char** argv)
         for (const auto* captured : {&gl.frameState(), &d3d.frameState()}) {
             ok &= require(captured->render.showMeasureLines && captured->render.showJudgementSkeleton && captured->render.showSlideJudgementTiming && captured->render.slideTimingFromLaunchBeat && captured->render.slideTimingEarlyPerfectFromHead
                 && captured->render.slideTimingAlwaysGradient
+                && captured->render.effects == source.effects
                 && captured->measureLineSeconds == task.measureLineSeconds && near(captured->playheadSeconds, second),
                 "both explicit-frame export sessions retain captured aid settings through ticks and backward seeks");
         }

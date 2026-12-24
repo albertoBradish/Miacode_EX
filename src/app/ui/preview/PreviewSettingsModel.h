@@ -29,6 +29,7 @@ class PreviewSettingsModel final : public QObject
     // Current values, keyed as MainWindow keys them; also carries the ranges
     // (square scale, flow speed) so the page states no limits of its own.
     Q_PROPERTY(QVariantMap values READ values NOTIFY changed)
+    Q_PROPERTY(QObject* effectRuntime READ effectRuntime NOTIFY changed)
     // Field labels under the same keys as `values`.
     Q_PROPERTY(QVariantMap labels READ labels NOTIFY localeLabelsChanged)
     Q_PROPERTY(QString videoGroupLabel READ videoGroupLabel NOTIFY localeLabelsChanged)
@@ -71,8 +72,10 @@ public:
                                     QObject* parent = nullptr);
 
     Q_INVOKABLE void setValue(const QString& key, const QVariant& value);
+    Q_INVOKABLE void setEffect(const QString& group, const QVariantMap& patch);
 
     QVariantMap values() const;
+    QObject* effectRuntime() const { return surface() ? surface()->previewRuntimeObject() : nullptr; }
     QVariantMap labels() const;
     QString videoGroupLabel() const;
     QString gameplayGroupLabel() const;

@@ -22,6 +22,7 @@
 #include "audio/PreviewAudioSettings.h"
 #include "core/video/PreviewTimingSettings.h"
 #include "core/video/PreviewRenderSettings.h"
+#include "core/video/PreviewEffects.h"
 #include "core/chart/document/SimaiDocument.h"
 #include "core/chart/document/SimaiTimingMetadata.h"
 #include "core/chart/parser/SimaiParser.h"

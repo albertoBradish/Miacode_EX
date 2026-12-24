@@ -8,6 +8,8 @@
   PV/BG 视频由 `src/preview/stage_media/` 的 `PreviewStageMediaHost`（`miacode_stage_media`，QtAVPlayer）解码，
   帧以不透明句柄 `PreviewVideoFrameHandle` 进入场景状态，场景数学不依赖 QtMultimedia。
 - 导出复用 QSG 场景、资源解析和渲染语义，以显式帧时间推进。
+- 特效共用 `PreviewEffects`。实时设置、视频模板的 `effects` 和 worker 的 `render.effects` 使用 `trail`、`judge`、`beat` 三组 `enabled`、`style`、`intensity`。强度为 0 或关闭时走原绘制路径。画面由谱面秒数及节拍位置确定，悬停示例的独立时钟只驱动缩略图。外圈光效位于皮肤下方，几何边界避开判定圈及其抗锯齿边缘。
+- 视频背景转换由 FFmpeg 分配对齐的 RGBA 平面。QImage 使用实际行步长，保持逻辑尺寸并持有对应帧，最后一份图像释放时再释放该帧。覆盖 300×300 视频解码、跳转、末帧保持和解码器销毁后的图像访问。
 - 双谱同屏仅用于单次 MP4 或 MP4 与 WAV 导出。A 是当前难度，B 使用同文档另一难度或单独文件。B 的路径、难度和冻结文本放在 v2 快照可选的 `second_chart` 中，不保存到偏好和模板。两侧独立计算谱面偏移、判定、分析与 HUD。视频共用 A 的 PV、音乐、片头与倒数，两侧音效合并调度。按全曲导出时以较晚结束的谱面和音乐确定长度，手动截止时沿用 A 的选区。
 - 两个后端均通过 `chartPairLayout` 分配整数视口。宽或方形画布左右分屏，竖画布上下分屏。谱面预览片头将左侧留给卡片，右侧的剩余区域重新分屏。每侧背景亮度遮罩、判定圈和 HUD 共用同一局部坐标系。普通片头和 PV 片头只绘制一份。
 - Windows headless 导出保留 D3D11/QRhi 会话 `PreviewQuickD3D11ExportSession`，以及

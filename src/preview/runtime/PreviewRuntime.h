@@ -201,6 +201,7 @@ public:
     void setBackgroundBrightnessInner(double brightness);
     void setLayoutSquareScale(double scale);
     void setFireworkBrightness(double brightness);
+    void setEffects(const miacode::preview_video::PreviewEffects& effects);
     void setFireworkStyle(PreviewFireworkStyle style);
     void setSmoothBrightness(bool smooth);
     void setBackgroundScaleMode(PreviewBackgroundScaleMode mode);

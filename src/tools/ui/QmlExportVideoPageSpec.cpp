@@ -347,6 +347,11 @@ ApplicationWindow {
             { label: "Example Font (example.ttf)", path: "/fonts/example.ttf", family: "Example Font" }
         ]
         function setValue(key, value) { values[key] = value }
+        function setEffect(group, patch) {
+            const effects = values.effects || {}
+            effects[group] = Object.assign({}, effects[group], patch)
+            values = Object.assign({}, values, {effects: effects})
+        }
         function refresh() {}
         function openSkinDirectory() {}
         function openJudgeLineDirectory() {}
@@ -562,6 +567,30 @@ bool verifyRealExportPageControls(QTextStream& err)
         && qFuzzyCompare(fade->property("stepSize").toDouble(), 0.1) && fade->property("value").toDouble() == 0.0,
         QStringLiteral("star fade timing offers 21 steps around the default zero"), err);
 
+    session->setProperty("settingsTab", QStringLiteral("effects"));
+    QCoreApplication::processEvents();
+    auto* effectWindow = qobject_cast<QQuickWindow*>(root.get());
+    if (!require(effectWindow != nullptr, QStringLiteral("effects page has a window"), err)) return false;
+    for (const auto& name : {QStringLiteral("trail"), QStringLiteral("judge"), QStringLiteral("beat")}) {
+        auto* toggle = findVisualItem(effectWindow->contentItem(), "effectToggle_" + name);
+        auto* slider = findVisualItem(effectWindow->contentItem(), "effectIntensity_" + name);
+        ok &= require(toggle && toggle->isVisible() && !toggle->property("checked").toBool()
+                          && slider && slider->property("value").toInt() == 70,
+                      QStringLiteral("new effects are opt-in and retain independent intensity"), err);
+        const int count = name == "judge" ? 2 : 3;
+        for (int i = 0; i < count; ++i) {
+            auto* tile = findVisualItem(effectWindow->contentItem(), "effectStyle_" + name + "_" + QString::number(i));
+            ok &= require(tile && tile->isVisible() && tile->width() > 0 && tile->height() > 0,
+                          QStringLiteral("all eight effect choices have visible sample tiles"), err);
+        }
+    }
+    auto* ghosts = findVisualItem(effectWindow->contentItem(), QStringLiteral("effectStyle_trail_2"));
+    if (ghosts) {
+        QMetaObject::invokeMethod(ghosts, "clicked");
+        const auto values = previewSettings->property("values").toMap();
+        ok &= require(values.value("effects").toMap().value("trail").toMap().value("style").toInt() == 2,
+                      QStringLiteral("selecting a sample sends the chosen trail style to the shared model"), err);
+    }
     session->setProperty("settingsTab", QStringLiteral("skin"));
     QCoreApplication::processEvents();
     QObject* skinCombo = root->findChild<QObject*>(QStringLiteral("previewSkinCombo"));

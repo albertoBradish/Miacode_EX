@@ -25,6 +25,9 @@ bool verifyTemplateEffects(QTextStream& err)
     VideoExportTask source;
     source.fireworkStyle = PreviewFireworkStyle::Modern;
     source.fireworkBrightness = 1.2;
+    source.effects.trail = {true, 1, 42};
+    source.effects.judge = {false, 0, 90};
+    source.effects.beat = {true, 0, 36};
     source.judgeEffectStyle = PreviewJudgeEffectStyle::Starry;
     source.tapJudgeTextDistance = PreviewTapJudgeTextDistance::Outer;
     source.slideEarlierSecondAndTextOnTop = !source.slideEarlierSecondAndTextOnTop;
@@ -36,6 +39,7 @@ bool verifyTemplateEffects(QTextStream& err)
     const auto settings = videoExportTemplateSettings(source);
     const auto matches = [&source](const VideoExportTask& task) {
         return task.fireworkStyle == source.fireworkStyle && task.fireworkBrightness == source.fireworkBrightness
+            && task.effects == source.effects
             && task.judgeEffectStyle == source.judgeEffectStyle && task.tapJudgeTextDistance == source.tapJudgeTextDistance
             && task.slideEarlierSecondAndTextOnTop == source.slideEarlierSecondAndTextOnTop
             && task.centerDisplayMode == source.centerDisplayMode
@@ -53,13 +57,32 @@ bool verifyTemplateEffects(QTextStream& err)
     if (!require(matches(reseeded) && reseeded.muriRenderOptions.renderMode == RenderMode::Native,
             "difficulty change copies effects without changing analysis mode", err)) return false;
     auto legacy = settings;
+    legacy.remove("effects");
     legacy.remove("fireworkStyle");
     legacy.remove("judgeEffectTap");
     restored.muriRenderOptions.showChartReviewTapJudgeOverlay = false;
     if (!require(applyVideoExportTemplateSettings(legacy, &restored)
+            && restored.effects == miacode::preview_video::PreviewEffects{}
             && restored.fireworkStyle == PreviewFireworkStyle::Modern
             && !restored.muriRenderOptions.showChartReviewTapJudgeOverlay,
-            "missing v1 effect keys retain current choices", err)) return false;
+            "legacy templates clear optional effects and preserve unrelated skin choices", err)) return false;
+    auto partial = settings;
+    partial.insert("effects", QJsonObject{{"judge", QJsonObject{{"enabled", true}}}});
+    restored = source;
+    miacode::preview_video::PreviewEffects expected;
+    expected.judge.enabled = true;
+    if (!require(applyVideoExportTemplateSettings(partial, &restored) && restored.effects == expected,
+            "a partial template applies over defaults without inheriting other effects", err)) return false;
+    for (const auto& invalid : {QJsonValue(QJsonValue::Null), QJsonValue(false),
+                                QJsonValue(QJsonObject{{"trail", QJsonObject{{"enabled", true}}},
+                                                       {"beat", QJsonObject{{"intensity", 101}}}})}) {
+        auto broken = settings;
+        broken.insert("effects", invalid);
+        restored.fireworkBrightness = 0.75;
+        if (!require(!applyVideoExportTemplateSettings(broken, &restored)
+                && restored.effects == expected && restored.fireworkBrightness == 0.75,
+                "invalid optional effects leave the entire template target intact", err)) return false;
+    }
     for (const auto& invalid : {QJsonValue(-1), QJsonValue(2), QJsonValue(0.5), QJsonValue(true),
                                 QJsonValue(QStringLiteral("1")), QJsonValue(QJsonValue::Null)}) {
         auto broken = settings;

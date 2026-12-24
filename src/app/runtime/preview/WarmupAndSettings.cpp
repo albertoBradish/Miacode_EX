@@ -481,6 +481,7 @@ QVariantMap Session::previewRenderSettingsFor(bool exportHud) const
         {QStringLiteral("outlineAutomatic"), state_.previewOutlineVariantUsesAutoSelection_},
         {QStringLiteral("resolvedOutlinePath"), resolvePreviewCustomOutlinePath()},
         {QStringLiteral("fireworkStyle"), static_cast<int>(state_.previewFireworkStyle_)},
+        {QStringLiteral("effects"), state_.previewEffects_.toJson().toVariantMap()},
         {QStringLiteral("smoothBrightness"), state_.previewSmoothBrightness_},
         {QStringLiteral("showTimestamp"), exportHud ? state_.exportShowTimestamp_ : state_.previewShowTimestamp_},
         {QStringLiteral("showHandOrderAnnotations"), state_.previewShowHandOrderAnnotations_},
@@ -610,6 +611,11 @@ void Session::setPreviewRenderSetting(const QString& key, const QVariant& value)
     } else if (key == QLatin1String("completionDisplay")) {
         state_.completionDisplay_ = completionDisplayFromId(value.toInt());
         applyEffectivePreviewOutlineVariantToCanvas();
+    } else if (key == QLatin1String("effects")) {
+        const auto before = state_.previewEffects_;
+        if (!state_.previewEffects_.applyJson(QJsonObject::fromVariantMap(value.toMap()))
+            || state_.previewEffects_ == before) return;
+        if (canvas) canvas->setEffects(state_.previewEffects_);
     } else if (key == QLatin1String("fireworkStyle")) {
         state_.previewFireworkStyle_ = value.toInt() == 1 ? PreviewFireworkStyle::Modern : PreviewFireworkStyle::Standard;
         if (canvas != nullptr) {

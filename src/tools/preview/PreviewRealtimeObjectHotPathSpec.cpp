@@ -12,6 +12,7 @@
 #include "core/scene/PreviewActiveMarkerView.h"
 #include "core/scene/PreviewFireworkWarmupPolicy.h"
 #include "core/scene/PreviewHandOrderRendering.h"
+#include "core/scene/PreviewJudgeEffectLayerState.h"
 #include "core/scene/PreviewMarkerDrawOrder.h"
 #include "core/scene/PreviewMuriActionLayerState.h"
 #include "core/scene/PreviewMuriPadLayerState.h"
@@ -748,6 +749,80 @@ bool verifySlideHandOrderFollowsMovementAndTrackErasure(QTextStream& err)
     return true;
 }
 
+bool verifyTimedEffects(QTextStream& err)
+{
+    using namespace miacode::preview::scene;
+    PreviewFrameState state;
+    state.skin.starImage = solidImage(32, 32);
+    state.judgeEffect.tapImage = solidImage(32, 32);
+    const QRectF rect(0, 0, 540, 540);
+    auto slide = makeMarker(0, QStringLiteral("slide"));
+    slide.slideTraceSecond = 0.25;
+    slide.endSecond = 1.25;
+    slide.slideSegmentShootSeconds = {0.25, 0.5};
+    slide.slideSegmentDurations = {0.25, 0.75};
+    slide.slideSegmentPoints = {{{0, 0}, {100, 0}}, {{100, 0}, {100, 120}}};
+    slide.slideSegmentAngles = {{0, 0}, {90, 90}};
+    slide.handOrderTrackStops = {{0, HandOrderHand::Left}, {0.25, HandOrderHand::Right}};
+    state.noteMarkers = {slide, slide};
+    const QVector<int> selected{0};
+    const PreviewActiveMarkerView active(state.noteMarkers, selected);
+    const auto motion = [&] { return buildPreviewSlideMotionLayerState(state, active, rect).sprites; };
+    state.playheadSeconds = 0.56;
+    const auto original = motion();
+    state.render.effects.trail = {true, 2, 0};
+    if (!require(original.size() == 1 && motion().size() == 1,
+        QStringLiteral("zero strength keeps only the active star"), err)) return false;
+    state.render.effects.trail.intensity = 100;
+    const auto ghosts = motion();
+    if (!require(ghosts.size() == 4 && ghosts.front().center.x() < 370 && ghosts.front().center.y() == 270
+        && ghosts.front().handOrderHand == HandOrderHand::Left && ghosts.at(2).handOrderHand == HandOrderHand::Right
+        && ghosts.back().center == original.back().center && ghosts.back().opacity == original.back().opacity,
+        QStringLiteral("trail samples the prior segment and hand behind the unchanged moving star"), err)) return false;
+    for (int style : {0, 1, 2}) {
+        state.render.effects.trail = {true, style, 100};
+        const auto before = motion();
+        state.playheadSeconds = 0.2;
+        if (!require(motion().size() == 1, QStringLiteral("waiting star has no trail"), err)) return false;
+        state.playheadSeconds = 0.56;
+        state.render.effects.trail.intensity = 50;
+        const auto after = motion();
+        if (!require(before.size() > 1 && after.size() == before.size()
+            && before.front().center == after.front().center && before.front().image == after.front().image
+            && qFuzzyCompare(before.front().opacity, 2 * after.front().opacity),
+            QStringLiteral("seeking restores each trail, strength scales only opacity"), err)) return false;
+    }
+    PreviewPreparedSceneCache cache;
+    cache.sync(state);
+    PreviewLayerWindowCursor cursor;
+    state.playheadSeconds = slide.endSecond + 0.05;
+    syncPreviewLayerWindowCursor(cache.slideLikeLayer(), state.playheadSeconds, &cursor);
+    const PreviewActiveMarkerView tail(state.noteMarkers, cache.slideLikeLayer(), cursor);
+    const auto fading = buildPreviewSlideMotionLayerState(state, tail, rect).sprites;
+    if (!require(!fading.isEmpty() && fading.back().opacity < 1,
+        QStringLiteral("prepared markers outlive the star only for its trail"), err)) return false;
+    state.render.effects.trail.enabled = false;
+    if (!require(cache.sync(state) && cache.slideLikeLayer().entries.first().activeEnd == slide.endSecond,
+        QStringLiteral("disabling trails restores the native active window"), err)) return false;
+
+    state.playheadSeconds = 0.1;
+    const auto judge = [&] { return buildPreviewJudgeEffectLayerState(state, active, rect).sprites; };
+    const auto native = judge();
+    for (int style : {0, 1}) {
+        state.render.effects.judge = {true, style, 100};
+        const auto full = judge();
+        state.render.effects.judge.intensity = 50;
+        const auto half = judge();
+        state.render.effects.judge.intensity = 0;
+        const auto off = judge();
+        if (!require(!native.isEmpty() && off.size() == native.size() && off.front().image == native.front().image
+            && full.size() == (style ? 3 : 6) && half.size() == full.size()
+            && full.front().center == half.front().center && qFuzzyCompare(full.front().opacity, 2 * half.front().opacity),
+            QStringLiteral("soft feedback styles keep trigger timing and restore native art at zero"), err)) return false;
+    }
+    return true;
+}
+
 bool verifyWifiHandOrderColorsWholeTrackAndAllStars(QTextStream& err)
 {
     PreviewFrameState state;
@@ -852,6 +927,15 @@ bool verifyWifiHandOrderColorsWholeTrackAndAllStars(QTextStream& err)
     if (!require(changedMotion.at(0).handOrderHand == HandOrderHand::Right
         && changedMotion.at(3).handOrderHand == HandOrderHand::Right,
         QStringLiteral("one Wifi sector handoff changes only its own interval at the exact boundary"), err)) return false;
+    state.render.effects.trail = {true, 2, 70};
+    const auto ghosts = motion();
+    if (!require(ghosts.size() == 16 && ghosts.at(1).handOrderHand == HandOrderHand::Left
+        && ghosts.at(2).handOrderHand == HandOrderHand::Right
+        && !ghosts.at(1).handOrderClipNormal.isNull()
+        && ghosts.at(1).handOrderClipNormal == -ghosts.at(2).handOrderClipNormal
+        && ghosts.at(1).handOrderClipOrigin == ghosts.at(1).center,
+        QStringLiteral("Wifi ghosts preserve the three lanes and both historical centre sectors"), err)) return false;
+    state.render.effects.trail.enabled = false;
     state.render.showHandOrderAnnotations = false;
     if (!require(track().size() == 2 && motion().size() == 3
         && motion().at(1).handOrderClipNormal.isNull(),
@@ -1713,7 +1797,7 @@ int main(int argc, char* argv[])
     if (!verifySlideHandOrderFollowsMovementAndTrackErasure(err)) {
         return 1;
     }
-    if (!verifyWifiHandOrderColorsWholeTrackAndAllStars(err)) {
+    if (!verifyTimedEffects(err) || !verifyWifiHandOrderColorsWholeTrackAndAllStars(err)) {
         return 1;
     }
     if (!verifyTouchHandOrderKeepsMaterialsAndHoldOutline(err)) {

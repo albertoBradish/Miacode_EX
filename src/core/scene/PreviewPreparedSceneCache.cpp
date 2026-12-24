@@ -7,6 +7,7 @@
 #include "core/scene/PreviewMarkerDrawOrder.h"
 #include "core/scene/PreviewMaimuriDxJudgeLayerState.h"
 #include "core/scene/PreviewOpacityCurves.h"
+#include "core/scene/PreviewSlideMotionLayerState.h"
 
 #include <QHash>
 #include <QSet>
@@ -193,6 +194,7 @@ bool PreviewPreparedSceneCache::sync(const PreviewFrameState& state)
     nextKey.tapFlowSpeed = state.render.tapFlowSpeed;
     nextKey.touchFlowSpeed = state.render.touchFlowSpeed;
     nextKey.starFadeTiming = state.render.starFadeTiming;
+    nextKey.retainStarTrails = state.render.effects.trail.active();
     nextKey.renderMode = state.muriRenderOptions.renderMode;
     nextKey.showSlideTracks = state.muriRenderOptions.showSlideTracks;
     nextKey.showSlideJudgementTiming = state.render.showSlideJudgementTiming;
@@ -434,6 +436,7 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                     markerIndex,
                     qMin(marker.second, marker.second - trackTiming.appearLeadInSeconds),
                     qMax(marker.second, qMax(marker.endSecond, marker.slideTraceSecond))
+                        + (key_.retainStarTrails ? kPreviewTrailLifetimeSeconds : 0.0)
                 );
                 if (state.render.showSlideJudgementTiming) {
                     slideLikeLayer_.entries.last().slideTimingGeometry =

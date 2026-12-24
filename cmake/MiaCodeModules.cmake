@@ -229,6 +229,7 @@ miacode_add_module(miacode_scene
         src/core/scene/PreviewHudState.cpp
         src/core/scene/PreviewHudState.h
         src/core/scene/PreviewJudgeEffectLayerState.cpp
+        src/core/scene/PreviewEffectArtwork.h
         src/core/scene/PreviewJudgeEffectLayerState.h
         src/core/scene/PreviewJudgeFireworkLayerState.cpp
         src/core/scene/PreviewJudgeFireworkLayerState.h
@@ -291,6 +292,7 @@ miacode_add_module(miacode_scene
         src/core/video/PreviewGameplayConfig.h
         src/core/video/PreviewInteractionConfig.h
         src/core/video/PreviewRenderSettings.h
+        src/core/video/PreviewEffects.h
         src/core/video/PreviewSkinConfig.h
         src/core/video/PreviewTimingSettings.h
         src/core/video/PreviewVideoGeometryConfig.h
@@ -505,6 +507,8 @@ miacode_add_module(miacode_preview_quick
         src/preview/quick_scene/PreviewQuickSceneRoot.cpp
         src/preview/quick_scene/PreviewQuickSceneRoot.h
         src/preview/quick_scene/PatternCandidatePreview.cpp
+        src/preview/quick_scene/EffectSamplePreview.cpp
+        src/preview/quick_scene/EffectSamplePreview.h
         src/preview/quick_scene/PatternCandidatePreview.h
         src/preview/quick_scene/PreviewQuickSectorNodes.cpp
         src/preview/quick_scene/PreviewQuickSectorNodes.h

@@ -35,6 +35,7 @@ Rectangle {
         tabs.push({ id: "video", label: qsTrId("dialog.render_settings.visual_group") })
         tabs.push({ id: "gameplay", label: qsTrId("dialog.render_settings.gameplay_group") })
         tabs.push({ id: "skin", label: qsTrId("dialog.render_settings.skin_group") })
+        tabs.push({ id: "effects", label: qsTrId("effects.title") })
         tabs.push({ id: "intro", label: qsTrId("video_export.intro") })
         return tabs
     }
@@ -67,7 +68,8 @@ Rectangle {
             previewSettings: root.previewSettings
             currentIndex: root.session && root.session.settingsTab === "gameplay"
                        ? 1
-                       : root.session && root.session.settingsTab === "skin" ? 2 : 0
+                       : root.session && root.session.settingsTab === "skin" ? 2
+                       : root.session && root.session.settingsTab === "effects" ? 3 : 0
         }
     }
 

@@ -526,6 +526,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
     built.layoutSquareScale = requestedTask.layoutSquareScale;
     built.fireworkBrightness = requestedTask.fireworkBrightness;
     built.fireworkStyle = requestedTask.fireworkStyle;
+    built.effects = requestedTask.effects;
     built.smoothBrightness = requestedTask.smoothBrightness;
     built.outlineVariant = requestedTask.outlineVariant;
     const auto version = miacode::chart_version::detect(session_.applicationServices_.workspace().document(), session_.state_.timeline_.latestTimelineNoteMarkers_);
@@ -777,6 +778,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshotForChartDirector
     built.layoutSquareScale = requestedTask.layoutSquareScale;
     built.fireworkBrightness = requestedTask.fireworkBrightness;
     built.fireworkStyle = requestedTask.fireworkStyle;
+    built.effects = requestedTask.effects;
     built.smoothBrightness = requestedTask.smoothBrightness;
     built.outlineVariant = requestedTask.outlineVariant;
     const auto version = miacode::chart_version::detect(document, shiftedMarkers);

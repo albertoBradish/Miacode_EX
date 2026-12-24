@@ -2021,6 +2021,62 @@ Restore the backup from %1?</translation>
         <source>Export canceled.</source>
         <translation>Export canceled.</translation>
     </message>
+    <message id="effects.title">
+        <source>Effects</source>
+        <translation>Effects</translation>
+    </message>
+    <message id="effects.strength">
+        <source>Intensity</source>
+        <translation>Intensity</translation>
+    </message>
+    <message id="effects.hint">
+        <source>Hover to preview each style. Switch on the effects you want in preview and video exports.</source>
+        <translation>Hover to preview each style. Switch on the effects you want in preview and video exports.</translation>
+    </message>
+    <message id="effects.trail">
+        <source>Slide trails</source>
+        <translation>Slide trails</translation>
+    </message>
+    <message id="effects.ribbon">
+        <source>Ribbon</source>
+        <translation>Ribbon</translation>
+    </message>
+    <message id="effects.sparkles">
+        <source>Stardust</source>
+        <translation>Stardust</translation>
+    </message>
+    <message id="effects.ghosts">
+        <source>Afterimages</source>
+        <translation>Afterimages</translation>
+    </message>
+    <message id="effects.judge">
+        <source>Soft judgements</source>
+        <translation>Soft judgements</translation>
+    </message>
+    <message id="effects.glow">
+        <source>Glow</source>
+        <translation>Glow</translation>
+    </message>
+    <message id="effects.ripple">
+        <source>Ripples</source>
+        <translation>Ripples</translation>
+    </message>
+    <message id="effects.beat">
+        <source>Beat background</source>
+        <translation>Beat background</translation>
+    </message>
+    <message id="effects.breathe">
+        <source>Pulse</source>
+        <translation>Pulse</translation>
+    </message>
+    <message id="effects.wave">
+        <source>Waves</source>
+        <translation>Waves</translation>
+    </message>
+    <message id="effects.bars">
+        <source>Bars</source>
+        <translation>Bars</translation>
+    </message>
     <message id="video_export.duo">
         <source>Export two charts side by side (A/B)</source>
         <translation>Export two charts side by side (A/B)</translation>

@@ -1,6 +1,7 @@
 #include "core/scene/PreviewSlideMotionLayerState.h"
 
 #include "core/scene/PreviewAnimatedSpriteHelpers.h"
+#include "core/scene/PreviewEffectArtwork.h"
 #include "core/scene/PreviewHandOrderRendering.h"
 #include "core/scene/PreviewMarkerDrawOrder.h"
 #include "core/scene/PreviewOpacityCurves.h"
@@ -65,6 +66,99 @@ qreal interpolateAngle(const QVector<double>& angles, qreal proportion)
 
 namespace miacode::preview::scene {
 
+namespace {
+
+qreal wifiProgress(const TimelineNoteMarker& marker, double second)
+{
+    const double duration = marker.slideSegmentDurations.isEmpty()
+        ? marker.endSecond - marker.slideTraceSecond : marker.slideSegmentDurations.constFirst();
+    if (marker.slideSegmentDurations.isEmpty() && duration <= 0.0) return 0.0;
+    return qBound<qreal>(0.0, (second - marker.slideTraceSecond) / qMax<qreal>(kRenderDurationEpsilon, duration), 1.0);
+}
+
+void appendStarTrail(PreviewSpriteDescriptors& trails, const PreviewFrameState& state,
+                     const TimelineNoteMarker& marker, bool slide, const QImage* star, const QRectF& rect)
+{
+    using namespace effect_art;
+    const auto& setting = state.render.effects.trail;
+    const bool ghosts = setting.style == 2;
+    const bool particles = setting.style == 1;
+    const bool hands = state.render.showHandOrderAnnotations;
+    const bool split = !slide && hands && marker.handOrderWifiMode == HandOrderWifiMode::Split;
+    const QPointF firstNormal = split ? previewWifiSectorNormal(marker, 0) : QPointF();
+    const qreal strength = setting.strength();
+    const qreal unit = rect.width() / 1080.0;
+    const qreal scale = rect.width() / kLogicalCanvasSize;
+    const double now = state.playheadSeconds;
+    const int count = ghosts ? 3 : particles ? 18 : 62;
+    const double stamp = std::floor(now * 100.0);
+    const int lanes = slide ? 1 : marker.wifiLanePoints.size();
+    if (trails.isEmpty()) trails.reserve(count * (lanes + int(split)) * (particles ? 4 : 1));
+    for (int i = count; i > 0; --i) {
+        // Anchor particle births to chart time so seeking and different frame rates agree.
+        const double second = particles ? (stamp - i + 1) * 0.01 : now - (ghosts ? 0.043 * i : 0.125 * i / 63.0);
+        if (second < marker.slideTraceSecond || second > marker.endSecond) continue;
+        int segment = 0;
+        qreal progress = 0.0;
+        if (slide)
+            previewSlideStarSegment(marker, second, marker.slideSegmentPoints.size(), &segment, &progress);
+        else
+            progress = wifiProgress(marker, second);
+        for (int lane = 0; lane < lanes; ++lane) {
+            const auto& points = slide ? marker.slideSegmentPoints.at(segment) : marker.wifiLanePoints.at(lane);
+            if (points.isEmpty()) continue;
+            const QPointF center = rect.center() + interpolatePoint(points, progress) * scale;
+            const bool clipped = split && lane == 1;
+            const int first = lane == 2 ? 1 : 0;
+            for (int sector = first; sector <= (clipped ? 1 : first); ++sector) {
+                HandOrderHand hand = HandOrderHand::Unspecified;
+                if (hands && (!slide || !marker.handOrderTrackStops.isEmpty())) {
+                    hand = slide ? previewHandOrderAtProgress(marker.handOrderTrackStops,
+                                       previewSlideMovementProgress(marker, segment, progress))
+                                 : previewWifiHandAtProgress(marker, sector, progress);
+                }
+                const auto start = trails.size();
+                if (ghosts) {
+                    const auto& angles = slide ? marker.slideSegmentAngles.value(segment) : marker.wifiLaneAngles.value(lane);
+                    PreviewSpriteDescriptor ghost;
+                    ghost.image = star;
+                    ghost.center = center;
+                    ghost.rotationDegrees = mirroredStarAngleDegrees(interpolateAngle(angles, progress));
+                    const qreal size = scale * kStarAssetScale * (1.0 - i * 0.11);
+                    ghost.width = star->width() * size;
+                    ghost.height = star->height() * size;
+                    ghost.opacity = (0.46 - 0.10 * i) * strength;
+                    ghost.handOrderHand = hand;
+                    trails.append(ghost);
+                } else if (particles) {
+                    const double age = (now - second) / kPreviewTrailLifetimeSeconds;
+                    for (int k = 0; k < 2; ++k) {
+                        const double seed = (stamp - i + 1) * 27.314 + k * 103.1 + lane * 7.3;
+                        const QPointF drift(std::sin(seed * 3.7), std::cos(seed * 9.3));
+                        const QPointF pos = center + drift * (unit * (12 + age * 68));
+                        const double size = (21 + 13 * std::sin(seed)) * (1 - 0.46 * age) * unit;
+                        append(trails, Shape::Ribbon, handInk(hand), pos, size * 1.55, strength * 0.7 * (1 - age));
+                        append(trails, Shape::Glint, k ? handInk(hand) : Ink::White, pos, size,
+                               strength * (1 - age * age), 22 * std::sin(seed + age));
+                    }
+                } else {
+                    const double fade = std::pow(1 - i / 63.0, 0.72);
+                    append(trails, Shape::Ribbon, handInk(hand), center, unit * (14 + 66 * fade), strength * fade);
+                }
+                if (clipped) {
+                    const auto normal = sector == 0 ? firstNormal : -firstNormal;
+                    for (auto j = start; j < trails.size(); ++j) {
+                        trails[j].handOrderClipOrigin = center;
+                        trails[j].handOrderClipNormal = normal;
+                    }
+                }
+            }
+        }
+    }
+}
+
+}  // namespace
+
 PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
     const PreviewFrameState& state,
     const PreviewActiveMarkerView& markers,
@@ -72,6 +166,8 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
 )
 {
     PreviewSlideMotionLayerState layerState;
+    PreviewSpriteDescriptors trails;
+    const bool showTrail = state.render.effects.trail.active();
     layerState.sprites.reserve(markers.size() * 8);
 
     const bool usesPreparedDrawOrder = markers.usesPreparedLayer() && !markers.preparedDrawOrder().isEmpty();
@@ -146,7 +242,8 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
         if ((slideMarker && marker.slideSegmentPoints.isEmpty()) || (!slideMarker && marker.wifiLanePoints.isEmpty())) {
             continue;
         }
-        if (state.playheadSeconds < marker.second || state.playheadSeconds > marker.endSecond) {
+        if (state.playheadSeconds < marker.second
+            || state.playheadSeconds > marker.endSecond + (showTrail ? kPreviewTrailLifetimeSeconds : 0.0)) {
             continue;
         }
 
@@ -155,6 +252,10 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
             continue;
         }
         const QImage* renderImage = baseImage;
+        if (showTrail && state.playheadSeconds >= marker.slideTraceSecond && marker.endSecond > marker.slideTraceSecond) {
+            appendStarTrail(trails, state, marker, slideMarker, renderImage, playfieldRect);
+        }
+        if (state.playheadSeconds > marker.endSecond) continue;
         const PreviewAnimatedSpriteEffect effect = marker.trackBreak
             ? PreviewAnimatedSpriteEffect::BreakAnimate
             : PreviewAnimatedSpriteEffect::None;
@@ -241,20 +342,8 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
                 imageScale = startScale + (kStarAssetScale - startScale) * waitT;
                 imageOpacity = waitingStarOpacity(waitT, kObjectWaitStateStartOpacity, kObjectWaitStateOpacityDelta);
             }
-        } else if (!marker.slideSegmentDurations.isEmpty()) {
-            const qreal duration = qMax<qreal>(kRenderDurationEpsilon, marker.slideSegmentDurations.constFirst());
-            proportion = qBound<qreal>(
-                0.0,
-                static_cast<qreal>((state.playheadSeconds - marker.slideTraceSecond) / duration),
-                1.0
-            );
-        } else if (marker.endSecond > marker.slideTraceSecond) {
-            const qreal duration = qMax<qreal>(kRenderDurationEpsilon, static_cast<qreal>(marker.endSecond - marker.slideTraceSecond));
-            proportion = qBound<qreal>(
-                0.0,
-                static_cast<qreal>((state.playheadSeconds - marker.slideTraceSecond) / duration),
-                1.0
-            );
+        } else {
+            proportion = wifiProgress(marker, state.playheadSeconds);
         }
 
         for (int laneIndex = 0; laneIndex < marker.wifiLanePoints.size(); ++laneIndex) {
@@ -297,6 +386,10 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
         }
     }
 
+    if (!trails.isEmpty()) {
+        trails += layerState.sprites;
+        layerState.sprites.swap(trails);
+    }
     applyHandOrderSkinArtwork(state.skin, &layerState.sprites);
     return layerState;
 }

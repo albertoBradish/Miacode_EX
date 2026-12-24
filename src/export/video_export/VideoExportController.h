@@ -14,6 +14,7 @@
 #include <QVariantMap>
 #include <QVector>
 
+#include "core/video/PreviewEffects.h"
 #include "core/video/PreviewRenderSettings.h"
 #include "audio/PreviewAudioSettings.h"
 #include "core/video/PreviewTimingSettings.h"
@@ -321,6 +322,7 @@ struct VideoExportTask : VideoExportChartData {
     double layoutSquareScale = miacode::preview_video::kLayoutSquareScaleDefault;
     double fireworkBrightness = miacode::preview_video::kFireworkBrightnessDefault;
     PreviewFireworkStyle fireworkStyle = PreviewFireworkStyle::Standard;
+    miacode::preview_video::PreviewEffects effects;
     QString infoStyle = QStringLiteral("default");
     bool smoothBrightness = miacode::preview_video::kSmoothBrightnessDefault;
     bool outlineAutomatic = true;

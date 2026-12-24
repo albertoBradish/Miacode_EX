@@ -1,5 +1,6 @@
 #include "core/scene/PreviewJudgeEffectLayerState.h"
 
+#include "core/scene/PreviewEffectArtwork.h"
 #include "core/scene/PreviewSceneConstants.h"
 #include "core/scene/PreviewSceneMath.h"
 
@@ -854,6 +855,32 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
                 ? kJudgeEffectTapTextureAngleOffsetDegrees
                 : (useBreakShape ? kJudgeEffectBreakTextureAngleOffsetDegrees : kJudgeEffectTapTextureAngleOffsetDegrees);
         const QPointF effectCenter = mapLogicalPointToRect(trigger.logicalCenter, playfieldRect);
+        const auto& judge = state.render.effects.judge;
+        if (judge.active()) {
+            using namespace effect_art;
+            const qreal t = qBound<qreal>(0.0, elapsedSeconds / 0.38, 1.0);
+            const qreal gain = judge.strength() * std::pow(1.0 - t, 1.55);
+            const qreal unit = playfieldRect.width() / 1080.0;
+            const Ink ink = useBreakShape ? Ink::Right : Ink::Gold;
+            auto& sprites = layerState.sprites;
+            if (judge.style == 1) {
+                append(sprites, Shape::Bloom, ink, effectCenter, 108 * unit, gain * 0.72);
+                append(sprites, Shape::Ring, ink, effectCenter, (63 + 172 * std::sqrt(t)) * unit, gain);
+                if (t > 0.12)
+                    append(sprites, Shape::Ring, Ink::White, effectCenter,
+                           (42 + 135 * std::sqrt(t - 0.12)) * unit, gain * 0.96);
+            } else {
+                append(sprites, Shape::Bloom, ink, effectCenter, (151 + 110 * t) * unit, gain * 0.88);
+                append(sprites, Shape::Ring, ink, effectCenter, (83 + 106 * std::sqrt(t)) * unit, gain * 0.79);
+                for (int i = 0; i < 4; ++i) {
+                    const qreal angle = qDegreesToRadians(90.0 * i) + 0.43 + 0.45 * t;
+                    const QPointF offset = QPointF(std::sin(angle), std::cos(angle)) * (unit * (49 + 48 * t));
+                    append(sprites, Shape::Glint, Ink::White, effectCenter + offset,
+                           (28 - 15 * t) * unit, gain * 0.97, angle * 90);
+                }
+            }
+            return;
+        }
         if (state.render.judgeEffectStyle == PreviewJudgeEffectStyle::Starry && !useBreakShape) {
             const qreal touchClipTime = qBound<qreal>(
                 0.0,

@@ -152,6 +152,7 @@ QJsonObject VideoExportSnapshot::toJson() const
     render.insert(QStringLiteral("info_style"), infoStyle);
     render.insert(QStringLiteral("completion_display"), static_cast<int>(completionDisplay));
     render.insert(QStringLiteral("firework_style"), QString::fromLatin1(fireworkStyleToken(fireworkStyle)));
+    render.insert(QStringLiteral("effects"), effects.toJson());
     render.insert(QStringLiteral("smooth_brightness"), smoothBrightness);
     render.insert(QStringLiteral("outline_variant"), outlineVariantToken(outlineVariant));
     render.insert(QStringLiteral("background_scale_mode"), QString::fromLatin1(backgroundScaleModeToken(backgroundScaleMode)));
@@ -342,6 +343,12 @@ bool VideoExportSnapshot::fromJson(
     parsed.infoStyle = render.value(QStringLiteral("info_style")).toString(QStringLiteral("auto"));
     parsed.completionDisplay = completionDisplayFromId(render.value(QStringLiteral("completion_display")).toInt(static_cast<int>(CompletionDisplay::Both)));
     parsed.fireworkStyle = fireworkStyleFromToken(render.value(QStringLiteral("firework_style")).toString());
+    const auto effectSettings = render.value(QStringLiteral("effects"));
+    if (!effectSettings.isUndefined()
+        && (!effectSettings.isObject() || !parsed.effects.applyJson(effectSettings.toObject()))) {
+        if (errorMessage) *errorMessage = QStringLiteral("invalid render.effects in export snapshot");
+        return false;
+    }
     parsed.smoothBrightness =
         render.value(QStringLiteral("smooth_brightness")).toBool(parsed.smoothBrightness);
     parsed.outlineVariant =
@@ -678,6 +685,7 @@ bool buildVideoExportTaskFromSnapshot(
     built.infoStyle = snapshot.infoStyle;
     built.outlineAutomatic = false;
     built.fireworkStyle = snapshot.fireworkStyle;
+    built.effects = snapshot.effects;
     built.smoothBrightness = snapshot.smoothBrightness;
     built.outlineVariant = snapshot.outlineVariant;
     built.outlineImagePath = snapshot.outlineImagePath;

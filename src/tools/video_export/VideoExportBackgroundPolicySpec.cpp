@@ -113,6 +113,48 @@ bool verify(Session& session, const Step& step, bool pipelined)
             && std::abs(composite.red() - 110) <= 2 && std::abs(composite.green() - 16) <= 2,
         QStringLiteral("debug black is opaque, discards media and composites the chart layer once"));
 
+    // A translucent skin exposes even a faint leak through the judgement ring.
+    const QSize beatSize(512, 360);
+    session.setFrameSize(beatSize);
+    auto beatState = state;
+    beatState.timingPoints = {{0.0, 0.0, 120.0}, {0.5, 1.0, 60.0}};
+    beatState.playheadSeconds = 0.55;
+    beatState.render.layoutSquareScale = 0.9;
+    using namespace miacode::chart_version;
+    beatState.render.videoHudVersion = Version{Family::Festival, false};
+    const auto renderBeat = [&] {
+        session.setFrameState(beatState);
+        return session.renderFrame(&error);
+    };
+    const auto plain = renderBeat();
+    if (!require(plain.size() == beatSize, error)) return false;
+    for (int style : {0, 1, 2}) {
+        beatState.render.effects.beat = {true, style, 100};
+        const auto pulse = renderBeat();
+        if (!require(pulse.size() == beatSize && pulse != plain,
+            QStringLiteral("beat style %1 draws in the outer background").arg(style))) return false;
+        for (int y = 0; y < beatSize.height(); ++y) {
+            for (int x = 0; x < beatSize.width(); ++x) {
+                const double dx = x + 0.5 - beatSize.width() * 0.5;
+                const double dy = y + 0.5 - beatSize.height() * 0.5;
+                if (dx * dx + dy * dy <= 163 * 163 && pulse.pixel(x, y) != plain.pixel(x, y))
+                    return require(false, QStringLiteral("beat affected the skin or its AA fringe"));
+            }
+        }
+        beatState.playheadSeconds = 0.95;
+        const auto offBeat = renderBeat();
+        beatState.playheadSeconds = 0.55;
+        ok &= require(!offBeat.isNull() && offBeat != pulse && renderBeat() == pulse,
+            QStringLiteral("beat animation follows chart time and is seek-stable"));
+        beatState.render.videoHudVersion = Version{Family::Prism, false};
+        const auto differentVersion = renderBeat();
+        ok &= require(!differentVersion.isNull() && differentVersion != pulse,
+            QStringLiteral("beat colors follow the EX version palette"));
+        beatState.render.videoHudVersion = Version{Family::Festival, false};
+        beatState.render.effects.beat.intensity = 0;
+        ok &= require(renderBeat() == plain, QStringLiteral("zero beat strength restores every pixel"));
+    }
+
     // Distinct synthetic outlines expose duplicated, stretched or misaligned panels.
     state.assets.outlineImage.fill(Qt::red);
     state.render.layoutSquareScale = 0.8;

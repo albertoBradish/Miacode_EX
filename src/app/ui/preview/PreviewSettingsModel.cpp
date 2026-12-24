@@ -104,6 +104,11 @@ QVariantMap PreviewSettingsModel::values() const
     return surface() != nullptr ? surface()->renderSettings() : QVariantMap{};
 }
 
+void PreviewSettingsModel::setEffect(const QString& group, const QVariantMap& patch)
+{
+    setValue(QStringLiteral("effects"), QVariantMap{{group, patch}});
+}
+
 void PreviewSettingsModel::setValue(const QString& key, const QVariant& value)
 {
     if (surface() == nullptr) {

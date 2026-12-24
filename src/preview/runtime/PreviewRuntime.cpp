@@ -935,6 +935,13 @@ void PreviewRuntime::setFireworkStyle(PreviewFireworkStyle style)
     update();
 }
 
+void PreviewRuntime::setEffects(const miacode::preview_video::PreviewEffects& effects)
+{
+    if (frameState_.render.effects == effects) return;
+    frameState_.render.effects = effects;
+    update();
+}
+
 void PreviewRuntime::setFireworkBrightness(double brightness)
 {
     frameState_.render.fireworkBrightness = miacode::preview_video::normalizedFireworkBrightness(brightness);

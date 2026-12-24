@@ -224,6 +224,7 @@ QJsonObject videoExportTemplateSettings(const VideoExportTask& task)
     settings.insert(QStringLiteral("layoutSquareScale"), task.layoutSquareScale);
     settings.insert(QStringLiteral("fireworkBrightness"), task.fireworkBrightness);
     settings.insert(QStringLiteral("fireworkStyle"), static_cast<int>(task.fireworkStyle));
+    settings.insert(QStringLiteral("effects"), task.effects.toJson());
     for (const auto& effect : kVideoTemplateJudgeEffects)
         settings.insert(QString::fromLatin1(effect.key), task.muriRenderOptions.*effect.enabled);
     settings.insert(QStringLiteral("tapFlowSpeed"), task.tapFlowSpeed);
@@ -270,6 +271,11 @@ bool applyVideoExportTemplateSettings(const QJsonObject& settings, VideoExportTa
     candidate.muriAnalysisEnabled = muriEnabled.toBool(true);
     candidate.intro.enabled = introEnabled.toBool(candidate.intro.enabled);
     candidate.allowHandOrderWatermark = watermarkAllowed.toBool(true);
+    // Older and partial templates must not inherit effects from the previous export.
+    candidate.effects = {};
+    const auto effects = settings.value(QStringLiteral("effects"));
+    if (!effects.isUndefined() && (!effects.isObject() || !candidate.effects.applyJson(effects.toObject())))
+        return false;
     const auto fireworkStyle = settings.value(QStringLiteral("fireworkStyle"));
     if (!fireworkStyle.isUndefined()) {
         const int style = fireworkStyle.toInt(-1);
@@ -431,6 +437,7 @@ void copyVideoExportUserSettings(const VideoExportTask& source, VideoExportTask*
     target->layoutSquareScale = source.layoutSquareScale;
     target->fireworkBrightness = source.fireworkBrightness;
     target->fireworkStyle = source.fireworkStyle;
+    target->effects = source.effects;
     target->judgeEffectStyle = source.judgeEffectStyle;
     target->tapJudgeTextDistance = source.tapJudgeTextDistance;
     target->slideEarlierSecondAndTextOnTop = source.slideEarlierSecondAndTextOnTop;

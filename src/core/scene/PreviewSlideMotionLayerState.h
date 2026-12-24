@@ -9,6 +9,8 @@
 
 namespace miacode::preview::scene {
 
+inline constexpr double kPreviewTrailLifetimeSeconds = 0.18;
+
 struct PreviewSlideMotionLayerState {
     PreviewSpriteDescriptors sprites;
     QVector<QSharedPointer<QImage>> ownedImages;

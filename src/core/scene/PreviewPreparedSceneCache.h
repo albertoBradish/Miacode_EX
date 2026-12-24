@@ -22,6 +22,7 @@ struct PreviewPreparedSceneCacheKey {
     double starFadeTiming = 0.0;
     RenderMode renderMode = RenderMode::Native;
     bool showSlideTracks = true;
+    bool retainStarTrails = false;
     bool showSlideJudgementTiming = false;
     bool slideTimingFromLaunchBeat = false;
     bool slideTimingAlwaysGradient = false;
@@ -50,6 +51,7 @@ struct PreviewPreparedSceneCacheKey {
             && showJudgeMarkers == other.showJudgeMarkers
             && showTouchTrail == other.showTouchTrail
             && showSlideTracks == other.showSlideTracks
+            && retainStarTrails == other.retainStarTrails
             && showSlideJudgementTiming == other.showSlideJudgementTiming
             && slideTimingFromLaunchBeat == other.slideTimingFromLaunchBeat
             && slideTimingAlwaysGradient == other.slideTimingAlwaysGradient

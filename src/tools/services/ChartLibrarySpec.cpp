@@ -88,6 +88,35 @@ QByteArray chart(const QString& title)
         + QStringLiteral("\n&artist=Generated artist\n&version=QA\n&lv_5=12\n&inote_5=(120){4}1,2h[4:1],3-5[4:1],A1,E\n")).toUtf8();
 }
 
+void zipPreferences()
+{
+    check(files::chartZipOptions(true, false).value("normalize").toBool()
+        && !files::chartZipOptions(false, true).value("normalize").toBool(),
+        "ZIP normalization initially follows the editor default");
+    const QVariantMap choices{{"withoutPvCopy", true}, {"compressVideo", true}, {"basicMetadata", true},
+        {"normalize", false}, {"convertSampleRate", true}, {"balanceVolume", true}};
+    auto request = choices;
+    request.insert("chartPath", "fixture/maidata.txt");
+    request.insert("outputZipPath", "fixture/output.zip");
+    request.insert("hasPv", true);
+    files::saveChartZipOptions(request, true);
+    PreferenceDocument::Repository reopened(PreferenceDocument::preferencesFilePath());
+    check(reopened.snapshot().value("app").toObject().value("chart_zip").toObject().toVariantMap() == choices,
+        "only the six ZIP choices survive a preferences reload");
+    auto unavailable = files::chartZipOptions(true, false);
+    check(!unavailable.value("hasPv").toBool() && !unavailable.value("withoutPvCopy").toBool()
+        && !unavailable.value("compressVideo").toBool() && !unavailable.value("normalize").toBool()
+        && unavailable.value("convertSampleRate").toBool() && unavailable.value("balanceVolume").toBool(),
+        "missing PV masks only PV options and explicit normalization overrides the global default");
+    unavailable.insert("basicMetadata", false);
+    files::saveChartZipOptions(unavailable, false);
+    auto expected = choices;
+    expected.insert("hasPv", true);
+    expected.insert("basicMetadata", false);
+    check(files::chartZipOptions(true, true) == expected,
+        "export without PV remembers other choices and restores both PV options on the next eligible chart");
+}
+
 void zipExportOptions(const QString& base)
 {
     QDir folder(QDir(base).filePath("zip-options"));
@@ -129,9 +158,19 @@ void zipExportOptions(const QString& base)
     check(canceled.canceled && get(archive) == before && folder.entryList({"*.zip"}, QDir::Files).size() == 2,
         "canceling paired ZIP preserves previous archives");
     const auto previousCompanion = get(result.companionPath);
-    check(QFile::remove(folder.filePath("pv.mp4")), "remove the referenced PV from the fixture");
-    const auto missingPv = files::exportChartZip(input, options);
-    check(missingPv.ok && missingPv.companionPath.isEmpty() && get(result.companionPath) == previousCompanion
+    bool removed = false;
+    const auto vanished = files::exportChartZip(input, options, [&](int, int, const QString&) {
+        if (!removed) removed = QFile::remove(folder.filePath("pv.mp4"));
+        return true;
+    });
+    check(removed && vanished.ok && !vanished.includesVideo() && vanished.companionPath.isEmpty()
+        && folder.entryList({"*.zip"}, QDir::Files).size() == 2 && get(result.companionPath) == previousCompanion,
+        "PV removed during packaging leaves no new duplicate companion");
+    auto staleOptions = options;
+    staleOptions.insert("compressVideo", true);
+    const auto missingPv = files::exportChartZip(input, staleOptions);
+    check(missingPv.ok && !missingPv.includesVideo() && missingPv.companionPath.isEmpty()
+        && get(result.companionPath) == previousCompanion
         && folder.entryList({"*.zip"}, QDir::Files).size() == 2, "a missing referenced PV produces only the main ZIP");
 }
 
@@ -1136,6 +1175,29 @@ void libraryListInteractions(const QString& base)
     const QString screenshot = qEnvironmentVariable("MIACODE_LIBRARY_SPEC_SCREENSHOT");
     if (!screenshot.isEmpty()) check(window->grabWindow().save(screenshot), "interactive library screenshot saved");
 
+    files::saveChartZipOptions({{"withoutPvCopy", true}, {"compressVideo", true}}, true);
+    check(put(QFileInfo(paths[1]).dir().filePath("bg.mp4"), "video"), "second library song has a PV");
+    const auto checkPvControls = [&](int index, bool available) {
+        model.selectPath(paths[index], true);
+        model.prepareZipOptions({}, false);
+        const auto matches = [&](const QString& name) {
+            auto* item = libraryItem(canvas, name);
+            return item && item->isVisible() && item->isEnabled() == available
+                && item->property("checked").toBool() == available;
+        };
+        check(settled(model) && QTest::qWaitFor([&] {
+            return matches("chartZipWithoutPvCopy") && matches("chartZipCompressVideo");
+        }, 1500), available ? "PV controls restore saved choices" : "both PV controls are disabled and unchecked");
+        QTest::keyClick(window, Qt::Key_Escape);
+        check(QTest::qWaitFor([&] {
+            auto* item = libraryItem(canvas, "chartZipWithoutPvCopy");
+            return !item || !item->isVisible();
+        }, 1000), "Escape dismisses the ZIP settings dialog");
+        model.selectVisible(false);
+    };
+    checkPvControls(0, false);
+    checkPvControls(1, true);
+
     const QString standalone = QDir(base).filePath("standalone-ui/alternate.simai");
     check(put(standalone, "&title=Outside\n&version=Legacy edition\n&miacode_drop_fingerprint_5=keep\n&lv_5=13.7\n&inote_5=(172){4}1,E\n")
         && host.document.openFile(QUrl::fromLocalFile(standalone)), "open a standalone chart from outside the displayed library");
@@ -1403,6 +1465,12 @@ void folderAndCurrentChart(const QString& base)
         [&](const QString& id, const QVariantMap&) { picker = id; });
     const QDir output(QDir(base).filePath("current-zip"));
     check(QDir().mkpath(output.path()), "prepare current chart ZIP output");
+    QVariantMap currentOptions;
+    QObject::connect(&model, &ChartLibraryModel::zipOptionsPrepared, &model,
+        [&](const QString& path, const QVariantMap& options) { if (path == external) currentOptions = options; });
+    model.prepareZipOptions(external, false);
+    check(settled(model) && !currentOptions.isEmpty() && !currentOptions.value("hasPv").toBool(),
+        "current chart without a library checks its own media");
     model.chooseSelectedZipOutput({}, external);
     host.requests.submitFileResult(picker, QUrl::fromLocalFile(output.path()));
     check(settled(model) && output.entryList({"*.zip"}, QDir::Files).size() == 1,
@@ -1479,6 +1547,7 @@ void batchLibraryActions(const QString& base)
             "&lv_6=14+\n&level_constant_6=14.5\n&inote_6=(172){4}3,E\n"
             "&lv_7=13?\n&level_constant_7=13.8\n&inote_7=(172){4}4,E\n")
         && put(QFileInfo(two).dir().filePath("track.mp3"), "audio")
+        && put(QFileInfo(two).dir().filePath("pv.mp4"), "video")
         && put(QFileInfo(ten).dir().filePath("track.mp3"), "audio"), "batch action fixtures created");
     for (const auto& path : {two, three, ten, twenty})
         check(files::registerSong(root, path, "Batch"), "batch fixture registered");
@@ -1564,7 +1633,12 @@ void batchLibraryActions(const QString& base)
     QString picker;
     QObject::connect(&host.requests, &miacode::UiRequestService::fileRequested, &host.requests,
         [&](const QString& id, const QVariantMap&) { picker = id; });
-    model.chooseSelectedZipOutput({{"withoutPvCopy", true}});
+    files::saveChartZipOptions({{"withoutPvCopy", true}, {"compressVideo", true}, {"basicMetadata", false}}, true);
+    model.chooseSelectedZipOutput({{"basicMetadata", true}});
+    host.requests.submitFileResult(picker, {});
+    check(!files::chartZipOptions(false, true).value("basicMetadata").toBool(),
+        "canceling the ZIP directory picker does not save changes");
+    model.chooseSelectedZipOutput({{"withoutPvCopy", false}, {"compressVideo", false}, {"basicMetadata", true}});
     host.requests.submitFileResult(picker, QUrl::fromLocalFile(output.path()));
     const bool zipped = settled(model);
     const auto archive = output.filePath("Song 20 (2).zip");
@@ -1582,6 +1656,25 @@ void batchLibraryActions(const QString& base)
         && get(output.filePath("Song 20.zip")) == "previous ZIP"
         && !QFile::exists(output.filePath("Song 20 (2)_noPV.zip")),
         "batch ZIP includes every difficulty and skips the companion for a song without PV");
+    const auto restored = files::chartZipOptions(false, true);
+    check(restored.value("basicMetadata").toBool() && restored.value("withoutPvCopy").toBool()
+        && restored.value("compressVideo").toBool(), "PV-less batch only saves applicable settings");
+    model.selectPath(two, true);
+    QVariantMap mixed;
+    QObject::connect(&model, &ChartLibraryModel::zipOptionsPrepared, &model,
+        [&](const QString&, const QVariantMap& options) { mixed = options; });
+    model.prepareZipOptions({}, false);
+    check(settled(model) && mixed.value("hasPv").toBool() && mixed.value("withoutPvCopy").toBool(),
+        "mixed selection enables PV settings");
+    const QDir mixedOutput(QDir(base).filePath("mixed-zip"));
+    check(QDir().mkpath(mixedOutput.path()), "prepare mixed ZIP output");
+    model.chooseSelectedZipOutput({{"withoutPvCopy", true}, {"compressVideo", false}});
+    host.requests.submitFileResult(picker, QUrl::fromLocalFile(mixedOutput.path()));
+    check(settled(model) && mixedOutput.entryList({"*.zip"}, QDir::Files).size() == 3
+        && QFile::exists(mixedOutput.filePath("Song 2_noPV.zip"))
+        && !QFile::exists(mixedOutput.filePath("Song 20_noPV.zip"))
+        && !files::chartZipOptions(false, true).value("compressVideo").toBool(),
+        "mixed batch exports a companion only for the PV song and persists the revised choice");
 
     const auto bulkPath = [&](int index) {
         return library.filePath(QStringLiteral("bulk%1/maidata.txt").arg(index));
@@ -1684,6 +1777,7 @@ int main(int argc, char** argv)
     }
     independentSongTabs(fixtures.path());
     encodingAndNormalization(fixtures.path());
+    zipPreferences();
     zipExportOptions(fixtures.path());
     handOrderZip(fixtures.path());
     fileTransactions(fixtures.path());

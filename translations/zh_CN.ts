@@ -7793,5 +7793,6 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="export.zip.without_pv"><source>Also export a copy without PV</source><translation>同步导出不含 pv.mp4 的版本</translation></message>
 <message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>只导出基础元数据</translation></message>
 <message id="export.zip.normalize"><source>Normalize exported charts</source><translation>自动整理导出谱面</translation></message>
+<message id="export.zip.no_packageable_pv"><source>No PV is available to include in the ZIP. Your PV settings are preserved.</source><translation>没有可打包的 PV，已保留原有 PV 设置。</translation></message>
 </context>
 </TS>

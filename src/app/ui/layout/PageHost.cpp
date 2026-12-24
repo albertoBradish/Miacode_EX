@@ -1,6 +1,7 @@
 #include "app/ui/layout/PageHost.h"
 
 #include "common/DebugLog.h"
+#include "app/services/ChartZipExport.h"
 #include "app/services/net/NetConfiguration.h"
 #include "app/ui/document/DocumentModel.h"
 #include "app/ui/export/ExportSession.h"
@@ -413,6 +414,16 @@ bool PageHost::openCoverExport(int difficultyId)
             ? exportSessionObject()->selectedDifficultyId() : router()->activeDifficultyId();
     emit coverWindowRequested(selectedDifficultyId);
     return true;
+}
+
+QVariantMap PageHost::chartZipOptions(bool normalizeDefault) const
+{
+    zip_export::ChartZipInput input;
+    if (document_ && document_->hasDocument()) {
+        input.chartPath = document_->currentFilePath();
+        input.videoFieldValue = document_->metadataVideoPath();
+    }
+    return library::chartZipOptions(normalizeDefault, !zip_export::packageVideoPath(input).isEmpty());
 }
 
 void PageHost::packAsZip(const QVariantMap& options)

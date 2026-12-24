@@ -7774,5 +7774,6 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="export.zip.without_pv"><source>Also export a copy without PV</source><translation>Also export a copy without PV</translation></message>
 <message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>Export basic metadata only</translation></message>
 <message id="export.zip.normalize"><source>Normalize exported charts</source><translation>Normalize exported charts</translation></message>
+<message id="export.zip.no_packageable_pv"><source>No PV is available to include in the ZIP. Your PV settings are preserved.</source><translation>No PV is available to include in the ZIP. Your PV settings are preserved.</translation></message>
 </context>
 </TS>

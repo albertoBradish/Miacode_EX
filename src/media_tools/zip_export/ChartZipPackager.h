@@ -46,6 +46,7 @@ struct ChartZipResult {
     // for the success popup.
     QStringList includedEntries;
     QString companionPath;
+    bool includesVideo() const;
 };
 
 // Progress callback: (oneBasedIndex, total, archiveEntryName). Return

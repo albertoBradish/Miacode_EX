@@ -16,7 +16,6 @@ Rectangle {
 
     ChartZipOptionsDialog {
         id: zipOptions
-        normalizeDefault: root.normalizeDefault
         onExportRequested: options => root.pages.packAsZip(options)
     }
 
@@ -72,7 +71,7 @@ Rectangle {
                 text: qsTrId("export_page.pack_as_zip")
                 iconSource: Qt.resolvedUrl("icons/folder-zip.svg")
                 filledIconSource: Qt.resolvedUrl("icons/folder-zip-fill.svg")
-                onClicked: zipOptions.open()
+                onClicked: zipOptions.openWithOptions(root.pages.chartZipOptions(root.normalizeDefault))
             }
         }
 

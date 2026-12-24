@@ -100,6 +100,17 @@ QString availableZip(const QDir& folder, const QString& stem)
         path = folder.filePath(stem + " (" + QString::number(suffix) + ").zip");
     return path;
 }
+
+bool readZipInput(const QString& root, const QString& path, const QJsonObject& record,
+    const std::atomic_bool* canceled, zip_export::ChartZipInput& input, QString& error)
+{
+    input.chartPath = record.isEmpty() ? path : library::playbackChartPath(root, record, canceled);
+    QByteArray bytes;
+    if (input.chartPath.isEmpty() || !library::read(input.chartPath, &bytes, &error)
+        || !library::decode(bytes, &input.chartText, &error)) return false;
+    input.videoFieldValue = SimaiDocument::fromText(input.chartText).videoPath;
+    return true;
+}
 }
 
 QString ChartLibraryModel::currentChartPath() const
@@ -250,6 +261,41 @@ void ChartLibraryModel::prepareBatchChanges(bool metadataOnly, const QString& cu
     worker_->start();
 }
 
+void ChartLibraryModel::prepareZipOptions(const QString& currentPath, bool normalizeDefault)
+{
+    if (busy_) return;
+    const auto songs = batchSongs(currentPath);
+    if (songs.isEmpty()) return;
+    const auto generation = ++generation_;
+    const auto canceled = cancel_ = std::make_shared<std::atomic_bool>(false);
+    busy_ = true;
+    progress_.begin(localizedText("library.batch_zip"), localizedText("export.preparing_package"), true);
+    progress_.reportIndeterminate(localizedText("export.preparing_package"));
+    emit changed();
+
+    // The index omits videos for archived songs. Resolve the same media as the export worker.
+    worker_ = QThread::create([this, songs, root = root_, currentPath, normalizeDefault, generation, canceled] {
+        bool hasPv = false;
+        for (const auto& song : songs) {
+            if (canceled->load()) break;
+            zip_export::ChartZipInput input;
+            QString error;
+            if (readZipInput(root, song.path, song.record, canceled.get(), input, error)
+                && !zip_export::packageVideoPath(input).isEmpty()) {
+                hasPv = true;
+                break;
+            }
+        }
+        QMetaObject::invokeMethod(this, [this, currentPath, normalizeDefault, generation, canceled, hasPv] {
+            if (generation != generation_) return;
+            finishThread();
+            if (canceled->load() || (!currentPath.isEmpty() && currentPath != currentChartPath())) return;
+            emit zipOptionsPrepared(currentPath, library::chartZipOptions(normalizeDefault, hasPv));
+        }, Qt::QueuedConnection);
+    });
+    worker_->start();
+}
+
 void ChartLibraryModel::chooseSelectedZipOutput(const QVariantMap& options, const QString& currentPath)
 {
     if (busy_) return;
@@ -273,21 +319,19 @@ void ChartLibraryModel::chooseSelectedZipOutput(const QVariantMap& options, cons
 
         guard->worker_ = QThread::create([guard, songs, output, root, active, canceled, options] {
             int success = 0, failed = 0, processed = 0;
+            bool includedPv = false;
             QString firstError;
             const QDir destination(output);
             for (const auto& song : songs) {
                 if (canceled->load()) break;
-                const auto source = song.record.isEmpty() ? song.path : library::playbackChartPath(root, song.record, canceled.get());
                 const auto target = availableZip(destination, zip_export::sanitizedZipStem(song.title));
                 const QTemporaryDir stage(destination.filePath(".miacode-zip-XXXXXX"));
                 const auto stagedZip = QDir(stage.path()).filePath(QFileInfo(target).fileName());
-                QByteArray bytes;
-                QString text, error;
+                zip_export::ChartZipInput input;
+                QString error;
                 bool published = false;
-                if (stage.isValid() && !source.isEmpty()
-                    && library::read(source, &bytes, &error) && library::decode(bytes, &text, &error)) {
-                    const auto doc = SimaiDocument::fromText(text);
-                    const zip_export::ChartZipInput input{text, source, doc.videoPath, stagedZip};
+                if (stage.isValid() && readZipInput(root, song.path, song.record, canceled.get(), input, error)) {
+                    input.outputZipPath = stagedZip;
                     const auto result = library::exportChartZip(input, options, [canceled](int, int, const QString&) {
                         return !canceled->load();
                     });
@@ -296,6 +340,7 @@ void ChartLibraryModel::chooseSelectedZipOutput(const QVariantMap& options, cons
                         published = result.companionPath.isEmpty()
                             || QFile::rename(result.companionPath, zipName(target, true));
                         if (!published) QFile::remove(target);
+                        else if (result.includesVideo()) includedPv = true;
                     }
                 }
                 if (published) ++success;
@@ -308,8 +353,10 @@ void ChartLibraryModel::chooseSelectedZipOutput(const QVariantMap& options, cons
                 if (canceled->load()) break;
                 guard->reportProgress(100 * ++processed / songs.size());
             }
-            QMetaObject::invokeMethod(guard, [guard, active, success, failed, canceled, firstError] {
+            QMetaObject::invokeMethod(guard, [guard, active, success, failed, canceled, firstError, options, includedPv] {
                 if (!guard || active != guard->generation_) return;
+                if (!canceled->load() && success > 0 && failed == 0)
+                    library::saveChartZipOptions(options, includedPv);
                 guard->finishThread();
                 guard->status_ = canceled->load() ? qtTrId("library.batch_zip_canceled").arg(success)
                     : qtTrId("library.batch_zip_done").arg(success).arg(failed);

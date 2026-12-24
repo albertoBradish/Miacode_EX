@@ -174,6 +174,7 @@ public:
     Q_INVOKABLE void openInEditor(const QString& path, int difficulty = 0);
     Q_INVOKABLE void prepareNormalization(const QString& currentPath = {});
     Q_INVOKABLE void prepareMetadataCleanup(const QString& currentPath = {});
+    Q_INVOKABLE void prepareZipOptions(const QString& currentPath, bool normalizeDefault);
     Q_INVOKABLE void chooseSelectedZipOutput(const QVariantMap& options, const QString& currentPath = {});
     Q_INVOKABLE void queueSelectedForRender(const QVariantList& difficulties, const QString& currentPath = {});
     Q_INVOKABLE void applyPrepared();
@@ -184,6 +185,7 @@ signals:
     void changed();
     void editorOpened(bool wholeSong);
     void currentChartChanged();
+    void zipOptionsPrepared(const QString& currentPath, const QVariantMap& options);
     void renderQueuePrepared(const QVariantMap& charts);
     void songAudioReady(const QString& path);
     void noteCountReady(const QString& path, int difficulty, int notes);

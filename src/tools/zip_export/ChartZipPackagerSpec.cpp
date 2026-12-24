@@ -119,7 +119,7 @@ int main(int argc, char** argv)
         input.outputZipPath = zipPath;
 
         const ChartZipResult result = packChartToZip(input);
-        check(result.ok, "case1 packs ok");
+        check(result.ok && result.includesVideo(), "case1 packs a PV");
 
         bool readOk = false;
         const QStringList names = readZipEntryNames(zipPath, &readOk);
@@ -146,7 +146,7 @@ int main(int argc, char** argv)
         input.outputZipPath = zipPath;
 
         const ChartZipResult result = packChartToZip(input);
-        check(result.ok, "case2 packs ok");
+        check(result.ok && !result.includesVideo(), "case2 packs without a PV");
 
         bool readOk = false;
         const QStringList names = readZipEntryNames(zipPath, &readOk);
@@ -156,6 +156,23 @@ int main(int argc, char** argv)
         // heuristic, so we intentionally collect no PV at all rather than
         // packaging a leftover sibling pv.mp4 the chart doesn't use.
         check(!names.contains(QStringLiteral("pv.mp4")), "case2 does not fall back to sibling pv.mp4");
+    }
+
+    {
+        ChartZipInput input;
+        check(packageVideoPath(input).isEmpty(), "unsaved chart has no packageable PV");
+        input.chartPath = chartPath;
+        input.videoFieldValue = "bg.jpg";
+        check(packageVideoPath(input).isEmpty(), "explicit image does not enable PV options");
+        input.videoFieldValue = "clip_bak.mp4";
+        check(writeFile(QDir(dir).filePath(input.videoFieldValue), "backup")
+            && packageVideoPath(input).isEmpty(), "backup video does not enable PV options");
+        input.videoFieldValue = "clip.mp4";
+        const QString custom = QDir(dir).filePath(input.videoFieldValue);
+        check(writeFile(custom, {}) && packageVideoPath(input).isEmpty(), "empty video is unavailable");
+        check(writeFile(custom, "video") && packageVideoPath(input) == custom, "custom sibling PV is available");
+        input.includeVideo = false;
+        check(packageVideoPath(input).isEmpty(), "companion cannot request a PV");
     }
 
     // --- Case 3: empty chart body is a hard error ---------------------

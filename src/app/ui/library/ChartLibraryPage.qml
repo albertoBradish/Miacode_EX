@@ -54,6 +54,11 @@ Item {
         function onChanged() { root.syncSession() }
         function onEditorOpened(wholeSong) { root.editorRequested(wholeSong) }
         function onRenderQueuePrepared(charts) { root.renderRequested(charts) }
+        function onZipOptionsPrepared(currentPath, options) {
+            if (!root.visible) return
+            zipOptions.chartPath = currentPath
+            zipOptions.openWithOptions(options)
+        }
     }
     Connections { target: root.editingSession; function onChanged() { if (!editTimer.running) root.syncSession() } }
     Item {
@@ -203,7 +208,7 @@ Item {
         AppMenuItem {
             action: Action {
                 text: qsTrId("library.batch_zip")
-                onTriggered: if (root.flush()) { zipOptions.chartPath = menu.chartPath; zipOptions.open() }
+                onTriggered: if (root.flush()) root.library.prepareZipOptions(menu.chartPath, root.normalizeZipDefault)
             }
         }
         AppMenuItem {
@@ -227,7 +232,6 @@ Item {
         id: zipOptions
         property string chartPath: ""
         parent: Overlay.overlay
-        normalizeDefault: root.normalizeZipDefault
         title: qsTrId("library.batch_zip")
         onExportRequested: options => root.library.chooseSelectedZipOutput(options, zipOptions.chartPath)
     }

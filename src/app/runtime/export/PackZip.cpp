@@ -168,6 +168,7 @@ void miacode::runtime::VideoExportHost::packChartToZipAtPath(
         return;
     }
 
+    miacode::library::saveChartZipOptions(options, result.includesVideo());
     QString details = result.includedEntries.join(QLatin1Char('\n'));
     if (!result.companionPath.isEmpty()) details += QLatin1Char('\n') + QDir::toNativeSeparators(result.companionPath);
     if (details.size() > 3000) {

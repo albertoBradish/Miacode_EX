@@ -29,6 +29,15 @@ namespace {
 
 using zip_export::ChartZipResult;
 
+struct ZipOption {
+    const char* key;
+    bool needsPv = false;
+};
+constexpr ZipOption zipOptions[] = {
+    {"withoutPvCopy", true}, {"basicMetadata"}, {"compressVideo", true},
+    {"convertSampleRate"}, {"balanceVolume"}, {"normalize"}
+};
+
 ChartZipResult processAsset(const QString& path, const zip_export::ChartZipProgressFn& progress,
     const std::function<QString(const media::VideoCompressionCancellation&)>& process)
 {
@@ -107,6 +116,37 @@ QString handOrderTimestamp(const QDateTime& time)
 }
 
 } // namespace
+
+QVariantMap chartZipOptions(bool normalizeDefault, bool hasPv)
+{
+    const auto app = PreferenceDocument::loadPreferencesObject().value("app").toObject();
+    const auto saved = app.value("chart_zip").toObject();
+    QVariantMap options{{"hasPv", hasPv}};
+    for (const auto& option : zipOptions) {
+        const QString key = QString::fromLatin1(option.key);
+        const bool fallback = key == QLatin1String("normalize") && normalizeDefault;
+        options.insert(key, (!option.needsPv || hasPv) && saved.value(key).toBool(fallback));
+    }
+    return options;
+}
+
+void saveChartZipOptions(const QVariantMap& options, bool includedPv)
+{
+    auto preferences = PreferenceDocument::loadPreferencesObject();
+    auto app = preferences.value("app").toObject();
+    auto saved = app.value("chart_zip").toObject();
+    for (const auto& option : zipOptions) {
+        // A missing PV can disable controls or disappear after the dialog was opened.
+        if (option.needsPv && !includedPv) continue;
+        const QString key = QString::fromLatin1(option.key);
+        const auto value = options.value(key);
+        if (value.typeId() == QMetaType::Bool) saved.insert(key, value.toBool());
+    }
+    if (saved == app.value("chart_zip").toObject()) return;
+    app.insert("chart_zip", saved);
+    preferences.insert("app", app);
+    PreferenceDocument::savePreferencesObject(preferences);
+}
 
 QString handOrderArchiveStem(const SimaiDocument& document, int difficultyId)
 {
@@ -223,8 +263,10 @@ zip_export::ChartZipResult exportChartZip(zip_export::ChartZipInput input, const
     if (!QFile::rename(companion.outputZipPath, destination))
         return {false, false, QStringLiteral("Cannot create %1").arg(destination)};
     result = zip_export::packChartToZip(input, progress);
-    if (result.ok) result.companionPath = destination;
+    // The PV may have disappeared while writing the companion.
+    if (result.ok && result.includesVideo()) result.companionPath = destination;
     else if (!QFile::remove(destination)) {
+        result.ok = false;
         result.canceled = false;
         result.errorMessage += QStringLiteral("\n%1").arg(destination);
     }

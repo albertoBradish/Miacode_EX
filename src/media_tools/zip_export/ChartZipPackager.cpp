@@ -11,6 +11,7 @@
 #include <QSaveFile>
 #include <QScopeGuard>
 
+#include <algorithm>
 #include <cstring>
 
 namespace miacode::zip_export {
@@ -76,9 +77,15 @@ QString packageVideoPath(const ChartZipInput& input)
     if (!input.includeVideo || input.chartPath.isEmpty()) return {};
     const QString path = chart_assets::resolveChartVideoPath(input.chartPath, input.videoFieldValue);
     const QFileInfo info(path);
-    if (!chart_assets::isVideoBackgroundPath(path) || looksLikeBackupName(info.fileName())
+    if (!chart_assets::isVideoBackgroundPath(path) || !info.isReadable() || info.size() <= 0
+        || looksLikeBackupName(info.fileName())
         || info.absoluteDir() != QFileInfo(input.chartPath).absoluteDir()) return {};
     return path;
+}
+
+bool ChartZipResult::includesVideo() const
+{
+    return std::any_of(includedEntries.cbegin(), includedEntries.cend(), chart_assets::isVideoBackgroundPath);
 }
 
 ChartZipResult packChartToZip(const ChartZipInput& input, const ChartZipProgressFn& progress)

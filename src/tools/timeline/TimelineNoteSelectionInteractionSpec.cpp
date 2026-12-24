@@ -98,6 +98,7 @@ int main(int argc, char** argv)
     bridge.setZoomScale(largeZoom);
 
     QSignalSpy seeks(&item, &TimelineQuickItem::headerNavigateRequested);
+    QSignalSpy commentRequests(&item, &TimelineQuickItem::commentRequested);
     for (const auto& mode : {QStringLiteral("horizontal"), QStringLiteral("falling"), QStringLiteral("rising")}) {
         bridge.setAxisMode(mode);
         bridge.setPlayheadSeconds(0.1, true);
@@ -116,6 +117,16 @@ int main(int argc, char** argv)
         const double actualTimePosition = mode == QLatin1String("horizontal") ? screenPosition.x() : screenPosition.y();
         expect(anchoredScene.hasPlayheadLine && qAbs(expectedTimePosition - actualTimePosition) <= 0.5,
             "playhead follows the viewport centre or the corresponding vertical judgement edge");
+        const auto clicked = anchoredScene.axisProjection().toScreenTransform().map(
+            QPointF(expectedTimePosition + 48, anchoredScene.timelineTop + 30)).toPoint();
+        const auto seekCountBefore = seeks.size();
+        commentRequests.clear();
+        QTest::mouseClick(&window, Qt::RightButton, Qt::NoModifier, clicked);
+        const double expectedClick = TimelineSceneStateBuilder::sceneXToChartSecond(
+            anchoredScene, anchoredScene.axisProjection().toAxis(clicked).x());
+        expect(commentRequests.size() == 1 && seeks.size() == seekCountBefore
+                && qAbs(commentRequests.first()[0].toDouble() - expectedClick) < 1e-6,
+            "timeline context menu uses the clicked axis coordinate without seeking");
         for (std::size_t index = 0; index < orders.size(); ++index) {
             bridge.setLaneOrder(orders.at(index));
             const auto scene = buildState();
@@ -199,6 +210,31 @@ int main(int argc, char** argv)
     bridge.setZoomScale(0.1);
     expect(qFuzzyCompare(bridge.zoomScale(), 0.25), "zoom is clamped at 25 percent");
 
+    const QString source = QStringLiteral("(120){4}1,|abc\n|| def\n|| 3/4\n2,3,\nE");
+    model.rebuildFromText(source, 0.25);
+    bridge.setTimelineData(model.snapshot());
+    request.snapshot = model.snapshot();
+    bridge.applyZoomPreset(1.0);
+    const auto target = item.commentTarget(0.8, source, QStringLiteral("0.25"));
+    expect(target.value("position").toInt() == source.indexOf(u'|')
+            && target.value("comments").toList().size() == 2
+            && item.commentTarget(0.8, source, QStringLiteral("0")).isEmpty()
+            && item.commentTarget(0.8, source + u' ', QStringLiteral("0.25")).isEmpty(),
+        "menu resolves co-located comments and refuses stale source or offset");
+    for (const auto& mode : {QStringLiteral("horizontal"), QStringLiteral("falling"), QStringLiteral("rising")}) {
+        bridge.setAxisMode(mode);
+        bridge.setPlayheadSeconds(0.75, true);
+        const auto scene = buildState();
+        expect(scene.commentHitAreas.size() == 1 && scene.commentHitAreas.first().text == QStringLiteral("abc\ndef"),
+            "one visible label has both comments and no time signature");
+        if (scene.commentHitAreas.isEmpty()) continue;
+        const auto point = scene.axisProjection().toScreenTransform().map(
+            scene.commentHitAreas.first().rect.center() - QPointF(scene.horizontalScrollValue, 0)).toPoint();
+        commentRequests.clear();
+        QTest::mouseClick(&window, Qt::RightButton, Qt::NoModifier, point);
+        expect(commentRequests.size() == 1 && commentRequests.first()[0].toDouble() == 0.75,
+            "the full displayed label targets its anchor even away from its first pixel");
+    }
     window.hide();
     return ok ? 0 : 1;
 }

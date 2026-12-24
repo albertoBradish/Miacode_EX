@@ -12,10 +12,7 @@ bool isBookmarkCommentMarker(QStringView lineText, int markerPosition);
 struct BookmarkComment {
     int markerPosition = -1;
     QString title;
-    // A `||` comment that carries chart control data — an empty comment, or a
-    // bare meter such as `4/4` — rather than a section name. The line is still
-    // a comment the edit helpers below can work on; it is simply not something
-    // a bookmark listing should show, which is what the sidebar filters on.
+    // Empty comments and meter directives are excluded from bookmark edits.
     bool control = false;
 };
 

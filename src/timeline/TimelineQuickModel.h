@@ -184,6 +184,7 @@ private:
         ParseState endState;
         TimelineRenderLine render;
         LineCursorCache cursorCache;
+        int commentIndex = -1;
         bool isTerminalE = false;
         double terminalSecond = -1.0;
         bool hasNotes = false;

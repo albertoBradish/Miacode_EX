@@ -1,5 +1,6 @@
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartBatchTransform.Internal.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 
 #include <limits>
 
@@ -24,12 +25,7 @@ bool isLineBreakChar(QChar ch)
 
 int commentStartIndexInLine(const QString& line)
 {
-    for (int i = 0; i + 1 < line.size(); ++i) {
-        if (line.at(i) == QChar('|') && line.at(i + 1) == QChar('|')) {
-            return i;
-        }
-    }
-    return -1;
+    return miacode::simai::lineCommentStart(line);
 }
 
 int protectedPrefixLengthForSelectionStart(const QString& line)
@@ -240,8 +236,8 @@ bool remainingChunkHasChartContent(const QString& chunk, int start)
 {
     for (int i = start; i < chunk.size(); ++i) {
         const QChar ch = chunk.at(i);
-        if (ch == QChar('|') && i + 1 < chunk.size() && chunk.at(i + 1) == QChar('|')) {
-            const int lineEnd = chunk.indexOf(QChar('\n'), i + 2);
+        if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(chunk, i)) {
+            const int lineEnd = chunk.indexOf(QChar('\n'), i + 1);
             if (lineEnd < 0) {
                 return false;
             }
@@ -273,8 +269,8 @@ bool hasCompressibleCommaRun(const QString& chunk, int factor)
         if (flush()) {
             return true;
         }
-        if (ch == QChar('|') && i + 1 < chunk.size() && chunk.at(i + 1) == QChar('|')) {
-            const int lineEnd = chunk.indexOf(QChar('\n'), i + 2);
+        if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(chunk, i)) {
+            const int lineEnd = chunk.indexOf(QChar('\n'), i + 1);
             if (lineEnd < 0) {
                 break;
             }
@@ -329,7 +325,7 @@ QString raiseSubdivisionCore(const QString& input, int* changedCount,
         const QString& line = lines.at(lineIndex);
         for (int i = 0; i < line.size(); ++i) {
             const QChar ch = line.at(i);
-            if (ch == QChar('|') && i + 1 < line.size() && line.at(i + 1) == QChar('|')) {
+            if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(line, i)) {
                 output.append(line.mid(i));
                 break;
             }
@@ -406,8 +402,8 @@ bool validateLowerSubdivisionChunk(const QString& chunk)
     bool slotHasContent = false;
     for (int i = 0; i < chunk.size(); ++i) {
         const QChar ch = chunk.at(i);
-        if (ch == QChar('|') && i + 1 < chunk.size() && chunk.at(i + 1) == QChar('|')) {
-            const int lineEnd = chunk.indexOf(QChar('\n'), i + 2);
+        if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(chunk, i)) {
+            const int lineEnd = chunk.indexOf(QChar('\n'), i + 1);
             if (lineEnd < 0) {
                 break;
             }
@@ -532,8 +528,8 @@ QString lowerSubdivisionChunk(const QString& chunk, int* changed)
             continue;
         }
         flushCommas(!remainingChunkHasChartContent(chunk, i));
-        if (ch == QChar('|') && i + 1 < chunk.size() && chunk.at(i + 1) == QChar('|')) {
-            const int lineEnd = chunk.indexOf(QChar('\n'), i + 2);
+        if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(chunk, i)) {
+            const int lineEnd = chunk.indexOf(QChar('\n'), i + 1);
             if (lineEnd < 0) {
                 output.append(chunk.mid(i));
                 break;
@@ -612,8 +608,8 @@ QStringList splitSubdivisionChunks(const QString& input)
 
     for (int i = 0; i < input.size(); ++i) {
         const QChar ch = input.at(i);
-        if (ch == QChar('|') && i + 1 < input.size() && input.at(i + 1) == QChar('|')) {
-            const int lineEnd = input.indexOf(QChar('\n'), i + 2);
+        if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(input, i)) {
+            const int lineEnd = input.indexOf(QChar('\n'), i + 1);
             if (lineEnd < 0) {
                 chunk.append(input.mid(i));
                 break;
@@ -701,8 +697,8 @@ bool validateRaiseSubdivisionHalfStepChunk(const QString& chunk)
     bool slotHasContent = false;
     for (int i = 0; i < chunk.size(); ++i) {
         const QChar ch = chunk.at(i);
-        if (ch == QChar('|') && i + 1 < chunk.size() && chunk.at(i + 1) == QChar('|')) {
-            const int lineEnd = chunk.indexOf(QChar('\n'), i + 2);
+        if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(chunk, i)) {
+            const int lineEnd = chunk.indexOf(QChar('\n'), i + 1);
             if (lineEnd < 0) {
                 break;
             }
@@ -829,8 +825,8 @@ QString raiseSubdivisionHalfStepChunk(const QString& chunk, bool tripleFallback,
         flushCommas(!remainingChunkHasChartContent(chunk, i));
         // A comment ends its line, not the chunk: the lines after it still
         // sit under the signature this chunk is rewriting.
-        if (ch == QChar('|') && i + 1 < chunk.size() && chunk.at(i + 1) == QChar('|')) {
-            const int lineEnd = chunk.indexOf(QChar('\n'), i + 2);
+        if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(chunk, i)) {
+            const int lineEnd = chunk.indexOf(QChar('\n'), i + 1);
             if (lineEnd < 0) {
                 output.append(chunk.mid(i));
                 break;
@@ -906,8 +902,8 @@ bool validateLowerSubdivisionHalfStepChunk(const QString& chunk)
     bool slotHasContent = false;
     for (int i = 0; i < chunk.size(); ++i) {
         const QChar ch = chunk.at(i);
-        if (ch == QChar('|') && i + 1 < chunk.size() && chunk.at(i + 1) == QChar('|')) {
-            const int lineEnd = chunk.indexOf(QChar('\n'), i + 2);
+        if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(chunk, i)) {
+            const int lineEnd = chunk.indexOf(QChar('\n'), i + 1);
             if (lineEnd < 0) {
                 break;
             }
@@ -1035,8 +1031,8 @@ QString lowerSubdivisionHalfStepChunk(const QString& chunk, int* changed)
         flushCommas(!remainingChunkHasChartContent(chunk, i));
         // A comment ends its line, not the chunk: the lines after it still
         // sit under the signature this chunk is rewriting.
-        if (ch == QChar('|') && i + 1 < chunk.size() && chunk.at(i + 1) == QChar('|')) {
-            const int lineEnd = chunk.indexOf(QChar('\n'), i + 2);
+        if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(chunk, i)) {
+            const int lineEnd = chunk.indexOf(QChar('\n'), i + 1);
             if (lineEnd < 0) {
                 output.append(chunk.mid(i));
                 break;
@@ -1119,8 +1115,8 @@ bool lastSubdivisionDenominator(const QString& text, int* denominator)
     int last = 0;
     for (int i = 0; i < text.size(); ++i) {
         const QChar ch = text.at(i);
-        if (ch == QChar('|') && i + 1 < text.size() && text.at(i + 1) == QChar('|')) {
-            const int lineEnd = text.indexOf(QChar('\n'), i + 2);
+        if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(text, i)) {
+            const int lineEnd = text.indexOf(QChar('\n'), i + 1);
             if (lineEnd < 0) {
                 break;
             }
@@ -1259,8 +1255,8 @@ int borrowedSubdivisionIndex(const QString& lead, const QString& core)
             firstComma = i;
             continue;
         }
-        if (ch == QChar('|') && i + 1 < core.size() && core.at(i + 1) == QChar('|')) {
-            const int lineEnd = core.indexOf(QChar('\n'), i + 2);
+        if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(core, i)) {
+            const int lineEnd = core.indexOf(QChar('\n'), i + 1);
             if (lineEnd < 0) {
                 return -1;
             }

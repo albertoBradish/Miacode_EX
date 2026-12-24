@@ -650,7 +650,7 @@ bool lineTailIsTerminalMarker(const QString& line, int startIndex)
         return false;
     }
     QString tail = line.mid(startIndex);
-    const int commentIndex = tail.indexOf(QStringLiteral("||"));
+    const int commentIndex = miacode::simai::lineCommentStart(tail);
     if (commentIndex >= 0) {
         tail = tail.left(commentIndex);
     }
@@ -855,7 +855,7 @@ SimaiParseResult parseInternal(
                 nextLine.chop(1);
             }
             const QString trimmed = nextLine.trimmed();
-            if (trimmed.isEmpty() || trimmed.startsWith(QStringLiteral("||"))) {
+            if (trimmed.isEmpty() || trimmed.startsWith(u'|')) {
                 continue;
             }
             if (trimmed.startsWith(QChar('('))) {
@@ -924,7 +924,7 @@ SimaiParseResult parseInternal(
 
             // The native line-comment delimiter takes precedence even inside
             // an unfinished annotation. The suffix is diagnosed at flush.
-            if (ch == QChar('|') && i + 1 < line.size() && line.at(i + 1) == QChar('|')) {
+            if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(line, i)) {
                 flushToken(lineNumber);
                 int numerator = 0;
                 int denominator = 0;

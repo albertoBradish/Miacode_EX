@@ -1,4 +1,5 @@
 #include "editor/SimaiTextEditPolicy.h"
+#include "editor/BookmarkCommentSyntax.h"
 
 #include <QCoreApplication>
 #include <QTextStream>
@@ -77,6 +78,44 @@ int main(int argc, char** argv)
     Q_UNUSED(app);
     QTextStream out(stdout);
     int failed = 0;
+
+    {
+        using miacode::editor::planTimelineCommentEdit;
+        const auto apply = [](QString text, int at, bool existing, const QString& body) {
+            const auto edit = planTimelineCommentEdit(text, at, existing, body);
+            const auto& tx = edit.transaction;
+            if (tx.hasEdit) text.replace(tx.replacementStart, tx.replacementEnd - tx.replacementStart,
+                                         tx.replacementText);
+            return text;
+        };
+        const QString chart = QStringLiteral("(120){4}1,2/3,,(240){8}4,\nE");
+        const int at = chart.indexOf(QStringLiteral("2/3"));
+        const auto inserted = apply(chart, at, false, QStringLiteral("换手🎵"));
+        expect(inserted == QStringLiteral("(120){4}1,|换手🎵\n2/3,,(240){8}4,\nE")
+                   && apply(chart, 0, false, QStringLiteral("start")) == QStringLiteral("|start\n") + chart
+                   && apply(chart, at + 1, false, QStringLiteral("unsafe")) == chart,
+               QStringLiteral("timeline insertion never splits an each or swallows adjacent chart text"), out, &failed);
+        const QString old = QStringLiteral("1,||  备注  \r\n2,\r\nE");
+        expect(apply(old, 2, true, QStringLiteral("new")) == QStringLiteral("1,||  new  \r\n2,\r\nE")
+                   && apply(old, 2, true, {}) == QStringLiteral("1,\r\n2,\r\nE")
+                   && apply(inserted, at, true, QStringLiteral("new")).contains(QStringLiteral(",|new\n2/3"))
+                   && apply(QStringLiteral("|a\n") + chart, 0, true, {}) == chart,
+               QStringLiteral("comment changes retain marker style, spacing, CRLF and following notes"), out, &failed);
+        const QString meter = QStringLiteral("1,|| || 3/4\n2,");
+        const QString hand = QStringLiteral("1-5[4:1]~[track=0:l|0.5:r],");
+        expect(!planTimelineCommentEdit(meter, 2, true, {}).consumed
+                   && !planTimelineCommentEdit(old, 2, true, QStringLiteral("7/8")).consumed
+                   && !planTimelineCommentEdit(hand, hand.indexOf(u'|'), true, {}).consumed
+                   && !planTimelineCommentEdit(chart, at, false, QStringLiteral("a\n8,")).consumed
+                   && !planTimelineCommentEdit(inserted, at, true, QStringLiteral("   ")).consumed
+                   && apply(chart, at, false, QStringLiteral("|3/4")).contains(QStringLiteral(",| |3/4\n")),
+               QStringLiteral("meter, hand separators and multiline edits are protected"), out, &failed);
+        const auto bookmark = miacode::editor::parseBookmarkComment(hand + QStringLiteral("|目印"));
+        expect(bookmark && bookmark->markerPosition == hand.size() && bookmark->title == QStringLiteral("目印")
+                   && miacode::editor::removeBookmarkComment(QStringLiteral("1,|| || 3/4")) == QStringLiteral("1,|| || 3/4")
+                   && miacode::editor::removeBookmarkComment(meter) == meter,
+               QStringLiteral("bookmark detection uses the real marker and protects repeated meter prefixes"), out, &failed);
+    }
 
     // Each case describes the input, replacement span and completion result.
     const QList<PolicyCase> cases = {

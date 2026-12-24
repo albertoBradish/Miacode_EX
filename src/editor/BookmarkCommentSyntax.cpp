@@ -1,4 +1,6 @@
 #include "editor/BookmarkCommentSyntax.h"
+#include "core/chart/parser/SimaiCommentScan.h"
+#include "core/chart/document/SimaiTimingMetadata.h"
 
 #include <QRegularExpression>
 #include <QStringList>
@@ -7,10 +9,9 @@ namespace miacode::editor {
 
 bool isBookmarkCommentMarker(QStringView lineText, int markerPosition)
 {
-    return markerPosition >= 0
-        && markerPosition + 1 < lineText.size()
-        && lineText.mid(markerPosition, 2) == QStringView(u"||")
-        && (markerPosition + 2 >= lineText.size() || lineText.at(markerPosition + 2) != QLatin1Char('|'));
+    const int length = simai::commentMarkerLengthAt(lineText, markerPosition);
+    return length == 1 || (length == 2 && (markerPosition + 2 >= lineText.size()
+        || lineText.at(markerPosition + 2) != QLatin1Char('|')));
 }
 
 namespace {
@@ -84,16 +85,24 @@ bool isControlBookmarkComment(QStringView commentBody)
 
 std::optional<BookmarkComment> parseBookmarkComment(QStringView lineText)
 {
-    const int marker = lineText.indexOf(QStringView(u"||"));
+    // Only the first physical line belongs to the comment. A following
+    // note must never turn a valid meter into an editable bookmark.
+    if (const auto end = lineText.indexOf(u'\n'); end >= 0) lineText = lineText.first(end);
+    if (lineText.endsWith(u'\r')) lineText.chop(1);
+    const int marker = simai::lineCommentStart(lineText);
     if (!isBookmarkCommentMarker(lineText, marker)) return std::nullopt;
-    const QStringView body = lineText.mid(marker + 2);
-    return BookmarkComment{marker, displayTitle(body), isControlBookmarkComment(body)};
+    const int length = simai::commentMarkerLengthAt(lineText, marker);
+    const QStringView body = lineText.mid(marker + length);
+    const bool control = length == 2
+        ? isControlBookmarkComment(body) || simai::parseInlineTimeSignatureComment(lineText.toString(), marker, nullptr, nullptr)
+        : body.trimmed().isEmpty();
+    return BookmarkComment{marker, displayTitle(body), control};
 }
 
 QString appendBookmarkComment(QStringView lineText, QStringView title)
 {
     const QString source = lineText.toString();
-    if (parseBookmarkComment(lineText).has_value()) return source;
+    if (simai::lineCommentStart(lineText) >= 0) return source;
     return source.trimmed().isEmpty()
         ? QStringLiteral("|| [%1]").arg(normalizedTitle(title))
         : source.trimmed() + suffix(title);
@@ -102,14 +111,15 @@ QString appendBookmarkComment(QStringView lineText, QStringView title)
 QString renameBookmarkComment(QStringView lineText, QStringView title)
 {
     const auto bookmark = parseBookmarkComment(lineText);
-    if (!bookmark.has_value()) return lineText.toString();
-    return lineText.left(bookmark->markerPosition).toString().trimmed() + suffix(title);
+    if (!bookmark || bookmark->control) return lineText.toString();
+    const int end = bookmark->markerPosition + simai::commentMarkerLengthAt(lineText, bookmark->markerPosition);
+    return lineText.left(end).toString() + QStringLiteral(" [%1]").arg(normalizedTitle(title));
 }
 
 QString removeBookmarkComment(QStringView lineText)
 {
     const auto bookmark = parseBookmarkComment(lineText);
-    if (!bookmark.has_value()) return lineText.toString();
+    if (!bookmark || bookmark->control) return lineText.toString();
     return lineText.left(bookmark->markerPosition).toString().trimmed();
 }
 

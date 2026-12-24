@@ -105,11 +105,7 @@ void runStrictFormatChecks(ParseState* state, const QStringList& lines)
         if (trimmed.isEmpty()) {
             continue;
         }
-        if (trimmed.startsWith(QStringLiteral("||"))) {
-            continue;
-        }
-
-        const int commentStart = line.indexOf(QStringLiteral("||"));
+        const int commentStart = miacode::simai::lineCommentStart(line);
         if (commentStart >= 0) {
             line = line.left(commentStart);
             if (line.trimmed().isEmpty()) {

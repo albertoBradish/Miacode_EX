@@ -87,6 +87,8 @@ public:
     static int secondToSceneX(const TimelineSceneState& state, double second);
     static qreal secondToSceneXExact(const TimelineSceneState& state, double second);
     static double sceneXToSecond(const TimelineSceneState& state, qreal x);
+    // Source editing also covers the part of a negative &first before media zero.
+    static double sceneXToChartSecond(const TimelineSceneState& state, qreal x);
 };
 
 }  // namespace miacode::timeline

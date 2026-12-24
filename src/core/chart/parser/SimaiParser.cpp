@@ -5,6 +5,7 @@
 #include "common/OperationLog.h"
 #include "core/chart/SlideReferenceData.h"
 #include "core/chart/parser/HandOrderAnnotationSyntax.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 #include "core/chart/SlideJudgeData.h"
 
 #include <QHash>

@@ -146,6 +146,8 @@ public:
     Q_INVOKABLE bool createBookmarkAtLine(int line, const QString& title);
     Q_INVOKABLE bool renameBookmarkAtLine(int line, const QString& title);
     Q_INVOKABLE bool deleteBookmarkAtLine(int line);
+    Q_INVOKABLE bool applyTimelineComment(int position, bool existing, const QString& body,
+        int difficulty, quint64 revision, quint64 generation);
 signals:
     void spaceGuardChanged();
     void playbackToggleRequested();

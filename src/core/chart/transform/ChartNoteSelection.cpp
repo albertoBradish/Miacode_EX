@@ -32,7 +32,7 @@ NoteTimingState timingAt(const QString& input, int position, NoteTimingState sta
         int lineEnd = text.indexOf(QLatin1Char('\n'), lineStart);
         if (lineEnd < 0) lineEnd = text.size();
         const QString line = text.mid(lineStart, qMin(position, lineEnd) - lineStart);
-        const int comment = line.indexOf(QStringLiteral("||"));
+        const int comment = miacode::simai::lineCommentStart(line);
         auto matches = directives.globalMatch(comment < 0 ? line : line.left(comment));
         while (matches.hasNext()) {
             const QString directive = matches.next().captured();

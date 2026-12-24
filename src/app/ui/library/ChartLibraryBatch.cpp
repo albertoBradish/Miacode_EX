@@ -45,7 +45,7 @@ QVariantMap metadataEdits(const SimaiDocument& doc)
     bool versionIncomplete = false;
     // Only an explicit opening tempo establishes a global reference BPM.
     static const QRegularExpression openingTempo(
-        QStringLiteral(R"(^(?:\s|\|\|[^\n]*(?:\n|$)|\{\d+\})*\(\s*(\d+(?:\.\d+)?)\s*\))"));
+        QStringLiteral(R"(^(?:\s|\|[^\n]*(?:\n|$)|\{\d+\})*\(\s*(\d+(?:\.\d+)?)\s*\))"));
     for (const int slot : doc.difficultyIds()) {
         const auto& difficulty = *doc.difficulty(slot);
         if (difficulty.chart.trimmed().isEmpty()) continue;

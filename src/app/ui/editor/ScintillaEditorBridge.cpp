@@ -8,6 +8,7 @@
 #include "common/DebugOptions.h"
 #include "core/scene/PreviewHudState.h"
 #include "core/chart/model/TimelineMarkerOffset.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 #include "timeline/TimelineQuickModel.h"
 #include <QClipboard>
 #include <QMimeData>
@@ -1401,6 +1402,20 @@ bool ScintillaEditorBridge::applyBpmImport(const QString& original, const QStrin
     forceActiveFocus();
     return success;
 }
+bool ScintillaEditorBridge::applyTimelineComment(int position, bool existing, const QString& body,
+    int difficulty, quint64 revision, quint64 generation)
+{
+    if (!ready_ || !documentSession_ || synchronizing_ || handlingIme_ || imeComposing_
+        || send(SCI_GETREADONLY) || difficulty <= 0 || documentSession_->currentDifficultyId() != difficulty
+        || generation_ != generation || documentSession_->documentOpenGeneration() != generation
+        || synchronizedRevision_ != revision || documentSession_->documentRevision() != revision
+        || document_.text() != documentSession_->chartText()) return false;
+    const auto edit = miacode::editor::planTimelineCommentEdit(document_.text(), position, existing, body);
+    if (!edit.consumed || !edit.transaction.hasEdit) return edit.consumed;
+    if (controller_) controller_->closeCompletion();
+    return applyEditorTransaction(edit);
+}
+
 bool ScintillaEditorBridge::createBookmarkAtLine(int line, const QString& title)
 {
     if (!controller_ || line < 1 || line > document_.lineCount()) return false;
@@ -1598,7 +1613,8 @@ void ScintillaEditorBridge::inputMethodEvent(QInputMethodEvent* event)
         if (committed) send(SCI_BEGINUNDOACTION);
         ScintillaQuick_item::inputMethodEvent(&normalized);
         if (controller_ && committed && commit.size() == 1 && controller_->autoCompletionEnabled()
-            && !controller_->overwriteMode() && !controller_->completionActive()) {
+            && !controller_->overwriteMode() && !controller_->completionActive()
+            && miacode::simai::commentStartForPosition(document_.text(), cursorPosition()) < 0) {
             const QChar glyph = commit.front();
             const QChar closing = miacode::editor::closingBracketFor(glyph);
             bool closingPresent = false;

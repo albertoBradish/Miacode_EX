@@ -13,19 +13,19 @@ using namespace miacode::timeline::tqm_detail;
 
 namespace {
 
-// Skips a leading `||` comment (runs to end of line) so a comment sitting before the first
+// Skips a leading comment (runs to end of line) so a comment sitting before the first
 // note of a span — e.g. a lead-in label above `{16} 1,2,` — is not highlighted. Advances the
 // cursor to the comment's terminating newline (left for the whitespace pass to consume) or to
 // the span limit when the comment reaches it. Rebuild-time only; no per-tick cost.
 bool tryConsumeLeadingFollowComment(const QString& text, int limit, int* cursor)
 {
-    if (cursor == nullptr || *cursor < 0 || *cursor + 1 >= limit || limit > text.size()) {
+    if (cursor == nullptr || *cursor < 0 || *cursor >= limit || limit > text.size()) {
         return false;
     }
-    if (text.at(*cursor) != QLatin1Char('|') || text.at(*cursor + 1) != QLatin1Char('|')) {
+    if (!miacode::simai::commentMarkerLengthAt(text, *cursor)) {
         return false;
     }
-    const int newline = text.indexOf(QLatin1Char('\n'), *cursor + 2);
+    const int newline = text.indexOf(QLatin1Char('\n'), *cursor + 1);
     *cursor = (newline >= 0 && newline < limit) ? newline : limit;
     return true;
 }

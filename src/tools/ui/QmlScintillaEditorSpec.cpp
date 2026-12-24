@@ -1,5 +1,6 @@
 #include "scintillaquick_validation_access.h"
 #include "app/ui/editor/ScintillaDocumentAdapter.h"
+#include "editor/SimaiTextEditPolicy.h"
 #include "app/ui/editor/ScintillaDslStyler.h"
 #include "app/services/EditorTypography.h"
 #include "app/ui/editor/EditorContextMenu.h"
@@ -101,7 +102,21 @@ bool testUndoSelection(QTextStream& out)
         out << "plain typing undo changed the normal caret behavior" << Qt::endl;
         return false;
     }
-    out << "undo selection checks passed" << Qt::endl;
+    const auto edit = miacode::editor::planTimelineCommentEdit(original, start + 2, false, QStringLiteral("换手🎵"));
+    if (!edit.consumed || !edit.transaction.hasEdit) return false;
+    const auto& tx = edit.transaction;
+    const QByteArray bytes = tx.replacementText.toUtf8();
+    editor.send(SCI_BEGINUNDOACTION);
+    editor.send(SCI_SETTARGETSTART, document.bytePosition(tx.replacementStart));
+    editor.send(SCI_SETTARGETEND, document.bytePosition(tx.replacementEnd));
+    editor.sends(SCI_REPLACETARGET, bytes.size(), bytes.constData());
+    editor.send(SCI_ENDUNDOACTION);
+    const QString commented = document.text();
+    document.undo();
+    if (!commented.contains(QStringLiteral("1,|换手🎵\n2,")) || document.text() != original) return false;
+    editor.send(SCI_REDO);
+    if (document.text() != commented) return false;
+    out << "undo selection and timeline comment checks passed" << Qt::endl;
     return true;
 }
 
@@ -153,6 +168,14 @@ bool testEditor(QTextStream& out, const QString& capturePath)
     if (editor.send(SCI_GETSTYLEAT, syntaxSample.indexOf('[')) != 2
         || editor.send(SCI_GETSTYLEAT, syntaxSample.indexOf('H')) != 6
         || editor.send(SCI_GETSTYLEAT, syntaxSample.lastIndexOf('b')) != 3) return false;
+    const QString commented = QStringLiteral("1-5[4:1]~[track=0:l|0.5:r],|提示🎵,\n|| 3/4\n2,");
+    document.activate(QStringLiteral("difficulty:5"), commented);
+    styler.reset();
+    styler.style();
+    if (editor.send(SCI_GETSTYLEAT, document.bytePosition(commented.indexOf(u'|'))) == 3
+        || editor.send(SCI_GETSTYLEAT, document.bytePosition(commented.indexOf(QStringLiteral("提示")))) != 3
+        || editor.send(SCI_GETSTYLEAT, document.bytePosition(commented.lastIndexOf(u'2'))) != 5
+        || styler.bookmarks().size() != 1) return false;
     document.activate(QStringLiteral("difficulty:5"), initial);
     styler.reset();
     styler.style();

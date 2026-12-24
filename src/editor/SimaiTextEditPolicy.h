@@ -58,4 +58,8 @@ QString normalizeSimaiInput(const QString& input);
 
 SimaiTextEditResult applySimaiTextEditPolicy(const SimaiTextEditRequest& request);
 
+// Position is a slot start for insertion, or the first pipe for replacement.
+// An empty body deletes an existing comment.
+SimaiTextEditResult planTimelineCommentEdit(const QString& text, int position, bool existing, const QString& body);
+
 } // namespace miacode::editor

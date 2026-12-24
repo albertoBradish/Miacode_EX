@@ -27,6 +27,7 @@
 #include "common/DebugOptions.h"
 #include "common/InputShortcutGesture.h"
 #include "common/PixelGeometry.h"
+#include "core/chart/model/TimelineMarkerOffset.h"
 #include "core/video/PreviewInteractionConfig.h"
 #include "timeline/TimelineThemeConfig.h"
 #include "audio/WaveformCache.h"
@@ -844,7 +845,7 @@ TimelineQuickItem::TimelineQuickItem(QQuickItem* parent)
     , overlayLayer_(std::make_unique<TimelineQuickOverlayLayer>())
 {
     setFlag(ItemHasContents, true);
-    setAcceptedMouseButtons(Qt::LeftButton);
+    setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setAcceptHoverEvents(true);
     setFocus(true);
     connect(this, &QQuickItem::visibleChanged, this, [this]() {
@@ -1409,6 +1410,27 @@ double TimelineQuickItem::clampSceneSecond(double second) const
     return qBound(0.0, second, state.maxNavigableSecond);
 }
 
+QVariantMap TimelineQuickItem::commentTarget(double second, const QString& text, const QString& first) const
+{
+    if (!stateBridge_) return {};
+    const auto& snapshot = stateBridge_->renderSnapshot();
+    bool validOffset = false;
+    const double offset = miacode::timeline::offset::parsedFirstSeconds(first, &validOffset);
+    if (!validOffset || snapshot.lines.isEmpty() || snapshot.sourceText != text
+        || snapshot.lines.first().startSecond != offset) return {};
+    const auto anchor = snapshot.nearestCommentAnchor(second);
+    if (anchor.position < 0) return {};
+    QVariantList comments;
+    for (const auto& comment : snapshot.comments) {
+        if (qAbs(comment.second - anchor.second) <= 1e-6)
+            comments.append(QVariantMap{{QStringLiteral("position"), comment.position},
+                                        {QStringLiteral("text"), comment.text}});
+    }
+    return {{QStringLiteral("second"), anchor.second},
+            {QStringLiteral("position"), anchor.position},
+            {QStringLiteral("comments"), comments}};
+}
+
 QVariantMap TimelineQuickItem::chartViewport() const
 {
     const QString panel = QStringLiteral("timeline");
@@ -1807,7 +1829,7 @@ void TimelineQuickItem::bindRenderCadence(QQuickWindow* window)
 
 void TimelineQuickItem::mousePressEvent(QMouseEvent* event)
 {
-    if (event == nullptr || event->button() != Qt::LeftButton) {
+    if (event == nullptr || (event->button() != Qt::LeftButton && event->button() != Qt::RightButton)) {
         QQuickItem::mousePressEvent(event);
         return;
     }
@@ -1824,6 +1846,24 @@ void TimelineQuickItem::mousePressEvent(QMouseEvent* event)
         static_cast<qreal>(state.timelineTop));
     const QRectF bodyRect(state.timelineLeft, state.timelineTop,
         state.viewportSize.width() - state.timelineLeft, state.timelineHeight);
+    if (event->button() == Qt::RightButton) {
+        if ((!headerRect.contains(position) && !bodyRect.contains(position)) || dragActive_ || selectionDragActive_) {
+            event->ignore();
+            return;
+        }
+        double second = miacode::timeline::TimelineSceneStateBuilder::sceneXToChartSecond(state, position.x());
+        const QPointF hitPosition = position + QPointF(state.horizontalScrollValue, 0);
+        for (const auto& hit : state.commentHitAreas) {
+            if (hit.rect.contains(hitPosition)) {
+                second = hit.second;
+                break;
+            }
+        }
+        updateHoverTooltip({}, event->position());
+        emit commentRequested(second, event->position());
+        event->accept();
+        return;
+    }
     if (headerRect.contains(position)) {
         emit timelineUserInteractionStarted();
         emit headerNavigateRequested(clickSecond);
@@ -1912,6 +1952,15 @@ void TimelineQuickItem::hoverMoveEvent(QHoverEvent* event)
     QPointF hitPosition = state.axisProjection().toAxis(event->position());
     hitPosition.rx() += state.horizontalScrollValue;
     QString tooltipText;
+    if (hitPosition.x() >= state.timelineLeft + state.horizontalScrollValue) {
+        for (const auto& hit : state.commentHitAreas) {
+            if (hit.rect.contains(hitPosition)) {
+                updateHoverTooltip(hit.text, event->position());
+                QQuickItem::hoverMoveEvent(event);
+                return;
+            }
+        }
+    }
     for (const auto& glyph : state.muriDots) {
         if (!glyph.tooltipText.isEmpty() && glyph.rect.contains(hitPosition)) {
             tooltipText = glyph.tooltipText;

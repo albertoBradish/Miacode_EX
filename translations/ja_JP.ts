@@ -6814,6 +6814,26 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</sou
         <source>Lane order</source>
         <translation>レーンの順序</translation>
     </message>
+    <message id="timeline.comment.add">
+        <source>Add comment</source>
+        <translation>コメントを追加</translation>
+    </message>
+    <message id="timeline.comment.edit">
+        <source>Edit comment</source>
+        <translation>コメントを編集</translation>
+    </message>
+    <message id="timeline.comment.delete">
+        <source>Delete comment</source>
+        <translation>コメントを削除</translation>
+    </message>
+    <message id="timeline.comment.stale">
+        <source>The chart has changed. Right-click the timeline again.</source>
+        <translation>譜面が変更されました。タイムラインをもう一度右クリックしてください。</translation>
+    </message>
+    <message id="timeline.comment.invalid">
+        <source>Use a single line of text. A comment cannot be changed into a time signature.</source>
+        <translation>1 行で入力してください。コメントを拍子指定に変更することはできません。</translation>
+    </message>
     <message id="timeline.drop_region">
         <source>Drop</source>
         <translation>Drop</translation>

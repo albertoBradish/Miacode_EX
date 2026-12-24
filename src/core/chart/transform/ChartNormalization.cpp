@@ -1,4 +1,5 @@
 #include "core/chart/transform/ChartNormalization.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 #include <QCoreApplication>
 
 #include <algorithm>
@@ -838,7 +839,7 @@ bool lineTailIsTerminalMarker(const QString& line, int startIndex)
         return false;
     }
     QString tail = line.mid(startIndex);
-    const int commentIndex = tail.indexOf(QStringLiteral("||"));
+    const int commentIndex = miacode::simai::lineCommentStart(tail);
     if (commentIndex >= 0) {
         tail = tail.left(commentIndex);
     }
@@ -1400,7 +1401,7 @@ NormalizationSeed scanNormalizationSeed(
 
         for (int index = 0; index < line.size(); ++index) {
             const QChar ch = line.at(index);
-            if (ch == QLatin1Char('|') && index + 1 < line.size() && line.at(index + 1) == QLatin1Char('|')) {
+            if (ch == QLatin1Char('|') && miacode::simai::commentMarkerLengthAt(line, index)) {
                 int numerator = 0;
                 int denominator = 0;
                 if (miacode::simai::parseInlineTimeSignatureComment(
@@ -1669,7 +1670,7 @@ ChartNormalizationResult normalizeChartFragment(
         for (int index = 0; index < line.size(); ++index) {
             const QChar ch = line.at(index);
 
-            if (ch == QLatin1Char('|') && index + 1 < line.size() && line.at(index + 1) == QLatin1Char('|')) {
+            if (ch == QLatin1Char('|') && miacode::simai::commentMarkerLengthAt(line, index)) {
                 flushToken();
                 finalizeGroup();
                 int numerator = 0;

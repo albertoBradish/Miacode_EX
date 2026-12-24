@@ -774,6 +774,7 @@ Item {
         visible: root.timelineVisible
         verticalTimeline: root.verticalTimeline
         guideSettingsActive: root.timelineGuideActive
+        sourceEditor: root.sourceEditorItem?.inputItem ?? null
         preferences: root.preferences
         timelineSession: root.timelineSession
         previewSession: root.previewSession

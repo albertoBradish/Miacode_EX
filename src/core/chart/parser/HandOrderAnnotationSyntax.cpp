@@ -1,4 +1,5 @@
 #include "core/chart/parser/HandOrderAnnotationSyntax.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 
 #include <QStringList>
 
@@ -230,8 +231,7 @@ QString stripAnnotations(const QString& chartText)
         if (ch == QChar('\n')) {
             inComment = false;
         }
-        if (!inComment && ch == QChar('|') && i + 1 < chartText.size()
-            && chartText.at(i + 1) == QChar('|')) {
+        if (!inComment && ch == QChar('|') && miacode::simai::commentMarkerLengthAt(chartText, i)) {
             inComment = true;
         }
         if (inComment || ch != QChar('~')) {
@@ -247,8 +247,7 @@ QString stripAnnotations(const QString& chartText)
                 || (next.isSpace() && !openContainer)
                 || next == QChar(',') || next == QChar('/')
                 || next == QChar('`')
-                || (next == QChar('|') && end + 1 < chartText.size()
-                        && chartText.at(end + 1) == QChar('|'))) {
+                || (next == QChar('|') && miacode::simai::commentMarkerLengthAt(chartText, end))) {
                 break;
             }
             if (next == QChar(']')) {

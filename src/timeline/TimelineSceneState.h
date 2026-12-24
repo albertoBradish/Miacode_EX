@@ -146,6 +146,12 @@ struct TimelineSceneTriangle {
     QColor color;
 };
 
+struct TimelineCommentHitArea {
+    QRectF rect;
+    double second = 0.0;
+    QString text;
+};
+
 struct TimelineSceneTextLabel {
     QString text;
     QPointF topLeft;
@@ -246,6 +252,7 @@ struct TimelineSceneState {
     QVector<TimelineSceneLine> frameLines;
     QVector<TimelineSceneTextLabel> laneLabels;
     QVector<TimelineSceneTextLabel> headerLabels;
+    QVector<TimelineCommentHitArea> commentHitAreas;
     QVector<TimelineSceneTriangle> headerMarkers;
     QVector<TimelineSceneRect> fireworkBands;
     QVector<TimelineSceneLine> trackLines;

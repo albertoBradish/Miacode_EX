@@ -85,6 +85,7 @@ public:
     Q_INVOKABLE void setZoomScale(qreal scale);
     Q_INVOKABLE void refreshTheme();
     Q_INVOKABLE QVariantMap chartViewport() const;
+    Q_INVOKABLE QVariantMap commentTarget(double second, const QString& text, const QString& first) const;
 
 signals:
     void stateBridgeChanged();
@@ -101,6 +102,7 @@ signals:
     void timelineSurfaceReady();
     void playheadChanged(double second);
     void headerNavigateRequested(double second);
+    void commentRequested(double second, QPointF position);
     void timelineWheelNavigateRequested(double second);
     void centerNavigateRequested(double second);
     void timelineDragStarted();

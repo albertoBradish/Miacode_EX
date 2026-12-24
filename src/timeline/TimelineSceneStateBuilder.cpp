@@ -265,11 +265,7 @@ double xToSecond(const TimelineSceneLayoutMetrics& metrics, double horizontalScr
 
 double xToSecond(const TimelineSceneState& state, qreal x)
 {
-    return qMax(
-        0.0,
-        state.displayStartSeconds
-            + ((x + state.horizontalScrollValue - state.leadingCenteringPadding - state.timelineLeft)
-               / state.pixelsPerSecond));
+    return qMax(0.0, miacode::timeline::TimelineSceneStateBuilder::sceneXToChartSecond(state, x));
 }
 
 int preferredRenderedSubdivisionBeats(int sourceSubdivisionBeats)
@@ -876,6 +872,34 @@ TimelineSceneState TimelineSceneStateBuilder::build(const TimelineSceneBuildRequ
 
     const QFont headerFont = timelineHeaderLabelFont(request.headerLineNumberFont);
     const QFontMetricsF headerMetrics(headerFont);
+    const bool vertical = state.axisProjection().vertical();
+    const auto& comments = request.snapshot.comments;
+    // Use the upper part of the ruler. Vertical rulers keep text upright and
+    // give the comment priority over a coincident line number.
+    for (int index = 0; index < comments.size();) {
+        const auto& comment = comments.at(index++);
+        QString fullText = comment.text;
+        while (index < comments.size()
+               && qAbs(comments.at(index).second - comment.second) <= kTimelineHeaderLineAnchorToleranceSeconds) {
+            fullText += u'\n' + comments.at(index++).text;
+        }
+        const qreal x = secondToSceneX(state, comment.second);
+        if (!headerLabelEmitSpanFits(x, 0.0)) continue;
+        if (!state.commentHitAreas.isEmpty() && x < state.commentHitAreas.last().rect.right() + (vertical ? 9 : 1))
+            continue;
+        qreal width = vertical ? state.timelineTop - 6 : 160;
+        if (!vertical && index < comments.size())
+            width = qMin(width, secondToSceneXExact(state, comments.at(index).second) - x - 6);
+        const QString caption = width < 12 ? QStringLiteral("|")
+            : headerMetrics.elidedText(fullText.simplified(), Qt::ElideRight, width);
+        const QSizeF size = timelineTextLogicalSize(headerFont, caption);
+        const QRectF area = vertical
+            ? QRectF(x - size.height() * 0.5, 0, size.height(), state.timelineTop)
+            : QRectF(x, 0, size.width(), size.height());
+        const QPointF origin = area.center() - QPointF(size.width() * 0.5, size.height() * 0.5);
+        state.headerLabels.append(TimelineSceneTextLabel{caption, origin, headerFont, theme.label, size});
+        state.commentHitAreas.append({area, comment.second, fullText});
+    }
     qreal singleDigitWidth = 0.0;
     for (QChar digit = QLatin1Char('0'); digit <= QLatin1Char('9'); digit = QChar(digit.unicode() + 1)) {
         singleDigitWidth = qMax(singleDigitWidth, static_cast<qreal>(headerMetrics.horizontalAdvance(digit)));
@@ -883,7 +907,8 @@ TimelineSceneState TimelineSceneStateBuilder::build(const TimelineSceneBuildRequ
     const qreal markerTipY =
         static_cast<qreal>(state.timelineTop)
         - scaledMetric(kTimelineTopMarkerTipOffsetPx, headerContentScale(state.contentScale));
-    const qreal headerTextBottom = (state.timelineTop + headerMetrics.height()) * 0.5;
+    const qreal headerTextBottom = (state.timelineTop + headerMetrics.height()) * 0.5
+        + (!vertical && !comments.isEmpty() ? 5 : 0);
     const qreal markerHeight = qMin(
         qMax(0.0, markerTipY - headerTextBottom
             - scaledMetric(
@@ -907,7 +932,11 @@ TimelineSceneState TimelineSceneStateBuilder::build(const TimelineSceneBuildRequ
         const QSizeF labelSize = timelineTextLogicalSize(headerFont, labelText);
         const qreal labelHalfWidth = (state.axisProjection().vertical()
             ? labelSize.height() : labelSize.width()) * 0.5;
-        if (headerLabelEmitSpanFits(label.screenX, labelHalfWidth)
+        const auto nearby = std::lower_bound(state.commentHitAreas.cbegin(), state.commentHitAreas.cend(),
+            label.screenX - labelHalfWidth, [](const auto& area, qreal left) { return area.rect.right() < left; });
+        const bool covered = vertical && nearby != state.commentHitAreas.cend()
+            && nearby->rect.left() <= label.screenX + labelHalfWidth;
+        if (!covered && headerLabelEmitSpanFits(label.screenX, labelHalfWidth)
             && (headerLabels.isEmpty()
                 || (label.screenX - headerLabels.constLast().screenX >= headerLabelMinSpacing
                     && label.screenX - labelHalfWidth >= lastHeaderLabelRight
@@ -1498,6 +1527,13 @@ qreal TimelineSceneStateBuilder::secondToSceneXExact(const TimelineSceneState& s
 double TimelineSceneStateBuilder::sceneXToSecond(const TimelineSceneState& state, qreal x)
 {
     return ::xToSecond(state, x);
+}
+
+double TimelineSceneStateBuilder::sceneXToChartSecond(const TimelineSceneState& state, qreal x)
+{
+    return state.displayStartSeconds
+        + (x + state.horizontalScrollValue - state.leadingCenteringPadding - state.timelineLeft)
+              / state.pixelsPerSecond;
 }
 
 }  // namespace miacode::timeline

@@ -1,5 +1,6 @@
 #include "core/chart/parser/SimaiParser.h"
 #include "core/chart/parser/HandOrderAnnotationSyntax.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -1530,6 +1531,37 @@ int main(int argc, char** argv)
         }
         expect(!oldFormStillMutatesHs,
                QStringLiteral("old bracket-less HS*N> form no longer mutates HS state (Q1)"));
+    }
+
+    {
+        const QString source = QStringLiteral(
+            "|导入 (300){32},,,,\n(120){4}1,|3/4\n"
+            "1-5[4:1]~[head=l;track=0:l|0.5:r],|说明 ~r (80) {8} 8,\n"
+            "|| 7/8\n(240){8}2~m,|| old comment, (90)\n3,\nE |尾声");
+        const auto parsed = SimaiParser::parseForTimeline(source);
+        const auto strict = SimaiParser::validateSyntax(source);
+        const auto* slide = firstSlideLikeMarker(parsed);
+        expect(parsed.ok && strict.ok && parsed.annotationErrors.isEmpty()
+                   && parsed.noteMarkers.size() == 4 && parsed.beatMarkers.size() == 4
+                   && slide && slide->handOrderTrackStops.size() == 2
+                   && nearlyEqual(parsed.noteMarkers.at(1).second, 0.5)
+                   && nearlyEqual(parsed.noteMarkers.at(2).second, 1.0)
+                   && nearlyEqual(parsed.noteMarkers.at(3).second, 1.125),
+               QStringLiteral("mixed comments ignore fake chart syntax while retaining hand stops and tempo"));
+        bool meterKept = false, wrongMeter = false;
+        for (const auto& point : parsed.timingPoints) {
+            meterKept |= point.meterExplicit && point.meterNumerator == 7 && point.meterDenominator == 8;
+            wrongMeter |= point.meterExplicit && point.meterNumerator == 3;
+        }
+        expect(meterKept && !wrongMeter, QStringLiteral("only double-pipe directives restart the meter"));
+        const QString plain = miacode::hand_order::stripAnnotations(source);
+        expect(plain.contains(QStringLiteral("1-5[4:1],|说明 ~r")) && !plain.contains(QStringLiteral("track=")),
+               QStringLiteral("stripping hands keeps comment prose and removes the complete track"));
+        const QString span = QStringLiteral("1,|,x\n|\n2,");
+        expect(miacode::simai::nextChartComma(span, 3) == span.size() - 1
+                   && miacode::simai::previousChartComma(span, 5) == 1
+                   && miacode::simai::chartContentSpans(span, 3, 5).isEmpty(),
+               QStringLiteral("comma and range scans skip single-pipe prose even inside a selection"));
     }
 
     {

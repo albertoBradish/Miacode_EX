@@ -26,6 +26,31 @@ void appendDistinctSecond(QVector<double>* seconds, double second)
 
 }  // namespace
 
+TimelineCommentAnchor TimelineRenderSnapshot::nearestCommentAnchor(double second) const
+{
+    if (lines.isEmpty() || !qIsFinite(second)) return {};
+    TimelineCommentAnchor best{lines.first().startSecond, 0};
+    int slotStart = 0;
+    const auto consider = [&](double time) {
+        if (qAbs(time - second) < qAbs(best.second - second)) best = {time, slotStart};
+    };
+    // A beat's source column points to the comma ENDING the current slot.
+    // Write at its start, before any notes, timing changes or hand suffixes.
+    for (const auto& line : lines) {
+        for (const auto& beat : line.beats) {
+            const int comma = line.startPosition + beat.sourceCol - 1;
+            if (comma < 0 || comma >= sourceText.size() || sourceText.at(comma) != u',') continue;
+            const double time = timelineRenderAbsoluteSecond(line, beat.secondOffset);
+            if (time >= chartEndSecond) break;
+            consider(time);
+            if (time >= second) return best;
+            slotStart = comma + 1;
+        }
+    }
+    consider(chartEndSecond);
+    return best;
+}
+
 void TimelineQuickModel::shiftLineTiming(LineState* lineState, double deltaSeconds) const
 {
     if (lineState == nullptr || qAbs(deltaSeconds) <= kTimelineEpsilon) {
@@ -52,6 +77,7 @@ void TimelineQuickModel::shiftLineTiming(LineState* lineState, double deltaSecon
 void TimelineQuickModel::rebuildSnapshotDuration()
 {
     snapshot_.lines.clear();
+    snapshot_.comments.clear();
     snapshot_.measureLineSeconds.clear();
     snapshot_.measureLineMeterNumerators.clear();
     snapshot_.measureLineMeterDenominators.clear();
@@ -86,6 +112,8 @@ void TimelineQuickModel::rebuildSnapshotDuration()
     }
 
     const int anchorSearchEnd = terminalLineIndex >= 0 ? terminalLineIndex : lines_.size();
+    snapshot_.chartEndSecond = terminalLineIndex >= 0 ? lines_.at(terminalLineIndex).endState.second
+        : lines_.isEmpty() ? 0.0 : lines_.last().endState.second;
     int trailingLineIndex = -1;
     bool hasRealComma = false;
     for (int index = 0; index < anchorSearchEnd; ++index) {
@@ -112,6 +140,17 @@ void TimelineQuickModel::rebuildSnapshotDuration()
     for (int index = 0; index < lines_.size(); ++index) {
         const LineState& lineState = lines_.at(index);
         TimelineRenderLine renderLine = lineState.render;
+        const int marker = lineState.commentIndex;
+        if (marker >= 0 && index <= anchorSearchEnd
+            && (!lineState.isTerminalE || !miacode::simai::parseInlineTimeSignatureComment(
+                lineState.text, marker, nullptr, nullptr))) {
+            const int length = miacode::simai::commentMarkerLengthAt(lineState.text, marker);
+            const QString body = lineState.text.mid(marker + length).trimmed();
+            if (!body.isEmpty()) {
+                snapshot_.comments.append(TimelineComment{
+                    lineState.endState.second, lineState.startPosition + marker, body});
+            }
+        }
         if (index == trailingLineIndex && hasRealComma && terminalLineIndex < 0) {
             TimelineRenderBeat trailingBeat;
             trailingBeat.secondOffset = lineState.endState.second - renderLine.startSecond;

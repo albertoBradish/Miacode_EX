@@ -10,6 +10,7 @@
 #include <algorithm>
 
 #include <QString>
+#include "core/chart/parser/SimaiCommentScan.h"
 
 namespace miacode {
 namespace timeline {
@@ -116,9 +117,7 @@ inline bool tryConsumeTrailingFollowControlToken(const QString& text, int start,
     return false;
 }
 
-// Returns the position of the first '||' on the last line of the [start, endExclusive)
-// region, or -1 if none. In simai '||' starts a comment that runs to end of line, so this
-// covers every comment kind (plain notes, inline time-signature hints, section labels, …).
+// Find the first comment on the last line of the [start, endExclusive) region.
 // Used only at rebuild time to keep comments out of the preview-follow selection; the
 // per-tick path is a pure lookup, so this adds no playback cost.
 inline int findTrailingCommentStart(const QString& text, int start, int endExclusive)
@@ -128,13 +127,8 @@ inline int findTrailingCommentStart(const QString& text, int start, int endExclu
     }
 
     const int lineStart = qMax(start, text.lastIndexOf(QLatin1Char('\n'), endExclusive - 1) + 1);
-    for (int index = lineStart; index + 1 < endExclusive; ++index) {
-        if (text.at(index) == QLatin1Char('|') && text.at(index + 1) == QLatin1Char('|')) {
-            return index;
-        }
-    }
-
-    return -1;
+    const int marker = simai::lineCommentStart(QStringView(text).mid(lineStart, endExclusive - lineStart));
+    return marker < 0 ? -1 : lineStart + marker;
 }
 
 inline void trimFollowSelectionSegment(const QString& text, int anchorCol, int* startCol, int* endCol)

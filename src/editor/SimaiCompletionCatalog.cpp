@@ -1,6 +1,7 @@
 #include "editor/SimaiCompletionCatalog.h"
 
 #include "core/chart/parser/SimaiParser.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 
 #include <QRegularExpression>
 #include <QSet>
@@ -66,8 +67,7 @@ HandOrderCompletion handOrderCompletionAt(const QString& chartText, int position
 {
     if (position <= 0 || position > chartText.size()) return {};
     const int lineStart = chartText.lastIndexOf(QLatin1Char('\n'), position - 1) + 1;
-    const int commentStart = chartText.indexOf(QStringLiteral("||"), lineStart);
-    if (commentStart >= 0 && commentStart < position) return {};
+    if (miacode::simai::commentStartForPosition(chartText, position) >= 0) return {};
 
     int tokenStart = position;
     while (tokenStart > lineStart) {

@@ -6815,6 +6815,26 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</sou
         <source>Lane order</source>
         <translation>键位排列</translation>
     </message>
+    <message id="timeline.comment.add">
+        <source>Add comment</source>
+        <translation>添加注释</translation>
+    </message>
+    <message id="timeline.comment.edit">
+        <source>Edit comment</source>
+        <translation>编辑注释</translation>
+    </message>
+    <message id="timeline.comment.delete">
+        <source>Delete comment</source>
+        <translation>删除注释</translation>
+    </message>
+    <message id="timeline.comment.stale">
+        <source>The chart has changed. Right-click the timeline again.</source>
+        <translation>谱面已更改，请重新右键点击时间轴。</translation>
+    </message>
+    <message id="timeline.comment.invalid">
+        <source>Use a single line of text. A comment cannot be changed into a time signature.</source>
+        <translation>请输入单行文本。不能把注释改成拍号指令。</translation>
+    </message>
     <message id="timeline.drop_region">
         <source>Drop</source>
         <translation>Drop</translation>

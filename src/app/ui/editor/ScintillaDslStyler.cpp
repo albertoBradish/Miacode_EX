@@ -1,6 +1,7 @@
 #include "app/ui/editor/ScintillaDslStyler.h"
 #include <QColor>
 #include "editor/BookmarkCommentSyntax.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 #include <QGuiApplication>
 #include <QScreen>
 #include <QQuickWindow>
@@ -132,12 +133,14 @@ void ScintillaDslStyler::style()
         if (line > dirtyThrough_ && cached.valid && cached.text == text && cached.inputStack == stack) break;
         const QByteArray inputStack = stack;
         QByteArray styles(text.size(), 0);
+        const int marker = simai::lineCommentStart(source);
+        const int commentByte = marker < 0 ? -1 : source.left(marker).toUtf8().size();
         bool comment = false;
         bool handSuffix = false;
         for (int i = 0; i < text.size(); ++i) {
             const char ch = text[i];
             if (ch == '\n' || ch == '\r') { comment = false; handSuffix = false; }
-            if (ch == '|' && i + 1 < text.size() && text[i + 1] == '|') comment = true;
+            if (i == commentByte) comment = true;
             if (comment) { styles[i] = 3; continue; }
             if (handSuffix) {
                 if (ch == ',' || ch == '/' || ch == '`' || ch == ' ' || ch == '\t'
@@ -178,7 +181,7 @@ void ScintillaDslStyler::style()
                 if (matching >= 0) stack.truncate(matching);
             }
         }
-        const auto bookmark = miacode::editor::parseBookmarkComment(source.toString());
+        const auto bookmark = miacode::editor::parseBookmarkComment(source);
         const QString title = bookmark && !bookmark->control ? bookmark->title : QString{};
         if (!cached.valid || cached.bookmark != title) {
             editor_.send(SCI_MARKERDELETE, line, bookmarkMarker);

@@ -1,6 +1,7 @@
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartBatchTransform.Internal.h"
 #include "core/chart/parser/HandOrderAnnotationSyntax.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 
 #include <functional>
 
@@ -388,7 +389,7 @@ QString transformChartText(const QString& input, ChartTransformOp op, int* chang
 
         for (int i = 0; i < line.size(); ++i) {
             const QChar ch = line.at(i);
-            if (ch == QChar('|') && i + 1 < line.size() && line.at(i + 1) == QChar('|')) {
+            if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(line, i)) {
                 flushToken();
                 transformed.append(line.mid(i));
                 i = line.size();

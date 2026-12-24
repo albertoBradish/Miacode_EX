@@ -6815,6 +6815,26 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</tra
         <source>Lane order</source>
         <translation>Lane order</translation>
     </message>
+    <message id="timeline.comment.add">
+        <source>Add comment</source>
+        <translation>Add comment</translation>
+    </message>
+    <message id="timeline.comment.edit">
+        <source>Edit comment</source>
+        <translation>Edit comment</translation>
+    </message>
+    <message id="timeline.comment.delete">
+        <source>Delete comment</source>
+        <translation>Delete comment</translation>
+    </message>
+    <message id="timeline.comment.stale">
+        <source>The chart has changed. Right-click the timeline again.</source>
+        <translation>The chart has changed. Right-click the timeline again.</translation>
+    </message>
+    <message id="timeline.comment.invalid">
+        <source>Use a single line of text. A comment cannot be changed into a time signature.</source>
+        <translation>Use a single line of text. A comment cannot be changed into a time signature.</translation>
+    </message>
     <message id="timeline.drop_region">
         <source>Drop</source>
         <translation>Drop</translation>

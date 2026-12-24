@@ -108,6 +108,17 @@ struct TimelineRenderLine {
     QVector<TimelineRenderNote> notes;
 };
 
+struct TimelineComment {
+    double second = 0.0;
+    int position = 0;
+    QString text;
+};
+
+struct TimelineCommentAnchor {
+    double second = 0.0;
+    int position = -1;
+};
+
 struct TimelineRenderSnapshot {
     QVector<TimelineRenderLine> lines;
     QVector<double> measureLineSeconds;
@@ -125,6 +136,10 @@ struct TimelineRenderSnapshot {
     double durationSeconds = 0.0;
     double minimumSecond = -0.5;
     double maximumSecond = 1.0;
+    QString sourceText;
+    QVector<TimelineComment> comments;
+    double chartEndSecond = 0.0;
+    TimelineCommentAnchor nearestCommentAnchor(double second) const;
 };
 
 inline constexpr double kTimelineFireworkDurationSeconds =

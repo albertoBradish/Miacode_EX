@@ -52,7 +52,7 @@ bool lineTailIsTerminalMarker(const QString& line, int startIndex)
         return false;
     }
     QString tail = line.mid(startIndex);
-    const int commentIndex = tail.indexOf(QStringLiteral("||"));
+    const int commentIndex = miacode::simai::lineCommentStart(tail);
     if (commentIndex >= 0) {
         tail = tail.left(commentIndex);
     }
@@ -577,6 +577,7 @@ bool TimelineQuickModel::parseLine(LineState* lineState, const ParseState& start
     lineState->cursorCache.segmentStarts.clear();
     lineState->cursorCache.followSelectionRanges.clear();
     lineState->cursorCache.followSelectionSpans.clear();
+    lineState->commentIndex = -1;
     lineState->isTerminalE = false;
     lineState->terminalSecond = -1.0;
     lineState->hasNotes = false;
@@ -590,6 +591,7 @@ bool TimelineQuickModel::parseLine(LineState* lineState, const ParseState& start
     QVector<int> currentGroup;
 
     if (lineTailIsTerminalMarker(lineState->text, 0)) {
+        lineState->commentIndex = miacode::simai::lineCommentStart(lineState->text);
         lineState->isTerminalE = true;
         lineState->terminalSecond = startState.second;
         return true;
@@ -650,7 +652,7 @@ bool TimelineQuickModel::parseLine(LineState* lineState, const ParseState& start
 
     for (int index = 0; index < lineState->text.size(); ++index) {
         const QChar ch = lineState->text.at(index);
-        if (ch == QLatin1Char('|') && index + 1 < lineState->text.size() && lineState->text.at(index + 1) == QLatin1Char('|')) {
+        if (ch == QLatin1Char('|') && miacode::simai::commentMarkerLengthAt(lineState->text, index)) {
             flushToken();
             int numerator = 0;
             int denominator = 0;
@@ -664,6 +666,8 @@ bool TimelineQuickModel::parseLine(LineState* lineState, const ParseState& start
                 state.meterDenominator = denominator;
                 state.currentMeasureStartSecond = state.second;
                 appendMeasureLine(state.currentMeasureStartSecond);
+            } else {
+                lineState->commentIndex = index;
             }
             break;
         }
@@ -776,6 +780,7 @@ bool TimelineQuickModel::parseLine(LineState* lineState, const ParseState& start
             && (ch == QLatin1Char('E') || ch == QLatin1Char('e'))
             && lineTailIsTerminalMarker(lineState->text, index)) {
             flushToken();
+            lineState->commentIndex = miacode::simai::lineCommentStart(lineState->text);
             lineState->isTerminalE = true;
             lineState->terminalSecond = state.second;
             break;

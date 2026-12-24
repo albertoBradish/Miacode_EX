@@ -1,6 +1,8 @@
 #include "editor/SimaiTextEditPolicy.h"
 
 #include "editor/SimaiCompletionCatalog.h"
+#include "core/chart/document/SimaiTimingMetadata.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 
 #include <QtGlobal>
 
@@ -113,6 +115,56 @@ QString normalizeSimaiInput(const QString& input)
     return normalizedInput(request);
 }
 
+SimaiTextEditResult planTimelineCommentEdit(const QString& text, int position, bool existing, const QString& body)
+{
+    SimaiTextEditResult result;
+    if (position < 0 || position > text.size() || body.contains(u'\n') || body.contains(u'\r')
+        || body.contains(QChar::LineSeparator) || body.contains(QChar::ParagraphSeparator)
+        || body.contains(QChar::Null)) return result;
+
+    const int start = position > 0 ? text.lastIndexOf(u'\n', position - 1) + 1 : 0;
+    const int newline = text.indexOf(u'\n', position);
+    int end = newline < 0 ? text.size() : newline;
+    if (end > start && text.at(end - 1) == u'\r') --end;
+    const QStringView line = QStringView(text).mid(start, end - start);
+    const int marker = simai::lineCommentStart(line);
+    QString value = body.trimmed();
+    auto& tx = result.transaction;
+    tx.replacementStart = tx.replacementEnd = position;
+    if (existing) {
+        if (marker < 0 || start + marker != position
+            || simai::parseInlineTimeSignatureComment(line.toString(), marker, nullptr, nullptr)) return result;
+        tx.replacementEnd = end;
+        if (value.isEmpty()) {
+            if (!body.isEmpty()) return result;
+            if (marker == 0 && newline >= 0) tx.replacementEnd = newline + 1;
+        } else {
+            const int length = simai::commentMarkerLengthAt(line, marker);
+            tx.replacementStart += length;
+            while (tx.replacementStart < end && text.at(tx.replacementStart).isSpace()) ++tx.replacementStart;
+            while (tx.replacementEnd > tx.replacementStart && text.at(tx.replacementEnd - 1).isSpace())
+                --tx.replacementEnd;
+            if (length == 2 && simai::parseInlineTimeSignatureComment(
+                    QStringLiteral("||") + value, 0, nullptr, nullptr)) return result;
+            if (value.startsWith(u'|') && tx.replacementStart == position + length) value.prepend(u' ');
+            tx.replacementText = value;
+        }
+    } else {
+        if (value.isEmpty() || (position > 0 && text.at(position - 1) != u',')
+            || (marker >= 0 && start + marker < position)) return result;
+        if (value.startsWith(u'|')) value.prepend(u' ');
+        tx.replacementText = u'|' + value;
+        // Never let a new line comment swallow the rest of this slot.
+        if (position < end) tx.replacementText += text.contains(QStringLiteral("\r\n"))
+            ? QStringLiteral("\r\n") : QStringLiteral("\n");
+    }
+    tx.hasEdit = QStringView(text).mid(tx.replacementStart, tx.replacementEnd - tx.replacementStart)
+        != tx.replacementText;
+    tx.anchor = tx.position = tx.replacementStart + tx.replacementText.size();
+    result.consumed = true;
+    return result;
+}
+
 SimaiTextEditResult applySimaiTextEditPolicy(const SimaiTextEditRequest& request)
 {
     SimaiTextEditResult result = untouched(request);
@@ -121,7 +173,8 @@ SimaiTextEditResult applySimaiTextEditPolicy(const SimaiTextEditRequest& request
     result.suppressFallbackInsert = wouldInsertLiteralCommandText(request);
     const QString input = normalizedInput(request);
     const bool selected = result.transaction.anchor != result.transaction.position;
-    const bool smartEnabled = request.autoCompletionEnabled && !request.overwriteMode;
+    const bool smartEnabled = request.autoCompletionEnabled && !request.overwriteMode
+        && simai::commentStartForPosition(request.text, result.transaction.position) < 0;
 
     const bool enter = request.key == Qt::Key_Return || request.key == Qt::Key_Enter;
     const bool ctrlOnly = (request.modifiers & Qt::ControlModifier)

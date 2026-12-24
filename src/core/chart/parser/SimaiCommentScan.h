@@ -5,13 +5,12 @@
 
 namespace miacode::simai {
 
-// A simai `||` comment runs from the marker to the end of ITS LINE. The chart
-// and timeline parsers express that by `break`ing out of their per-line scan
-// (SimaiParser.Driver.cpp / TimelineQuickModelParser.cpp); code that
-// walks raw chart text as one flat string has no per-line loop to break out of,
-// so it uses these helpers instead of re-deriving the rule.
+// Both | and || end the chart content of a line. Single pipes inside a
+// ~[...] hand track separate stops. Only || can introduce a meter directive.
+int commentMarkerLengthAt(QStringView text, int index);
+int lineCommentStart(QStringView line);
 
-// Index of the `||` that comments out `position`, or -1 when `position` holds
+// Index of the marker that comments out `position`, or -1 when `position` holds
 // chart content. A position ON the marker counts as content.
 int commentStartForPosition(const QString& text, int position);
 

@@ -2,15 +2,30 @@
 
 namespace miacode::simai {
 
-namespace {
-
-bool isCommentMarkerAt(const QString& text, int index)
+int commentMarkerLengthAt(QStringView text, int index)
 {
-    return index >= 0
-        && index + 1 < text.size()
-        && text.at(index) == QLatin1Char('|')
-        && text.at(index + 1) == QLatin1Char('|');
+    if (index < 0 || index >= text.size() || text.at(index) != u'|') return 0;
+    if (index + 1 < text.size() && text.at(index + 1) == u'|') return 2;
+
+    // Match the parser's recovery boundaries even for an unfinished hand track.
+    for (int i = index - 1; i >= 0; --i) {
+        const QChar ch = text.at(i);
+        if (ch == u'[') return i > 0 && text.at(i - 1) == u'~' ? 0 : 1;
+        if (ch == u']' || ch == u',' || ch == u'/' || ch == u'`' || ch == u'\n' || ch == u'\r')
+            break;
+    }
+    return 1;
 }
+
+int lineCommentStart(QStringView line)
+{
+    for (int i = line.indexOf(u'|'); i >= 0; i = line.indexOf(u'|', i + 1)) {
+        if (commentMarkerLengthAt(line, i)) return i;
+    }
+    return -1;
+}
+
+namespace {
 
 int lineStartForPosition(const QString& text, int position)
 {
@@ -25,12 +40,9 @@ int lineStartForPosition(const QString& text, int position)
 int commentStartForPosition(const QString& text, int position)
 {
     const int bounded = qBound(0, position, text.size());
-    for (int index = lineStartForPosition(text, bounded); index < bounded; ++index) {
-        if (isCommentMarkerAt(text, index)) {
-            return index;
-        }
-    }
-    return -1;
+    const int start = lineStartForPosition(text, bounded);
+    const int marker = lineCommentStart(QStringView(text).mid(start, bounded - start));
+    return marker < 0 ? -1 : start + marker;
 }
 
 int previousChartComma(const QString& text, int position)
@@ -76,16 +88,17 @@ QVector<ChartContentSpan> chartContentSpans(const QString& text, int start, int 
     QVector<ChartContentSpan> spans;
     const int limit = qBound(0, end, text.size());
     int spanStart = qBound(0, start, limit);
-    int index = spanStart;
+    const int precedingComment = commentStartForPosition(text, spanStart);
+    int index = precedingComment >= 0 ? precedingComment : spanStart;
     while (index < limit) {
-        if (!isCommentMarkerAt(text, index)) {
+        if (text.at(index) != u'|' || !commentMarkerLengthAt(text, index)) {
             ++index;
             continue;
         }
         if (index > spanStart) {
             spans.append(ChartContentSpan{spanStart, index});
         }
-        const int newline = text.indexOf(QLatin1Char('\n'), index + 2);
+        const int newline = text.indexOf(QLatin1Char('\n'), index + 1);
         index = (newline < 0 || newline >= limit) ? limit : newline;
         spanStart = index;
     }

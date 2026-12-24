@@ -58,6 +58,9 @@ void TimelineQuickModel::clear(bool releaseStorage)
     nextEachGroupId_ = 0;
     lines_.clear();
     sourceText_.clear();
+    snapshot_.sourceText.clear();
+    snapshot_.comments.clear();
+    snapshot_.chartEndSecond = 0.0;
     snapshot_.lines.clear();
     snapshot_.measureLineSeconds.clear();
     snapshot_.measureLineMeterNumerators.clear();
@@ -88,6 +91,7 @@ bool TimelineQuickModel::rebuildFromText(
     }
     const bool rebuilt = rebuildFromLineTexts(lines, firstSeconds, timingMetadata);
     sourceText_ = text;
+    snapshot_.sourceText = text;
     firstSeconds_ = firstSeconds;
     timingMetadata_ = timingMetadata;
     return rebuilt;
@@ -214,6 +218,7 @@ bool TimelineQuickModel::applyTextChange(
     rebuildFollowSelectionSpans();
     rebuildSnapshotDuration();
     sourceText_ = text;
+    snapshot_.sourceText = text;
     firstSeconds_ = firstSeconds;
     timingMetadata_ = timingMetadata;
     return true;

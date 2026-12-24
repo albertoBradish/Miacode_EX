@@ -1240,6 +1240,47 @@ int main(int argc, char** argv)
     }
 
     {
+        TimelineQuickModel model;
+        const QString source = QStringLiteral(
+            "(120){4}1,|换手 (300),\n|| 同拍\n|| 3/4\n,(240){8}2,3,\nE");
+        model.rebuildFromText(source, -0.25);
+        const auto& snapshot = model.snapshot();
+        const int afterFirst = source.indexOf(u'|');
+        const auto first = snapshot.nearestCommentAnchor(-0.18);
+        const auto empty = snapshot.nearestCommentAnchor(0.33);
+        const auto changed = snapshot.nearestCommentAnchor(0.79);
+        const auto next = snapshot.nearestCommentAnchor(0.89);
+        const auto last = snapshot.nearestCommentAnchor(9.0);
+        expect(first.position == 0 && first.second == -0.25
+                   && empty.position == afterFirst && empty.second == 0.25
+                   && changed.position == source.indexOf(QStringLiteral("(240)")) && changed.second == 0.75
+                   && next.position == source.indexOf(QStringLiteral("3,")) && next.second == 0.875
+                   && last.position == source.lastIndexOf(u',') + 1 && last.second == 1.0,
+               QStringLiteral("comment snap uses actual slot starts across offset, empty beat, tempo and terminal E"));
+        expect(snapshot.comments.size() == 2 && snapshot.comments.at(0).second == 0.25
+                   && snapshot.comments.at(0).position == afterFirst
+                   && snapshot.comments.at(1).text == QStringLiteral("同拍"),
+               QStringLiteral("same-time comments remain distinct and the meter stays hidden"));
+        QString edited = source;
+        edited.replace(QStringLiteral("换手 (300),"), QStringLiteral("新"));
+        model.updateFromText(edited, -0.25, {});
+        expect(snapshot.comments.size() == 2 && snapshot.comments.at(0).text == QStringLiteral("新")
+                   && snapshot.comments.at(1).position == edited.indexOf(QStringLiteral("|| 同拍")),
+               QStringLiteral("direct edits update the comment and resequence downstream UTF-16 positions"));
+        edited.remove(QStringLiteral("|新\n"));
+        model.updateFromText(edited, -0.25, {});
+        expect(snapshot.comments.size() == 1 && snapshot.comments.first().text == QStringLiteral("同拍")
+                   && snapshot.comments.first().second == 0.25,
+               QStringLiteral("deleting a comment preserves its neighbour and time"));
+        model.rebuildFromText(QStringLiteral("1,|memo\n2,3,"), 0.0);
+        TimelineQuickModel::PreviewFollowBinding follow;
+        expect(model.resolvePreviewFollowBinding(0.6, &follow) && follow.span.startLine == 2
+                   && follow.span.startCol == 1 && follow.span.endCol == 1
+                   && model.snapshot().nearestCommentAnchor(10.0).position == model.snapshot().sourceText.size(),
+               QStringLiteral("follow skips single-pipe comments and synthetic trailing beats are not writable"));
+    }
+
+    {
         // Preview-follow highlight must drop general `||` comments, not only inline
         // time-signature hints. Trimming runs at rebuild time, so the per-tick lookup stays
         // comment-free with no added playback cost.

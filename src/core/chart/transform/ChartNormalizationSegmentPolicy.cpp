@@ -1,4 +1,5 @@
 #include "core/chart/transform/ChartNormalizationSegmentPolicy.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 
 #include <algorithm>
 #include <limits>
@@ -89,9 +90,7 @@ bool followingTextNeedsBeatsCarry(const QString& remainder)
         if (ch == QLatin1Char('{')) {
             return false;
         }
-        if (ch == QLatin1Char('|')
-            && index + 1 < remainder.size()
-            && remainder.at(index + 1) == QLatin1Char('|')) {
+        if (ch == QLatin1Char('|') && miacode::simai::commentMarkerLengthAt(remainder, index)) {
             return false;
         }
         if (ch == QLatin1Char(',')) {

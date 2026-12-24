@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQml.Models
 import QtQuick.Controls
 import MiaCode.UI
 import MiaCode.Timeline
@@ -11,9 +12,18 @@ Item {
     required property var preferences
     required property var timelineSession
     required property var previewSession
+    property var sourceEditor: null
     readonly property var sceneWindow: root.Window.window
-    onSceneWindowChanged: settingsMenu?.close()
-    onVisibleChanged: if (!visible) settingsMenu?.close()
+    function closePopups() {
+        settingsMenu?.close()
+        if (commentMenu) {
+            commentMenu.pending = null
+            commentMenu.close()
+        }
+        commentDialog?.close()
+    }
+    onSceneWindowChanged: closePopups()
+    onVisibleChanged: if (!visible) closePopups()
     property bool guideSettingsActive: false
     property bool verticalTimeline: false
     readonly property real timelineRulerRightLimit: verticalTimeline ? 0 : Math.max(0, brightnessButton.x - 2)
@@ -138,6 +148,7 @@ Item {
         headerRightLimit: root.timelineRulerRightLimit
         headerMarkerRightLimit: root.timelineRulerRightLimit
         onHeaderNavigateRequested: second => root.timelineSession.headerNavigate(second)
+        onCommentRequested: (second, position) => commentMenu.showAt(second, position)
         onTimelineWheelNavigateRequested: second => root.timelineSession.wheelNavigate(second)
         onCenterNavigateRequested: second => root.timelineSession.centerNavigate(second)
         onTimelineDragStarted: root.timelineSession.dragStarted()
@@ -147,11 +158,152 @@ Item {
         onFollowPreviewToggled: enabled => root.timelineSession.followPreviewToggled(enabled)
     }
 
+    AppMenu {
+        id: commentMenu
+        objectName: "timelineCommentMenu"
+        parent: root.Overlay.overlay
+        modal: true
+        dim: false
+        property var targetSlot: null
+        property var pending: null
+        property int difficulty: -1
+        property double revision: 0
+        property double generation: 0
+        property string offset: ""
+        readonly property var document: root.sourceEditor?.documentSession ?? null
+        readonly property bool current: !!document && difficulty === document.currentDifficultyId
+            && revision === document.documentRevision && generation === document.documentOpenGeneration
+            && offset === document.currentDifficultyOffset
+        readonly property string timeLabel: {
+            const second = targetSlot?.second ?? 0
+            const ms = Math.round(Math.abs(second) * 1000)
+            return (second < 0 ? "−" : "") + String(Math.floor(ms / 60000)).padStart(2, "0")
+                + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0")
+                + "." + String(ms % 1000).padStart(3, "0")
+        }
+        function showAt(second, position) {
+            if (!parent || !document || document.currentDifficultyId <= 0 || root.sourceEditor.readonly
+                    || root.sourceEditor.imeComposing || root.guideSettingsActive)
+                return
+            const slot = timelineItem.commentTarget(second, root.sourceEditor.text, document.currentDifficultyOffset)
+            if (slot.position === undefined) return
+            pending = null
+            difficulty = document.currentDifficultyId
+            revision = document.documentRevision
+            generation = document.documentOpenGeneration
+            offset = document.currentDifficultyOffset
+            targetSlot = slot
+            contentItem.forceLayout()
+            const point = timelineItem.mapToItem(parent, position)
+            x = Math.max(0, Math.min(point.x, parent.width - width))
+            y = Math.max(0, Math.min(point.y, parent.height - measuredHeight()))
+            open()
+        }
+        onClosed: {
+            const entry = pending
+            pending = null
+            if (!current || !entry || !root.visible) return
+            commentDialog.position = entry.position
+            commentDialog.existing = entry.text !== undefined
+            commentField.text = entry.text ?? ""
+            commentDialog.failed = false
+            commentDialog.open()
+        }
+        AppMenuItem {
+            text: qsTrId("timeline.comment.add")
+            shortcutText: commentMenu.timeLabel
+            onTriggered: commentMenu.pending = commentMenu.targetSlot
+        }
+        Instantiator {
+            model: commentMenu.targetSlot?.comments ?? []
+            delegate: AppMenuItem {
+                required property var modelData
+                text: qsTrId("timeline.comment.edit")
+                shortcutText: {
+                    const label = modelData.text.replace(/</g, "＜").replace(/>/g, "＞")
+                    return label.length > 22 ? label.slice(0, 21) + "…" : label
+                }
+                onTriggered: commentMenu.pending = modelData
+            }
+            onObjectAdded: (index, item) => commentMenu.insertItem(index, item)
+            onObjectRemoved: (index, item) => commentMenu.removeItem(item)
+        }
+    }
+
+    AppDialog {
+        id: commentDialog
+        objectName: "timelineCommentDialog"
+        preferredHeight: implicitHeight
+        property int position: -1
+        property bool existing: false
+        property bool failed: false
+        readonly property bool canSave: commentMenu.current && commentField.text.trim().length > 0
+        title: (existing ? qsTrId("timeline.comment.edit") : qsTrId("timeline.comment.add"))
+            + "   " + commentMenu.timeLabel
+        function save(remove) {
+            if (!commentMenu.current || (remove ? !existing : !canSave)) return
+            if (root.sourceEditor.applyTimelineComment(position, existing, remove ? "" : commentField.text,
+                    commentMenu.difficulty, commentMenu.revision, commentMenu.generation))
+                accept()
+            else
+                failed = true
+        }
+        onOpened: {
+            commentField.forceActiveFocus()
+            commentField.selectAll()
+        }
+        body: Column {
+            spacing: Theme.panelPadding
+            AppTextField {
+                id: commentField
+                objectName: "timelineCommentField"
+                width: parent.width
+                Accessible.name: commentDialog.title
+                onTextEdited: commentDialog.failed = false
+                onAccepted: commentDialog.save(false)
+            }
+            Label {
+                width: parent.width
+                visible: !commentDialog.closing && (commentDialog.failed || !commentMenu.current)
+                text: !commentMenu.current ? qsTrId("timeline.comment.stale") : qsTrId("timeline.comment.invalid")
+                color: Theme.colors.syntax.error
+                wrapMode: Text.Wrap
+            }
+        }
+        footer: DialogFooter {
+            choices: {
+                const actions = []
+                if (commentDialog.existing)
+                    actions.push({ id: "delete", label: qsTrId("timeline.comment.delete"),
+                        role: "destructive", enabled: commentMenu.current })
+                actions.push({ id: "reject", label: qsTrId("action.cancel") })
+                actions.push({ id: "accept", label: qsTrId("action.ok"), role: "accept",
+                    enabled: commentDialog.canSave })
+                return actions
+            }
+            onChosen: id => {
+                if (id === "reject") commentDialog.reject()
+                else commentDialog.save(id === "delete")
+            }
+        }
+    }
+
     Tooltip {
         id: timelineMarkerTooltip
         parent: Overlay.overlay
-        visible: timelineItem.hoverTooltipText.length > 0
+        visible: !commentMenu.visible && !commentDialog.visible && timelineItem.hoverTooltipText.length > 0
         text: timelineItem.hoverTooltipText
+        width: Math.min(implicitWidth, 460, Math.max(0, (parent?.width ?? 0) - 12))
+        contentItem: Text {
+            text: timelineMarkerTooltip.text
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            maximumLineCount: 10
+            elide: Text.ElideRight
+            font.family: Theme.uiFont
+            font.pixelSize: Theme.uiFontSize
+            color: Theme.colors.text.primary
+        }
         x: {
             const position = timelineItem.mapToItem(parent, timelineItem.hoverTooltipPosition)
             return position.x + 12

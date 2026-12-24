@@ -1,6 +1,7 @@
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartBatchTransform.Internal.h"
 #include "core/chart/parser/HandOrderAnnotationSyntax.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 
 #include <QRandomGenerator>
 #include <QStringList>
@@ -22,7 +23,7 @@ void scanSelectionTokens(const QString& input, const std::function<void(const QS
 
         for (int i = 0; i < line.size(); ++i) {
             const QChar ch = line.at(i);
-            if (ch == QChar('|') && i + 1 < line.size() && line.at(i + 1) == QChar('|')) {
+            if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(line, i)) {
                 flushToken();
                 break;
             }
@@ -83,7 +84,7 @@ QString rewriteSelectionTokens(const QString& input, const std::function<QString
 
         for (int i = 0; i < line.size(); ++i) {
             const QChar ch = line.at(i);
-            if (ch == QChar('|') && i + 1 < line.size() && line.at(i + 1) == QChar('|')) {
+            if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(line, i)) {
                 flushToken();
                 transformed.append(line.mid(i));
                 i = line.size();
@@ -429,8 +430,8 @@ QString transformCompleteElementsInSelection(
 
     int segmentStart = boundedStart;
     const auto commentStartInLine = [&text](int start, int endExclusive) {
-        const int index = text.indexOf(QStringLiteral("||"), start);
-        return (index >= 0 && index < endExclusive) ? index : -1;
+        const int index = miacode::simai::lineCommentStart(QStringView(text).mid(start, endExclusive - start));
+        return index < 0 ? -1 : start + index;
     };
     const int newlineBeforeSelection =
         boundedStart > 0 ? text.lastIndexOf(QLatin1Char('\n'), boundedStart - 1) : -1;
@@ -763,8 +764,8 @@ QString clearCompleteElementsInSelection(
 
     int segmentStart = boundedStart;
     const auto commentStartInLine = [&text](int start, int endExclusive) {
-        const int index = text.indexOf(QStringLiteral("||"), start);
-        return (index >= 0 && index < endExclusive) ? index : -1;
+        const int index = miacode::simai::lineCommentStart(QStringView(text).mid(start, endExclusive - start));
+        return index < 0 ? -1 : start + index;
     };
     const int newlineBeforeSelection =
         boundedStart > 0 ? text.lastIndexOf(QLatin1Char('\n'), boundedStart - 1) : -1;

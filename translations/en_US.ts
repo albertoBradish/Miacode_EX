@@ -8023,5 +8023,18 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>Export basic metadata only</translation></message>
 <message id="export.zip.normalize"><source>Normalize exported charts</source><translation>Normalize exported charts</translation></message>
 <message id="export.zip.no_packageable_pv"><source>No PV is available to include in the ZIP. Your PV settings are preserved.</source><translation>No PV is available to include in the ZIP. Your PV settings are preserved.</translation></message>
+<message id="metadata.card.export"><source>Export difficulty card as PNG</source><translation>Export difficulty card as PNG</translation></message>
+<message id="metadata.card.png_filter"><source>PNG image (*.png)</source><translation>PNG image (*.png)</translation></message>
+<message id="metadata.card.render_failed"><source>Could not render the difficulty card. Check the chart and jacket, then try again.</source><translation>Could not render the difficulty card. Check the chart and jacket, then try again.</translation></message>
+<message id="metadata.card.save_failed"><source>Could not save %1. Choose a writable location and a file name ending in .png.</source><translation>Could not save %1. Choose a writable location and a file name ending in .png.</translation></message>
+<message id="metadata.card.saved"><source>Difficulty card saved to %1</source><translation>Difficulty card saved to %1</translation></message>
+<message id="export.zip.audio"><source>Audio</source><translation>Audio</translation></message>
+<message id="workspace.apply_layout"><source>Apply layout</source><translation>Apply layout</translation></message>
+<message id="workspace.reset_classic"><source>Classic (reset layout)</source><translation>Classic (reset layout)</translation></message>
+<message id="workspace.manage_dialog"><source>Manage workspaces…</source><translation>Manage workspaces…</translation></message>
+<message id="workspace.remove_dialog"><source>Delete saved layout…</source><translation>Delete saved layout…</translation></message>
+<message id="workspace.timeline_direction"><source>Timeline direction</source><translation>Timeline direction</translation></message>
+<message id="workspace.timeline_lanes"><source>Timeline lane order</source><translation>Timeline lane order</translation></message>
+<message id="workspace.duplicate_name"><source>This name is already in use. Enter a new name.</source><translation>This name is already in use. Enter a new name.</translation></message>
 </context>
 </TS>

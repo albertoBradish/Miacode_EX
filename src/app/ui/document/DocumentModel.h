@@ -116,6 +116,8 @@ public:
     QUrl metadataCoverSource() const;
     QVariantMap difficultyCardTemplate() const;
     Q_INVOKABLE QVariantMap difficultyCardTrack(int difficultyId) const;
+    Q_INVOKABLE void requestDifficultyCardSave(int difficultyId, const QImage& image);
+    Q_INVOKABLE void difficultyCardRenderFailed();
     QString metadataResolvedVideoPath() const;
     bool metadataHasVideo() const;
     QString metadataClockCount() const;

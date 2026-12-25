@@ -79,12 +79,19 @@ miacode_add_dev_tool(qml_scintilla_editor_spec TEST
         third_party/ScintillaQuick/src/render
 )
 set_tests_properties(qml_scintilla_editor_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-if(TARGET Qt6::qmltestrunner)
-    add_test(NAME qml_workbench_dock_spec COMMAND Qt6::qmltestrunner
-        -import "${MIACODE_QML_SPEC_IMPORT_ROOT}"
-        -input "${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ui/tst_WorkbenchDock.qml")
-    set_tests_properties(qml_workbench_dock_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-endif()
+find_package(Qt6 6.10 REQUIRED COMPONENTS QuickTest)
+miacode_add_dev_tool(qml_workbench_dock_spec
+    SOURCES src/tools/ui/QmlWorkbenchDockSpec.cpp
+        src/app/ui/chrome/ShortcutBinding.cpp src/app/ui/chrome/ShortcutBinding.h
+        src/app/ui/chrome/ShortcutModel.cpp src/app/ui/chrome/ShortcutModel.h
+        src/app/services/ShortcutRegistry.cpp src/app/services/ShortcutRegistry.h
+        resources/app_icons.qrc
+    LIBS miacode_chart Qt6::QuickTest Qt6::Quick Qt6::QuickControls2
+    INCLUDES src)
+add_test(NAME qml_workbench_dock_spec COMMAND qml_workbench_dock_spec
+    -import "${MIACODE_QML_SPEC_IMPORT_ROOT}"
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ui/tst_WorkbenchDock.qml")
+set_tests_properties(qml_workbench_dock_spec PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 target_compile_definitions(qml_scintilla_editor_spec PRIVATE
     "MIACODE_QML_SPEC_IMPORT_ROOT=\"${MIACODE_QML_SPEC_IMPORT_ROOT}\""
     "MIACODE_SOURCE_ROOT=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
@@ -446,6 +453,13 @@ foreach(locale_spec IN ITEMS qml_app_background_model_spec document_model_save_s
         target_link_libraries(${locale_spec} PRIVATE "-framework AppKit")
     endif()
 endforeach()
+
+miacode_add_dev_tool(metadata_difficulty_card_render_spec TEST NATIVE_RENDER
+    SOURCES src/tools/ui/MetadataDifficultyCardRenderSpec.cpp resources/intro.qrc
+    LIBS Qt6::Quick Qt6::Test
+    INCLUDES src)
+target_compile_definitions(metadata_difficulty_card_render_spec PRIVATE
+    "MIACODE_QML_SPEC_IMPORT_ROOT=\"${MIACODE_QML_SPEC_IMPORT_ROOT}\"")
 
 # Reuse the product-specific document adapter sources for isolated library tests.
 get_target_property(_library_spec_sources document_model_save_spec SOURCES)

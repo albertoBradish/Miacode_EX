@@ -39,6 +39,10 @@ Item {
     property var trackOverrides: ({})
     property var externalTemplate: null
     property bool fitToContent: false
+    readonly property bool cardImagesReady: cardFrame.status === Image.Ready
+        && cardTab.status === Image.Ready && levelPill.status === Image.Ready
+        && (trackValue("mode") === "Standard" ? standardPlate : deluxePlate).status === Image.Ready
+        && (effectiveJacket.toString().length === 0 || jacketArt.status === Image.Ready)
     readonly property var sourceTemplate: externalTemplate || defaultTemplate()
     readonly property real contentTop: sourceTemplate.layout && sourceTemplate.layout.mbaseTab
         ? Math.min(0, sourceTemplate.layout.mbaseTab.y || 0) : 0
@@ -621,6 +625,7 @@ Item {
 
         // 1) Card frame — drawn first (back), as MusicBase's Image component.
         Image {
+            id: cardFrame
             anchors.fill: parent
             opacity: root.stageOpacity("frame")
             source: root.assetUrl(root.template.assets.frame[root.trackValue("difficulty")])
@@ -666,6 +671,7 @@ Item {
             opacity: root.stageOpacity("jacket")
 
             Image {
+                id: jacketArt
                 anchors.fill: parent
                 source: root.effectiveJacket
                 cache: root.cacheDynamicImages
@@ -685,6 +691,7 @@ Item {
         // 3) MBase_Tab shoulder — sits ABOVE the frame at the top, overlapping
         //    the frame's top edge a few pixels to blend seamlessly.
         Image {
+            id: cardTab
             property var b: root.template.layout.mbaseTab
             x: b.x; y: b.y; width: b.w; height: b.h
             opacity: root.stageOpacity("tab")
@@ -702,6 +709,7 @@ Item {
         // 4) Plate_Deluxe / Plate_Standard — sits on the Tab. Only one shows
         //    based on `mode`. Per prefab: Deluxe on left, Standard on right.
         Image {
+            id: deluxePlate
             property var b: root.template.layout.plateDeluxe
             x: b.x; y: b.y; width: b.w; height: b.h
             opacity: root.stageOpacity("tab")
@@ -713,6 +721,7 @@ Item {
             mipmap: true
         }
         Image {
+            id: standardPlate
             property var b: root.template.layout.plateStandard
             x: b.x; y: b.y; width: b.w; height: b.h
             opacity: root.stageOpacity("tab")
@@ -745,6 +754,7 @@ Item {
 
         // 5) LV pill — sits between jacket and difficulty bar, right-aligned.
         Image {
+            id: levelPill
             property var b: root.template.layout.lvPill
             x: b.x; y: b.y; width: b.w; height: b.h
             opacity: root.stageOpacity("level")
@@ -925,6 +935,21 @@ Item {
             opacity: root.stageOpacity("bars")
             color: root.template.colors.placeholderFill
             antialiasing: true
+            // Only the standalone metadata card supplies a chart version.
+            Text {
+                anchors.fill: parent
+                anchors.margins: 3
+                text: root.fitToContent ? root.oneLine(root.trackOverrides?.version) : ""
+                textFormat: Text.PlainText
+                color: root.template.colors.labelOnWhite
+                font.family: bodyFont.name
+                font.pixelSize: 18
+                minimumPixelSize: 10
+                fontSizeMode: Text.HorizontalFit
+                elide: Text.ElideRight
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
         }
         Rectangle {
             property var b: root.template.layout.uiRank

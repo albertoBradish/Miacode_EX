@@ -12,6 +12,7 @@ Flickable {
     signal currentChartBatchRequested()
     readonly property var documentGeneration: documentSession.documentOpenGeneration
     onDocumentGenerationChanged: {
+        if (extraFieldsEdit) extraFieldsEdit.resetDocument()
         if (showRaw) showRaw.checked = false
         if (saveBeforeBatch) saveBeforeBatch.close()
         contentY = 0
@@ -258,28 +259,123 @@ Flickable {
                 id: showRaw
                 objectName: "metadataShowRawFields"
                 text: qsTrId("metadata.show_raw_fields")
+                onToggled: {
+                    if (checked) {
+                        extraFieldsEdit.forceActiveFocus()
+                        Qt.callLater(rawViewport.revealEditor)
+                    } else {
+                        extraFieldsEdit.commitPendingEdit()
+                    }
+                }
             }
 
-            AppTextArea {
-                id: extraFieldsEdit
+            Flickable {
+                id: rawViewport
+                objectName: "metadataRawViewport"
                 visible: showRaw.checked || root.documentSession.metadataExtraError.length > 0
-                backgroundColor: Theme.colors.background.panel
-                outlined: true
-                property bool userEdited: false
-
                 Layout.fillWidth: true
-                Layout.preferredHeight: 150
-                text: root.documentSession.metadataExtraText
-                placeholderText: qsTrId("qml.one_field_equals_value_per_line")
-                onTextChanged: {
-                    if (activeFocus && text !== root.documentSession.metadataExtraText)
-                        extraFieldsEdit.userEdited = true
+                Layout.minimumWidth: 0
+                Layout.preferredHeight: Math.max(5 * lineMetrics.height,
+                    Math.min(14 * lineMetrics.height, root.height * 0.45))
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.HorizontalAndVerticalFlick
+                acceptedButtons: Qt.NoButton
+                ScrollBar.horizontal: AppScrollBar { id: horizontalBar }
+                ScrollBar.vertical: AppScrollBar { id: verticalBar }
+                FontMetrics { id: lineMetrics; font: extraFieldsEdit.font }
+
+                function revealEditor() {
+                    if (!visible || !extraFieldsEdit.activeFocus) return
+                    const top = mapToItem(root.contentItem, 0, 0).y
+                    const bottom = top + height + Theme.panelPadding
+                    root.contentY = Math.max(0, Math.min(root.contentHeight - root.height,
+                        top, Math.max(root.contentY, bottom - root.height)))
                 }
-                onActiveFocusChanged: {
-                    if (!activeFocus && extraFieldsEdit.userEdited) {
+
+                // Keep wheel events local even at an edge. Drag selection belongs to TextArea.
+                function scrollWheel(event, horizontal) {
+                    const pixels = horizontal ? event.pixelDelta.x : event.pixelDelta.y
+                    const angle = horizontal ? event.angleDelta.x : event.angleDelta.y
+                    const distance = pixels || angle / 120 * 3 * lineMetrics.height
+                    if (horizontal || (event.modifiers & Qt.ShiftModifier))
+                        contentX = Math.max(0, Math.min(contentWidth - width, contentX - distance))
+                    else
+                        contentY = Math.max(0, Math.min(contentHeight - height, contentY - distance))
+                    event.accepted = true
+                }
+                WheelHandler {
+                    target: null
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: event => rawViewport.scrollWheel(event, false)
+                }
+                WheelHandler {
+                    target: null
+                    orientation: Qt.Horizontal
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: event => rawViewport.scrollWheel(event, true)
+                }
+
+                TextArea.flickable: AppTextArea {
+                    id: extraFieldsEdit
+                    objectName: "metadataRawEditor"
+                    backgroundColor: Theme.colors.background.panel
+                    outlined: true
+                    textFormat: TextEdit.PlainText
+                    selectByMouse: true
+                    rightPadding: 10 + verticalBar.implicitWidth
+                    bottomPadding: 8 + horizontalBar.implicitHeight
+                    placeholderText: qsTrId("qml.one_field_equals_value_per_line")
+                    Accessible.name: showRaw.text
+                    property bool userEdited: false
+                    property bool syncing: false
+                    property var generation
+
+                    function movePage(direction, event) {
+                        const cursor = cursorRectangle
+                        const distance = Math.max(cursor.height,
+                            rawViewport.height - topPadding - bottomPadding - cursor.height)
+                        const target = positionAt(cursor.x, Math.max(topPadding,
+                            Math.min(height - bottomPadding - 1, cursor.y + cursor.height / 2 + direction * distance)))
+                        if (event.modifiers & Qt.ShiftModifier) moveCursorSelection(target)
+                        else cursorPosition = target
+                        event.accepted = true
+                    }
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_PageUp) movePage(-1, event)
+                        else if (event.key === Qt.Key_PageDown) movePage(1, event)
+                    }
+
+                    function syncText() {
+                        if (userEdited || syncing) return
+                        syncing = true
+                        const value = root.documentSession.metadataExtraText
+                        if (text !== value) text = value
+                        syncing = false
+                    }
+                    function resetDocument() {
+                        generation = root.documentGeneration
+                        userEdited = false
+                        syncText()
+                        cursorPosition = 0
+                        rawViewport.contentX = 0
+                        rawViewport.contentY = 0
+                    }
+                    function commitPendingEdit() {
+                        if (!userEdited || generation !== root.documentSession.documentOpenGeneration) return
+                        userEdited = false
+                        syncing = true
                         root.documentSession.metadataExtraText = text
-                        // The model retains rejected input and owns its dirty state.
-                        extraFieldsEdit.userEdited = false
+                        syncing = false
+                    }
+                    Component.onCompleted: resetDocument()
+                    onTextChanged: if (!syncing && activeFocus) userEdited = true
+                    onActiveFocusChanged: {
+                        if (activeFocus) Qt.callLater(rawViewport.revealEditor)
+                        else {
+                            commitPendingEdit()
+                            syncText()
+                        }
                     }
                 }
             }
@@ -297,11 +393,10 @@ Flickable {
 
     Connections {
         target: root.documentSession
-        function onMetadataChanged() {
-            if (extraFieldsEdit.activeFocus)
-                return
-            extraFieldsEdit.userEdited = false
-            extraFieldsEdit.text = root.documentSession.metadataExtraText
+        function onMetadataChanged() { extraFieldsEdit.syncText() }
+        // EditorInputContext commits the IME and invokes commitPendingEdit on the focused field.
+        function onEditingFinishedRequested() {
+            if (!extraFieldsEdit.inputMethodComposing) extraFieldsEdit.commitPendingEdit()
         }
     }
 

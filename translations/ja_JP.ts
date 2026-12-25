@@ -8042,5 +8042,18 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>基本メタデータのみ出力</translation></message>
 <message id="export.zip.normalize"><source>Normalize exported charts</source><translation>出力する譜面を整形</translation></message>
 <message id="export.zip.no_packageable_pv"><source>No PV is available to include in the ZIP. Your PV settings are preserved.</source><translation>ZIP に含められる PV がありません。PV の設定は保持されます。</translation></message>
+<message id="metadata.card.export"><source>Export difficulty card as PNG</source><translation>難易度カードを PNG で書き出す</translation></message>
+<message id="metadata.card.png_filter"><source>PNG image (*.png)</source><translation>PNG 画像 (*.png)</translation></message>
+<message id="metadata.card.render_failed"><source>Could not render the difficulty card. Check the chart and jacket, then try again.</source><translation>難易度カードを生成できません。譜面とジャケットを確認して再度お試しください。</translation></message>
+<message id="metadata.card.save_failed"><source>Could not save %1. Choose a writable location and a file name ending in .png.</source><translation>%1 に保存できません。書き込み可能な場所を選び、ファイル名の末尾を .png にしてください。</translation></message>
+<message id="metadata.card.saved"><source>Difficulty card saved to %1</source><translation>難易度カードを %1 に保存しました</translation></message>
+<message id="export.zip.audio"><source>Audio</source><translation>音声</translation></message>
+<message id="workspace.apply_layout"><source>Apply layout</source><translation>レイアウトを適用</translation></message>
+<message id="workspace.reset_classic"><source>Classic (reset layout)</source><translation>クラシック（レイアウトをリセット）</translation></message>
+<message id="workspace.manage_dialog"><source>Manage workspaces…</source><translation>ワークスペースを管理…</translation></message>
+<message id="workspace.remove_dialog"><source>Delete saved layout…</source><translation>保存済みレイアウトを削除…</translation></message>
+<message id="workspace.timeline_direction"><source>Timeline direction</source><translation>タイムラインの方向</translation></message>
+<message id="workspace.timeline_lanes"><source>Timeline lane order</source><translation>タイムラインのレーン順</translation></message>
+<message id="workspace.duplicate_name"><source>This name is already in use. Enter a new name.</source><translation>この名前は使用中です。別の名前を入力してください。</translation></message>
 </context>
 </TS>

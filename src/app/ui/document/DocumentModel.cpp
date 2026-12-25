@@ -10,6 +10,7 @@
 #include "core/chart/transform/PlainSimaiExport.h"
 #include "core/chart/selection/ChartSelectionBeatSummary.h"
 #include "app/ui/document/DocumentModel.h"
+#include "app/ui/document/DifficultyCardImage.h"
 #include "app/ui/preferences/LocaleService.h"
 
 #include "editor/BookmarkCommentSyntax.h"
@@ -17,6 +18,8 @@
 #include "app/services/UiRequestService.h"
 #include "app/services/ChartBannerData.h"
 #include "core/chart/ChartAssetPaths.h"
+#include "core/chart/ChartPreviewRegion.h"
+#include "app/services/ChartFileSafety.h"
 #include "common/DebugLog.h"
 #include "common/RuntimePaths.h"
 #include "common/FileWriteFailure.h"
@@ -361,12 +364,63 @@ QVariantMap DocumentModel::difficultyCardTrack(int difficultyId) const
         || difficultyCardGeneration_ != snapshot.documentOpenGeneration) {
         difficultyCardTrack_ = introBannerTrackMap(
             miacode::chart_banner::forDifficulty(workspace_->document(), difficultyId));
+        difficultyCardTrack_.insert(QStringLiteral("version"), metadataVersion());
         difficultyCardId_ = difficultyId;
         difficultyCardRevision_ = snapshot.revision;
         difficultyCardGeneration_ = snapshot.documentOpenGeneration;
     }
     return difficultyCardTrack_;
 }
+
+void DocumentModel::difficultyCardRenderFailed()
+{
+    if (uiRequests_) {
+        uiRequests_->postNotice(NoticeSeverity::Error, localizedText("metadata.card.export"),
+            localizedText("metadata.card.render_failed"));
+    }
+}
+
+void DocumentModel::requestDifficultyCardSave(int difficultyId, const QImage& image)
+{
+    if (!uiRequests_ || !hasDocument()) return;
+    const auto track = difficultyCardTrack(difficultyId);
+    const QImage png = miacode::ui::difficultyCardImage(image, difficultyCardTemplate());
+    if (track.isEmpty() || png.isNull()) {
+        difficultyCardRenderFailed();
+        return;
+    }
+    const auto snapshot = workspace_->snapshot();
+    const auto cover = metadataCoverSource();
+    FileRequest request;
+    request.title = localizedText("metadata.card.export");
+    request.saveMode = true;
+    request.defaultSuffix = QStringLiteral("png");
+    request.nameFilters = {localizedText("metadata.card.png_filter")};
+    const QString fileName = cleanChartFolderName(metadataTitle().left(80) + QStringLiteral(" - ")
+        + track.value("difficulty").toString()) + QStringLiteral(".png");
+    const QDir folder = currentFilePath().isEmpty() ? QDir::home() : QFileInfo(currentFilePath()).absoluteDir();
+    request.startPath = folder.filePath(fileName);
+    uiRequests_->requestFile(request,
+        [guard = QPointer<DocumentModel>(this), snapshot, cover, png](const QString& path) {
+            if (!guard || path.isEmpty()) return;
+            if (guard->documentOpenGeneration() != snapshot.documentOpenGeneration
+                || guard->documentRevision() != snapshot.revision || guard->metadataCoverSource() != cover) {
+                guard->difficultyCardRenderFailed();
+                return;
+            }
+            // Only write the exact destination confirmed in the native save dialog.
+            QSaveFile file(path);
+            if (!path.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive)
+                || !file.open(QIODevice::WriteOnly) || !png.save(&file, "PNG") || !file.commit()) {
+                guard->uiRequests_->postNotice(NoticeSeverity::Error, localizedText("metadata.card.export"),
+                    localizedText("metadata.card.save_failed").arg(QDir::toNativeSeparators(path)));
+                return;
+            }
+            guard->uiRequests_->postToast(NoticeSeverity::Information,
+                localizedText("metadata.card.saved").arg(QDir::toNativeSeparators(path)));
+        });
+}
+
 QString DocumentModel::metadataResolvedVideoPath() const { return metadataResolvedVideoPath_; }
 bool DocumentModel::metadataHasVideo() const { return !metadataResolvedVideoPath_.isEmpty(); }
 

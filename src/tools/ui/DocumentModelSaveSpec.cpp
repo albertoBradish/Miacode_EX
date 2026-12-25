@@ -59,7 +59,7 @@ bool verifyDifficultyCardProjection()
 {
     miacode::ChartWorkspace workspace;
     miacode::ChartWorkspaceFileService files(workspace);
-    workspace.openSource("&title=Song\n&artist=Artist\n&des=Shared\n"
+    workspace.openSource("&title=Song\n&artist=Artist\n&des=Shared\n&version=PRiSM\n"
                          "&lv_4=12\n&des_4=Expert designer\n&inote_4=(174.5){4}1,E\n"
                          "&lv_5=14+\n&inote_5=(200){4}A1,E\n", {}, 5);
     miacode::AnalysisService analysis(workspace);
@@ -76,7 +76,8 @@ bool verifyDifficultyCardProjection()
     const auto master = model.difficultyCardTrack(5);
     bool ok = expect(expert.value("difficulty") == "EXPERT" && expert.value("level") == "12"
         && expert.value("designer") == "Expert designer" && expert.value("bpm") == "174.5"
-        && expert.value("mode") == "Standard" && master.value("difficulty") == "MASTER"
+        && expert.value("mode") == "Standard" && expert.value("version") == "PRiSM"
+        && master.value("difficulty") == "MASTER"
         && master.value("level") == "14+" && master.value("designer") == "Shared"
         && master.value("bpm") == "200" && master.value("mode") == "DX",
         "card projection uses the requested difficulty's level, designer, BPM and chart type");
@@ -92,7 +93,8 @@ bool verifyDifficultyCardProjection()
         "metadata and chart edits invalidate the card cache");
     workspace.openSource("&title=Next\n&wholebpm=150\n&lv_5=8\n&inote_5=(100){4}1,E\n", {}, 5);
     const auto replacement = model.difficultyCardTrack(5);
-    ok &= expect(replacement.value("title") == "Next" && replacement.value("level") == "8"
+    ok &= expect(replacement.value("title") == "Next" && replacement.value("version").toString().isEmpty()
+        && replacement.value("level") == "8"
         && replacement.value("bpm") == "150",
         "replacement documents refresh the card and preserve the whole-BPM priority");
     workspace.removeDifficulty(5);

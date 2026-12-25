@@ -32,6 +32,11 @@ Item {
         property var savedWorkspaceLayouts: ({})
         property var savedWorkspaceLayoutOrder: []
         property var workspaceListOrder: ["default", "editing", "preview"]
+        function saveWorkspaceLayout(name, layout, shortcut) {
+            savedWorkspaceLayouts = Object.assign({}, savedWorkspaceLayouts, { [name]: layout })
+            savedWorkspaceLayoutOrder = savedWorkspaceLayoutOrder.concat(name)
+            workspaceListOrder = workspaceListOrder.concat("saved:" + name)
+        }
         function moveWorkspaceEntry(key, destination) {
             const keys = workspaceListOrder.slice()
             keys.splice(keys.indexOf(key), 1)
@@ -46,6 +51,7 @@ Item {
         property bool timelinePanelVisible: true
         property string timelineLayoutMode: "horizontal"
         property string timelineVerticalDirection: "falling"
+        property string timelineLaneOrder: "natural"
         property var workspaceHiddenPanels: ({})
         property int sidebarWidth: 190
         readonly property int sidebarDefaultWidth: 190
@@ -68,7 +74,13 @@ Item {
         signal interfaceChanged()
     }
 
-    ViewState { id: metadataState }
+    ViewState {
+        id: metadataState
+        onMetadataEditorActivationRequested: {
+            if (metadataTestPages.overlayActive && !metadataTestPages.leaveOverlayPage()) return
+            openMetadataEditor()
+        }
+    }
 
 
     QtObject {
@@ -96,7 +108,6 @@ Item {
     property int saves: 0
     property int leftHandCalls: 0
     property int workspaceMenuCalls: 0
-    property string leftHandSequence: "Alt+W"
 
     WorkbenchDock {
         id: dock
@@ -135,8 +146,7 @@ Item {
         editorShortcuts: Component {
             DockEditorShortcuts {
                 menuCommands: commands
-                shortcutModel: ({ revision: 1, captureActive: false,
-                    sequence: id => id === "hand_order.set_left" ? root.leftHandSequence : "" })
+                shortcutModel: testShortcuts
                 commandService: ({ shortcutCommandIds: () => ["hand_order.set_left"] })
                 previewSession: ({handOrderFeaturesEnabled: true})
                 saveEnabled: true
@@ -263,9 +273,21 @@ Item {
         property int leaveRequests: 0
         function leaveOverlayPage() { ++leaveRequests; return false }
     }
+    Component { id: sidebarWindow; Window { width: 300; height: 400; visible: true } }
     Component {
         id: normalMetadataSidebar
         ChartFieldSidebar { viewState: metadataState; documentSession: metadataTestDocument; commands: root.testCommands; pages: metadataTestPages }
+    }
+    Component {
+        id: menuFixture
+        MainMenu {
+            availableWidth: 220
+            commands: MainMenuCommands { workspace: dock }
+            pet: ({ visible: false })
+            documentSession: ({ handOrderFeaturesEnabled: false, chartTransformMenu: () => [] })
+            shortcuts: ({ revision: 1, captureActive: false, sequence: () => "",
+                displayText: () => "", standardDisplayText: () => "" })
+        }
     }
     Component {
         id: efficientMetadataSidebar
@@ -300,6 +322,8 @@ Item {
             preferences.workspaceLayout = {}
             preferences.timelineLayoutMode = "horizontal"
             preferences.timelineVerticalDirection = "falling"
+            preferences.timelineLaneOrder = "natural"
+            preferences.efficientSidebarEnabled = false
             preferences.workspaceHiddenPanels = {}
             preferences.savedWorkspaceLayouts = {}
             preferences.savedWorkspaceLayoutOrder = []
@@ -313,7 +337,7 @@ Item {
             preferences.bottomPanelVisible = true
             root.selectedBottom = "timeline"
             root.enabledPanels = root.panels
-            root.leftHandSequence = "Alt+W"
+            testShortcuts.resetShortcut("hand_order.set_left")
             root.leftHandCalls = 0
             root.workspaceMenuCalls = 0
             commands.canTransform = false
@@ -398,6 +422,67 @@ Item {
             compare(preferences.timelineLayoutMode, "vertical")
             compare(JSON.stringify(dock.tree), tree)
             dock.applyTimelineStyle("horizontal")
+        }
+
+        function test_workspaceMenuChoices() {
+            const bar = createTemporaryObject(menuFixture, root)
+            verify(bar)
+            const menu = bar.topMenus().find(item => item.objectName === "workspaceMenu")
+            verify(menu)
+            function child(name) {
+                for (let i = 0; i < menu.count; ++i) {
+                    const nested = menu.menuAt(i)
+                    if (nested?.objectName === name) return nested
+                }
+                fail("Missing workspace submenu " + name)
+            }
+            const presets = child("workspacePresets")
+            compare(presets.count, 3)
+            verify(!presets.itemAt(0).checkable)
+            preferences.moveWorkspaceEntry("preview", 0)
+            tryVerify(() => presets.itemAt(0)?.modelData === "preview")
+            const panels = child("workspacePanels")
+            verify(panels.itemAt(0).checked && panels.itemAt(1).checked)
+            for (const name of ["workspacePreviewSide", "workspaceNavigation",
+                                "workspaceTimelineDirection", "workspaceLaneOrder"]) {
+                const options = child(name)
+                verify(options.itemAt(0).checked)
+                options.itemAt(1).click()
+                verify(!options.itemAt(0).checked && options.itemAt(1).checked)
+                options.itemAt(1).click()
+                verify(options.itemAt(1).checked)
+            }
+            compare(preferences.timelineLaneOrder, "rotated")
+            compare(preferences.timelineLayoutMode, "vertical")
+            verify(preferences.efficientSidebarEnabled && preferencesModel.previewOnLeft)
+        }
+
+        function test_saveCurrentDoesNotApplyPreset() {
+            const before = JSON.stringify(preferences.workspaceLayout)
+            const manager = findChild(dock, "workspaceManagerDialog")
+            dock.showSaveDialog()
+            tryCompare(manager, "opened", true)
+            const field = findChild(manager.body, "workspacePresetName")
+            tryCompare(field, "activeFocus", true)
+            const save = findChild(manager.footer, "dialogFooterAccept")
+            verify(!save.enabled)
+            field.text = "First"
+            keyClick(Qt.Key_Escape)
+            tryCompare(manager, "visible", false)
+            compare(dock.savedNames.length, 0)
+            dock.showSaveDialog()
+            tryCompare(manager, "opened", true)
+            compare(field.text, "")
+            field.text = "First"
+            keyClick(Qt.Key_Return)
+            tryCompare(manager, "visible", false)
+            compare(dock.savedNames.join(","), "First")
+            compare(JSON.stringify(preferences.workspaceLayout), before)
+            dock.showManager()
+            tryCompare(manager, "opened", true)
+            verify(!manager.saveOnly)
+            verify(findChild(manager.body, "workspaceEntryList").visible)
+            manager.close()
         }
 
         function test_managerPreviewsUntilApply() {
@@ -573,15 +658,24 @@ Item {
                 [normalMetadataSidebar, "chartMetadataNavigation"],
                 [efficientMetadataSidebar, "efficientMetadataNavigation"]
             ]) {
-                const sidebar = createTemporaryObject(entry[0], root, { width: 300, height: 400, z: 100 })
+                const host = createTemporaryObject(sidebarWindow, root)
+                const sidebar = createTemporaryObject(entry[0], host.contentItem, { width: 300, height: 400 })
                 verify(sidebar !== null)
                 const button = findChild(sidebar, entry[1])
                 verify(button !== null)
-                tryVerify(() => button.visible && button.width > 0)
+                tryVerify(() => button.visible && button.enabled && button.width > 0 && button.height > 0)
+                verify(waitForRendering(sidebar))
+                metadataState.openEditor("difficulty:5", false)
+                metadataTestPages.overlayActive = true
+                const before = metadataTestPages.leaveRequests
+                mouseClick(button)
+                compare(metadataTestPages.leaveRequests, before + 1)
+                compare(metadataState.activeEditorKey, "difficulty:5")
+                metadataTestPages.overlayActive = false
                 mouseClick(button)
                 compare(metadataState.activeEditorKey, "metadata")
                 verify(metadataState.containsEditor("difficulty:5"))
-                sidebar.visible = false
+                host.close()
             }
         }
 
@@ -709,6 +803,7 @@ Item {
 
             const floatingEditor = editor.Window.window
             floatingEditor.sourceEditorFocused = true
+            verify(testShortcuts.setShortcutText("hand_order.set_left", "Alt+W"))
             commands.canTransform = true
             keyClick(Qt.Key_W, Qt.AltModifier)
             tryCompare(root, "leftHandCalls", 1)
@@ -717,7 +812,7 @@ Item {
             keyClick(Qt.Key_W, Qt.AltModifier)
             tryCompare(root, "workspaceMenuCalls", 1)
             commands.canTransform = true
-            root.leftHandSequence = "Alt+Q"
+            verify(testShortcuts.setShortcutText("hand_order.set_left", "Alt+Q"))
             keyClick(Qt.Key_W, Qt.AltModifier)
             tryCompare(root, "workspaceMenuCalls", 2)
             compare(root.leftHandCalls, 1)

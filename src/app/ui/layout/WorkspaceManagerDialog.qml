@@ -9,6 +9,7 @@ import "WorkbenchLayouts.js" as Layouts
 AppDialog {
     id: root
     required property var workspace
+    property bool saveOnly: false
     property string selectedKey: "default"
     property var currentLayout: null
     property string pendingAction: ""
@@ -24,13 +25,27 @@ AppDialog {
         : { tree: workspace.builtinTree(selectedKey) }
 
     objectName: "workspaceManagerDialog"
-    title: qsTrId("workspace.manage")
-    preferredWidth: 760
-    preferredHeight: 570
-    fillBody: true
+    title: saveOnly ? qsTrId("workspace.save_new") : qsTrId("workspace.manage")
+    preferredWidth: saveOnly ? 460 : 760
+    preferredHeight: saveOnly ? implicitHeight : 570
+    fillBody: !saveOnly
     onOpened: {
         currentLayout = workspace.captureLayout()
-        select(workspace.layoutKeys.includes(selectedKey) ? selectedKey : "default")
+        if (saveOnly) {
+            nameField.clear()
+            slotPicker.currentIndex = 0
+            nameField.forceActiveFocus()
+        } else {
+            select(workspace.layoutKeys.includes(selectedKey) ? selectedKey : "default")
+        }
+    }
+
+    function saveNew() {
+        if (!newName) return
+        const name = proposedName
+        workspace.preferences.saveWorkspaceLayout(name, currentLayout, slotPicker.currentIndex - 1)
+        if (saveOnly) root.accept()
+        else select("saved:" + name)
     }
 
     function select(key) {
@@ -101,6 +116,7 @@ AppDialog {
         spacing: Theme.settingsRowSpacing
         ListView {
             id: list
+            visible: !root.saveOnly
             objectName: "workspaceEntryList"
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -189,13 +205,17 @@ AppDialog {
             }
         }
         RowLayout {
+            visible: !root.saveOnly
             Layout.fillWidth: true
             spacing: Theme.panelPadding
             Miniature { caption: qsTrId("workspace.current_layout"); snapshot: root.currentLayout }
             Miniature { caption: qsTrId("workspace.selected_layout"); snapshot: root.selectedLayout }
         }
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
+            columns: width < 380 ? 1 : width < 560 ? 2 : 4
+            columnSpacing: Theme.panelPadding
+            rowSpacing: Theme.settingsLabelSpacing
             AppTextField {
                 id: nameField
                 objectName: "workspacePresetName"
@@ -204,6 +224,7 @@ AppDialog {
                 maximumLength: 48
                 placeholderText: qsTrId("workspace.name")
                 Accessible.name: placeholderText
+                onAccepted: if (root.saveOnly) root.saveNew()
             }
             AppComboBox {
                 id: slotPicker
@@ -211,20 +232,21 @@ AppDialog {
                 Accessible.name: qsTrId("workspace.shortcuts")
             }
             AppButton {
+                visible: !root.saveOnly
                 text: root.custom && root.proposedName === root.selectedName
                     ? qsTrId("workspace.update_selected") : qsTrId("workspace.save_new")
                 enabled: root.newName || (root.custom && root.proposedName === root.selectedName)
                 onClicked: {
                     if (!root.newName) { root.ask("update"); return }
-                    const name = root.proposedName
-                    root.workspace.preferences.saveWorkspaceLayout(name, root.currentLayout, slotPicker.currentIndex - 1)
-                    root.select("saved:" + name)
+                    root.saveNew()
                 }
             }
             IconButton {
                 id: moreButton
+                visible: !root.saveOnly
                 glyph: "⋯"
                 tooltip: qsTrId("qml.more")
+                active: moreMenu.active
                 enabled: root.custom
                 onClicked: moreMenu.openAt(moreButton)
                 AppMenu {
@@ -247,26 +269,46 @@ AppDialog {
                                 root.select("saved:" + name)
                         }
                     }
-                    AppMenuItem { text: qsTrId("workspace.remove"); onTriggered: root.ask("remove") }
+                    AppMenuItem {
+                        text: qsTrId("workspace.remove_dialog")
+                        onTriggered: {
+                            moreMenu.close()
+                            Qt.callLater(root.ask, "remove")
+                        }
+                    }
                 }
             }
         }
+        Label {
+            Layout.fillWidth: true
+            visible: root.proposedName.length > 0 && !root.newName
+                && (root.saveOnly || root.proposedName !== root.selectedName)
+            text: root.saveOnly ? qsTrId("workspace.duplicate_name") : qsTrId("workspace.name_exists")
+            color: Theme.colors.syntax.warning
+            wrapMode: Text.Wrap
+        }
     }
     footer: DialogFooter {
-        cancelText: qsTrId("action.close")
-        acceptText: qsTrId("workspace.apply")
-        acceptEnabled: root.validEntry
-        onAccepted: { root.workspace.applyEntry(root.selectedKey); root.close() }
-        onRejected: root.close()
+        cancelText: root.saveOnly ? qsTrId("action.cancel") : qsTrId("action.close")
+        acceptText: root.saveOnly ? qsTrId("action.save") : qsTrId("workspace.apply")
+        acceptEnabled: root.saveOnly ? root.newName : root.validEntry
+        onAccepted: {
+            if (root.saveOnly) root.saveNew()
+            else { root.workspace.applyEntry(root.selectedKey); root.accept() }
+        }
+        onRejected: root.reject()
     }
     ChoiceDialog {
         id: confirmation
+        parent: root.parent
         title: root.pendingAction === "remove" ? qsTrId("workspace.remove") : qsTrId("workspace.update_selected")
         message: (root.pendingAction === "remove" ? qsTrId("workspace.confirm_remove") : qsTrId("workspace.confirm_update")).arg(root.pendingName)
         dismissChoiceId: "cancel"
         choices: [
             { id: "cancel", label: qsTrId("action.cancel"), default: true },
-            { id: "apply", label: qsTrId("workspace.apply"), role: "accept" }
+            { id: "apply", label: root.pendingAction === "remove"
+                ? qsTrId("workspace.remove") : qsTrId("workspace.update_selected"),
+                role: root.pendingAction === "remove" ? "destructive" : "accept" }
         ]
         onChosen: function(choice) {
             if (choice !== "apply" || !root.workspace.savedNames.includes(root.pendingName)) return

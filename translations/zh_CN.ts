@@ -8042,5 +8042,18 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="export.zip.basic_metadata"><source>Export basic metadata only</source><translation>只导出基础元数据</translation></message>
 <message id="export.zip.normalize"><source>Normalize exported charts</source><translation>自动整理导出谱面</translation></message>
 <message id="export.zip.no_packageable_pv"><source>No PV is available to include in the ZIP. Your PV settings are preserved.</source><translation>没有可打包的 PV，已保留原有 PV 设置。</translation></message>
+<message id="metadata.card.export"><source>Export difficulty card as PNG</source><translation>导出难度牌 PNG</translation></message>
+<message id="metadata.card.png_filter"><source>PNG image (*.png)</source><translation>PNG 图片 (*.png)</translation></message>
+<message id="metadata.card.render_failed"><source>Could not render the difficulty card. Check the chart and jacket, then try again.</source><translation>无法生成难度牌。请检查谱面和曲绘后重试。</translation></message>
+<message id="metadata.card.save_failed"><source>Could not save %1. Choose a writable location and a file name ending in .png.</source><translation>无法保存到 %1。请选择可写入的位置，并使用 .png 扩展名。</translation></message>
+<message id="metadata.card.saved"><source>Difficulty card saved to %1</source><translation>难度牌已保存到 %1</translation></message>
+<message id="export.zip.audio"><source>Audio</source><translation>音频</translation></message>
+<message id="workspace.apply_layout"><source>Apply layout</source><translation>应用布局</translation></message>
+<message id="workspace.reset_classic"><source>Classic (reset layout)</source><translation>经典（重置布局）</translation></message>
+<message id="workspace.manage_dialog"><source>Manage workspaces…</source><translation>管理工作区…</translation></message>
+<message id="workspace.remove_dialog"><source>Delete saved layout…</source><translation>删除已保存布局…</translation></message>
+<message id="workspace.timeline_direction"><source>Timeline direction</source><translation>时间轴方向</translation></message>
+<message id="workspace.timeline_lanes"><source>Timeline lane order</source><translation>时间轴键位排列</translation></message>
+<message id="workspace.duplicate_name"><source>This name is already in use. Enter a new name.</source><translation>名称已存在，请换一个名称。</translation></message>
 </context>
 </TS>

@@ -19,32 +19,69 @@ AppDialog {
         normalize.checked = options.normalize
         open()
     }
+    component ZipOption: AppCheckBox {
+        id: option
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        implicitHeight: Math.max(Theme.controlMinHeight, implicitContentHeight)
+        Binding { target: option.contentItem; property: "wrapMode"; value: Text.Wrap }
+    }
     body: ColumnLayout {
-        Text {
+        spacing: Theme.settingsRowSpacing
+        SettingsSection {
             Layout.fillWidth: true
-            visible: !root.hasPv
-            text: qsTrId("export.zip.no_packageable_pv")
-            font.family: Theme.uiFont
-            font.pixelSize: Theme.secondaryFontSize
-            color: Theme.colors.text.secondary
-            wrapMode: Text.Wrap
+            first: true
+            title: qsTrId("qml.chart")
+            ZipOption {
+                id: basic
+                objectName: "chartZipBasicMetadata"
+                text: qsTrId("export.zip.basic_metadata")
+            }
+            ZipOption {
+                id: normalize
+                objectName: "chartZipNormalize"
+                text: qsTrId("export.zip.normalize")
+            }
         }
-        AppCheckBox {
-            id: withoutPv
-            objectName: "chartZipWithoutPvCopy"
-            enabled: root.hasPv
-            text: qsTrId("export.zip.without_pv")
+        SettingsSection {
+            Layout.fillWidth: true
+            title: qsTrId("dialog.preferences.group.video")
+            ZipOption {
+                id: withoutPv
+                objectName: "chartZipWithoutPvCopy"
+                enabled: root.hasPv
+                text: qsTrId("export.zip.without_pv")
+            }
+            ZipOption {
+                id: compressVideo
+                objectName: "chartZipCompressVideo"
+                enabled: root.hasPv
+                text: qsTrId("media_tools.pv_compress")
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: !root.hasPv
+                text: qsTrId("export.zip.no_packageable_pv")
+                font.family: Theme.uiFont
+                font.pixelSize: Theme.secondaryFontSize
+                color: Theme.colors.text.secondary
+                wrapMode: Text.Wrap
+            }
         }
-        AppCheckBox { id: basic; text: qsTrId("export.zip.basic_metadata") }
-        AppCheckBox {
-            id: compressVideo
-            objectName: "chartZipCompressVideo"
-            enabled: root.hasPv
-            text: qsTrId("media_tools.pv_compress")
+        SettingsSection {
+            Layout.fillWidth: true
+            title: qsTrId("export.zip.audio")
+            ZipOption {
+                id: convertRate
+                objectName: "chartZipConvertRate"
+                text: qsTrId("media_tools.sample_rate_conversion")
+            }
+            ZipOption {
+                id: balanceVolume
+                objectName: "chartZipBalanceVolume"
+                text: qsTrId("media_tools.volume_balance")
+            }
         }
-        AppCheckBox { id: convertRate; text: qsTrId("media_tools.sample_rate_conversion") }
-        AppCheckBox { id: balanceVolume; text: qsTrId("media_tools.volume_balance") }
-        AppCheckBox { id: normalize; text: qsTrId("export.zip.normalize") }
     }
     footer: DialogFooter {
         acceptText: qsTrId("export.export_as_zip")

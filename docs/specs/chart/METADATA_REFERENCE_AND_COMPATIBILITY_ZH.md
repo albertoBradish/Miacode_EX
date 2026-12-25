@@ -9,13 +9,13 @@
 | `wholebpm` | 全局正数 BPM，供参考与预备拍使用 | 高级信息；不改写谱面中的变速 |
 | `whole_time_signature` | 全局初始拍号，正整数分子/分母 | 高级信息；沿用时间元数据解析器校验 |
 | `clock_count` | 非负整数预备拍数，0 关闭 | 基础信息的拍数栏，清空时恢复默认值 4 |
-| `demo_seek`、`demo_len` | 全局试听起点及长度，媒体秒 | 高级信息；显式编辑会标记来源为人工 |
+| `demo_seek`、`demo_len` | 全局试听起点及长度，媒体秒 | 高级信息可手填或一次性复制最后一段有效 Drop 的起点和完整时长 |
 | `seek`、`wait` | 旧格式时间字段，媒体秒 | 保留兼容输入，不擅自替换 `first`；目标工具支持情况单独核对 |
 | `desid_N`、`level_constant_N`、`regulation_N` | 难度槽位 1–7 的谱师编号、定数和规则标签 | 进阶表单仅列出已有难度的定数。谱师编号与规则标签随原始字段保存 |
-| `miacode_drop_start_N`、`miacode_drop_end_N` | 当前难度重点区间起止，媒体秒 | 预览区间编辑器维护，可展开原始字段核对 |
-| `miacode_drop_source_N` | `manual`、`auto` 或 `disabled` | 专用编辑器维护，保留人工禁用意图 |
+| `miacode_drop_start_N`、`miacode_drop_end_N` | 当前难度重点区间起止，媒体秒 | 兼容旧谱，新段使用难度正文内独立的 `\|\| Drop Start`、`\|\| Drop End` 注释行 |
+| `miacode_drop_source_N` | `manual`、`auto` 或 `disabled` | 保留旧字段，不自动改写 |
 | `miacode_drop_version_N`、`miacode_drop_fingerprint_N` | 自动结果算法版本与输入指纹 | 专用分析流程维护，不允许高级表单制造有效性凭据 |
-| `miacode_demo_source` | 试听区间归属，`manual` 或 `auto` | 试听区间流程维护 |
+| `miacode_demo_source` | 试听区间归属，`manual` 或 `auto` | 兼容旧字段，不参与试听解析 |
 | `miacode_bookmarks` | 编辑器书签序列化数据 | 原生书签工具维护 |
 | 其他未知字段 | 外部工具或后续版本的扩展 | 不因高级表单开关、参考选项或注册表更新而删除 |
 

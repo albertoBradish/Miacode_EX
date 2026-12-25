@@ -1189,6 +1189,19 @@ void libraryListInteractions(const QString& base)
         check(settled(model) && QTest::qWaitFor([&] {
             return matches("chartZipWithoutPvCopy") && matches("chartZipCompressVideo");
         }, 1500), available ? "PV controls restore saved choices" : "both PV controls are disabled and unchecked");
+        qreal right = -1;
+        qreal previousY = -1;
+        for (const auto* name : {"chartZipBasicMetadata", "chartZipNormalize", "chartZipWithoutPvCopy",
+                                 "chartZipCompressVideo", "chartZipConvertRate", "chartZipBalanceVolume"}) {
+            auto* option = libraryItem(canvas, name);
+            check(option != nullptr, "ZIP options expose all six rows");
+            if (!option) continue;
+            const auto bounds = option->mapRectToScene(option->boundingRect());
+            check(bounds.top() > previousY && (right < 0 || qAbs(bounds.right() - right) < 1),
+                "ZIP checkboxes share a right edge in chart, video and audio order");
+            right = bounds.right();
+            previousY = bounds.top();
+        }
         QTest::keyClick(window, Qt::Key_Escape);
         check(QTest::qWaitFor([&] {
             auto* item = libraryItem(canvas, "chartZipWithoutPvCopy");
@@ -1221,9 +1234,44 @@ void libraryListInteractions(const QString& base)
     check(picker->property("currentText") == "Legacy edition" && !custom->isVisible()
         && !advanced->isVisible() && !host.document.dirty(), "viewing legacy metadata preserves its original version");
     capture("metadata.png");
+    {
+        QString requestId;
+        QVariantMap pickerRequest;
+        const auto connection = QObject::connect(&host.requests, &miacode::UiRequestService::fileRequested,
+            &host.document, [&](const QString& id, const QVariantMap& request) {
+                requestId = id;
+                pickerRequest = request;
+            });
+        const QString output = QDir(base).filePath("difficulty-card.png");
+        const auto source = get(standalone);
+        QImage image(420, 690, QImage::Format_ARGB32);
+        image.fill(Qt::transparent);
+        image.setPixelColor(40, 30, Qt::red);
+        host.document.requestDifficultyCardSave(5, image);
+        check(!requestId.isEmpty() && pickerRequest.value("saveMode").toBool()
+            && pickerRequest.value("defaultSuffix") == "png"
+            && pickerRequest.value("startPath").toString().endsWith("MASTER.png"),
+            "card export requests a PNG destination for the selected chart");
+        host.requests.cancelFileRequest(requestId);
+        check(!QFileInfo::exists(output) && !host.document.dirty(), "canceling a card export makes no changes");
+        host.document.requestDifficultyCardSave(5, image);
+        host.requests.submitFileResult(requestId, QUrl::fromLocalFile(output));
+        QObject::disconnect(connection);
+        const QImage saved(output);
+        check(saved.size() == image.size() && saved.pixelColor(40, 30) == QColor(Qt::red)
+            && saved.pixelColor(0, 0).alpha() == 0 && get(standalone) == source,
+            "card PNG preserves alpha and leaves chart data unchanged");
+    }
     window->resize(420, 604);
     QTest::qWait(60);
     const QRectF narrowPicker = picker->mapRectToScene(picker->boundingRect());
+    auto* cardSelector = libraryItem(canvas, "metadataCardDifficultySelector");
+    auto* cardExport = libraryItem(canvas, "metadataCardExport");
+    check(cardSelector && cardExport && cardExport->isEnabled() && cardSelector->width() > 0
+        && cardSelector->mapRectToScene(cardSelector->boundingRect()).right()
+            <= cardExport->mapRectToScene(cardExport->boundingRect()).left()
+        && cardExport->mapRectToScene(cardExport->boundingRect()).right() <= window->width(),
+        "the PNG action fits to the right of the difficulty selector in narrow docks");
     check(narrowPicker.left() >= 0 && narrowPicker.right() <= window->width()
         && metadataBatch->mapRectToScene(metadataBatch->boundingRect()).right() <= window->width(),
         "the version picker and batch action fit a narrow editor dock");
@@ -1265,6 +1313,47 @@ void libraryListInteractions(const QString& base)
         info->setProperty("contentY", qMax(0.0, info->property("contentHeight").toDouble() - info->height()));
         QTest::qWait(60);
         capture("advanced-metadata.png");
+        auto* toggle = libraryItem(canvas, "metadataShowRawFields");
+        auto* viewport = libraryItem(canvas, "metadataRawViewport");
+        auto* editor = libraryItem(canvas, "metadataRawEditor");
+        check(toggle && viewport && editor, "raw metadata editor and its own viewport exist");
+        if (toggle && viewport && editor) {
+            click(toggle);
+            check(QTest::qWaitFor([&] { return editor->hasActiveFocus() && viewport->height() > 0; }),
+                "showing raw fields focuses the editor");
+            const auto original = host.document.metadataExtraText();
+            auto longText = original;
+            for (int i = 0; i < 60; ++i) longText += QStringLiteral("\n&extra%1=value").arg(i);
+            longText += QStringLiteral("\n&last=") + QString(300, QLatin1Char('x'));
+            editor->setProperty("text", longText);
+            QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+            QTest::keyClick(window, Qt::Key_W);
+            check(QTest::qWaitFor([&] {
+                return viewport->property("contentX").toReal() > 0 && viewport->property("contentY").toReal() > 0;
+            }), "Ctrl+End follows the caret to a long final line on both axes");
+            check(host.document.saveWholeDocument() && get(standalone).contains("xxxxw"),
+                "saving with focus in the raw editor submits the last keystroke");
+            check(QTest::qWaitFor([&] {
+                const auto rect = viewport->mapRectToScene(viewport->boundingRect());
+                return rect.top() >= 0 && rect.bottom() <= window->height();
+            }), "raw editor is revealed before wheel input");
+            const auto outerY = info->property("contentY").toReal();
+            const auto innerY = viewport->property("contentY").toReal();
+            const auto pos = point(viewport);
+            QWheelEvent up(pos, window->mapToGlobal(pos), {}, {0, 120}, Qt::NoButton, Qt::NoModifier,
+                           Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(window, &up);
+            check(viewport->property("contentY").toReal() < innerY && info->property("contentY").toReal() == outerY,
+                "wheel over raw fields scrolls the editor without moving the metadata page");
+            const QString rejected = "&extra=value\n&missing_equals";
+            editor->setProperty("text", rejected);
+            check(!host.document.finishPendingEdits() && host.document.metadataExtraText() == rejected
+                && !host.document.metadataExtraError().isEmpty(), "invalid raw text stays in the document draft");
+            editor->setProperty("text", original);
+            check(host.document.saveWholeDocument() && host.document.metadataExtraError().isEmpty(),
+                "correcting the raw draft restores saving");
+            toggle->setProperty("checked", false);
+        }
         info->setProperty("contentY", 0.0);
         QTest::qWait(60);
     }

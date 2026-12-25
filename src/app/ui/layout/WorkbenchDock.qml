@@ -251,8 +251,9 @@ Item {
         onActivated: root.toggleCurrentPanelMaximization()
     }
 
-    function showManager(window) {
+    function showManager(window, saveOnly = false) {
         manager.parent = window?.Overlay.overlay ?? root.Overlay.overlay
+        manager.saveOnly = saveOnly
         manager.open()
     }
     function validSavedLayout(name) {
@@ -454,7 +455,7 @@ Item {
         savedLayoutApplied()
     }
 
-    function showSaveDialog() { showManager() }
+    function showSaveDialog(window) { showManager(window, true) }
 
     function captureLayout() {
         const savedFloating = Object.assign({}, floating)

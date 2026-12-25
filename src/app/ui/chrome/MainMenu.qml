@@ -329,6 +329,29 @@ Item {
         }
     }
 
+    component WorkspaceChoiceMenu: AppMenu {
+        id: choiceMenu
+        required property var choices
+        required property string selectedValue
+        signal chosen(string value)
+
+        ButtonGroup { id: group }
+        Instantiator {
+            model: choiceMenu.choices
+            delegate: AppMenuItem {
+                required property var modelData
+                text: modelData.label
+                checkable: true
+                ButtonGroup.group: group
+                checked: choiceMenu.selectedValue === modelData.value
+                onTriggered: if (choiceMenu.selectedValue !== modelData.value)
+                    choiceMenu.chosen(modelData.value)
+            }
+            onObjectAdded: (index, object) => choiceMenu.insertItem(index, object)
+            onObjectRemoved: (index, object) => choiceMenu.removeItem(object)
+        }
+    }
+
     // Host for top-level menus while their button is visible.
     Item {
         id: menuHost
@@ -612,19 +635,19 @@ Item {
             Repeater {
                 model: adjustMenu.transformRows.filter(row => row.section === 1)
                 delegate: AppMenuItem {
-                    id: transformItem
+                    id: secondTransformItem
                     required property var modelData
                     objectName: "adjustTransform_" + modelData.id
                     action: AppMenuAction {
-                        text: qsTrId(transformItem.modelData.labelKey)
+                        text: qsTrId(secondTransformItem.modelData.labelKey)
                         shortcut: root.nativeMenuMode && root.shortcuts.revision >= 0
-                            ? root.shortcuts.sequence(transformItem.modelData.id)
+                            ? root.shortcuts.sequence(secondTransformItem.modelData.id)
                             : ""
-                        shortcutText: root.shortcuts.displayText(transformItem.modelData.id)
+                        shortcutText: root.shortcuts.displayText(secondTransformItem.modelData.id)
                         enabled: root.commandsEnabled && root.chartCommandsEnabled
                                  && root.commands.canTransform
                         onTriggered: root.commands.chartTransformRequested(
-                                         transformItem.modelData.id)
+                                         secondTransformItem.modelData.id)
                     }
                 }
             }
@@ -632,19 +655,19 @@ Item {
             Repeater {
                 model: adjustMenu.transformRows.filter(row => row.section === 2)
                 delegate: AppMenuItem {
-                    id: transformItem
+                    id: thirdTransformItem
                     required property var modelData
                     objectName: "adjustTransform_" + modelData.id
                     action: AppMenuAction {
-                        text: qsTrId(transformItem.modelData.labelKey)
+                        text: qsTrId(thirdTransformItem.modelData.labelKey)
                         shortcut: root.nativeMenuMode && root.shortcuts.revision >= 0
-                            ? root.shortcuts.sequence(transformItem.modelData.id)
+                            ? root.shortcuts.sequence(thirdTransformItem.modelData.id)
                             : ""
-                        shortcutText: root.shortcuts.displayText(transformItem.modelData.id)
+                        shortcutText: root.shortcuts.displayText(thirdTransformItem.modelData.id)
                         enabled: root.commandsEnabled && root.chartCommandsEnabled
                                  && root.commands.canTransform
                         onTriggered: root.commands.chartTransformRequested(
-                                         transformItem.modelData.id)
+                                         thirdTransformItem.modelData.id)
                     }
                 }
             }
@@ -682,19 +705,19 @@ Item {
                 Repeater {
                     model: adjustMenu.transformRows.filter(row => row.section === 3)
                     delegate: AppMenuItem {
-                        id: transformItem
+                        id: moreTransformItem
                         required property var modelData
                         objectName: "adjustTransform_" + modelData.id
                         action: AppMenuAction {
-                            text: qsTrId(transformItem.modelData.labelKey)
+                            text: qsTrId(moreTransformItem.modelData.labelKey)
                             shortcut: root.nativeMenuMode && root.shortcuts.revision >= 0
-                                ? root.shortcuts.sequence(transformItem.modelData.id)
+                                ? root.shortcuts.sequence(moreTransformItem.modelData.id)
                                 : ""
-                            shortcutText: root.shortcuts.displayText(transformItem.modelData.id)
+                            shortcutText: root.shortcuts.displayText(moreTransformItem.modelData.id)
                             enabled: root.commandsEnabled && root.chartCommandsEnabled
                                      && root.commands.canTransform
                             onTriggered: root.commands.chartTransformRequested(
-                                             transformItem.modelData.id)
+                                             moreTransformItem.modelData.id)
                         }
                     }
                 }
@@ -759,40 +782,69 @@ Item {
                 }
             }
             title: root.menuTitle(qsTrId("workspace.menu"))
+            objectName: "workspaceMenu"
             readonly property var workspace: root.commands.workspace
+            readonly property var settings: workspace?.preferences
+            enabled: root.commandsEnabled && !!workspace
 
-            AppMenuAction {
-                text: qsTrId("workspace.manage")
-                enabled: !!workspaceMenu.workspace
-                onTriggered: Qt.callLater(workspaceMenu.workspace.showManager)
+            function showDialog(saveOnly) {
+                const owner = floatingPopup ? parent?.Window.window : null
+                root.closeActiveMenu()
+                if (visible) close()
+                Qt.callLater(() => {
+                    if (saveOnly) workspace?.showSaveDialog(owner)
+                    else workspace?.showManager(owner)
+                })
             }
 
-            AppMenuAction {
-                text: qsTrId("workspace.classic")
-                enabled: !!workspaceMenu.workspace
-                onTriggered: workspaceMenu.workspace.applyBuiltin("default")
+            AppMenu {
+                id: presets
+                objectName: "workspacePresets"
+                title: qsTrId("workspace.apply_layout")
+                width: Math.min(360, popupWidthForAnchor(null))
+                contentItem: ListView {
+                    implicitHeight: Math.min(contentHeight, 10 * Theme.menuRowHeight)
+                    model: presets.contentModel
+                    clip: true
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: AppScrollBar {}
+                }
+
+                Instantiator {
+                    model: workspaceMenu.workspace?.layoutKeys ?? []
+                    delegate: AppMenuItem {
+                        required property string modelData
+                        readonly property string label: modelData === "default" ? qsTrId("workspace.reset_classic")
+                            : workspaceMenu.workspace?.layoutTitle(modelData) ?? ""
+                        text: label.replace(/&/g, "&&")
+                        tooltip: implicitWidth > width ? label : ""
+                        enabled: !modelData.startsWith("saved:") || !!workspaceMenu.workspace?.validSavedLayout(modelData.slice(6))
+                        onTriggered: workspaceMenu.workspace.applyEntry(modelData)
+                    }
+                    onObjectAdded: (index, object) => presets.insertItem(index, object)
+                    onObjectRemoved: (index, object) => presets.removeItem(object)
+                }
             }
             AppMenuAction {
-                text: qsTrId("workspace.editing")
-                enabled: !!workspaceMenu.workspace
-                onTriggered: workspaceMenu.workspace.applyBuiltin("editing")
+                text: qsTrId("workspace.save")
+                onTriggered: workspaceMenu.showDialog(true)
             }
             AppMenuAction {
-                text: qsTrId("workspace.preview")
-                enabled: !!workspaceMenu.workspace
-                onTriggered: workspaceMenu.workspace.applyBuiltin("preview")
+                text: qsTrId("workspace.manage_dialog")
+                onTriggered: workspaceMenu.showDialog(false)
             }
+
             AppMenuSeparator {}
             AppMenu {
                 id: shownPanels
+                objectName: "workspacePanels"
                 title: qsTrId("workspace.panels")
-
                 Instantiator {
                     model: workspaceMenu.workspace?.panelIds ?? []
                     delegate: AppMenuItem {
                         required property string modelData
                         text: workspaceMenu.workspace?.panelTitle(modelData) ?? ""
-                        enabled: !!workspaceMenu.workspace
                         checkable: true
                         checked: workspaceMenu.workspace?.panelShown(modelData) ?? false
                         onTriggered: workspaceMenu.workspace.setPanelShown(modelData, checked)
@@ -801,119 +853,58 @@ Item {
                     onObjectRemoved: (index, object) => shownPanels.removeItem(object)
                 }
             }
-
-            AppMenu {
-                title: qsTrId("dialog.preferences.interface_layout")
-
-                AppMenuAction {
-                    text: qsTrId("dialog.preferences.layout.editor_preview")
-                    enabled: !!workspaceMenu.workspace
-                    checkable: true
-                    checked: !(workspaceMenu.workspace?.preferencesModel?.previewOnLeft ?? false)
-                    onTriggered: workspaceMenu.workspace.applyPreviewSide(false)
-                }
-                AppMenuAction {
-                    text: qsTrId("dialog.preferences.layout.preview_editor")
-                    enabled: !!workspaceMenu.workspace
-                    checkable: true
-                    checked: workspaceMenu.workspace?.preferencesModel?.previewOnLeft ?? false
-                    onTriggered: workspaceMenu.workspace.applyPreviewSide(true)
-                }
-            }
-
-            AppMenu {
-                title: qsTrId("dialog.preferences.sidebar_mode")
-
-                AppMenuAction {
-                    text: qsTrId("dialog.preferences.sidebar_mode.standard")
-                    enabled: !!workspaceMenu.workspace
-                    checkable: true
-                    checked: !(workspaceMenu.workspace?.preferences.efficientSidebarEnabled ?? false)
-                    onTriggered: workspaceMenu.workspace.preferences.efficientSidebarEnabled = false
-                }
-                AppMenuAction {
-                    text: qsTrId("dialog.preferences.sidebar_mode.efficient")
-                    enabled: !!workspaceMenu.workspace
-                    checkable: true
-                    checked: workspaceMenu.workspace?.preferences.efficientSidebarEnabled ?? false
-                    onTriggered: workspaceMenu.workspace.preferences.efficientSidebarEnabled = true
-                }
-            }
-
-            AppMenu {
-                id: timelineLayoutMenu
-                title: qsTrId("dialog.preferences.group.timeline")
-
-                Instantiator {
-                    model: [
-                        { mode: "horizontal", label: qsTrId("timeline.layout.horizontal") },
-                        { mode: "falling", label: qsTrId("timeline.layout.falling") },
-                        { mode: "rising", label: qsTrId("timeline.layout.rising") }
-                    ]
-                    delegate: AppMenuItem {
-                        required property var modelData
-                        text: modelData.label
-                        enabled: !!workspaceMenu.workspace
-                        checkable: true
-                        checked: (workspaceMenu.workspace?.preferences.timelineLayoutMode === "horizontal"
-                            ? "horizontal" : workspaceMenu.workspace?.preferences.timelineVerticalDirection) === modelData.mode
-                        onTriggered: workspaceMenu.workspace.applyTimelineStyle(modelData.mode)
-                    }
-                    onObjectAdded: (index, object) => timelineLayoutMenu.insertItem(index, object)
-                    onObjectRemoved: (index, object) => timelineLayoutMenu.removeItem(object)
-                }
-
-                AppMenu {
-                    id: laneOrderMenu
-                    title: qsTrId("timeline.layout.lane_order")
-
-                    Instantiator {
-                        model: [
-                            { order: "natural", label: "1-2-3-4-5-6-7-8" },
-                            { order: "rotated", label: "5-6-7-8-1-2-3-4" },
-                            { order: "reversed", label: "8-7-6-5-4-3-2-1" },
-                            { order: "rotated_reversed", label: "4-3-2-1-8-7-6-5" }
-                        ]
-                        delegate: AppMenuItem {
-                            required property var modelData
-                            text: modelData.label
-                            enabled: !!workspaceMenu.workspace
-                            checkable: true
-                            checked: workspaceMenu.workspace?.preferences.timelineLaneOrder === modelData.order
-                            onTriggered: workspaceMenu.workspace.preferences.timelineLaneOrder = modelData.order
-                        }
-                        onObjectAdded: (index, object) => laneOrderMenu.insertItem(index, object)
-                        onObjectRemoved: (index, object) => laneOrderMenu.removeItem(object)
-                    }
-                }
-            }
-
-            AppMenuSeparator {}
             AppMenuAction {
                 text: workspaceMenu.workspace?.targetMaximized ? qsTrId("workspace.restore_panel") : qsTrId("workspace.maximize_panel")
                 shortcutText: "`"
                 enabled: (workspaceMenu.workspace?.maximizationTarget.length ?? 0) > 0
                 onTriggered: workspaceMenu.workspace.toggleCurrentPanelMaximization()
             }
-            AppMenuAction {
-                text: qsTrId("workspace.save")
-                enabled: !!workspaceMenu.workspace
-                onTriggered: Qt.callLater(workspaceMenu.workspace.showSaveDialog)
+
+            AppMenuSeparator {}
+            WorkspaceChoiceMenu {
+                objectName: "workspacePreviewSide"
+                title: qsTrId("dialog.preferences.interface_layout")
+                enabled: !!workspaceMenu.workspace?.preferencesModel
+                choices: [
+                    { value: "right", label: qsTrId("dialog.preferences.layout.editor_preview") },
+                    { value: "left", label: qsTrId("dialog.preferences.layout.preview_editor") }
+                ]
+                selectedValue: workspaceMenu.workspace?.preferencesModel?.previewOnLeft ? "left" : "right"
+                onChosen: value => workspaceMenu.workspace.applyPreviewSide(value === "left")
             }
-            AppMenuAction {
-                text: qsTrId("workspace.reset")
-                enabled: !!workspaceMenu.workspace
-                onTriggered: workspaceMenu.workspace.applyBuiltin("default")
+            WorkspaceChoiceMenu {
+                objectName: "workspaceNavigation"
+                title: qsTrId("dialog.preferences.sidebar_mode")
+                choices: [
+                    { value: "standard", label: qsTrId("dialog.preferences.sidebar_mode.standard") },
+                    { value: "efficient", label: qsTrId("dialog.preferences.sidebar_mode.efficient") }
+                ]
+                selectedValue: workspaceMenu.settings?.efficientSidebarEnabled ? "efficient" : "standard"
+                onChosen: value => workspaceMenu.settings.efficientSidebarEnabled = value === "efficient"
             }
-            Instantiator {
-                model: workspaceMenu.workspace?.savedNames ?? []
-                delegate: AppMenuItem {
-                    required property string modelData
-                    text: modelData
-                    onTriggered: workspaceMenu.workspace.applySaved(modelData)
-                }
-                onObjectAdded: (index, object) => workspaceMenu.insertItem(5 + index, object)
-                onObjectRemoved: (index, object) => workspaceMenu.removeItem(object)
+            WorkspaceChoiceMenu {
+                objectName: "workspaceTimelineDirection"
+                title: qsTrId("workspace.timeline_direction")
+                choices: [
+                    { value: "horizontal", label: qsTrId("timeline.layout.horizontal") },
+                    { value: "falling", label: qsTrId("timeline.layout.falling") },
+                    { value: "rising", label: qsTrId("timeline.layout.rising") }
+                ]
+                selectedValue: workspaceMenu.settings?.timelineLayoutMode === "vertical"
+                    ? workspaceMenu.settings.timelineVerticalDirection : "horizontal"
+                onChosen: value => workspaceMenu.workspace.applyTimelineStyle(value)
+            }
+            WorkspaceChoiceMenu {
+                objectName: "workspaceLaneOrder"
+                title: qsTrId("workspace.timeline_lanes")
+                choices: [
+                    { value: "natural", label: "1-2-3-4-5-6-7-8" },
+                    { value: "rotated", label: "5-6-7-8-1-2-3-4" },
+                    { value: "reversed", label: "8-7-6-5-4-3-2-1" },
+                    { value: "rotated_reversed", label: "4-3-2-1-8-7-6-5" }
+                ]
+                selectedValue: workspaceMenu.settings?.timelineLaneOrder ?? "natural"
+                onChosen: value => workspaceMenu.settings.timelineLaneOrder = value
             }
         }
 

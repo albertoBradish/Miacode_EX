@@ -91,6 +91,18 @@ int main(int argc, char** argv)
         && heads("(175){8}1/8,1/8,2/1,2/1,3/2,4/3,5/4,6/5,") == "RLRLRLRLLRLRLRLR",
         "moderate walking chords release and re-grip in spatial order");
     expect(heads("(176){16}1/5,2/6,3/7,4/8,5/1,") == "RLRLRLRLRL", "fast paired sweeps keep both rails");
+    for (int start = 1; start <= 8; ++start) {
+        for (int direction : {-1, 1}) {
+            QString turn;
+            for (int n = 0; n <= 8; ++n)
+                turn += QString::number((start - 1 + direction * n + 8) % 8 + 1) + ',';
+            const QString expected(9, start <= 4 ? 'R' : 'L');
+            for (const auto& prefix : {"(150){16}", "(75){32}", "(300){8}"}) {
+                const auto source = prefix + turn + "{1},,,,";
+                expect(heads(source) == expected, "the return key must close the turn " + source);
+            }
+        }
+    }
     expect(heads("(200){16}4,5,3/6,") == "RLRL" && heads("(200){16}5,4,6/3,") == "LRLR",
         "two seam taps open into a chord without a spurious sweep");
     expect(heads("(180){32}3,4,7,6,3,4,7,6,") == "RRLLRRLL"

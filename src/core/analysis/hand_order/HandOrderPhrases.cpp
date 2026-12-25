@@ -176,6 +176,29 @@ void PhrasePlan::indexContacts()
 
 void PhrasePlan::connectSweeps()
 {
+    // An isolated full turn includes its returning button. A grid
+    // change on that final token must not detach it from the sweep.
+    for (int i = 0; i + 8 < beats.size(); ++i) {
+        task::CancellationScope::checkpoint();
+        const double dt = gap(i + 1);
+        if (!consecutiveTaps(i + 1) || dt < 0.025 - timingTolerance
+            || dt > chart::handOrderMaximumInteractionGapSeconds + timingTolerance
+            || gap(i) < 1.5 * dt - timingTolerance) continue;
+        const int direction = step(lane(key(i)), lane(key(i + 1)));
+        if (!direction) continue;
+        int end = i + 1;
+        while (consecutiveTaps(end + 1) && samePulse(i + 1, end + 1)
+            && step(lane(key(end)), lane(key(end + 1))) == direction) ++end;
+        if (end - i >= 8 && lane(key(end)) == lane(key(i)) && gap(end + 1) >= 1.5 * dt - timingTolerance) {
+            prefer(key(i), nearHand(key(i)), 12.0);
+            for (int n = i + 1; n <= end; ++n) {
+                attach(key(n - 1), key(n), false, 36.0);
+                strokes[key(n - 1)].sweep = strokes[key(n)].sweep = true;
+            }
+        }
+        i = end - 1;
+    }
+
     // Follow both rails of a rotating chord through the 8/1 and 4/5 seams.
     // At the final beat the hands may be on the opposite sides of the ring.
     for (int i = 0; i + 2 < beats.size(); ++i) {

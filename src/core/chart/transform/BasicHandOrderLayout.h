@@ -26,7 +26,7 @@ struct BasicHandOrderLayoutPlan {
     QVector<QPair<int, int>> oneStrokeLinks;
     // A moving hand follows these tap edges through repeated anchored Eachs.
     QVector<QPair<int, int>> windingLinks;
-    // Short key sweeps that must retain their moving hand.
+    // Continuous button sweeps and same-ring Touch gestures.
     QVector<QPair<int, int>> sweepLinks;
     // Regular small-axis taps prefer alternating hands.
     QVector<QPair<int, int>> interactionLinks;

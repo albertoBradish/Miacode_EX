@@ -23,7 +23,7 @@ struct Stroke {
     QPointF entry, exit;
     bool trace = false, touch = false, hold = false, earlyLanding = false;
     bool sweep = false, chord = false, editable = false, rail = false;
-    bool freeTap = false;
+    bool freeTap = false, followsSweepEntry = false;
     int sector = -1;
     int fixed = -1, preferred = -1, pinned = -1;
     int forbidden = 0, sharedForbidden = 0;

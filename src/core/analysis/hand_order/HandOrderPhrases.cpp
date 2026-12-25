@@ -176,9 +176,9 @@ void PhrasePlan::indexContacts()
 
 void PhrasePlan::connectSweeps()
 {
-    // An isolated full turn includes its returning button. A grid
-    // change on that final token must not detach it from the sweep.
-    for (int i = 0; i + 8 < beats.size(); ++i) {
+    // Full turns include the returning button. For a sweep with a
+    // manual anchor, do not let a vote at every pad undo its entry.
+    for (int i = 0; i + 2 < beats.size(); ++i) {
         task::CancellationScope::checkpoint();
         const double dt = gap(i + 1);
         if (!consecutiveTaps(i + 1) || dt < 0.025 - timingTolerance
@@ -187,13 +187,26 @@ void PhrasePlan::connectSweeps()
         const int direction = step(lane(key(i)), lane(key(i + 1)));
         if (!direction) continue;
         int end = i + 1;
+        bool fast = dt <= sweepGap + timingTolerance;
+        bool anchored = strokes.at(key(i)).fixed >= 0 || strokes.at(key(end)).fixed >= 0;
         while (consecutiveTaps(end + 1) && samePulse(i + 1, end + 1)
-            && step(lane(key(end)), lane(key(end + 1))) == direction) ++end;
-        if (end - i >= 8 && lane(key(end)) == lane(key(i)) && gap(end + 1) >= 1.5 * dt - timingTolerance) {
-            prefer(key(i), nearHand(key(i)), 12.0);
-            for (int n = i + 1; n <= end; ++n) {
-                attach(key(n - 1), key(n), false, 36.0);
-                strokes[key(n - 1)].sweep = strokes[key(n)].sweep = true;
+            && step(lane(key(end)), lane(key(end + 1))) == direction) {
+            ++end;
+            fast &= gap(end) <= sweepGap + timingTolerance;
+            anchored |= strokes.at(key(end)).fixed >= 0;
+        }
+        const bool turn = end - i >= 8 && lane(key(end)) == lane(key(i));
+        if ((turn || (fast && anchored && end - i >= 2)) && gap(end + 1) >= 1.5 * dt - timingTolerance) {
+            if (!anchored) prefer(key(i), nearHand(key(i)), 12.0);
+            for (int n = i; n <= end; ++n) {
+                auto& hit = strokes[key(n)];
+                hit.sweep = true;
+                if (anchored) {
+                    hit.followsSweepEntry = true;
+                    hit.preferred = -1;
+                    hit.preference = 0.0;
+                }
+                if (n > i) attach(key(n - 1), key(n), false, 36.0);
             }
         }
         i = end - 1;

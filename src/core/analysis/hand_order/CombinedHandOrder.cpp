@@ -318,6 +318,15 @@ void connectStrokes(QVector<Stroke>& strokes, const Layout& layout, int noteCoun
     for (const auto& [a, b, change] : layout.phaseLinks) link(heads, a, b, change, 10.0);
     for (const auto& [a, b] : layout.sweepLinks) {
         link(heads, a, b, false, 12.0);
+        if (heads.at(a) >= 0 && heads.at(b) >= 0 && strokes.at(heads.at(b)).touch) {
+            // The gesture votes once, at entry. Later pads follow the
+            // actual wrist even if a Hold or a user mark changed it.
+            auto& next = strokes[heads.at(b)];
+            next.followsSweepEntry = true;
+            next.preferred = -1;
+            next.preference = 0.0;
+            continue;
+        }
         if (heads.at(a) >= 0) strokes[heads.at(a)].sweep = true;
         if (heads.at(b) >= 0) strokes[heads.at(b)].sweep = true;
     }
@@ -620,7 +629,7 @@ bool advance(Route& route, int i, int hand, const QVector<Stroke>& strokes)
     });
     if (releasingBoth) cost = 24.0 * releaseTravel * releaseTravel;
     const double across = hand == 0 ? action.entry.x() : -action.entry.x();
-    if (across > 0.0) cost += (action.sweep ? 0.22 : 1.30) * across * across;
+    if (across > 0.0) cost += (action.sweep || action.followsSweepEntry ? 0.22 : 1.30) * across * across;
     for (const auto& link : action.links) {
         if (releasingBoth && strokes.at(link.previous).touch && !strokes.at(link.previous).hold) continue;
         const int offset = i - link.previous - 1;
@@ -867,7 +876,7 @@ bool linkRepeatedShapes(QVector<Stroke>& strokes, const QVector<int>& hands, int
     }
     bool changed = false;
     for (int i = 0; i < votes.size(); ++i) {
-        if (!votes.at(i) || strokes.at(i).fixed >= 0) continue;
+        if (!votes.at(i) || strokes.at(i).fixed >= 0 || strokes.at(i).followsSweepEntry) continue;
         auto& s = strokes[i];
         const int preferred = votes.at(i) > 0 ? 1 : 0;
         changed |= preferred != hands.at(i);

@@ -2,5 +2,5 @@
 
 namespace miacode::chart {
 // Hand-order feature revision, independent of the upstream application version.
-inline constexpr int handOrderFeatureVersion = 43;
+inline constexpr int handOrderFeatureVersion = 44;
 }

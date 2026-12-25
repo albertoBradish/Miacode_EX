@@ -2447,9 +2447,15 @@ BasicHandOrderLayoutPlan basicHandOrderLayoutInSelection(const QString& text, in
                         else head.interactionPrevious = previous;
                     }
                     if (recognizedPatterns && previous >= 0 && !interaction
-                        && (preferred.choiceKey == "same_hand" || preferred.choiceKey == "paginate")) {
+                        && (preferred.choiceKey == "same_hand" || preferred.choiceKey == "paginate"
+                            || pattern.registryId == "U02")) {
                         const auto& prior = heads.at(previous);
-                        if (pattern.registryId.startsWith('T')
+                        if (pattern.registryId == "U02" && prior.marker->type == "touch" && marker.type == "touch"
+                            && !prior.marker->onSlide && !marker.onSlide && !prior.marker->isEach && !marker.isEach
+                            && chart::touchPadRingIndex(prior.marker->touchPad) == chart::touchPadRingIndex(marker.touchPad)
+                            && chart::touchPadsCanSweep(prior.marker->touchPad, marker.touchPad))
+                            head.sweepPrevious = previous;
+                        else if (pattern.registryId.startsWith('T')
                             && chart::handOrderIsButtonStrike(*prior.marker) && chart::handOrderIsButtonStrike(marker)
                             && previousHand == marker.handOrderHead && marker.second - prior.marker->second > 0.025
                             && prior.marker->lane != marker.lane)

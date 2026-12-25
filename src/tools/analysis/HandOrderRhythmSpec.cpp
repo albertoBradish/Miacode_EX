@@ -126,6 +126,17 @@ int main(int argc, char** argv)
     expect(heads("(160){16}D1,D8,D7,D6,D5,D4,D3,D2,D1,") == "LLLLLLLLL"
         && heads("(160){16}D1,D2,D3,D4,D5,D6,D7,D8,D1,") == "RRRRRRRRR",
         "a central sensor follows the direction of the sweep");
+    expect(heads("(160){4}3h[4:1]~r,{24}E1,E2,E3,E4,E5,E6,E7,E8,E1,") == "RLLLLLLLLL"
+        && heads("(160){4}6h[4:1]~l,{24}E1,E8,E7,E6,E5,E4,E3,E2,E1,") == "LRRRRRRRRR",
+        "a sweep follows its available wrist even when the other hand becomes free");
+    expect(heads("(200){16}B2~l,B3,B4,B5,B6,B7,B8,B1,") == "LLLLLLLL"
+        && heads("(200){16}1~l,2,3,4,5,6,7,8,1,") == "LLLLLLLLL",
+        "the actual starting hand carries the inner and outer gestures");
+    expect(heads("(160){16}E2~l,E3,E4,6h[2:1]~l,E5,E6,E7,E8,") == "LLLLRRRR",
+        "a new Hold interrupts an earlier Touch gesture");
+    const auto splitGesture = heads("(200){16}D8~r,D7,D6,D5,D4~l,D3,D2,D1,");
+    expect(splitGesture.size() == 8 && splitGesture.at(0) == 'R' && splitGesture.at(4) == 'L',
+        "two contradictory manual anchors stay byte-stable");
     expect(solve("(167){4}2/1-6[8:1],4-8[8:1],7,").startsWith(
         "(167){4}2~r/1-6[8:1]~[head=l;track=0:l],4-8[8:1]~[head=r;"), "a paired star prepares its next launch");
     expect(heads("(140){8}3-7[8:1],7,8,4-1[8:1],4,1,6-4[8:1],2,2,") == "RLLLRLLRR"

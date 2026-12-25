@@ -721,7 +721,51 @@ std::pair<QColor, QColor> videoHudThemeColors(Version version)
     return {colors.primary, colors.secondary};
 }
 
-QImage loadVideoHudLogo(Version version)
+namespace {
+QImage makeMagicalBadge()
+{
+    constexpr int scale = 4;
+    QImage image(216 * scale, 58 * scale, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.scale(scale, scale);
+    const Version version{Family::Magical};
+    const Palette colors = paletteFor(version);
+    QLinearGradient edge(0, 0, 216, 0);
+    edge.setColorAt(0, colors.secondary);
+    edge.setColorAt(0.45, colors.primary);
+    edge.setColorAt(1, colors.jewel);
+    painter.setBrush(QColor(19, 43, 64, 235));
+    painter.setPen(QPen(QBrush(edge), 2));
+    painter.drawPolygon(QPolygonF{{2, 29}, {26, 3}, {202, 3}, {214, 15}, {214, 43}, {202, 55}, {26, 55}});
+    drawMotif(painter, {10, 29}, version, colors);
+
+    // A geometric wordmark keeps the same strokes in the editor and headless worker.
+    painter.setPen(QPen(colors.paper, 4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    const auto stroke = [&](std::initializer_list<QPointF> points) {
+        painter.drawPolyline(QPolygonF(points));
+    };
+    const auto letterA = [&](qreal x) {
+        stroke({{x, 41}, {x + 9, 17}, {x + 18, 41}});
+        stroke({{x + 4, 33}, {x + 14, 33}});
+    };
+    stroke({{54, 41}, {54, 17}, {64, 32}, {74, 17}, {74, 41}});
+    letterA(81);
+    stroke({{122, 20}, {119, 17}, {111, 17}, {106, 22}, {106, 36}, {111, 41},
+            {122, 41}, {122, 30}, {116, 30}});
+    stroke({{131, 26}, {131, 41}});
+    stroke({{156, 20}, {153, 17}, {145, 17}, {140, 22}, {140, 36}, {145, 41}, {153, 41}, {156, 38}});
+    letterA(162);
+    stroke({{187, 17}, {187, 41}, {201, 41}});
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(colors.secondary);
+    painter.drawPolygon(QPolygonF{{131, 13}, {135, 18}, {131, 23}, {127, 18}});
+    painter.end();
+    return image;
+}
+
+QImage loadLocalLogo(Version version)
 {
     const QString dataRoot = miacode::runtime_paths::dataDirectory();
     if (dataRoot.isEmpty() || !version.officialSortKey()) return {};
@@ -749,6 +793,16 @@ QImage loadVideoHudLogo(Version version)
         }
     }
     return right >= left ? image.copy(QRect(QPoint(left, top), QPoint(right, bottom))) : QImage();
+}
+
+} // namespace
+
+QImage loadVideoHudLogo(Version version)
+{
+    const QImage local = loadLocalLogo(version);
+    if (!local.isNull() || version != Version{Family::Magical}) return local;
+    static const QImage badge = makeMagicalBadge();
+    return badge;
 }
 
 void paintVideoHud(QPainter& painter, const scene::PreviewFrameState& state, const QRectF& stage)

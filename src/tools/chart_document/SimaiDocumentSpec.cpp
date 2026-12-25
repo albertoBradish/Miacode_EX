@@ -95,6 +95,13 @@ void checkChartVersions(QTextStream& out, int* failed)
     expectTrue(nestedVersion.family == Family::Prism && nestedVersion.plus,
                "explicit JSON metadata accepts plus suffix", failed, out);
     expectEqual(nestedVersion.outlineFileName(), "13.PRiSM.png", "PLUS release uses its family artwork", failed, out);
+    const auto magical = detect(SimaiDocument::fromText(QStringLiteral("&version=maimai でらっくす MAGiCAL\n")), {});
+    expectEqual(magical.outlineFileName(), "17.MAGiCAL.png", "MAGiCAL has its own outline", failed, out);
+    expectEqual(Version{Family::Dx}.outlineFileName(), "8.DX.png", "first DX keeps its outline", failed, out);
+    expectEqual(Version{Family::Circle, true}.outlineFileName(), "14.CiRCLE.png", "CiRCLE PLUS keeps its outline", failed, out);
+    expectTrue(magical == Version{Family::Magical} && resolveVideoHudStyle("auto", magical) == magical
+        && resolveVideoHudStyle("MAGiCAL", Version{Family::Dx}) == magical,
+        "automatic and fixed MAGiCAL HUD selections agree", failed, out);
     expectTrue(resolvedCompletionDisplay(CompletionDisplay::Automatic, true) == CompletionDisplay::Modern
         && resolvedCompletionDisplay(CompletionDisplay::Automatic, false) == CompletionDisplay::Standard
         && resolvedCompletionDisplay(CompletionDisplay::Both, true) == CompletionDisplay::Both,

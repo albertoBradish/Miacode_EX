@@ -2,6 +2,7 @@
 #include "app/ui/preview/PreviewModel.h"
 #include "common/RuntimePaths.h"
 #include "core/video/AssetPaths.h"
+#include "preview/quick_scene/PreviewVideoHud.h"
 #include "tools/ui/FakePreviewBackend.h"
 #include "tools/preview/NullPreviewAudioBackend.h"
 
@@ -92,6 +93,21 @@ int main(int argc, char** argv)
         QTextStream(stdout) << (ok ? "PASS " : "FAIL ") << message << Qt::endl;
         if (!ok) ++failed;
     };
+    {
+        const chart_version::Version magical{chart_version::Family::Magical};
+        check(assets::customOutlinePathForFileName(magical.outlineFileName()) == assets::kGeneratedMagicalOutline,
+            "automatic MAGiCAL selection resolves without a file");
+        if (!writeImage("assets/background/outlines/17.MAGiCAL.png", Qt::green)) return 2;
+        check(assets::customOutlinePathForFileName(magical.outlineFileName())
+            == root.filePath("assets/background/outlines/17.MAGiCAL.png"), "local MAGiCAL outline wins");
+        const auto logo = preview::hud::loadVideoHudLogo(magical);
+        check(!logo.isNull() && logo.hasAlphaChannel(), "MAGiCAL has a transparent badge without user art");
+        root.mkpath("runtime/data/video-hud-logos");
+        if (!writeImage("runtime/data/video-hud-logos/MAGiCAL.png", Qt::cyan)) return 2;
+        const auto local = preview::hud::loadVideoHudLogo(magical);
+        check(local.size() == QSize(32, 32) && local.pixelColor(0, 0) == QColor(Qt::cyan),
+            "local MAGiCAL logo takes precedence over the cached badge");
+    }
     const auto get = [&](int index) {
         return qobject_cast<ComparisonPreview*>(views.data(views.index(index), Qt::UserRole + 1).value<QObject*>());
     };

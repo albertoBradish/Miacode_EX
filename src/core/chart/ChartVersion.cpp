@@ -66,8 +66,7 @@ Version minimumVersion(const TimelineNoteMarker& marker)
 
 QString Version::outlineFileName() const
 {
-    // MAGiCAL has no bundled line. Use the last available arcade family's artwork.
-    const int asset = static_cast<int>(family == Family::Magical ? Family::Circle : family);
+    const int asset = static_cast<int>(family);
     return QStringLiteral("%1.%2.png").arg(asset).arg(QLatin1String(families[asset - 1]));
 }
 

@@ -8034,6 +8034,7 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.open_failed"><source>Cannot open %1</source><translation>%1 を開けません</translation></message>
 <message id="document.song_tab_owns_path"><source>Another open song uses this file: %1</source><translation>別の楽曲タブで使用中のファイルです：%1</translation></message>
 <message id="preview.auto_detect"><source>Auto detect</source><translation>自動検出</translation></message>
+<message id="preview.outline_ex_original"><source>%1 (Miacode EX original)</source><translation>%1（Miacode EX オリジナル）</translation></message>
 <message id="preview.info_style"><source>Information style</source><translation>情報スタイル</translation></message>
 <message id="preview.info_style_auto"><source>Miacode EX (automatic version)</source><translation>Miacode EX（バージョン自動判定）</translation></message>
 <message id="preview.completion_display"><source>Achievement display</source><translation>達成率表示</translation></message>

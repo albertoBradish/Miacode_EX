@@ -443,9 +443,7 @@ QString previewSkinDisplayName(const QString& directoryName)
 QStringList availablePreviewCustomOutlineFileNames()
 {
     const QString root = resolvePreviewCustomOutlineDir();
-    if (root.isEmpty()) {
-        return {};
-    }
+    if (root.isEmpty()) return {miacode::assets::kMagicalOutlineFileName};
 
     const QDir dir(root);
     const QFileInfoList entries = dir.entryInfoList(
@@ -457,12 +455,18 @@ QStringList availablePreviewCustomOutlineFileNames()
     for (const QFileInfo& entry : entries) {
         names.append(entry.fileName());
     }
+    if (!names.contains(miacode::assets::kMagicalOutlineFileName, Qt::CaseInsensitive))
+        names.append(miacode::assets::kMagicalOutlineFileName);
     return names;
 }
 
 QString previewCustomOutlineDisplayName(const QString& fileName)
 {
-    return QFileInfo(fileName).completeBaseName();
+    const QString name = QFileInfo(fileName).completeBaseName();
+    if (fileName == miacode::assets::kMagicalOutlineFileName
+        && miacode::assets::customOutlinePathForFileName(fileName) == miacode::assets::kGeneratedMagicalOutline)
+        return qtTrId("preview.outline_ex_original").arg(name);
+    return name;
 }
 
 }  // namespace miacode::runtime::shared

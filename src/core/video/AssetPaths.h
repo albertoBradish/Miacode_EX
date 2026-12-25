@@ -103,6 +103,10 @@ inline QString customOutlineRootPath()
     return assetPath(QStringLiteral("background/outlines"));
 }
 
+// Preserve the filename across settings, templates and worker snapshots even without a PNG.
+inline const QString kMagicalOutlineFileName = QStringLiteral("17.MAGiCAL.png");
+inline const QString kGeneratedMagicalOutline = QStringLiteral(":/generated/outlines/17.MAGiCAL.png");
+
 inline bool isSupportedCustomOutlinePath(const QString& path)
 {
     if (path.isEmpty()) {
@@ -121,8 +125,13 @@ inline QString customOutlinePathForFileName(const QString& fileName)
         return QString();
     }
 
-    const QString path = QDir(customOutlineRootPath()).filePath(trimmed);
-    return isSupportedCustomOutlinePath(path) ? QDir::cleanPath(path) : QString();
+    const QString root = customOutlineRootPath();
+    if (!root.isEmpty()) {
+        const QString path = QDir(root).filePath(trimmed);
+        if (isSupportedCustomOutlinePath(path)) return QDir::cleanPath(path);
+    }
+    return trimmed.compare(kMagicalOutlineFileName, Qt::CaseInsensitive) == 0
+        ? kGeneratedMagicalOutline : QString();
 }
 
 inline QString outlinePathForVariant(PreviewOutlineVariant variant)
@@ -166,9 +175,14 @@ inline QString outlinePathForVariantOrCustom(
     const QString& customOutlinePath)
 {
     if (variant == PreviewOutlineVariant::None) return {};
+    if (customOutlinePath == kGeneratedMagicalOutline) return customOutlinePath;
     if (isSupportedCustomOutlinePath(customOutlinePath)) {
         return QDir::cleanPath(customOutlinePath);
     }
+    // A local override can disappear between snapshot capture and worker startup.
+    if (!customOutlinePath.isEmpty()
+        && QFileInfo(customOutlinePath).fileName().compare(kMagicalOutlineFileName, Qt::CaseInsensitive) == 0)
+        return kGeneratedMagicalOutline;
     return outlinePathForVariant(variant);
 }
 

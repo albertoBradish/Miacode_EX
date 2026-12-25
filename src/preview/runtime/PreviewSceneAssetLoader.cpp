@@ -12,6 +12,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QPainter>
 #include <QPainterPath>
 #include <QtMath>
@@ -64,9 +65,72 @@ QImage brightnessAdjustedImage(const QImage& source, qreal brightness)
     return image;
 }
 
+QImage makeMagicalOutline()
+{
+    using namespace miacode::preview_gameplay;
+    constexpr int side = 1080;
+    constexpr qreal radius = side * kLogicalDistanceEdge / kLogicalCanvasSize;
+    QImage image(side, side, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.translate(side / 2, side / 2);
+    const QColor ink(19, 43, 64, 208);
+    const QColor mint(68, 200, 162);
+    const QColor gold(231, 185, 99);
+    const QColor ice(155, 232, 249);
+    painter.setPen(QPen(ink, 10));
+    painter.drawEllipse(QPointF(), radius, radius);
+    painter.setPen(QPen(QColor(249, 245, 217), 4));
+    painter.drawEllipse(QPointF(), radius, radius);
+
+    // Keep the bright targets on the eight tap centers and all ornament outside the lane.
+    constexpr qreal rail = radius + 13;
+    const QRectF arc(-rail, -rail, 2 * rail, 2 * rail);
+    const QPolygonF gem{{0, -radius - 17}, {11, -radius}, {0, -radius + 17}, {-11, -radius}};
+    for (int lane = 0; lane < 8; ++lane) {
+        painter.setPen(QPen(lane % 2 ? ice : mint, 4, Qt::SolidLine, Qt::RoundCap));
+        painter.drawArc(arc, 71 * 16, 38 * 16);
+        painter.setPen(QPen(ink, 2));
+        painter.setBrush(gold);
+        painter.drawEllipse(QPointF(0, -rail), 5, 5);
+        painter.rotate(22.5);
+        painter.setPen(QPen(ink, 3));
+        painter.setBrush(gold);
+        painter.drawPolygon(gem);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(Qt::white);
+        painter.drawEllipse(QPointF(0, -radius), 5, 5);
+        painter.rotate(22.5);
+    }
+    painter.end();
+    return image;
+}
+
+QImage loadOutline(const QString& path)
+{
+    if (path.isEmpty()) return {};
+    if (path != miacode::assets::kGeneratedMagicalOutline) {
+        if (QFileInfo(path).fileName().compare(miacode::assets::kMagicalOutlineFileName, Qt::CaseInsensitive) != 0)
+            return QImage(path);
+        QImageReader reader(path, "png");
+        const QSize size = reader.size();
+        if (!size.isEmpty() && size.width() == size.height() && size.width() <= 4096) {
+            const QImage image = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+            for (int y = 0; y < image.height(); ++y) {
+                const auto* row = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+                for (int x = 0; x < image.width(); ++x)
+                    if (qAlpha(row[x])) return image;
+            }
+        }
+    }
+    static const QImage generated = makeMagicalOutline();
+    return generated;
+}
+
 QImage buildPausedJudgeAreaComposite(const QString& customOutlinePath)
 {
-    const QImage customOutline = loadImageIfExists(customOutlinePath);
+    const QImage customOutline = loadOutline(customOutlinePath);
     const QImage judgeArea = loadImageIfExists(miacode::assets::outlineJudgeAreaPath());
     const QImage defaultOutline = loadImageIfExists(miacode::assets::outlineLinePath());
     const QImage labelsOverlay = loadImageIfExists(miacode::assets::outlineRegionLabelsOverlayPath());
@@ -710,7 +774,7 @@ miacode::preview::scene::PreviewAssetState PreviewSceneAssetLoader::loadAssetSta
         }
     } else {
         const QString outlinePath = miacode::assets::outlinePathForVariantOrCustom(outlineVariant, outlineImagePath);
-        assets.outlineImage = outlinePath.isEmpty() ? QImage() : QImage(outlinePath);
+        assets.outlineImage = loadOutline(outlinePath);
     }
     assets.layoutRingDiameterRatio = miacode::layout_ring::kOutlinePlayfieldDiameterRatio;
     return assets;

@@ -8015,6 +8015,7 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="library.open_failed"><source>Cannot open %1</source><translation>Cannot open %1</translation></message>
 <message id="document.song_tab_owns_path"><source>Another open song uses this file: %1</source><translation>Another open song uses this file: %1</translation></message>
 <message id="preview.auto_detect"><source>Auto detect</source><translation>Auto detect</translation></message>
+<message id="preview.outline_ex_original"><source>%1 (Miacode EX original)</source><translation>%1 (Miacode EX original)</translation></message>
 <message id="preview.info_style"><source>Information style</source><translation>Information style</translation></message>
 <message id="preview.info_style_auto"><source>Miacode EX (automatic version)</source><translation>Miacode EX (automatic version)</translation></message>
 <message id="preview.completion_display"><source>Achievement display</source><translation>Achievement display</translation></message>

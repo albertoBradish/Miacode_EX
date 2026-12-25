@@ -305,6 +305,40 @@ bool verifyDirectCustomOutlineMode(QTextStream& err)
         err);
 }
 
+bool verifyMagicalOutline(QTextStream& err)
+{
+    using namespace miacode::preview::runtime;
+    const QString path = miacode::assets::kGeneratedMagicalOutline;
+    const auto load = [](const QString& selection) {
+        return PreviewSceneAssetLoader::loadAssetState(PreviewOutlineVariant::Line, selection).outlineImage;
+    };
+    const auto image = load(path);
+    if (!require(image.size() == QSize(1080, 1080) && !qAlpha(image.pixel(540, 540))
+            && qAlpha(image.pixel(540, 60)) && qAlpha(image.pixel(724, 97))
+            && image.cacheKey() == load(path).cacheKey(),
+            QStringLiteral("MAGiCAL must cache a transparent ring aligned to the tap targets"), err))
+        return false;
+    if (!require(PreviewSceneAssetLoader::loadAssetState(PreviewOutlineVariant::None, path).outlineImage.isNull(),
+            QStringLiteral("hidden outline must suppress the generated ring"), err))
+        return false;
+    const auto paused = PreviewSceneAssetLoader::loadAssetState(PreviewOutlineVariant::JudgeAreaLabeled,
+        path, PreviewOutlineImageMode::PausedJudgeAreaComposite);
+    if (!require(!paused.outlineImage.isNull() && paused.outlineImage != image,
+            QStringLiteral("MAGiCAL must support the paused area overlay"), err))
+        return false;
+
+    QTemporaryDir dir;
+    if (!dir.isValid()) return false;
+    const auto local = dir.filePath(miacode::assets::kMagicalOutlineFileName);
+    if (!saveDummyPng(local, QSize(32, 32), err)) return false;
+    if (!require(load(local).size() == QSize(32, 32), QStringLiteral("MAGiCAL did not load the local outline"), err))
+        return false;
+    if (!saveSinglePixelPng(local, QSize(32, 32), QPoint(), 0, err)) return false;
+    return require(load(local).cacheKey() == image.cacheKey() && QFile::remove(local)
+        && load(local).cacheKey() == image.cacheKey(),
+        QStringLiteral("transparent or missing MAGiCAL overrides must use the original geometry"), err);
+}
+
 bool verifyPausedCustomOutlineComposite(QTextStream& err)
 {
     const QImage judgeArea(miacode::assets::outlineJudgeAreaPath());
@@ -576,6 +610,9 @@ int main(int argc, char* argv[])
         return 1;
     }
     if (!verifyDirectCustomOutlineMode(err)) {
+        return 1;
+    }
+    if (!verifyMagicalOutline(err)) {
         return 1;
     }
     if (!verifyPausedCustomOutlineComposite(err)) {

@@ -1,14 +1,25 @@
 # 从 simai 谱面识别 maimai 版本
 
-2026-11-19 核对。自动判定线与自动完成度显示共用 `core/chart/ChartVersion`。元数据给出的版本优先；仅凭音符时，结果表示这些音符需要的最低已知版本。
+2026-12-25 核对 MAGiCAL 显示路径。自动判定线与自动完成度显示共用 `core/chart/ChartVersion`。元数据给出的版本优先；仅凭音符时，结果表示这些音符需要的最低已知版本。
 
 ## 输入与输出
 
 先读 `&metadata={"version":"PRiSM PLUS"}` 的字符串字段，再读谱库和编辑器沿用的独立属性 `&version=maimai DX PRiSM PLUS`。解析时统一全半角、大小写、空格、`PLUS` 与 `+`，接受日文的 `でらっくす` 和常用简称 `Pri+`、`Fes`。未知版本或无版本时只检查目标难度完整解析后的音符，包含选区导出范围外的音符。同曲不同难度可以得出不同结果。
 
-检测结果保留 PLUS。随包版本判定线按家族分图，因此 GreeN PLUS 使用 `2.GreeN.png`，PRiSM PLUS 使用 `13.PRiSM.png`。MAGiCAL 尚无随包同名图，暂用最近的机台家族素材 `14.CiRCLE.png`。FiNALE 及以前选 FiNALE Rate，DX 起选 DELUXE Rate。手动选“默认”始终显示两项。
+检测结果保留 PLUS。随包版本判定线按家族分图，因此 GreeN PLUS 使用 `2.GreeN.png`，PRiSM PLUS 使用 `13.PRiSM.png`。初代 DX 与 DX PLUS 共用 `8.DX.png`，CiRCLE 与 CiRCLE PLUS 共用 `14.CiRCLE.png`，MAGiCAL 单独使用 `17.MAGiCAL.png`。FiNALE 及以前选 FiNALE Rate，DX 起选 DELUXE Rate。手动选“默认”始终显示两项。
 
-皮肤设置中的“信息样式”控制编辑预览、分离窗口、对比预览和视频导出。“默认”使用旧版信息面板，“Miacode EX（自动版本）”按当前难度检测版本，也可以手动固定 DX 至 MAGiCAL 的 15 种 EX 样式之一。手动样式只改变信息面板，完成度和判定线各自沿用原来的设置。编辑预览选用 EX 时，宽屏两侧显示曲目信息与物量统计；方形画布使用紧凑样式。导出继续分别读取谱面信息和物量统计开关。开启物量统计后，初代 DX 至 MAGiCAL 使用对应配色，PLUS 单独配色。本地运行目录的 `data/video-hud-logos/` 可提供透明原彩 PNG，文件名采用精确版本名，例如 `PRiSM PLUS.png`。素材放好后重新进入导出预览即可读取。缺图时以版本名显示，发行包只提供配色和几何标记。
+皮肤设置中的“信息样式”控制编辑预览、分离窗口、对比预览和视频导出。“默认”使用旧版信息面板，“Miacode EX（自动版本）”按当前难度检测版本，也可以手动固定 DX 至 MAGiCAL 的 15 种 EX 样式之一。手动样式只改变信息面板，完成度和判定线各自沿用原来的设置。编辑预览选用 EX 时，宽屏两侧显示曲目信息与物量统计；方形画布使用紧凑样式。导出继续分别读取谱面信息和物量统计开关。开启物量统计后，初代 DX 至 MAGiCAL 使用对应配色，PLUS 单独配色。本地运行目录的 `data/video-hud-logos/` 可提供透明原彩 PNG，文件名采用精确版本名，例如 `PRiSM PLUS.png`。除下述 MAGiCAL 专用徽标外，缺图时以版本名显示。
+
+### MAGiCAL 判定线和版本徽标
+
+[SEGA 的版本更新公告](https://info-maimai.sega.jp/9568/)确认新增 MAGiCAL 判定线。自动检测可用 `&version=maimai DX MAGiCAL` 指定版本。仅有 DX 谱面类型、DX 皮肤或 TOUCH 音符不会推断为 MAGiCAL。手动设置时，在「判定线」选择 `17.MAGiCAL`，在「信息样式」选择 `MAGiCAL`。两项可以独立选择。
+
+没有本地图片时，预览和导出使用 Miacode EX 原创的薄荷色金边判定环和几何文字徽标。判定线菜单会注明原创样式。两者均由程序绘制并缓存，不联网获取素材。自有或已获授权的 PNG 可独立覆盖各项。
+
+- 判定线放在 `assets/background/outlines/17.MAGiCAL.png`，建议使用透明的 1080 × 1080 正方形，判定半径 480 像素。
+- 徽标放在独立运行根的 `data/video-hud-logos/MAGiCAL.png`，建议使用透明背景，显示时会裁去透明留白。导出时需开启物量统计。
+
+两种图片的宽、高都不能超过 4096 像素。图片缺失、无法解码、全透明或判定线非正方形时使用原创样式。放好或更换图片后，切换到其他判定线或信息样式再切回，即可重新加载。
 
 ## 已实现的元素规则
 

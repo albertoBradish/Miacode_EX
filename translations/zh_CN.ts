@@ -8034,6 +8034,7 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.open_failed"><source>Cannot open %1</source><translation>无法打开 %1</translation></message>
 <message id="document.song_tab_owns_path"><source>Another open song uses this file: %1</source><translation>另一张曲目标签正在使用此文件：%1</translation></message>
 <message id="preview.auto_detect"><source>Auto detect</source><translation>自动检测</translation></message>
+<message id="preview.outline_ex_original"><source>%1 (Miacode EX original)</source><translation>%1（Miacode EX 原创）</translation></message>
 <message id="preview.info_style"><source>Information style</source><translation>信息样式</translation></message>
 <message id="preview.info_style_auto"><source>Miacode EX (automatic version)</source><translation>Miacode EX（自动版本）</translation></message>
 <message id="preview.completion_display"><source>Achievement display</source><translation>完成度显示</translation></message>

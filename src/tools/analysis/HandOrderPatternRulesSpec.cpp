@@ -188,6 +188,19 @@ int main(int argc, char** argv) {
             && !result.confirmedConflictNotes && oneClick(output).patches.isEmpty();
         if (!verified) QTextStream(stderr) << "short V pair: " << output << Qt::endl;
         expect(verified, "replay checks the center contacts of a very short pair of V slides");
+        for (const QString& prefix : {QString("(216){8}1~r/5~l/3,,,,,,,,,,,,,,,,"),
+                                     QString("(216){8}1h[4:3]~r/5h[4:3]~l,,3,,,,,,,,,,,,,,")}) {
+            for (const QString& pair : {QString("4b/8b,4v6[16:1]/8v2[16:1],,,,4/8,"),
+                                        QString("5b/1b,5v3[16:1]/1v7[16:1],,,,5/1,")}) {
+                const auto mixed = prefix + pair;
+                const auto recovered = oneClick(mixed);
+                const auto edited = apply(mixed, recovered.patches);
+                expect(recovered.error.isEmpty() && edited.startsWith(prefix) && recovered.patches.size() == 6
+                    && !recovered.conflictReviewLimited && !recovered.confirmedConflictNotes
+                    && !edited.contains('|') && oneClick(edited).patches.isEmpty(),
+                    "an unresolved third contact does not suppress replay repair of later mirrored crossings");
+            }
+        }
         const QString locked = "(216){8}4v6[16:1]~[head=r;track=0:r|0.5:l]/8v2[16:1]~[head=l;track=0:l|0.5:r],";
         expect(oneClick(locked).patches.isEmpty(), "a failed replay cannot remove a hand-authored exchange");
     }

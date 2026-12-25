@@ -1040,25 +1040,18 @@ void takeVerified(BasicResult& output, BasicResult& proposed)
     output.confirmedConflictNotes = proposed.confirmedConflictNotes;
 }
 
-// Revisit only gaps and failed contacts. Return whether a follow-up
-// replay needs physical evidence for shared Hold contacts.
+enum class Recovery { CrossingsOnly, SharedContacts, FailedContacts };
+
+// Return whether a follow-up replay needs physical evidence for shared Holds.
 bool tryRecovery(BasicResult& output, QVector<Outcome>& original, const QString& text,
     const SimaiParseResult& parsed, const simai::SimaiTimingMetadata& metadata,
     const QVector<Source>& sources, const QVector<const TimelineNoteMarker*>& notes,
-    QVector<Stroke>& accepted, QVector<int>& hands, int width, qint64 budget)
+    QVector<Stroke>& accepted, QVector<int>& hands, int width, qint64 budget, Recovery mode)
 {
-    const bool sharing = hands.contains(-1);
+    const bool sharing = mode == Recovery::SharedContacts;
+    if (original.isEmpty() || (!sharing && !output.confirmedConflictNotes)) return false;
     auto strokes = accepted;
-    if (original.isEmpty() || (!sharing && !output.confirmedConflictNotes)
-        || budget - output.workUsed < 2LL * width * strokes.size()) return false;
     const auto outcomeIndex = [](const Stroke& s) { return 2 * s.note->parseOrder + int(s.trace); };
-    QVector<double> failures;
-    for (int i = 0; i < strokes.size(); ++i) {
-        const auto& s = strokes.at(i);
-        if (s.editable && (sharing ? hands.at(i) < 0 : original.at(outcomeIndex(s)).grade >= PlayGrade::Great))
-            failures.append(s.start);
-    }
-    if (failures.isEmpty()) return false;
 
     // A geometric crossing can still be too fast for two contacts at
     // the exchange point. Retry just the failed pair without the handoff,
@@ -1066,16 +1059,29 @@ bool tryRecovery(BasicResult& output, QVector<Outcome>& original, const QString&
     bool changedCrossing = false;
     if (!sharing) {
         for (int i = 1; i < strokes.size(); ++i) {
-            auto& a = strokes[i - 1];
-            auto& b = strokes[i];
+            task::CancellationScope::checkpoint();
+            const auto& a = strokes.at(i - 1);
+            const auto& b = strokes.at(i);
             if (!a.crosses() || !b.crosses() || !a.editable || !b.editable
+                || hands.at(i - 1) < 0 || hands.at(i) < 0
                 || std::abs(a.start - b.start) > timingTolerance) continue;
             if (original.at(outcomeIndex(a)).grade < PlayGrade::Great
                 && original.at(outcomeIndex(b)).grade < PlayGrade::Great) continue;
-            a.exchanges.clear();
-            b.exchanges.clear();
+            strokes[i - 1].exchanges.clear();
+            strokes[i].exchanges.clear();
             changedCrossing = true;
         }
+    }
+    QVector<double> failures;
+    if (!changedCrossing) {
+        if (mode == Recovery::CrossingsOnly || budget - output.workUsed < 2LL * width * strokes.size())
+            return false;
+        for (int i = 0; i < strokes.size(); ++i) {
+            const auto& s = strokes.at(i);
+            if (s.editable && (sharing ? hands.at(i) < 0 : original.at(outcomeIndex(s)).grade >= PlayGrade::Great))
+                failures.append(s.start);
+        }
+        if (failures.isEmpty()) return false;
     }
     int first = 0;
     bool verifySharing = sharing;
@@ -1277,8 +1283,15 @@ BasicResult optimizeHandOrder(const QString& text, const SimaiParseResult& parse
     report({Work::Replay, 0, 2, 0, 0, 0, -1, Work::VerifyAssignments});
     auto outcomes = audit(output, text, parsed, metadata);
     report({Work::Replay, 1, 2, 0, 0, 0, -1, Work::VerifyAssignments});
-    const bool verifySharedHolds = tryRecovery(output, outcomes, text, parsed, metadata, sources, notes, strokes, path,
-        width, parameters.maxWorkUnits);
+    const auto recover = [&](Recovery mode) {
+        return tryRecovery(output, outcomes, text, parsed, metadata, sources, notes, strokes, path,
+            width, parameters.maxWorkUnits, mode);
+    };
+    // A gap elsewhere must not mask a failed crossing. Check the original
+    // hands first, before a shared contact can require extra Hold evidence.
+    const bool hasGaps = path.contains(-1);
+    if (hasGaps) recover(Recovery::CrossingsOnly);
+    const bool verifySharedHolds = recover(hasGaps ? Recovery::SharedContacts : Recovery::FailedContacts);
     // Start from the verified result, including any recovered contacts.
     // Keep it unchanged if a proposed relay degrades even one judgement.
     // An unavailable third contact elsewhere must not suppress a valid relay.

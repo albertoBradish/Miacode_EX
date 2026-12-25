@@ -6503,6 +6503,7 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</sou
     <message id="hand_order.pattern.apply_selected"><source>Apply to %1 selected instances</source><translation>選択した %1 件に適用</translation></message>
     <message id="hand_order.pattern.strategy.umiyuri_share"><source>Share the middle tap; keep launch and trace together</source><translation>中間 Tap を分担し、開始拍と軌道を同じ手に</translation></message>
     <message id="hand_order.pattern.strategy.same_key_return"><source>Keep the Each key hand for its return</source><translation>EACH 後の同じキーを同じ手で</translation></message>
+    <message id="hand_order.pattern.strategy.handoff"><source>Handoff at trace launch</source><translation>星を叩き、スライド開始時に反対の手に交代。空いた手で隣の TAP を叩く</translation></message>
     <message id="hand_order.pattern.strategy.alternate_return"><source>Switch hands on the return</source><translation>戻りで手を交代</translation></message>
     <message id="hand_order.pattern.strategy.burst_groups"><source>Keep each pair together; share the burst endings</source><translation>連打ペアを同じ手に、末尾を反対の手に</translation></message>
     <message id="hand_order.pattern.strategy.continuous_tracks"><source>Keep one track hand through the stroke and dwell</source><translation>一筆書きと短い停止を同じ手で</translation></message>

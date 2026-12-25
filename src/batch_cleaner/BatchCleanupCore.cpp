@@ -158,6 +158,7 @@ bool sameNotes(const QString& before, const QString& after, const miacode::simai
     const SimaiParseResult original = SimaiParser::parseForTimeline(before, timing);
     const SimaiParseResult normalized = SimaiParser::parseForTimeline(after, timing);
     if (original.errors.size() != normalized.errors.size()
+        || !chart_transform::preservesPlaybackMarkers(before, original, after, normalized)
         || original.noteMarkers.size() != normalized.noteMarkers.size()) {
         return false;
     }
@@ -209,7 +210,7 @@ CommentStripResult stripChartComments(const QString& chart, bool removeTimeSigna
         const bool hasCr = rawLine.endsWith(QLatin1Char('\r'));
         const QString line = hasCr ? rawLine.chopped(1) : rawLine;
         const int marker = miacode::simai::commentStartForPosition(line, line.size());
-        if (marker < 0) {
+        if (marker < 0 || chart_transform::isPlaybackMarkerComment(QStringView(line).trimmed())) {
             kept.append(rawLine);
             continue;
         }

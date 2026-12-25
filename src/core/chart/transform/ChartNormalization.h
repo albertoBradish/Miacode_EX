@@ -4,7 +4,15 @@
 
 #include "core/chart/document/SimaiTimingMetadata.h"
 
+struct SimaiParseResult;
+
 namespace miacode::chart_transform {
+
+// Playback directives are timing data even when a cleaner removes prose.
+bool isPlaybackMarkerComment(QStringView comment);
+// BPM import changes beat numbers intentionally, but not audio positions.
+bool preservesPlaybackMarkers(QStringView before, const SimaiParseResult& original,
+    QStringView after, const SimaiParseResult& rewritten, bool compareBeats = true);
 
 enum class ChartNormalizationSyntax {
     SegmentPreserving,

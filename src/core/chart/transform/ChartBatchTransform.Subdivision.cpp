@@ -313,6 +313,31 @@ bool hasCompressibleCommaRun(const QString& chunk, int factor)
     return flush();
 }
 
+// A rewrite flushes each comma run separately. An odd remainder immediately
+// before a comment, newline or directive cannot be borrowed from a later run.
+// A trailing remainder is safe: the writer restores the original {N} there.
+bool hasSplitSubdivisionRemainder(const QString& chunk, int factor)
+{
+    int run = 0;
+    for (int i = 0; i < chunk.size(); ++i) {
+        const auto ch = chunk.at(i);
+        if (ch == u',') {
+            ++run;
+            continue;
+        }
+        if (run % factor != 0) return remainingChunkHasChartContent(chunk, i);
+        run = 0;
+        if (ch == u'|' && simai::commentMarkerLengthAt(chunk, i)) {
+            i = chunk.indexOf(u'\n', i);
+            if (i < 0) break;
+        } else if (ch == u'[') {
+            i = chunk.indexOf(u']', i);
+            if (i < 0) break;
+        }
+    }
+    return false;
+}
+
 QString raiseSubdivisionCore(const QString& input, int* changedCount,
                              SubdivisionTransformResult* diagnostics = nullptr)
 {
@@ -398,6 +423,7 @@ QString raiseSubdivisionCore(const QString& input, int* changedCount,
 
 bool validateLowerSubdivisionChunk(const QString& chunk)
 {
+    if (hasSplitSubdivisionRemainder(chunk, 2)) return false;
     int slot = 0;
     bool slotHasContent = false;
     for (int i = 0; i < chunk.size(); ++i) {
@@ -693,6 +719,7 @@ QString lowerSubdivisionCore(const QString& input, int* changedCount,
 
 bool validateRaiseSubdivisionHalfStepChunk(const QString& chunk)
 {
+    if (hasSplitSubdivisionRemainder(chunk, 2)) return false;
     int slot = 0;
     bool slotHasContent = false;
     for (int i = 0; i < chunk.size(); ++i) {
@@ -898,6 +925,7 @@ QString raiseSubdivisionHalfStepChunk(const QString& chunk, bool tripleFallback,
 
 bool validateLowerSubdivisionHalfStepChunk(const QString& chunk)
 {
+    if (hasSplitSubdivisionRemainder(chunk, 3)) return false;
     int slot = 0;
     bool slotHasContent = false;
     for (int i = 0; i < chunk.size(); ++i) {
@@ -1213,7 +1241,18 @@ QString appendRestoreSubdivisionIfNeeded(
     if (suffixIsTerminalOnly(suffixContext) || suffixStartsWithSubdivision(suffixContext)) {
         return transformedSelection;
     }
-    return transformedSelection + QStringLiteral("{%1}").arg(originalDenominator);
+    const QString restore = QStringLiteral("{%1}").arg(originalDenominator);
+    const int lastLine = transformedSelection.lastIndexOf(u'\n') + 1;
+    const int comment = simai::lineCommentStart(QStringView(transformedSelection).sliced(lastLine));
+    if (comment < 0) return transformedSelection + restore;
+    // A selected comment may end before its newline or even between the two
+    // pipes. Restore the grid before it, never in its body.
+    QString output = transformedSelection;
+    const bool standalone = QStringView(output).mid(lastLine, comment).trimmed().isEmpty();
+    const auto newline = output.contains(QStringLiteral("\r\n")) || suffixContext.startsWith(u"\r\n")
+        ? QStringLiteral("\r\n") : QStringLiteral("\n");
+    output.insert(lastLine + comment, standalone ? restore + newline : restore);
+    return output;
 }
 
 // SimaiParser starts every chart on {4}; a chart that never writes one is
@@ -1294,7 +1333,19 @@ int borrowedSubdivisionIndex(const QString& lead, const QString& core)
     const QChar previous = leadCode.isEmpty() ? QChar(' ') : leadCode.back();
     const bool betweenSlots = previous.isSpace() || previous == QChar(',')
         || previous == QChar(')') || previous == QChar('}');
-    return betweenSlots ? scanStart : firstComma;
+    if (!betweenSlots) return firstComma;
+    // Borrow after leading comment lines. A prefix on a standalone marker
+    // would turn it into an ordinary line-end comment.
+    int insert = scanStart;
+    while (insert < firstComma) {
+        int first = insert;
+        while (first < firstComma && core.at(first).isSpace()) ++first;
+        if (first >= firstComma || !simai::commentMarkerLengthAt(core, first)) break;
+        const int newline = core.indexOf(u'\n', first);
+        if (newline < 0 || newline >= firstComma) break;
+        insert = newline + 1;
+    }
+    return insert;
 }
 
 // A subdivision step over a selection inside a chart. When the selection's

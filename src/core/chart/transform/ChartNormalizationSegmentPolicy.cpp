@@ -91,7 +91,10 @@ bool followingTextNeedsBeatsCarry(const QString& remainder)
             return false;
         }
         if (ch == QLatin1Char('|') && miacode::simai::commentMarkerLengthAt(remainder, index)) {
-            return false;
+            // Comments consume no time and do not reset the active subdivision.
+            index = remainder.indexOf(u'\n', index);
+            if (index < 0) return false;
+            continue;
         }
         if (ch == QLatin1Char(',')) {
             return true;

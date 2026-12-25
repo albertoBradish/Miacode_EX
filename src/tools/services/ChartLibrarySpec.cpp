@@ -125,7 +125,8 @@ void zipExportOptions(const QString& base)
     const QString path = folder.filePath("maidata.txt");
     const QByteArray bytes = "&title=Test\n&artist=Artist\n&des=Designer\n&first=0.25\n&clock_count=4\n"
         "&wholebpm=120\n&video=pv.mp4\n&version=Custom\n&level_constant_5=14.8\n&lv_5=14+\n"
-        "&inote_5=(120){4}1,2,3,4,E\n&lv_4=13.7\n&inote_4=(120){4}4,3,2,1,E\n";
+        "&inote_5=(120){4}1,\n||Drop\n||Vig\n2,3,\n||Drop\n||Vig\n4,E\n"
+        "&lv_4=13.7\n&inote_4=(120){4}4,\n|| Drop Start\n||VIG IN\n3,2,\n|| Drop End\n||VIG OUT\n1,E\n";
     put(path, bytes);
     put(folder.filePath("pv.mp4"), "video");
     put(folder.filePath("bg.jpg"), "image");
@@ -145,6 +146,9 @@ void zipExportOptions(const QString& base)
         const QByteArray text(static_cast<const char*>(data), qsizetype(size));
         mz_free(data);
         const bool hasVideo = zipPath == archive;
+        check(text.count("\n||Drop\n||Vig\n") == 2 && text.contains("\n|| Drop Start\n||VIG IN\n")
+            && text.contains("\n|| Drop End\n||VIG OUT\n"),
+            "both ZIP variants keep new and legacy playback directives on standalone lines");
         check(text.contains("&inote_4=") && text.contains("&inote_5=") && text.contains("&first=0.25")
             && text.contains("&wholebpm=120") && text.contains("&lv_5=14+") && text.contains("&des=Designer")
             && text.contains("&lv_4=13+\n") && !text.contains("13.7")
@@ -470,6 +474,15 @@ void encodingAndNormalization(const QString& base)
     check(files::encode(decoded, original) == original, "unchanged buffer round-trips BOM and CRLF exactly");
     QByteArray normalized;
     check(files::normalize(original, &normalized, &error), "valid chart normalization prepares bytes");
+    const QByteArray marked = "&title=Cues\r\n&inote_4=(120){8}1,\r\n||Drop\r\n||Vig\r\n2,\r\n||Drop\r\n||Vig\r\nE\r\n"
+        "&inote_5=(150){4}3,\r\n|| Drop Start\r\n||VIG IN\r\n4,\r\n|| VIG OUT\r\n|| Drop End\r\nE\r\n";
+    QByteArray markedOutput, again;
+    check(files::normalize(marked, &markedOutput, &error) && markedOutput != marked
+        && markedOutput.contains("\r\n||Drop\r\n||Vig\r\n") && markedOutput.count("||Drop") == 2
+        && markedOutput.contains("\r\n|| Drop Start\r\n||VIG IN\r\n")
+        && markedOutput.contains("\r\n|| VIG OUT\r\n|| Drop End\r\n")
+        && files::normalize(markedOutput, &again, &error) && again == markedOutput,
+        "ZIP and library normalization preserve per-difficulty playback marker lines and CRLF");
     check(normalized.startsWith("\xef\xbb\xbf") && !normalized.contains("\r\r\n"), "normalization retains BOM and valid CRLF");
     check(normalized.contains("&unknown=keep = value\r\n&custom_multiline=first line\r\nsecond line\r\n"),
         "unknown fields, multiline values and ordering survive normalization");

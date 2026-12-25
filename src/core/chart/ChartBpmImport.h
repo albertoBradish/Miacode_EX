@@ -4,6 +4,7 @@
 #include "core/chart/document/SimaiDocument.h"
 #include "core/chart/parser/SimaiCommentScan.h"
 #include "core/chart/parser/SimaiParser.h"
+#include "core/chart/transform/ChartNormalization.h"
 #include <QMap>
 #include <QSet>
 #include <QRegularExpression>
@@ -99,6 +100,11 @@ inline BpmImportResult importChartBpm(const QString& input, const QString& origi
                 converted += code.mid(offset, match.capturedStart() - offset);
                 QString token = match.captured();
                 if (token.startsWith(QLatin1Char('['))) {
+                    if (match.capturedStart() > 0 && code.at(match.capturedStart() - 1) == u'~') {
+                        converted += token;
+                        offset = match.capturedEnd();
+                        continue;
+                    }
                     QString duration = token.mid(1, token.size() - 2);
                     const int doubleHash = duration.indexOf(QStringLiteral("##"));
                     if (doubleHash >= 0) {
@@ -185,6 +191,7 @@ inline BpmImportResult importChartBpm(const QString& input, const QString& origi
     output += pendingPayload + QStringLiteral("\nE\n");
     const auto verified = SimaiParser::parseForTimeline(output, metadata);
     if (!verified.ok || !SimaiParser::validateSyntax(output, metadata).ok
+        || !chart_transform::preservesPlaybackMarkers(original, parsed, output, verified, false)
         || verified.noteMarkers.size() != parsed.noteMarkers.size()) return fail("tools.bpm.import_precision");
     const auto close = [](double a, double b) { return std::abs(a - b) <= 1e-6; };
     for (int i = 0; i < parsed.noteMarkers.size(); ++i) {

@@ -165,6 +165,11 @@ int main(int argc, char** argv)
             expect(result.ok(), "BPM import preserves taps, holds, slides, branches, touchholds, HS and comments");
             if (!result.ok()) log << result.error << '\n';
         }
+        const QString marked = QStringLiteral("(120){4}1,\n||Drop\n||Vig\n2-6[4:1]~[track=0:l|0.5:r],\n||Vig\n||Drop\n3,E");
+        const auto retimed = importChartBpm(QStringLiteral("00:00:000/150"), marked, {}, 0);
+        expect(retimed.ok() && retimed.chart.contains("~[track=0:l|0.5:r]")
+            && retimed.chart.count("||Drop") == 2 && retimed.chart.count("||Vig") == 2,
+            "tempo reflow preserves playback marker times and does not convert hand stops into durations");
         const auto clean = importChartBpm(QStringLiteral("00:00:000/135 - 00:03:250/180 - 00:07:500/120"), originals.first(), {}, 0);
         expect(clean.ok() && SimaiParser::validateSyntax(clean.chart).ok && SimaiParser::validateSyntax(clean.chart).warnings.isEmpty(), "common BPM imports introduce no after-note directive or fine-subdivision warnings");
         expect(!importChartBpm(QStringLiteral("00:00:000/150"), QStringLiteral("(120){4}1\n,2,E"), {}, 0).ok(),

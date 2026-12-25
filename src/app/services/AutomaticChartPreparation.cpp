@@ -26,6 +26,8 @@ QByteArray gameplaySignature(const SimaiParseResult& parsed)
     // durationSeconds includes the last empty comma's grid sample. Formatting
     // changes that sample density; E and the actual note tails define musical time.
     out << time(parsed.endSecond) << time(parsed.endQuarterBeat);
+    out << qint64(parsed.vigCues.size());
+    for (const auto& cue : parsed.vigCues) out << time(cue.quarterBeat) << cue.focus;
     out << qint64(parsed.noteMarkers.size());
     for (const auto& n : parsed.noteMarkers) {
         out << time(n.second) << time(n.endSecond) << time(n.slideTraceSecond)
@@ -80,7 +82,8 @@ bool normalize(SimaiDocument* document, const chart_transform::ChartNormalizatio
         if (!result.ok) { *error = result.errorMessage; return false; }
         if (result.text == difficulty->chart) continue;
         const auto after = SimaiParser::parseForTimeline(result.text, timing);
-        if (!after.annotationErrors.isEmpty() || gameplaySignature(before) != gameplaySignature(after)) {
+        if (!after.annotationErrors.isEmpty() || gameplaySignature(before) != gameplaySignature(after)
+            || !chart_transform::preservesPlaybackMarkers(difficulty->chart, before, result.text, after)) {
             *error = QStringLiteral("Automatic normalization would change timing or note semantics in difficulty %1.").arg(id);
             return false;
         }

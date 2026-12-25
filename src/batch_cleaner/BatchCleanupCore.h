@@ -34,7 +34,7 @@ struct CommentStripResult {
     int removedTimeSignatures = 0;
 };
 
-// Drops `||` comments from one difficulty's chart text. Inline meter comments
+// Drops prose, retaining Drop and Vig timing controls. Inline meter comments
 // (`|| 3/4`) set measure boundaries for the parser and normalization, so they
 // stay unless `removeTimeSignatures`. A line that held only a comment is
 // removed together with its break.

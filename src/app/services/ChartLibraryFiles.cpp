@@ -122,7 +122,8 @@ bool normalize(const QByteArray& original, QByteArray* output, QString* error,
         const auto result = chart_transform::normalizeChartText(chart, timing, options);
         if (!result.ok) return fail(error, result.errorMessage);
         const auto after = SimaiParser::parseForTimeline(result.text, timing);
-        if (!after.ok || !automatic_chart::normalizationPreservesGameplay(before, after))
+        if (!after.ok || !automatic_chart::normalizationPreservesGameplay(before, after)
+            || !chart_transform::preservesPlaybackMarkers(chart, before, result.text, after))
             return fail(error, qtTrId("library.timing_changed").arg(it->key));
         QString replacement = result.text;
         if (it->end < text.size() && !replacement.endsWith(QLatin1Char('\n'))) replacement += QLatin1Char('\n');

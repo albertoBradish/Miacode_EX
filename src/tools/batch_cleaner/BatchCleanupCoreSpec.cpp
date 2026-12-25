@@ -72,6 +72,25 @@ void stripsCommentsButKeepsMeter()
     const CommentStripResult noMeter = stripChartComments(chart, true);
     expect(noMeter.removedTimeSignatures == 1 && noMeter.text == QStringLiteral("(120){4}1,2,\n3,4,5,\r\nE"),
            QStringLiteral("meter comment goes when requested"), noMeter.text);
+    const QString cues = QStringLiteral(
+        "(120){8}1,\r\n||Drop\r\n|| vIg\r\n2,\r\n||Vig\r\n||Drop\r\n"
+        "|| Drop Start\r\n||VIG IN\r\n3,\r\n|| VIG OUT\r\n|| Drop End\r\nE");
+    const auto stripped = stripChartComments(QStringLiteral("||Drop test\n||Vigorous\n|Drop\n") + cues, true);
+    expect(stripped.text == cues && stripped.removedComments == 3,
+        QStringLiteral("cleaning protects only playback commands, including legacy markers"), stripped.text);
+    const auto inlineText = stripChartComments(QStringLiteral("1, ||Drop\r\n  ||Vig\r\n2,||VIG OUT\r\n||Vig\r\nE"), true);
+    expect(inlineText.text == QStringLiteral("1,\r\n  ||Vig\r\n2,\r\n||Vig\r\nE") && inlineText.removedComments == 2,
+        QStringLiteral("only standalone directives survive comment removal"), inlineText.text);
+    auto document = SimaiDocument::fromText(QStringLiteral("&inote_5=") + cues);
+    CleanupOptions options;
+    options.stripTimeSignatures = true;
+    options.unifyDesigner = false;
+    const auto report = cleanupDocument(&document, options);
+    const auto cleaned = document.difficulty(5)->chart;
+    expect(report.removedComments == 0 && cleaned != cues && cleaned.contains("||VIG IN")
+        && cleaned.contains("|| vIg") && cleaned.count("||Drop") == 2
+        && cleaned.contains("|| Drop Start") && cleaned.contains("|| Drop End") && cleaned.contains("|| VIG OUT"),
+        QStringLiteral("batch normalization and the second stripping pass retain timed markers"), cleaned);
 }
 
 void unifiesDesignerOfChartedDifficulties()
@@ -145,17 +164,33 @@ void normalizeRunsOnStrippedChart()
            QString::number(report.removedComments));
 }
 
-// The negative-HS sample makes the normalizer move `<HS*N>` onto other notes;
-// the guard must keep the original layout for that difficulty.
+// The upstream normalizer now splits at HS changes. Verify the speed of
+// every note, then provoke a real timing change in the same chart.
 void keepsLayoutWhenNormalizationChangesNotes()
 {
     const QString original = QString::fromUtf8(readFile(QStringLiteral("samples/negative_hs_demo/maidata.txt")));
     expect(!original.isEmpty(), QStringLiteral("negative HS sample is readable from the source tree"));
     SimaiDocument document = SimaiDocument::fromText(original);
-    const QString before = document.difficulty(5)->chart;
+    const auto originalNotes = SimaiParser::parseForTimeline(document.difficulty(5)->chart).noteMarkers;
     CleanupOptions options;
     options.stripComments = false;
     options.unifyDesigner = false;
+    const auto exact = cleanupDocument(&document, options);
+    const auto restored = SimaiParser::parseForTimeline(document.difficulty(5)->chart).noteMarkers;
+    bool preserved = !originalNotes.isEmpty() && originalNotes.size() == restored.size()
+        && exact.warnings.isEmpty() && exact.difficulties.first().normalized;
+    for (int i = 0; preserved && i < originalNotes.size(); ++i) {
+        const auto& a = originalNotes.at(i);
+        const auto& b = restored.at(i);
+        preserved = a.lane == b.lane && a.type == b.type && a.hsMultiplier == b.hsMultiplier
+            && qAbs(a.second - b.second) <= 1e-6;
+    }
+    expect(preserved, QStringLiteral("negative HS stays attached to each original note"));
+    document = SimaiDocument::fromText(original);
+    auto& chart = document.ensureDifficulty(5).chart;
+    chart.replace(QStringLiteral("1h[2:1]"), QStringLiteral("1h[20:3]"));
+    options.normalization.reduceTo384Grid = true;
+    const QString before = chart;
     const DocumentCleanupReport report = cleanupDocument(&document, options);
     expect(document.difficulty(5)->chart == before, QStringLiteral("chart layout is kept"));
     expect(report.warnings.size() == 1 && !report.difficulties.first().normalized,

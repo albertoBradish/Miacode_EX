@@ -141,6 +141,11 @@ int main(int argc, char** argv)
     check(guard.press(1500, false) == SpaceInputGuard::Action::TogglePlayback, "expired sequence stays locked");
     guard.interruptSequence();
     check(guard.press(1550, false) == SpaceInputGuard::Action::TogglePlayback, "another key breaks the gesture");
+    check(guard.press(1600, false, true) == SpaceInputGuard::Action::Insert
+        && guard.press(1650, true, true) == SpaceInputGuard::Action::Ignore
+        && guard.press(1700, false) == SpaceInputGuard::Action::TogglePlayback
+        && guard.press(1750, false) == SpaceInputGuard::Action::TogglePlayback && !guard.unlocked(),
+        "an intentional edit consumes no playback command and breaks the previous tap sequence");
 
     using namespace miacode::metadata;
     check(validateField("desid_6", "001, 1065").isEmpty(), "collaboration IDs retain leading zeros");
@@ -155,7 +160,8 @@ int main(int argc, char** argv)
     const QString path = directory.filePath("maidata.txt");
     const QByteArray original = QByteArray("\xEF\xBB\xBF") +
         "&title=Fixture\r\n&lv_2=\r\n&inote_2=E\r\n&lv_5=12\r\n&lv_6=13\r\n&desid_6=001\r\n&unknown=keep & this\r\n"
-        "&inote_5=(120){4}1,2,3,4,E\r\n&inote_6=(120){4}5,6,7,8,E\r\n";
+        "&inote_5=(120){4}1,\r\n||Drop\r\n||Vig\r\n2,3,\r\n||Drop\r\n||Vig\r\n4,E\r\n"
+        "&inote_6=(120){4}5,6,7,8,E\r\n";
     check(write(path, original), "raw BOM/CRLF fixture written");
     QString backup;
     check(miacode::chart_file_safety::backupOriginal(path, &backup), "raw backup succeeds");
@@ -192,6 +198,9 @@ int main(int argc, char** argv)
     check(workspace.document().difficulty(2) && workspace.document().difficulty(2)->chart.trimmed() == "E",
           "intentional empty difficulty survives automatic preparation");
     const auto disk = SimaiDocument::fromText(QString::fromUtf8(read(path)));
+    check(disk.difficulty(5) && disk.difficulty(5)->chart.count("||Drop") == 2
+        && disk.difficulty(5)->chart.count("||Vig") == 2,
+        "automatic ZIP preparation retains all playback marker lines");
     check(disk.difficulty(6) && disk.difficulty(6)->chart != workspace.document().difficulty(6)->chart,
           "normalization never silently saves unrelated unsaved notes");
     check(fieldValue(disk, "desid_6") == "001" && fieldValue(disk, "unknown").contains("& this"),

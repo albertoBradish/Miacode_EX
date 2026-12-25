@@ -20,6 +20,7 @@
 
 #include "core/chart/document/SimaiDocument.h"
 #include "core/chart/parser/SimaiParser.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 #include "core/chart/transform/ChartNormalization.h"
 #include "app/services/ChartNormalizationPreferences.h"
 #include "core/chart/transform/Non384SnapTable.h"
@@ -891,8 +892,118 @@ void expectSubdivisionInContext(
         err);
 }
 
+// Compare every physical cue (including orphans and co-timed instructions)
+// against the parser's comma clock, before any pairing or suppression.
+QStringList cuePositions(const QString& text)
+{
+    const auto parsed = SimaiParser::parseForTimeline(text);
+    const auto lines = text.split(u'\n');
+    int beat = 0;
+    QStringList result;
+    for (int i = 0; i < lines.size(); ++i) {
+        const auto& line = lines[i];
+        const int comment = miacode::simai::lineCommentStart(line);
+        if (comment < 0) continue;
+        const auto body = line.mid(comment).trimmed();
+        if (!miacode::chart_transform::isPlaybackMarkerComment(body)) continue;
+        while (beat < parsed.beatMarkers.size() && parsed.beatMarkers.at(beat).sourceLine <= i + 1) ++beat;
+        const auto quarter = beat < parsed.beatMarkers.size() ? parsed.beatMarkers.at(beat).quarterBeat : parsed.endQuarterBeat;
+        const auto second = beat < parsed.beatMarkers.size() ? parsed.beatMarkers.at(beat).second : parsed.endSecond;
+        result << QStringLiteral("%1 %2 %3 %4").arg(body)
+            .arg(line.left(comment).trimmed().isEmpty()).arg(quarter, 0, 'f', 7).arg(second, 0, 'f', 7);
+    }
+    return result;
+}
+
+void verifyCueNormalization(QTextStream& err, int* failed)
+{
+    using namespace miacode::chart_transform;
+    const QString chart = QStringLiteral(
+        "(120){8}1~l,2, || prose ending in e\r\n"
+        "  ||Drop\r\n||Vig\r\n3,,\r\n|| VIG IN\r\n|| Drop Start\r\n"
+        "(180) || 3/4\r\n{12}4,5,,,\r\n|| Drop End\r\n||VIG OUT\r\n"
+        "||drop\r\n|| vIg\r\n6,\r\n|| Drop\r\n||Vig\r\n"
+        "7,8,\r\n||Vig\r\n||Drop\r\n||Drop\r\n"
+        "1, ||Drop preview only\r\n||Vigorous\r\n||Vig\r\n2,E");
+    const QStringList cases{
+        chart, QStringLiteral("(150){7}1,\n||Drop\n2,,\n||Vig\n3,,\n||Drop\n4,,\n||Vig\nE"),
+        QStringLiteral("(120){4}1-5[4:1]~[track=0:l|0.5:r],\n||Drop\n2,\n||Drop\n3,E"),
+        QStringLiteral("(120){8}1,2 || comment\n||Drop\n,3,\n||Drop\n4,E"),
+        QStringLiteral("(120){4}1, ||Drop\n2, ||Vig\n3,\n||Drop\n4,E || tail\n||Drop"),
+        QStringLiteral("(120){4}1,\n||Drop\n2,|| prose\n||Drop\n3,|| ends here")
+    };
+    for (const auto syntax : {ChartNormalizationSyntax::SegmentPreserving, ChartNormalizationSyntax::CompactSingleLine}) {
+        ChartNormalizationOptions options;
+        options.syntax = syntax;
+        for (const auto& source : cases) {
+            const auto first = normalizeChartText(source, {}, options);
+            const auto second = normalizeChartText(first.text, {}, options);
+            const auto whole = normalizeChartSelectionText(source, 0, source.size(), {}, options);
+            const auto before = SimaiParser::parseForTimeline(source);
+            const auto after = SimaiParser::parseForTimeline(first.text);
+            expectTrue(first.ok && whole.ok && second.ok && before.ok && after.ok,
+                QStringLiteral("cue normalization accepts chart: ") + first.errorMessage + whole.errorMessage
+                    + second.errorMessage + source, failed, err);
+            expectEqual(whole.text, first.text, QStringLiteral("whole selection uses identical formatting"), failed, err);
+            expectEqual(second.text, first.text, QStringLiteral("cue normalization is idempotent"), failed, err);
+            expectEqual(cuePositions(first.text).join(u'\n'), cuePositions(source).join(u'\n'),
+                QStringLiteral("cue spelling, order, standalone status, beat and time survive"), failed, err);
+            expectTrue(noteHsMismatch(source, first.text).isEmpty() && nearlyEqual(before.endSecond, after.endSecond)
+                && nearlyEqual(before.endQuarterBeat, after.endQuarterBeat)
+                && before.vigCues.size() == after.vigCues.size()
+                && SimaiParser::parseGrid(source).boundaries.size() == SimaiParser::parseGrid(first.text).boundaries.size(),
+                QStringLiteral("notes, song duration and active cues survive: ") + first.text, failed, err);
+            if (source == chart)
+                expectTrue(first.text != source && first.text.contains("1~l") && first.text.contains("|| 3/4")
+                    && first.text.contains("||Drop preview only") && first.text.contains("||Vigorous")
+                    && !QString(first.text).remove("\r\n").contains(u'\n'),
+                    QStringLiteral("formatting is active and keeps annotations, prose, meter and CRLF"), failed, err);
+            if (source.contains("track="))
+                expectTrue(first.text.contains("~[track=0:l|0.5:r]"),
+                    QStringLiteral("hand-track separators are not comment delimiters"), failed, err);
+        }
+    }
+
+    const QString full = QStringLiteral("(120){8}1,\r\n||Drop\r\n2,,\r\n||Vig\r\n3,\r\n||Drop\r\n4,\r\n||Vig\r\nE");
+    const int drop = full.indexOf("||Drop"), vig = full.indexOf("||Vig");
+    for (int begin : {drop, drop + 1, drop + 3, int(full.indexOf("2,"))}) {
+        for (int end : {vig, vig + 1, vig + 3, vig + 5, vig + 7}) {
+            const auto normalized = normalizeChartSelectionText(full, begin, end);
+            const auto replacement = composeNormalizedSelectionReplacement(full, begin, end, normalized.text);
+            const auto spliced = full.left(begin) + replacement + full.mid(end);
+            const int nextEnd = begin + replacement.size();
+            const auto again = normalizeChartSelectionText(spliced, begin, nextEnd);
+            expectTrue(again.ok && composeNormalizedSelectionReplacement(spliced, begin, nextEnd, again.text) == replacement,
+                QStringLiteral("normalizing the same selected lines twice is stable: ") + spliced, failed, err);
+            expectTrue(normalized.ok && cuePositions(full) == cuePositions(spliced)
+                && noteHsMismatch(full, spliced).isEmpty() && SimaiParser::parseForTimeline(spliced).ok,
+                QStringLiteral("selection across partial || and CRLF keeps cues and following notes: ") + spliced, failed, err);
+        }
+    }
+    const QString runs = QStringLiteral("{8}1,,,\n||Drop\n,2,,\n||Vig\n3,,\n||Drop\n||Vig\nE");
+    const QString tail = QStringLiteral("(120){8}1, ||Drop\n2,\n||Vig\n3,\n||Drop\n4,E");
+    for (int end = int(tail.indexOf(" ||Drop")); end < tail.indexOf(u'\n'); ++end) {
+        const auto normalized = normalizeChartSelectionText(tail, 0, end);
+        const auto result = composeNormalizedSelectionReplacement(tail, 0, end, normalized.text) + tail.mid(end);
+        expectTrue(normalized.ok && cuePositions(result) == cuePositions(tail) && noteHsMismatch(tail, result).isEmpty(),
+            QStringLiteral("a partial selection cannot activate a lookalike in a trailing comment"), failed, err);
+    }
+    for (const auto step : {SubdivisionStep::Raise, SubdivisionStep::Lower,
+                            SubdivisionStep::RaiseHalfStep, SubdivisionStep::LowerHalfStep}) {
+        const auto transformed = transformSubdivisionSelection(runs, {}, step);
+        expectTrue(cuePositions(runs) == cuePositions(transformed.text) && noteHsMismatch(runs, transformed.text).isEmpty(),
+            QStringLiteral("subdivision never rounds through a marker: ") + transformed.text, failed, err);
+    }
+    const auto selection = full.mid(drop, vig + 5 - drop);
+    const auto raised = raiseSubdivisionForSelection(selection, {full.left(drop), full.mid(vig + 5)});
+    const auto joined = full.left(drop) + raised + full.mid(vig + 5);
+    expectTrue(raised != selection && cuePositions(joined) == cuePositions(full) && noteHsMismatch(full, joined).isEmpty(),
+        QStringLiteral("borrowed and restored grids stay outside standalone cue lines"), failed, err);
+}
+
 void runInlineSpecs(QTextStream& err, int* failed)
 {
+    verifyCueNormalization(err, failed);
     {
         int changed = 0;
         const QString input = QStringLiteral("B8h");

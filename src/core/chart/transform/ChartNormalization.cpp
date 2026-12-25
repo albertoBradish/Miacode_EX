@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <numeric>
 
@@ -16,18 +17,88 @@
 
 namespace miacode::chart_transform {
 
-namespace {
-
-bool selectionStartsAtLineStart(const QString& text, int selectionStart)
+bool isPlaybackMarkerComment(QStringView comment)
 {
-    return selectionStart <= 0 || text.at(selectionStart - 1) == QLatin1Char('\n');
+    if (!comment.startsWith(u"||")) return false;
+    const auto body = comment.sliced(2).trimmed();
+    const auto matches = [body](QStringView name, QStringView start, QStringView end) {
+        if (!body.startsWith(name, Qt::CaseInsensitive)) return false;
+        if (body.size() == name.size()) return true;
+        if (!body.at(name.size()).isSpace()) return false;
+        const auto suffix = body.sliced(name.size()).trimmed();
+        return suffix.compare(start, Qt::CaseInsensitive) == 0 || suffix.compare(end, Qt::CaseInsensitive) == 0;
+    };
+    return matches(u"Drop", u"Start", u"End") || matches(u"Vig", u"IN", u"OUT");
 }
 
-bool selectionEndsAtLineBoundary(const QString& text, int selectionEnd)
+bool preservesPlaybackMarkers(QStringView before, const SimaiParseResult& original,
+    QStringView after, const SimaiParseResult& rewritten, bool compareBeats)
 {
-    return selectionEnd >= text.size()
-        || (selectionEnd < text.size() && text.at(selectionEnd) == QLatin1Char('\n'))
-        || (selectionEnd > 0 && text.at(selectionEnd - 1) == QLatin1Char('\n'));
+    struct Cue { QStringView text; double second; double quarter; };
+    const auto collect = [](QStringView chart, const SimaiParseResult& parsed) {
+        QVector<Cue> cues;
+        if (!chart.contains(u"||")) return cues;
+        int lineNumber = 1;
+        qsizetype beat = 0;
+        while (!chart.isEmpty()) {
+            const auto newline = chart.indexOf(u'\n');
+            const auto line = (newline < 0 ? chart : chart.first(newline)).trimmed();
+            if (isPlaybackMarkerComment(line)) {
+                while (beat < parsed.beatMarkers.size() && parsed.beatMarkers.at(beat).sourceLine < lineNumber)
+                    ++beat;
+                if (beat < parsed.beatMarkers.size()) {
+                    const auto& next = parsed.beatMarkers.at(beat);
+                    cues.append({line, next.second, next.quarterBeat});
+                } else {
+                    cues.append({line, parsed.endSecond, parsed.endQuarterBeat});
+                }
+            }
+            if (newline < 0) break;
+            chart = chart.sliced(newline + 1);
+            ++lineNumber;
+        }
+        return cues;
+    };
+    const auto left = collect(before, original);
+    const auto right = collect(after, rewritten);
+    return std::equal(left.cbegin(), left.cend(), right.cbegin(), right.cend(), [compareBeats](const Cue& a, const Cue& b) {
+        return a.text == b.text && std::abs(a.second - b.second) <= 1e-6
+            && (!compareBeats || std::abs(a.quarter - b.quarter) <= 1e-6);
+    });
+}
+
+namespace {
+
+QString lineBreakFor(const QString& text)
+{
+    return text.contains(QStringLiteral("\r\n")) ? QStringLiteral("\r\n") : QStringLiteral("\n");
+}
+
+bool atLineEnd(const QString& text, int position)
+{
+    return position >= text.size() || text.at(position) == u'\n' || text.at(position) == u'\r';
+}
+
+bool startsWithinComment(const QString& text, int start)
+{
+    if (start <= 0 || text.at(start - 1) == u'\n') return false;
+    if (simai::commentStartForPosition(text, start) >= 0) return true;
+    const int lineStart = text.lastIndexOf(u'\n', start - 1) + 1;
+    int marker = start;
+    while (!atLineEnd(text, marker) && text.at(marker).isSpace()) ++marker;
+    return QStringView(text).sliced(marker).startsWith(u"||")
+        && !QStringView(text).mid(lineStart, start - lineStart).trimmed().isEmpty();
+}
+
+bool inlineMarkerAt(const QString& text, int position)
+{
+    int marker = position;
+    while (!atLineEnd(text, marker) && text.at(marker).isSpace()) ++marker;
+    if (!QStringView(text).sliced(marker).startsWith(u"||")) return false;
+    const int start = marker > 0 ? int(text.lastIndexOf(u'\n', marker - 1)) + 1 : 0;
+    const int end = text.indexOf(u'\n', marker);
+    return !QStringView(text).mid(start, marker - start).trimmed().isEmpty()
+        && isPlaybackMarkerComment(QStringView(text).mid(marker, end < 0 ? -1 : end - marker));
 }
 
 }  // namespace
@@ -39,11 +110,18 @@ QString composeNormalizedSelectionReplacement(
     const QString& normalizedText)
 {
     QString replacement = normalizedText;
-    if (!selectionStartsAtLineStart(original, selectionStart)) {
-        replacement.prepend(QStringLiteral("\n\n"));
+    if (QStringView(original).mid(selectionStart, selectionEnd - selectionStart) == replacement)
+        return replacement;
+    const QString newline = lineBreakFor(original);
+    if (selectionStart > 0 && original.at(selectionStart - 1) != u'\n'
+        && !startsWithinComment(original, selectionStart)) {
+        replacement.prepend(newline + newline);
     }
-    if (!selectionEndsAtLineBoundary(original, selectionEnd)) {
-        replacement.append(QLatin1Char('\n'));
+    // A newline inside the selection is removed along with it. Never let the
+    // final comment consume unselected notes, or split a partially selected ||.
+    if (!atLineEnd(original, selectionEnd) && !inlineMarkerAt(original, selectionEnd) && !replacement.endsWith(u'\n')
+        && simai::commentStartForPosition(original, selectionEnd) < 0) {
+        replacement.append(newline);
     }
     return replacement;
 }
@@ -209,6 +287,7 @@ QVector<int> preferredSnapSubdivisionBeats()
 
 enum class BoundaryItemKind {
     StandaloneText,
+    InlineComment,
     Bpm,
     TimeSignature,
 };
@@ -216,6 +295,7 @@ enum class BoundaryItemKind {
 struct BoundaryItem {
     BoundaryItemKind kind = BoundaryItemKind::StandaloneText;
     QString text;
+    int beats = 0;
 };
 
 using MomentGroups = QVector<QStringList>;
@@ -846,20 +926,15 @@ bool lineTailIsTerminalMarker(const QString& line, int startIndex)
     return isTerminalMarkerText(tail);
 }
 
-bool textHasTerminalMarker(const QString& text)
+bool playbackMarkerFollows(QStringView text)
 {
-    const QStringList lines = text.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
-    for (QString line : lines) {
-        if (line.endsWith(QLatin1Char('\r'))) {
-            line.chop(1);
-        }
-        for (int index = 0; index < line.size(); ++index) {
-            const QChar ch = line.at(index);
-            if ((ch == QLatin1Char('E') || ch == QLatin1Char('e'))
-                && lineTailIsTerminalMarker(line, index)) {
-                return true;
-            }
-        }
+    if (!text.contains(u"||")) return false;
+    while (!text.isEmpty()) {
+        const auto newline = text.indexOf(u'\n');
+        const auto line = newline < 0 ? text : text.first(newline);
+        if (isPlaybackMarkerComment(line.trimmed())) return true;
+        if (newline < 0) break;
+        text = text.sliced(newline + 1);
     }
     return false;
 }
@@ -920,7 +995,16 @@ void appendBoundaryItems(QStringList* lines, const QVector<BoundaryItem>& items)
             index += consumed;
             continue;
         }
-        lines->append(item.text);
+        if (item.kind == BoundaryItemKind::InlineComment) {
+            int previous = lines->size() - 1;
+            while (previous >= 0 && lines->at(previous).isEmpty()) --previous;
+            if (previous >= 0 && simai::lineCommentStart(lines->at(previous)) < 0)
+                (*lines)[previous].append(u' ').append(item.text);
+            else
+                lines->append(QStringLiteral("{%1} ").arg(item.beats) + item.text);
+        } else {
+            lines->append(item.text);
+        }
         ++index;
     }
 }
@@ -1485,9 +1569,9 @@ ChartNormalizationResult normalizeChartFragment(
     const miacode::simai::SimaiTimingMetadata& timingMetadata,
     const NormalizationSeed& seed,
     const ChartNormalizationOptions& options,
-    bool appendTerminalMarker,
     bool injectLeadingTimeSignature,
-    bool appendTrailingBeatsMarker = true)
+    bool appendTrailingBeatsMarker = true,
+    bool protectTiming = false)
 {
     ChartNormalizationResult result;
     tExactSubdivisionExceeded = false;
@@ -1656,11 +1740,17 @@ ChartNormalizationResult normalizeChartFragment(
     };
 
     const QStringList lines = input.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
+    QStringList terminalLines;
     for (QString line : lines) {
         if (line.endsWith(QLatin1Char('\r'))) {
             line.chop(1);
         }
+        if (!terminalLines.isEmpty()) {
+            if (!line.trimmed().isEmpty()) terminalLines.append(line);
+            continue;
+        }
         if (isTerminalMarkerText(line)) {
+            terminalLines.append(QStringLiteral("E"));
             finalizeGroup();
             closeActiveSegmentAt(currentPositionWhole, true);
             continue;
@@ -1687,8 +1777,16 @@ ChartNormalizationResult normalizeChartFragment(
                         numerator,
                         denominator);
                 } else {
-                    splitMeasureAtCurrentPosition(
-                        BoundaryItem{BoundaryItemKind::StandaloneText, line.mid(index).trimmed()});
+                    const QString comment = line.mid(index).trimmed();
+                    auto kind = BoundaryItemKind::StandaloneText;
+                    if (isPlaybackMarkerComment(comment)) {
+                        protectTiming = true;
+                        // Only standalone markers are active. Keep a lookalike
+                        // after code inline, even if its original {N} is folded.
+                        if (!QStringView(line).first(index).trimmed().isEmpty())
+                            kind = BoundaryItemKind::InlineComment;
+                    }
+                    splitMeasureAtCurrentPosition(BoundaryItem{kind, comment, currentBeats});
                 }
                 terminatedByComment = true;
                 break;
@@ -1779,6 +1877,7 @@ ChartNormalizationResult normalizeChartFragment(
                 flushToken();
                 finalizeGroup();
                 closeActiveSegmentAt(currentPositionWhole, true);
+                terminalLines.append(QStringLiteral("E") + line.mid(index + 1));
                 break;
             }
 
@@ -1821,9 +1920,17 @@ ChartNormalizationResult normalizeChartFragment(
         }
         appendBoundaryItems(&outputLines, measure.leadingItems);
         bool renderedCompactUnitMeasure = false;
-        if (!measure.lengthWhole.isZero() || !measure.moments.isEmpty()) {
-            const QString renderedLine = renderMeasureLine(measure, options);
-            if (tExactSubdivisionExceeded) {
+        if (!measure.lengthWhole.isZero()) {
+            // Rounding a partial measure before a cue shifts every subsequent cue.
+            const bool offGrid = protectTiming
+                && (!segment_policy::rationalFits384Grid(toPolicyRational(measure.lengthWhole))
+                    || std::any_of(measure.moments.cbegin(), measure.moments.cend(), [](const auto& moment) {
+                        return !segment_policy::rationalFits384Grid(toPolicyRational(moment.positionWhole));
+                    }));
+            const QString renderedLine = offGrid
+                ? renderExactRangeAsSingleChunk(measure, Rational(), measure.lengthWhole)
+                : renderMeasureLine(measure, options);
+            if (tExactSubdivisionExceeded || renderedLine.isEmpty()) {
                 result.errorMessage = qtTrId("library.fine_subdivision")
                                           .arg(kMaximumExactSubdivisionBeats);
                 return result;
@@ -1833,6 +1940,17 @@ ChartNormalizationResult normalizeChartFragment(
             outputLines.append(renderedLine);
             ++emittedMeasureLines;
             ++sectionMeasureIndex;
+        }
+        // A note before a comment can share the next comma with the next
+        // line. Renderers only consume [0, length), so emit the endpoint once.
+        if (!measure.moments.isEmpty() && measure.moments.last().positionWhole == measure.lengthWhole) {
+            const auto endpoint = buildMomentText(measure.moments.last().groups, 0, false);
+            // Its comma belongs after the comment. Keep the note on a line
+            // with the preceding comma so the strict parser can read it again.
+            if (!outputLines.isEmpty() && outputLines.last().endsWith(u','))
+                outputLines.last().append(endpoint);
+            else
+                outputLines.append(endpoint);
         }
         const int sectionLength = !options.splitEveryFourMeasures && options.sectionMeasureCount == 4
             ? 0
@@ -1854,13 +1972,15 @@ ChartNormalizationResult normalizeChartFragment(
     while (!outputLines.isEmpty() && outputLines.constLast().isEmpty()) {
         outputLines.removeLast();
     }
-    if (!appendTerminalMarker && appendTrailingBeatsMarker) {
+    if (terminalLines.isEmpty() && appendTrailingBeatsMarker) {
         // Selection mode: when following text will consume the current
         // subdivision, restore the final active {N}.
         const int targetBeats = qMax(1, currentBeats);
         int lastEmittedBeats = -1;
         for (int i = outputLines.size() - 1; i >= 0; --i) {
-            const QString& line = outputLines.at(i);
+            const auto& raw = outputLines.at(i);
+            const int comment = simai::lineCommentStart(raw);
+            const QString line = comment < 0 ? raw : raw.left(comment);
             const int closeBrace = line.lastIndexOf(QLatin1Char('}'));
             if (closeBrace < 0) continue;
             const int openBrace = line.lastIndexOf(QLatin1Char('{'), closeBrace);
@@ -1876,12 +1996,11 @@ ChartNormalizationResult normalizeChartFragment(
             outputLines.append(QStringLiteral("{%1}").arg(targetBeats));
         }
     }
-    if (appendTerminalMarker) {
-        outputLines.append(QStringLiteral("E"));
-    }
+    outputLines.append(terminalLines);
 
     result.ok = true;
     result.text = outputLines.join(QLatin1Char('\n'));
+    if (input.contains(QStringLiteral("\r\n"))) result.text.replace(u'\n', QStringLiteral("\r\n"));
     result.measureLineCount = emittedMeasureLines;
     result.changedCount = result.text == input ? 0 : qMax(1, emittedMeasureLines);
     return result;
@@ -1899,7 +2018,6 @@ ChartNormalizationResult normalizeChartText(
         timingMetadata,
         seedFromTimingMetadata(timingMetadata),
         options,
-        textHasTerminalMarker(input),
         false,
         false);
 }
@@ -1921,29 +2039,60 @@ ChartNormalizationResult normalizeChartSelectionText(
         return result;
     }
 
+    // Edges can bisect a delimiter or its body. Leave those parts attached to
+    // the original physical line and normalize the complete code between them.
+    const int originalStart = selectionStart;
+    const int originalEnd = selectionEnd;
+    if (startsWithinComment(fullText, selectionStart)) {
+        const int newline = fullText.indexOf(u'\n', selectionStart);
+        selectionStart = newline < 0 ? selectionEnd : qMin(selectionEnd, newline + 1);
+    }
+    if (!atLineEnd(fullText, selectionEnd)) {
+        const int comment = simai::commentStartForPosition(fullText, selectionEnd);
+        if (comment >= 0) selectionEnd = comment;
+    }
+    if (selectionStart >= selectionEnd) {
+        ChartNormalizationResult unchanged;
+        unchanged.ok = true;
+        unchanged.text = fullText.mid(originalStart, originalEnd - originalStart);
+        return unchanged;
+    }
+    const QString fragment = fullText.mid(selectionStart, selectionEnd - selectionStart);
     NormalizationSeed seed = scanNormalizationSeed(fullText.left(selectionStart), timingMetadata);
-    const bool shouldInjectLeadingTimeSignature =
-        options.startAtNewMeasure && !seed.startPhaseWhole.isZero();
+    bool shouldInjectLeadingTimeSignature = options.startAtNewMeasure && !seed.startPhaseWhole.isZero();
+    if (shouldInjectLeadingTimeSignature) {
+        const auto trimmed = QStringView(fragment).trimmed();
+        const auto newline = trimmed.indexOf(u'\n');
+        const auto first = (newline < 0 ? trimmed : trimmed.first(newline)).toString();
+        shouldInjectLeadingTimeSignature = !first.startsWith(u'(')
+            && !simai::parseInlineTimeSignatureComment(first, 0, nullptr, nullptr);
+    }
     if (options.startAtNewMeasure) {
         seed.startPhaseWhole = Rational();
     }
 
-    // Append carry only when following text will consume the current
-    // subdivision before reaching E, another {N}, or an ordinary || boundary.
-    const bool selectedTextHasTerminalMarker = textHasTerminalMarker(
-        fullText.mid(selectionStart, selectionEnd - selectionStart));
-    const bool appendTrailingBeatsMarker =
-        !selectedTextHasTerminalMarker
-        && segment_policy::followingTextNeedsBeatsCarry(fullText.mid(selectionEnd));
-
-    return normalizeChartFragment(
-        fullText.mid(selectionStart, selectionEnd - selectionStart),
+    const QString remainder = fullText.mid(selectionEnd);
+    auto result = normalizeChartFragment(
+        fragment,
         timingMetadata,
         seed,
         options,
-        selectedTextHasTerminalMarker,
         shouldInjectLeadingTimeSignature,
-        appendTrailingBeatsMarker);
+        segment_policy::followingTextNeedsBeatsCarry(remainder),
+        playbackMarkerFollows(remainder));
+    if (!result.ok) return result;
+    const auto newline = lineBreakFor(fullText);
+    if (newline.size() == 2 && !fragment.contains(newline)) result.text.replace(u'\n', newline);
+    if (selectionStart > originalStart)
+        result.text.prepend(fullText.mid(originalStart, selectionStart - originalStart));
+    if (selectionEnd < originalEnd) {
+        if (!result.text.isEmpty() && !result.text.endsWith(u'\n') && !inlineMarkerAt(fullText, selectionEnd))
+            result.text.append(newline);
+        result.text.append(fullText.mid(selectionEnd, originalEnd - selectionEnd));
+    }
+    result.changedCount = QStringView(fullText).mid(originalStart, originalEnd - originalStart) == result.text
+        ? 0 : qMax(1, result.measureLineCount);
+    return result;
 }
 
 }  // namespace miacode::chart_transform

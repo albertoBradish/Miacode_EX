@@ -1,7 +1,11 @@
 #include "app/services/PreferenceDocument.h"
 #include "app/services/PreferenceJsonFile.h"
+#include "core/video/PreviewEffects.h"
+#include "common/RuntimePaths.h"
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QFile>
 #include <QJsonArray>
 #include <QStandardPaths>
 #include <QSemaphore>
@@ -31,6 +35,22 @@ int main(int argc, char** argv)
     QCoreApplication app(argc, argv);
     QTemporaryDir temporary;
     QTextStream err(stderr);
+    // The EX facade resolves its own runtime root independently of QStandardPaths.
+    const auto runtime = temporary.filePath("runtime");
+    QFile marker(temporary.filePath("StickingPackage.marker"));
+    QFile executable(temporary.filePath("app/MiaCode.exe"));
+    if (!temporary.isValid() || !QDir().mkpath(runtime) || !QDir().mkpath(temporary.filePath("app"))
+        || !marker.open(QIODevice::WriteOnly) || !executable.open(QIODevice::WriteOnly)) return 2;
+    marker.write("MiaCodeSticking portable package v1");
+    marker.close();
+    executable.close();
+    qputenv("MIACODE_HAND_ORDER_RUNTIME_ROOT", runtime.toUtf8());
+    QString runtimeError;
+    if (!miacode::runtime_paths::initializeFromEnvironment(&runtimeError)
+        || !miacode::runtime_paths::configureProcessEnvironment(&runtimeError)) {
+        err << runtimeError << Qt::endl;
+        return 2;
+    }
     bool ok = true;
     const auto expect = [&](bool condition, const char* message) {
         if (!condition) { err << "FAIL: " << message << '\n'; ok = false; }
@@ -39,6 +59,28 @@ int main(int argc, char** argv)
     using namespace miacode::preference_json_file;
     expect(temporary.isValid(), "temporary preferences directory");
     miacode::debug_log::setSessionProjectLogDirectory(temporary.path());
+    {
+        using miacode::preview_video::PreviewEffects;
+        const QString effectPath = temporary.filePath(QStringLiteral("drop-effects.json"));
+        Repository preferences(effectPath);
+        PreviewEffects selected;
+        selected.dropSpectrum = {false, PreviewEffects::Peaks, 47};
+        auto document = preferences.snapshot();
+        auto appSection = document.value("app").toObject();
+        auto preview = appSection.value("preview").toObject();
+        preview.insert("effects", selected.toJson());
+        appSection.insert("preview", preview);
+        document.insert("app", appSection);
+        expect(preferences.replace(document), "save disabled Drop spectrum with its style and strength");
+        Repository reopened(effectPath);
+        const auto settings = reopened.snapshot().value("app").toObject().value("preview").toObject();
+        PreviewEffects restored;
+        expect(restored.applyJson(settings.value("effects").toObject()) && restored == selected
+            && !restored.usesDrop(), "reopening preserves Drop settings without opting in");
+        expect(restored.applyJson({{"dropSpectrum", QJsonObject{{"enabled", true}}}})
+            && restored.dropSpectrum.style == PreviewEffects::Peaks && restored.dropSpectrum.intensity == 47
+            && !restored.dropFlash.enabled && !restored.beat.enabled, "live switch preserves style and other switches");
+    }
     const QString path = temporary.filePath(QStringLiteral("preferences.json"));
     Repository repository(path);
     const QJsonObject initial = repository.snapshot();

@@ -27,8 +27,10 @@ struct PreviewEffects {
     EffectSetting beat;
     // Stable template values. Spectral bars use neither setting.
     enum Trigger { Continuous, Break, Drop, Chart, Smart };
-    int beatTrigger = Continuous;
+    int beatTrigger = Smart;
     double beatInterval = 1.0;
+    // Stable IDs shared with preview preferences, templates and worker snapshots.
+    enum DropSpectrumStyle { Bars = 0, Ribbon = 1, Peaks = 2 };
     EffectSetting dropSpectrum;
     EffectSetting dropFlash;
 
@@ -77,7 +79,7 @@ struct PreviewEffects {
         if (!read(QStringLiteral("trail"), next.trail, 3)
             || !read(QStringLiteral("judge"), next.judge, 2)
             || !read(QStringLiteral("beat"), next.beat, 3)
-            || !read(QStringLiteral("dropSpectrum"), next.dropSpectrum, 1)
+            || !read(QStringLiteral("dropSpectrum"), next.dropSpectrum, Peaks + 1)
             || !read(QStringLiteral("dropFlash"), next.dropFlash, 1)) return false;
         const auto background = settings.value(QStringLiteral("beat")).toObject();
         const auto trigger = background.value(QStringLiteral("trigger"));

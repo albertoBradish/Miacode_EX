@@ -28,6 +28,7 @@ AppTabPages {
         required property string title
         required property var options
         readonly property var setting: root.values.effects?.[group] ?? ({})
+        readonly property bool expanded: setting.enabled === true
         readonly property int strength: setting.intensity ?? 70
         Layout.fillWidth: true
         spacing: Theme.settingsRowSpacing
@@ -50,11 +51,12 @@ AppTabPages {
                 sectionTitle: true
                 indicatorOnRight: false
                 text: row.title
-                checked: row.setting.enabled === true
+                checked: row.expanded
                 onToggled: row.change("enabled", checked)
             }
             LabeledSlider {
                 objectName: "effectIntensity_" + row.group
+                visible: row.expanded
                 label: qsTrId("effects.strength")
                 labelWidth: Math.min(78, Math.ceil(labelMetrics.width) + 4)
                 value: row.strength
@@ -70,7 +72,7 @@ AppTabPages {
 
         RowLayout {
             Layout.fillWidth: true
-            visible: row.options.length > 0
+            visible: row.expanded && row.options.length > 0
             spacing: 8
             Repeater {
                 model: row.options
@@ -566,7 +568,7 @@ AppTabPages {
         GridLayout {
             objectName: "beatTriggerControls"
             Layout.fillWidth: true
-            visible: beatRow.setting.style !== 2
+            visible: beatRow.expanded && beatRow.setting.style !== 2
             columns: width >= 510 ? 2 : 1
             columnSpacing: 20
             rowSpacing: Theme.settingsRowSpacing
@@ -575,20 +577,20 @@ AppTabPages {
                 label: qsTrId("effects.trigger")
                 labelWidth: 80
                 options: [
+                    {value: 4, label: qsTrId("effects.smart")},
                     {value: 0, label: qsTrId("effects.continuous")},
                     {value: 1, label: qsTrId("effects.break")},
                     {value: 2, label: qsTrId("effects.drop")},
-                    {value: 3, label: qsTrId("effects.chart")},
-                    {value: 4, label: qsTrId("effects.smart")}
+                    {value: 3, label: qsTrId("effects.chart")}
                 ]
-                currentValue: beatRow.setting.trigger ?? 0
+                currentValue: beatRow.setting.trigger ?? 4
                 onPicked: function(value) { beatRow.change("trigger", value) }
             }
             LabeledCombo {
                 comboObjectName: "beatFrequencyCombo"
                 label: qsTrId("effects.frequency")
                 labelWidth: 80
-                visible: (beatRow.setting.trigger ?? 0) === 0 || beatRow.setting.trigger === 2
+                visible: beatRow.setting.trigger === 0 || beatRow.setting.trigger === 2
                 options: [
                     {value: 0.5, label: qsTrId("effects.half_beat")},
                     {value: 1, label: qsTrId("effects.one_beat")},
@@ -605,6 +607,19 @@ AppTabPages {
             title: qsTrId("effects.drop_spectrum")
             options: []
         }
+        LabeledCombo {
+            comboObjectName: "dropSpectrumStyleCombo"
+            label: qsTrId("effects.drop_spectrum_style")
+            labelWidth: 80
+            visible: dropSpectrumRow.expanded
+            options: [
+                {value: 0, label: qsTrId("effects.drop_bars")},
+                {value: 1, label: qsTrId("effects.drop_ribbon")},
+                {value: 2, label: qsTrId("effects.drop_peaks")}
+            ]
+            currentValue: dropSpectrumRow.setting.style ?? 0
+            onPicked: value => dropSpectrumRow.change("style", value)
+        }
         EffectRow {
             id: dropFlashRow
             group: "dropFlash"
@@ -614,8 +629,8 @@ AppTabPages {
         Text {
             Layout.fillWidth: true
             visible: !!root.dropSource && !root.dropSource.dropAvailable
-                && ((beatRow.setting.style !== 2 && beatRow.setting.trigger === 2)
-                    || dropSpectrumRow.setting.enabled === true || dropFlashRow.setting.enabled === true)
+                && ((beatRow.expanded && beatRow.setting.style !== 2 && beatRow.setting.trigger === 2)
+                    || dropSpectrumRow.expanded || dropFlashRow.expanded)
             text: qsTrId("effects.no_drop")
             wrapMode: Text.Wrap
             color: Theme.colors.text.secondary

@@ -141,6 +141,7 @@ bool verify(Session& session, const Step& step, bool pipelined)
     spectrum->frames.resize(AudioSpectrum::kFramesPerSecond);
     for (int i = 20; i < 35; ++i) spectrum->frames[i].fill(0.8f);
     beatState.spectrum = spectrum;
+    effects.beatTrigger = PreviewEffects::Continuous;
     for (int style : {0, 1, 2}) {
         beatState.render.effects.beat = {true, style, 100};
         const auto pulse = renderBeat();
@@ -240,7 +241,14 @@ bool verify(Session& session, const Step& step, bool pipelined)
     ok &= require(renderBeat() == plain, QStringLiteral("missing audio never generates synthetic Drop bars"));
     beatState.spectrum = spectrum;
     const auto edges = renderBeat();
-    if (!require(edges.size() == beatSize && entry.size() == beatSize, error)) return false;
+    effects.dropSpectrum.style = PreviewEffects::Ribbon;
+    const auto ribbon = renderBeat();
+    effects.dropSpectrum.style = PreviewEffects::Peaks;
+    const auto peaks = renderBeat();
+    if (!require(edges.size() == beatSize && entry.size() == beatSize && ribbon.size() == beatSize
+        && peaks.size() == beatSize && ribbon != plain && peaks != plain && peaks != edges
+        && ribbon != edges && ribbon != peaks, QStringLiteral("three Drop styles have distinct silhouettes"))) return false;
+    effects.dropSpectrum.style = PreviewEffects::Bars;
     bool top = false, bottom = false;
     for (int y = 0; y < beatSize.height(); ++y) {
         for (int x = 0; x < beatSize.width(); ++x) {
@@ -249,7 +257,8 @@ bool verify(Session& session, const Step& step, bool pipelined)
             bottom |= bar && y >= beatSize.height() - 10;
             const double dx = x + 0.5 - beatSize.width() / 2.0;
             const double dy = y + 0.5 - beatSize.height() / 2.0;
-            if (dx * dx + dy * dy <= 163 * 163 && (bar || entry.pixel(x, y) != plain.pixel(x, y)))
+            if (dx * dx + dy * dy <= 163 * 163 && (bar || entry.pixel(x, y) != plain.pixel(x, y)
+                || ribbon.pixel(x, y) != plain.pixel(x, y) || peaks.pixel(x, y) != plain.pixel(x, y)))
                 return require(false, QStringLiteral("Drop overlay leaked into the playfield"));
         }
     }
@@ -257,6 +266,36 @@ bool verify(Session& session, const Step& step, bool pipelined)
     ok &= require(top && bottom && renderBeat() == plain, QStringLiteral("top and bottom bars stop at Drop end"));
     beatState.playheadSeconds = 0.55;
     ok &= require(renderBeat() == edges, QStringLiteral("Drop spectrum is identical after a seek"));
+
+    // The flash has a blue channel of 255, so its blue on black measures its opacity.
+    beatState.playheadSeconds = 0.5;
+    const auto barsOnly = renderBeat();
+    effects.dropSpectrum.enabled = false;
+    effects.dropFlash.enabled = true;
+    const auto flashOnly = renderBeat();
+    effects.dropSpectrum.enabled = true;
+    const auto combinedDrop = renderBeat();
+    if (!require(!barsOnly.isNull() && !flashOnly.isNull() && !combinedDrop.isNull(), error)) return false;
+    const int flashBlue = flashOnly.pixelColor(2, 1).blue();
+    const int barBlue = barsOnly.pixelColor(2, 1).blue();
+    ok &= require(flashBlue > 20 && barBlue > 10 && std::abs(combinedDrop.pixelColor(2, 1).blue()
+        - (flashBlue + barBlue * (1.0 - flashBlue / 255.0))) <= 3,
+        QStringLiteral("entry flash composites over spectrum, not under it"));
+    effects.dropFlash.enabled = false;
+    beatState.render.videoHudVersion.reset();
+    const auto defaultBars = renderBeat();
+    ok &= require(!defaultBars.isNull() && defaultBars != barsOnly && defaultBars != plain,
+        QStringLiteral("default palette and EX both render Drop bars without a PV"));
+    beatState.render.backgroundPolicy = BackgroundPolicy::Normal;
+    beatState.assets.outlineImage.fill(Qt::red);
+    session.setFrameState(beatState);
+    session.setBackgroundFrame(background, true, true, 1.0);
+    const auto overMedia = session.renderFrame(&error);
+    if (!require(!overMedia.isNull(), error)) return false;
+    const auto mixed = overMedia.pixelColor(2, 1);
+    ok &= require(mixed.red() > 10 && mixed.green() >= 120 && mixed.green() < 255
+        && overMedia.pixelColor(98, 20) == QColor(Qt::red),
+        QStringLiteral("Drop is translucent above green media and below the opaque skin"));
 
     // Distinct synthetic outlines expose duplicated, stretched or misaligned panels.
     state.assets.outlineImage.fill(Qt::red);
@@ -287,6 +326,21 @@ bool verify(Session& session, const Step& step, bool pipelined)
         ok &= require(squareAt(a.center(), Qt::red) && squareAt(b.center(), Qt::blue),
             QStringLiteral("paired playfields remain centered and square at %1x%2")
                 .arg(output.width()).arg(output.height()));
+    }
+    {
+        auto a = beatState;
+        a.render.backgroundPolicy = BackgroundPolicy::OpaqueBlack;
+        a.render.effects.dropSpectrum.style = PreviewEffects::Ribbon;
+        auto b = a;
+        b.beatDrops.clear();
+        session.setFrameSize(QSize(854, 480));
+        session.setSecondFrameState(b);
+        session.setFrameState(a);
+        session.setBackgroundFrame({}, false, false, 1.0);
+        const auto duo = session.renderFrame(&error);
+        if (!require(duo.size() == QSize(854, 480), error)) return false;
+        ok &= require(duo.pixelColor(3, 1) != QColor(Qt::black) && duo.pixelColor(430, 1) == QColor(Qt::black),
+            QStringLiteral("two charts share audio without sharing the active Drop interval"));
     }
     // Use different scene and HUD times. The two HUDs must both honor the
     // override, in the same local coordinates, with either information style.
@@ -349,6 +403,8 @@ Item {
     overlay.close();
     if (!require(session.setupIntroOverlay(QUrl::fromLocalFile(overlay.fileName()), &error), error)) return false;
     state.render.effects.dropFlash = {true, 0, 100};
+    state.render.effects.dropSpectrum = {true, PreviewEffects::Ribbon, 100};
+    state.spectrum = spectrum;
     state.beatDrops = {{0.4, 0.8}};
     session.setFrameState(state);
     session.setBackgroundFrame(background, true, true, 1.0);
@@ -357,6 +413,15 @@ Item {
     const auto beforeDrop = session.renderFrame(&error);
     session.applyExportFrameTick(0.4, false, false, true, 0, 0.0);
     const auto entered = session.renderFrame(&error);
+    session.applyExportFrameTick(0.6, false, false, true, 0, 0.0);
+    const auto withRibbon = session.renderFrame(&error);
+    state.render.effects.dropSpectrum.style = PreviewEffects::Peaks;
+    state.playheadSeconds = 0.6;
+    session.setFrameState(state);
+    session.setBackgroundFrame(background, true, true, 1.0);
+    const auto withPeaks = session.renderFrame(&error);
+    ok &= require(!withRibbon.isNull() && !withPeaks.isNull() && withRibbon != withPeaks,
+        QStringLiteral("PV intro follows the selected Drop style while the chart layers are hidden"));
     session.setIntroFrame(10, true);
     const auto covered = session.renderFrame(&error);
     ok &= require(!beforeDrop.isNull() && !entered.isNull() && entered != beforeDrop && covered == beforeDrop,

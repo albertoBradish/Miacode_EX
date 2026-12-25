@@ -2122,8 +2122,8 @@ Restore the backup from %1?</translation>
         <translation>Chart activity</translation>
     </message>
     <message id="effects.smart">
-        <source>Smart</source>
-        <translation>Smart</translation>
+        <source>Default (Smart)</source>
+        <translation>Default (Smart)</translation>
     </message>
     <message id="structure.determine">
         <source>Detect Drop</source>
@@ -2160,6 +2160,22 @@ Restore the backup from %1?</translation>
     <message id="effects.drop_spectrum">
         <source>Drop spectrum (top and bottom)</source>
         <translation>Drop spectrum (top and bottom)</translation>
+    </message>
+    <message id="effects.drop_spectrum_style">
+        <source>Style</source>
+        <translation>Style</translation>
+    </message>
+    <message id="effects.drop_bars">
+        <source>Bars</source>
+        <translation>Bars</translation>
+    </message>
+    <message id="effects.drop_ribbon">
+        <source>Ribbon</source>
+        <translation>Ribbon</translation>
+    </message>
+    <message id="effects.drop_peaks">
+        <source>Peak marks</source>
+        <translation>Peak marks</translation>
     </message>
     <message id="effects.drop_flash">
         <source>Drop entry flash</source>

@@ -716,6 +716,7 @@ ApplicationWindow {
         wait();
         miacode::preview_video::PreviewEffects effects;
         effects.beat = {true, 2, 49};
+        effects.dropSpectrum = {true, miacode::preview_video::PreviewEffects::Peaks, 61};
         live.renderSettings.insert("effects", effects.toJson().toVariantMap());
         emit notifications.previewRenderSettingsChanged();
         expect(session.introEnabled() && session.introStyleIndex() == 1

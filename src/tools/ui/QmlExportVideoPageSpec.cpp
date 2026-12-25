@@ -657,7 +657,8 @@ bool verifyRealExportPageControls(QTextStream& err)
     auto* trigger = findVisualItem(page, "beatTriggerCombo");
     auto* frequency = findVisualItem(page, "beatFrequencyCombo");
     if (!require(fade && fade->isVisible() && gradient && launch && lines && lines->isVisible()
-        && mode && custom && trigger && trigger->isVisible() && frequency && frequency->isVisible(),
+        && mode && custom && trigger && !trigger->isVisible() && frequency && !frequency->isVisible()
+        && trigger->property("currentIndex").toInt() == 0,
         QStringLiteral("effect settings contain the beat, measure and star controls"), err)) return false;
     auto values = previewSettings->property("values").toMap();
     const auto apply = [&] {
@@ -682,24 +683,39 @@ bool verifyRealExportPageControls(QTextStream& err)
     apply();
     ok &= require(!custom->isVisible() && launch->isEnabled() && launch->property("checked").toBool(),
         QStringLiteral("changing modes restores launch and hides custom beats"), err);
+    auto* dropStyle = findVisualItem(page, "dropSpectrumStyleCombo");
+    auto* dropToggle = findVisualItem(page, "effectToggle_dropSpectrum");
+    auto* dropSlider = findVisualItem(page, "effectIntensity_dropSpectrum");
+    if (!require(dropToggle && dropStyle && !dropStyle->isVisible() && dropSlider && !dropSlider->isVisible(),
+        QStringLiteral("Drop style and intensity start collapsed"), err)) return false;
+    values.insert("effects", QVariantMap{{"beat", QVariantMap{{"enabled", true}}}});
+    apply();
+    ok &= require(trigger->isVisible() && trigger->property("currentIndex").toInt() == 0
+        && !frequency->isVisible(), QStringLiteral("enabling beat shows Smart without a periodic frequency"), err);
     for (int i : {1, 2, 3, 4, 0}) {
-        values.insert("effects", QVariantMap{{"beat", QVariantMap{{"trigger", i}, {"interval", 2.0}}}});
+        values.insert("effects", QVariantMap{{"beat", QVariantMap{{"enabled", true}, {"trigger", i}, {"interval", 2.0}}}});
         apply();
-        ok &= require(trigger->property("currentIndex").toInt() == i
+        ok &= require(trigger->property("currentIndex").toInt() == (i == 4 ? 0 : i + 1)
             && frequency->isVisible() == (i == 0 || i == 2)
             && frequency->property("currentIndex").toInt() == 2,
             QStringLiteral("only periodic modes expose the saved frequency"), err);
     }
-    values.insert("effects", QVariantMap{{"beat", QVariantMap{{"style", 2}}}});
+    values.insert("effects", QVariantMap{{"beat", QVariantMap{{"enabled", true}, {"style", 2}}}});
     apply();
     ok &= require(!trigger->isVisible() && !frequency->isVisible(),
         QStringLiteral("audio bars never use the beat trigger or frequency"), err);
+    values.insert("effects", QVariantMap{});
+    apply();
     for (const auto& name : {QStringLiteral("trail"), QStringLiteral("judge"), QStringLiteral("beat")}) {
         auto* toggle = findVisualItem(effectWindow->contentItem(), "effectToggle_" + name);
         auto* slider = findVisualItem(effectWindow->contentItem(), "effectIntensity_" + name);
-        ok &= require(toggle && toggle->isVisible() && !toggle->property("checked").toBool()
-                          && slider && slider->property("value").toInt() == 70,
-                      QStringLiteral("new effects are opt-in and retain independent intensity"), err);
+        auto* firstTile = findVisualItem(page, "effectStyle_" + name + "_0");
+        if (!require(toggle && toggle->isVisible() && !toggle->property("checked").toBool()
+                && slider && !slider->isVisible() && slider->property("value").toInt() == 70
+                && firstTile && !firstTile->isVisible() && QMetaObject::invokeMethod(toggle, "click"),
+                QStringLiteral("disabled effect hides intensity and tiles until switched on"), err)) return false;
+        ok &= require(QTest::qWaitFor([&] { return slider->isVisible() && firstTile->width() > 0; }),
+                      QStringLiteral("enabling the effect lays out its own controls"), err);
         const int count = name == "judge" ? 2 : 3;
         for (int i = 0; i < count; ++i) {
             auto* tile = findVisualItem(effectWindow->contentItem(), "effectStyle_" + name + "_" + QString::number(i));
@@ -714,6 +730,35 @@ bool verifyRealExportPageControls(QTextStream& err)
                           && slider && slider->property("value").toInt() == 70,
                       QStringLiteral("Drop effects remain independently available with circular bars"), err);
     }
+    values.insert("effects", QVariantMap{{"beat", QVariantMap{{"enabled", true}, {"style", 2}}},
+        {"trail", QVariantMap{{"enabled", true}}}});
+    apply();
+    if (!require(QMetaObject::invokeMethod(dropToggle, "click") && dropStyle->isVisible()
+        && dropStyle->property("count").toInt() == 3 && dropStyle->property("currentIndex").toInt() == 0,
+        QStringLiteral("Drop spectrum offers three styles independently of beat bars"), err)) return false;
+    QMetaObject::invokeMethod(dropStyle, "activated", Q_ARG(int, 2));
+    const auto edited = previewSettings->property("values").toMap().value("effects").toMap();
+    ok &= require(edited.value("dropSpectrum").toMap().value("style").toInt() == 2
+        && edited.value("beat").toMap().value("style").toInt() == 2 && !trigger->isVisible(),
+        QStringLiteral("choosing peaks leaves the circular spectrum untouched"), err);
+    const int originalWidth = effectWindow->width();
+    effectWindow->setWidth(410);
+    auto* viewport = findVisualItem(page, "exportSettingsFlickable");
+    ok &= require(viewport && QTest::qWaitFor([&] {
+        const auto bounds = [viewport](QQuickItem* item) { return item->mapRectToItem(viewport, item->boundingRect()); };
+        const auto toggleRect = bounds(dropToggle);
+        const auto sliderRect = bounds(dropSlider);
+        const auto comboRect = bounds(dropStyle);
+        return viewport->width() <= 410 && sliderRect.width() > 0 && comboRect.width() > 0
+            && sliderRect.top() >= toggleRect.bottom() && comboRect.top() >= sliderRect.bottom()
+            && comboRect.left() >= 0 && comboRect.right() <= viewport->width() + 1
+            && sliderRect.left() >= 0 && sliderRect.right() <= viewport->width() + 1;
+    }, 1500), QStringLiteral("narrow Drop controls stack inside the scrolling viewport"), err);
+    effectWindow->setWidth(originalWidth);
+    ok &= require(QMetaObject::invokeMethod(dropToggle, "click") && !dropStyle->isVisible()
+        && !dropSlider->isVisible() && QMetaObject::invokeMethod(dropToggle, "click")
+        && dropStyle->isVisible() && dropStyle->property("currentIndex").toInt() == 2,
+        QStringLiteral("collapsing and reopening retains the selected Drop style"), err);
     auto* ghosts = findVisualItem(effectWindow->contentItem(), QStringLiteral("effectStyle_trail_2"));
     if (ghosts) {
         QMetaObject::invokeMethod(ghosts, "clicked");

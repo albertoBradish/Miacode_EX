@@ -22,7 +22,19 @@ bool require(bool condition, const QString& message, QTextStream& err)
 bool verifyTemplateEffects(QTextStream& err)
 {
     using namespace miacode::video_export;
+    using miacode::preview_video::PreviewEffects;
     VideoExportTask source;
+    if (!require(source.effects.beatTrigger == PreviewEffects::Smart && !source.effects.beat.enabled
+            && VideoExportSnapshot{}.effects.beatTrigger == PreviewEffects::Smart,
+            "Smart is the default trigger without enabling the effect", err)) return false;
+    for (int trigger = 0; trigger <= 4; ++trigger) {
+        PreviewEffects saved;
+        if (!require(saved.applyJson({{"beat", QJsonObject{{"trigger", trigger}}}})
+                && saved.applyJson({{"beat", QJsonObject{{"intensity", 75}}}})
+                && saved.beatTrigger == trigger
+                && saved.toJson().value("beat").toObject().value("trigger").toInt(-1) == trigger,
+                "explicit triggers survive a partial edit with stable enum values", err)) return false;
+    }
     source.fireworkStyle = PreviewFireworkStyle::Modern;
     source.fireworkBrightness = 1.2;
     source.effects.trail = {true, 1, 42};
@@ -38,7 +50,7 @@ bool verifyTemplateEffects(QTextStream& err)
             && edited.beatTrigger == source.effects.beatTrigger && edited.beatInterval == 0.5
             && !edited.usesDrop() && !edited.usesBeatEvents(),
             "bars retain but ignore the selected trigger", err)) return false;
-    source.effects.dropSpectrum = {true, 0, 52};
+    source.effects.dropSpectrum = {true, miacode::preview_video::PreviewEffects::Ribbon, 52};
     source.effects.dropFlash = {true, 0, 24};
     auto invalidDrop = source.effects;
     if (!require(!invalidDrop.applyJson({{"dropSpectrum", QJsonObject{{"enabled", false}}},
@@ -72,6 +84,12 @@ bool verifyTemplateEffects(QTextStream& err)
     copyVideoExportUserSettings(restored, &reseeded);
     if (!require(matches(reseeded) && reseeded.muriRenderOptions.renderMode == RenderMode::Native,
             "difficulty change copies effects without changing analysis mode", err)) return false;
+    auto oldBars = settings;
+    oldBars.insert("effects", QJsonObject{{"dropSpectrum", QJsonObject{{"enabled", true}, {"intensity", 63}}}});
+    if (!require(applyVideoExportTemplateSettings(oldBars, &restored)
+            && restored.effects.dropSpectrum.enabled && restored.effects.dropSpectrum.style == 0
+            && restored.effects.dropSpectrum.intensity == 63 && !restored.effects.dropFlash.enabled,
+            "missing style defaults to original bars even when replacing a ribbon template", err)) return false;
     auto legacy = settings;
     legacy.remove("effects");
     legacy.remove("fireworkStyle");
@@ -82,6 +100,16 @@ bool verifyTemplateEffects(QTextStream& err)
             && restored.fireworkStyle == PreviewFireworkStyle::Modern
             && !restored.muriRenderOptions.showChartReviewTapJudgeOverlay,
             "legacy templates clear optional effects and preserve unrelated skin choices", err)) return false;
+    auto oldBeat = settings;
+    oldBeat.insert("effects", QJsonObject{{"beat", QJsonObject{{"enabled", true}}}});
+    restored = source;
+    if (!require(applyVideoExportTemplateSettings(oldBeat, &restored)
+            && restored.effects.beatTrigger == PreviewEffects::Smart && restored.effects.usesBeatEvents(),
+            "templates missing the trigger use Smart", err)) return false;
+    oldBeat.insert("effects", QJsonObject{{"beat", QJsonObject{{"trigger", 0}}}});
+    if (!require(applyVideoExportTemplateSettings(oldBeat, &restored)
+            && restored.effects.beatTrigger == PreviewEffects::Continuous,
+            "an explicit zero in a template remains Continuous", err)) return false;
     auto partial = settings;
     partial.insert("effects", QJsonObject{{"judge", QJsonObject{{"enabled", true}}}});
     restored = source;
@@ -90,6 +118,7 @@ bool verifyTemplateEffects(QTextStream& err)
     if (!require(applyVideoExportTemplateSettings(partial, &restored) && restored.effects == expected,
             "a partial template applies over defaults without inheriting other effects", err)) return false;
     for (const auto& invalid : {QJsonValue(QJsonValue::Null), QJsonValue(false),
+                                QJsonValue(QJsonObject{{"dropSpectrum", QJsonObject{{"style", 3}}}}),
                                 QJsonValue(QJsonObject{{"trail", QJsonObject{{"enabled", true}}},
                                                        {"beat", QJsonObject{{"intensity", 101}}}})}) {
         auto broken = settings;

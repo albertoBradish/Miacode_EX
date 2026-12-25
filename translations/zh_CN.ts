@@ -2122,8 +2122,8 @@ Restore the backup from %1?</source>
         <translation>按谱面</translation>
     </message>
     <message id="effects.smart">
-        <source>Smart</source>
-        <translation>智能</translation>
+        <source>Default (Smart)</source>
+        <translation>默认（智能）</translation>
     </message>
     <message id="structure.determine">
         <source>Detect Drop</source>
@@ -2160,6 +2160,22 @@ Restore the backup from %1?</source>
     <message id="effects.drop_spectrum">
         <source>Drop spectrum (top and bottom)</source>
         <translation>Drop 上下频谱</translation>
+    </message>
+    <message id="effects.drop_spectrum_style">
+        <source>Style</source>
+        <translation>样式</translation>
+    </message>
+    <message id="effects.drop_bars">
+        <source>Bars</source>
+        <translation>光柱</translation>
+    </message>
+    <message id="effects.drop_ribbon">
+        <source>Ribbon</source>
+        <translation>波带</translation>
+    </message>
+    <message id="effects.drop_peaks">
+        <source>Peak marks</source>
+        <translation>峰值短线</translation>
     </message>
     <message id="effects.drop_flash">
         <source>Drop entry flash</source>

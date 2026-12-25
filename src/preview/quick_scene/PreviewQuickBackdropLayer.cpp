@@ -82,36 +82,63 @@ QSGNode* PreviewQuickBackdropLayer::updateDropNode(
     auto* geometry = node->geometry();
     const int count = columns * 2 * (int(flash) + int(bars)) * 6;
     if (geometry->vertexCount() != count) geometry->allocate(count);
+    // One batch, in painter order. The spectrum sits directly on the dimmed BGA.
     auto* vertex = geometry->vertexDataAsColoredPoint2D();
-    const auto strip = [&](double left, double right, double edge, double depth,
+    const auto strip = [&](double left, double right, double edge, double leftDepth, double rightDepth,
                            const QColor& color, double outer, double inner) {
         const auto put = [&](double x, double y, double a) {
             (vertex++)->set(float(x), float(y), qRound(color.red() * a), qRound(color.green() * a),
                 qRound(color.blue() * a), qRound(255 * a));
         };
-        put(left, edge, outer); put(right, edge, outer); put(left, edge + depth, inner);
-        put(left, edge + depth, inner); put(right, edge, outer); put(right, edge + depth, inner);
+        put(left, edge, outer); put(right, edge, outer); put(left, edge + leftDepth, inner);
+        put(left, edge + leftDepth, inner); put(right, edge, outer); put(right, edge + rightDepth, inner);
     };
+    std::array<double, columns> room;
     for (int i = 0; i < columns; ++i) {
-        const double x = i * step;
         // Clip each whole strip at its nearest point to the skin, including the AA fringe.
-        const double dx = std::max(0.0, std::abs(x + step * 0.5 - field.center().x()) - step * 0.5);
-        const double room = std::max(0.0, field.center().y() - std::sqrt(std::max(0.0, radius * radius - dx * dx)));
-        const int bin = qMin(i, columns - 1 - i);
-        const double level = levels[bin];
-        for (int sign : {1, -1}) {
-            const double edge = sign > 0 ? 0.0 : stage.height();
-            if (flash) {
-                const double depth = qMin(room, side * 0.36);
-                strip(x, x + step, edge, sign * depth, QColor(233, 247, 255),
-                    0.26 * sample.flash * qMin(1.0, depth / (side * 0.14)), 0.0);
+        const double dx = std::max(0.0, std::abs((i + 0.5) * step - field.center().x()) - step * 0.5);
+        room[i] = std::max(0.0, field.center().y() - std::sqrt(std::max(0.0, radius * radius - dx * dx)));
+    }
+    if (bars) {
+        using miacode::preview_video::PreviewEffects;
+        const int style = state.render.effects.dropSpectrum.style;
+        const auto bin = [](int i) { return qMin(i, columns - 1 - i); };
+        const auto ribbonDepth = [&](int left, int right) {
+            // Both adjacent strips share this edge and its most restrictive clearance.
+            return std::min({room[left], room[right],
+                side * 0.036 * (levels[bin(left)] + levels[bin(right)])});
+        };
+        for (int i = 0; i < columns; ++i) {
+            const double x = i * step;
+            const double level = levels[bin(i)];
+            const double alpha = sample.spectrum * std::sqrt(level);
+            const double depth = qMin(room[i], side * 0.085 * level);
+            const QColor& accent = bin(i) % 7 == 0 ? secondary : primary;
+            for (int sign : {1, -1}) {
+                const double edge = sign > 0 ? 0.0 : stage.height();
+                if (style == PreviewEffects::Ribbon) {
+                    const double a = ribbonDepth(qMax(0, i - 1), i);
+                    const double b = ribbonDepth(i, qMin(columns - 1, i + 1));
+                    strip(x, x + step, edge, sign * a, sign * b, primary,
+                        0.10 * sample.spectrum, 0.42 * sample.spectrum);
+                } else if (style == PreviewEffects::Peaks) {
+                    const double cap = qMin(depth, qMax(1.0, side / 270.0));
+                    strip(x + step * 0.09, x + step * 0.91, edge + sign * (depth - cap),
+                        sign * cap, sign * cap, accent, 0.46 * alpha, 0.58 * alpha);
+                } else {
+                    strip(x + step * 0.14, x + step * 0.86, edge, sign * depth, sign * depth,
+                        accent, 0.52 * alpha, 0.20 * alpha);
+                }
             }
-            if (bars) {
-                const double depth = qMin(room, side * 0.085 * level);
-                const double alpha = sample.spectrum * std::sqrt(level);
-                strip(x + step * 0.14, x + step * 0.86, edge, sign * depth,
-                    bin % 7 == 0 ? secondary : primary, 0.82 * alpha, 0.32 * alpha);
-            }
+        }
+    }
+    if (flash) {
+        const QColor light(233, 247, 255);
+        for (int i = 0; i < columns; ++i) {
+            const double depth = qMin(room[i], side * 0.36);
+            const double alpha = 0.26 * sample.flash * qMin(1.0, depth / (side * 0.14));
+            strip(i * step, (i + 1) * step, 0.0, depth, depth, light, alpha, 0.0);
+            strip(i * step, (i + 1) * step, stage.height(), -depth, -depth, light, alpha, 0.0);
         }
     }
     Q_ASSERT(vertex == geometry->vertexDataAsColoredPoint2D() + count);

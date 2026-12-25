@@ -2122,8 +2122,8 @@ Restore the backup from %1?</source>
         <translation>譜面に合わせる</translation>
     </message>
     <message id="effects.smart">
-        <source>Smart</source>
-        <translation>スマート</translation>
+        <source>Default (Smart)</source>
+        <translation>デフォルト（スマート）</translation>
     </message>
     <message id="structure.determine">
         <source>Detect Drop</source>
@@ -2160,6 +2160,22 @@ Restore the backup from %1?</source>
     <message id="effects.drop_spectrum">
         <source>Drop spectrum (top and bottom)</source>
         <translation>Drop 上下スペクトラム</translation>
+    </message>
+    <message id="effects.drop_spectrum_style">
+        <source>Style</source>
+        <translation>スタイル</translation>
+    </message>
+    <message id="effects.drop_bars">
+        <source>Bars</source>
+        <translation>バー</translation>
+    </message>
+    <message id="effects.drop_ribbon">
+        <source>Ribbon</source>
+        <translation>波形</translation>
+    </message>
+    <message id="effects.drop_peaks">
+        <source>Peak marks</source>
+        <translation>ピークライン</translation>
     </message>
     <message id="effects.drop_flash">
         <source>Drop entry flash</source>

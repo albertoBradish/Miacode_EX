@@ -48,7 +48,7 @@ bool verifyPairedSnapshot()
     {
         auto onlyDrop = source;
         onlyDrop.effects = {};
-        onlyDrop.effects.dropSpectrum = {true, 0, 80};
+        onlyDrop.effects.dropSpectrum = {true, miacode::preview_video::PreviewEffects::Peaks, 80};
         onlyDrop.effects.dropFlash = {true, 0, 45};
         onlyDrop.secondEditorBeatDrops = miacode::chart_preview::MediaRanges{{0.2, 1.2}};
         VideoExportSnapshot frozen;
@@ -100,7 +100,7 @@ bool verifyPairedSnapshot()
         external.editorBeatDrops = miacode::chart_preview::MediaRanges{{0.25, 1.25}};
         external.secondChartTextUtf8 = QStringLiteral(
             "&first=1.5\n&lv_4=11\n&inote_4=(60){4}\n|| Drop Start\n5,\n|| Drop End\n"
-            "6,\n|| Drop Start\n7,8,\n|| Drop End\nE\n");
+            "6,\n||Drop\n7,8,\n||dRoP\nE\n");
         VideoExportSnapshot wire;
         VideoExportTask rebuilt;
         ok &= require(external.toJson().value("render").toObject().value("beat_drop").isObject()
@@ -151,8 +151,8 @@ bool verifyPairedSnapshot()
         "partial exports keep the same window on both sides");
     {
         auto vig = source;
-        vig.chartTextUtf8.replace(QStringLiteral("1,2,"), QStringLiteral("1,\n|| VIG IN\n2,"));
-        vig.secondChartTextUtf8.replace(QStringLiteral("5,6,"), QStringLiteral("\n|| VIG IN\n5,6,"));
+        vig.chartTextUtf8.replace(QStringLiteral("1,2,"), QStringLiteral("1,\n||Vig\n2,,,,\n||Vig\n"));
+        vig.secondChartTextUtf8.replace(QStringLiteral("5,6,"), QStringLiteral("\n||VIG IN\n5,6,\n||VIG OUT\n"));
         VideoExportTask cut;
         if (!require(VideoExportSnapshot::fromJson(vig.toJson(), &restored, &error)
             && buildVideoExportTaskFromSnapshot(restored, &cut, &error) && cut.secondChart,
@@ -199,6 +199,7 @@ int main(int argc, char** argv)
     source.effects.trail = {false, 1, 20};
     source.effects.judge = {true, 0, 78};
     source.effects.beat = {true, 0, 34};
+    source.effects.dropSpectrum = {false, miacode::preview_video::PreviewEffects::Ribbon, 35};
     source.starFadeTiming = -0.6;
     source.measureLineMode = 0;
     source.measureLineCustomBeats = 9;

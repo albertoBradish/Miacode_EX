@@ -406,11 +406,13 @@ const ChartStructureModel::DropCache& ChartStructureModel::drops(int id, bool re
     const auto& document = workspace_.document();
     const auto* difficulty = document.difficulty(id);
     if (!difficulty) return cache;
-    if (!cache.gridReady && (requireGrid || difficulty->chart.contains(QStringLiteral("|| Drop ")))) {
+    if (!cache.gridReady && (requireGrid || difficulty->chart.contains(QStringLiteral("Drop"), Qt::CaseInsensitive))) {
         cache.grid = SimaiParser::parseGrid(difficulty->chart, simai::buildTimingMetadata(document));
         cache.gridReady = true;
     }
-    const auto duration = mediaDuration();
+    // Playback may still report the previous difficulty's duration. A pressure
+    // curve can also stop before the final rests. Only decoded audio bounds a pair.
+    const double duration = result_ ? result_->audioDuration : 0.0;
     const auto fingerprint = inputFingerprintForDifficulty(id);
     if (cache.duration != duration || cache.fingerprint != fingerprint || cache.revision != input_.revision) {
         cache.duration = duration;
@@ -428,9 +430,10 @@ MediaRanges ChartStructureModel::effectiveDropsForDifficulty(int id) const
 
 std::optional<DropSelection> ChartStructureModel::effectiveDropForDifficulty(int id) const
 {
-    const auto& regions = drops(id).regions;
+    const auto& cache = drops(id);
+    const auto& regions = cache.regions;
     if (regions.ranges.isEmpty()) return {};
-    if (!regions.annotated) return readDropSelection(workspace_.document(), id, inputFingerprintForDifficulty(id), mediaDuration());
+    if (!regions.annotated) return readDropSelection(workspace_.document(), id, cache.fingerprint, cache.duration);
     return DropSelection{regions.ranges.last(), DropSource::Manual, {}};
 }
 
@@ -526,36 +529,11 @@ QVariantMap ChartStructureModel::pressureAt(double seconds) const
     return values;
 }
 
-std::optional<DropEdit> ChartStructureModel::selectionEdit(int difficulty, quint64 revision,
-    quint64 generation, const QString& text, int start, int end) const
-{
-    if (!available() || difficulty != input_.difficulty || revision != input_.revision
-        || generation != input_.generation || text != input_.chart || workspace_.isNetPreview()) return {};
-    bool valid = false;
-    timeline::offset::parsedFirstSeconds(workspace_.document().first, &valid);
-    if (!valid) return {};
-    const auto& cache = drops(difficulty, true);
-    return planDropEdit(text, cache.grid, cache.regions, input_.first, mediaDuration(), start, end);
-}
-
-bool ChartStructureModel::canSetDropFromEditorSelection(
-    int difficulty, qulonglong revision, qulonglong generation, const QString& text, int start, int end)
-{
-    return selectionEdit(difficulty, revision, generation, text, start, end).has_value();
-}
-
 bool ChartStructureModel::requestEdit(const DropEdit& edit)
 {
     const auto before = input_.revision;
     emit editRequested(edit.begin, edit.end, edit.replacement, input_.difficulty, before, input_.generation);
     return workspace_.snapshot().revision != before;
-}
-
-bool ChartStructureModel::setDropFromEditorSelection(
-    int difficulty, qulonglong revision, qulonglong generation, const QString& text, int start, int end)
-{
-    const auto edit = selectionEdit(difficulty, revision, generation, text, start, end);
-    return edit && requestEdit(*edit);
 }
 
 void ChartStructureModel::determineDrop()

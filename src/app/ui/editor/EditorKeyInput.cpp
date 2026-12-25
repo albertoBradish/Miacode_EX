@@ -1,4 +1,5 @@
 #include "app/ui/editor/ScintillaEditorBridge.h"
+#include "app/ui/editor/EditorSpaceInput.h"
 
 
 #include <QKeyEvent>
@@ -62,9 +63,13 @@ void ScintillaEditorBridge::keyPressEvent(QKeyEvent* event)
         return;
     }
 
-    if (spaceGuardEnabled_ && !imeComposing_ && event->key() == Qt::Key_Space
+    if (!imeComposing_ && event->key() == Qt::Key_Space
         && event->modifiers() == Qt::NoModifier) {
-        const auto action = spaceGuard_.press(spaceGuardClock_.elapsed(), event->isAutoRepeat());
+        QStringView selection;
+        if (spaceGuardEnabled_ && selectionMadeWithFocus_ && !containsPartialNoteSelection())
+            selection = QStringView(document_.text()).mid(selectionStart(), selectionEnd() - selectionStart());
+        const auto action = editorSpaceAction(*this, spaceGuard_, spaceGuardEnabled_, selection,
+            spaceGuardClock_.elapsed(), event->isAutoRepeat());
         if (action != miacode::editor::SpaceInputGuard::Action::Insert) {
             if (action == miacode::editor::SpaceInputGuard::Action::TogglePlayback) emit playbackToggleRequested();
             if (action == miacode::editor::SpaceInputGuard::Action::Unlock) emit spaceGuardChanged();

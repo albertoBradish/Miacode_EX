@@ -256,8 +256,6 @@ Rectangle {
         property int contextDifficulty: -1
         property double contextRevision: 0
         property double contextGeneration: 0
-        property int contextSelectionStart: 0
-        property int contextSelectionEnd: 0
         property bool canSetDrop: false
         onClosed: {
             const operation = pendingOperation
@@ -332,11 +330,7 @@ Rectangle {
             contextRevision = root.documentSession.documentRevision
             contextGeneration = root.documentSession.documentOpenGeneration
             const selected = root.canCopy
-            contextSelectionStart = sourceArea.selectionStart
-            contextSelectionEnd = sourceArea.selectionEnd
-            canSetDrop = selected && !sourceArea.readonly && root.chartStructure !== null
-                && root.chartStructure.canSetDropFromEditorSelection(contextDifficulty,
-                    contextRevision, contextGeneration, sourceArea.text, contextSelectionStart, contextSelectionEnd)
+            canSetDrop = selected && sourceArea.prepareSelectionDrop()
             const transform = root.canTransform
             const normalize = root.canNormalize
             if (menuEntries.count > 0 && selected === hasSelection
@@ -404,12 +398,8 @@ Rectangle {
             case "export": root.exportSelectionRange(); break
             case "play_selection": root.playSelection(); break
             case "set_drop":
-                if (!sourceArea.readonly && sourceArea.selectionStart === contextSelectionStart
-                        && sourceArea.selectionEnd === contextSelectionEnd) {
-                    if (!root.chartStructure?.setDropFromEditorSelection(contextDifficulty,
-                            contextRevision, contextGeneration, sourceArea.text, contextSelectionStart, contextSelectionEnd))
-                        root.ToolTip.show(qsTrId("editor.transform_review_stale"), 3500)
-                }
+                if (!sourceArea.applySelectionDrop())
+                    root.ToolTip.show(qsTrId("editor.transform_review_stale"), 3500)
                 break
             case "export_gif": root.exportSelectionGif(); break
             case "normalize": root.normalizeChartRequested(); break

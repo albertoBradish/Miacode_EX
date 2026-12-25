@@ -150,6 +150,8 @@ public:
     Q_INVOKABLE bool applyHandOrderAnalysis();
     Q_INVOKABLE bool prepareNativeSlideSplit();
     Q_INVOKABLE bool applyNativeSlideSplit();
+    Q_INVOKABLE bool prepareSelectionDrop();
+    Q_INVOKABLE bool applySelectionDrop();
     Q_INVOKABLE bool applyDropEdit(int begin, int end, const QString& replacement,
         int difficulty, quint64 revision, quint64 generation);
     Q_INVOKABLE bool applyBpmImport(const QString& original, const QString& replacement, int difficulty, quint64 revision);
@@ -196,6 +198,7 @@ protected:
 private:
     NativeSlideSplitContext nativeSlideSplitContext() const;
     bool spaceGuardEnabled_ = true;
+    bool selectionMadeWithFocus_ = false;
     miacode::editor::SpaceInputGuard spaceGuard_;
     QElapsedTimer spaceGuardClock_;
     enum OverviewProjectionPart {
@@ -295,6 +298,15 @@ private:
         bool reveal;
     };
     std::optional<NavigationRequest> pendingNavigation_;
+    struct PendingDrop {
+        chart_preview::DropEdit edit;
+        int difficulty;
+        quint64 revision;
+        quint64 generation;
+        int start;
+        int end;
+    };
+    std::optional<PendingDrop> pendingDrop_;
     qulonglong generation_ = 0;
     qulonglong synchronizedRevision_ = ~qulonglong(0);
     bool ready_ = false;

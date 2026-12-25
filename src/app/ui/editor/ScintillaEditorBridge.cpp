@@ -850,6 +850,7 @@ void ScintillaEditorBridge::selectNoteObjects(int difficulty, quint64 revision,
         revealPosition(ranges.first().start, false);
         // Route subsequent editing shortcuts through the visible source editor.
         forceActiveFocus(Qt::OtherFocusReason);
+        selectionMadeWithFocus_ = hasActiveFocus();
     }
     emit selectionChanged();
 }
@@ -859,6 +860,7 @@ void ScintillaEditorBridge::refreshSelection(bool userCaret)
     const int caret = send(SCI_GETCURRENTPOS);
     const auto ranges = selectionRanges();
     if (anchor == reportedAnchor_ && caret == reportedCaret_ && ranges == reportedRanges_) return;
+    selectionMadeWithFocus_ = userCaret && !synchronizing_ && hasActiveFocus() && !ranges.isEmpty();
     if (userCaret && !synchronizing_) clearNoteSelectionState();
     reportedAnchor_ = anchor;
     reportedCaret_ = caret;
@@ -1455,13 +1457,38 @@ bool ScintillaEditorBridge::applyBpmImport(const QString& original, const QStrin
     forceActiveFocus();
     return success;
 }
+bool ScintillaEditorBridge::prepareSelectionDrop()
+{
+    pendingDrop_.reset();
+    if (!ready_ || !documentSession_ || synchronizing_ || handlingIme_ || imeComposing_
+        || send(SCI_GETREADONLY) || generation_ != documentSession_->documentOpenGeneration()) return false;
+    const int difficulty = documentSession_->currentDifficultyId();
+    if (document_.scope() != QStringLiteral("difficulty:%1").arg(difficulty)) return false;
+    const int start = selectionStart();
+    const int end = selectionEnd();
+    if (start == end) return false;
+    const auto edit = documentSession_->planSelectionDrop(document_.text(), start, end);
+    if (!edit) return false;
+    pendingDrop_ = PendingDrop{*edit, difficulty, documentSession_->documentRevision(), generation_, start, end};
+    return true;
+}
+
+bool ScintillaEditorBridge::applySelectionDrop()
+{
+    const auto pending = std::exchange(pendingDrop_, std::nullopt);
+    if (!pending || selectionStart() != pending->start || selectionEnd() != pending->end) return false;
+    return applyDropEdit(pending->edit.begin, pending->edit.end, pending->edit.replacement,
+        pending->difficulty, pending->revision, pending->generation);
+}
+
 bool ScintillaEditorBridge::applyDropEdit(int begin, int end, const QString& replacement,
     int difficulty, quint64 revision, quint64 generation)
 {
     if (!ready_ || !documentSession_ || synchronizing_ || handlingIme_ || imeComposing_
         || send(SCI_GETREADONLY) || difficulty <= 0 || documentSession_->currentDifficultyId() != difficulty
         || generation_ != generation || documentSession_->documentOpenGeneration() != generation
-        || synchronizedRevision_ != revision || documentSession_->documentRevision() != revision
+        || document_.scope() != QStringLiteral("difficulty:%1").arg(difficulty)
+        || documentSession_->documentRevision() != revision
         || document_.text() != documentSession_->chartText() || begin < 0 || end <= begin
         || end > document_.text().size() || replacement.isEmpty()) return false;
     miacode::editor::SimaiTextEditResult edit;
@@ -1530,6 +1557,7 @@ void ScintillaEditorBridge::setSpaceGuardEnabled(bool enabled)
 }
 void ScintillaEditorBridge::resetSpaceGuard()
 {
+    selectionMadeWithFocus_ = false;
     const bool wasUnlocked = spaceGuard_.unlocked();
     spaceGuard_.reset();
     if (wasUnlocked) emit spaceGuardChanged();

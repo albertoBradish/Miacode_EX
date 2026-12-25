@@ -3,6 +3,7 @@
 #include <QObject>
 #include "editor/SimaiTextEditPolicy.h"
 #include "core/chart/selection/ChartSelectionBeatSummary.h"
+#include "core/chart/ChartPreviewRegion.h"
 #include <QImage>
 
 #include <functional>
@@ -273,6 +274,7 @@ public:
     Q_INVOKABLE QVariantList chartTransformMenu() const;
     Q_INVOKABLE QVariantList handOrderMenu() const;
     miacode::simai::SimaiTimingMetadata chartTimingMetadata() const;
+    std::optional<chart_preview::DropEdit> planSelectionDrop(const QString& text, int anchor, int position) const;
     miacode::ChartWorkspaceSnapshot chartWorkspaceSnapshot() const;
     Q_INVOKABLE QString chartTransformMoreLabel() const;
 

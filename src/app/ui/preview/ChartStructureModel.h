@@ -60,10 +60,6 @@ public:
 
     Q_INVOKABLE QVariantList heatmapSpans(double start, double end) const;
     Q_INVOKABLE QVariantMap pressureAt(double seconds) const;
-    Q_INVOKABLE bool canSetDropFromEditorSelection(int difficulty, qulonglong revision, qulonglong generation,
-        const QString& text, int start, int end);
-    Q_INVOKABLE bool setDropFromEditorSelection(int difficulty, qulonglong revision, qulonglong generation,
-        const QString& text, int start, int end);
     Q_INVOKABLE void determineDrop();
     Q_INVOKABLE void cancelAnalysis();
 
@@ -113,8 +109,6 @@ private:
         bool gridReady = false;
     };
     const DropCache& drops(int difficultyId, bool requireGrid = false) const;
-    std::optional<chart_preview::DropEdit> selectionEdit(int difficulty, quint64 revision,
-        quint64 generation, const QString& text, int start, int end) const;
     bool requestEdit(const chart_preview::DropEdit& edit);
     void applyRecommendation();
 

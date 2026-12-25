@@ -6,6 +6,7 @@
 #include "app/ui/editor/ScintillaDslStyler.h"
 #include "app/services/EditorTypography.h"
 #include "app/ui/editor/EditorContextMenu.h"
+#include "app/ui/editor/EditorSpaceInput.h"
 
 #include <QGuiApplication>
 #include <QEventLoop>
@@ -118,24 +119,56 @@ bool testUndoSelection(QTextStream& out)
     if (!commented.contains(QStringLiteral("1,|换手🎵\n2,")) || document.text() != original) return false;
     editor.send(SCI_REDO);
     if (document.text() != commented) return false;
-    const QString chart = QStringLiteral("(120){4}1,2,|| comment\n3,4,\nE");
+    // Exercise actual Scintilla byte selections, including a backwards drag
+    // across CRLF after multi-byte text, before any preview result exists.
+    const QString chart = QStringLiteral("(120){4}1,2,|| \u4e2d\u6587\U0001F3B5\r\n"
+        "3h[4:1],,  ,4/5,\r\n||Drop\r\n6,\r\n||Drop\r\n7,\r\nE");
     document.activate(QStringLiteral("difficulty:4"), chart);
-    const int left = chart.indexOf(QStringLiteral("2,"));
-    const auto drop = miacode::chart_preview::planDropEdit(
-        chart, SimaiParser::parseGrid(chart), {}, 0, 10, left, left + 2);
-    if (!drop) return false;
-    const QByteArray replacement = drop->replacement.toUtf8();
-    editor.send(SCI_BEGINUNDOACTION);
-    editor.send(SCI_SETTARGETSTART, document.bytePosition(drop->begin));
-    editor.send(SCI_SETTARGETEND, document.bytePosition(drop->end));
-    editor.sends(SCI_REPLACETARGET, replacement.size(), replacement.constData());
-    editor.send(SCI_ENDUNDOACTION);
-    const QString marked = document.text();
-    if (!marked.contains(QStringLiteral("|| Drop Start\n2,|| comment\n|| Drop End\n3,"))) return false;
-    document.undo();
-    if (document.text() != chart) return false;
-    editor.send(SCI_REDO);
-    if (document.text() != marked) return false;
+    const auto before = SimaiParser::parseForTimeline(chart);
+    const auto mark = [&](int anchor, int caret, const QString& expected) {
+        editor.send(SCI_SETSELECTION, document.bytePosition(caret), document.bytePosition(anchor));
+        miacode::ui::prepareEditorContextMenu(editor, QPointF(300, 125));
+        const auto start = document.utf16Position(editor.send(SCI_GETSELECTIONSTART));
+        const auto finish = document.utf16Position(editor.send(SCI_GETSELECTIONEND));
+        const auto grid = SimaiParser::parseGrid(document.text());
+        auto doc = SimaiDocument::createEmpty();
+        doc.ensureDifficulty(4).chart = document.text();
+        const auto occupied = miacode::chart_preview::readDropRegions(doc, 4, {}, 0, &grid);
+        const auto drop = miacode::chart_preview::planDropEdit(document.text(), grid, occupied, 0, 0, start, finish);
+        if (!drop) return false;
+        const QByteArray replacement = drop->replacement.toUtf8();
+        editor.send(SCI_BEGINUNDOACTION);
+        editor.send(SCI_SETTARGETSTART, document.bytePosition(drop->begin));
+        editor.send(SCI_SETTARGETEND, document.bytePosition(drop->end));
+        editor.sends(SCI_REPLACETARGET, replacement.size(), replacement.constData());
+        editor.send(SCI_ENDUNDOACTION);
+        const QString marked = document.text();
+        const auto after = SimaiParser::parseForTimeline(marked);
+        if (!marked.contains(expected) || after.noteMarkers.size() != before.noteMarkers.size()
+            || after.endSecond != before.endSecond || marked.count(QStringLiteral("||Drop")) != 4) return false;
+        for (qsizetype i = 0; i < before.noteMarkers.size(); ++i) {
+            const auto& a = before.noteMarkers[i];
+            const auto& b = after.noteMarkers[i];
+            if (a.second != b.second || a.endSecond != b.endSecond || a.type != b.type || a.lane != b.lane) return false;
+        }
+        document.undo();
+        if (document.text() != chart) return false;
+        editor.send(SCI_REDO);
+        if (document.text() != marked) return false;
+        document.undo();
+        return document.text() == chart;
+    };
+    const int startTap = chart.indexOf(QStringLiteral("2,"));
+    const int hold = chart.indexOf(QStringLiteral("3h"));
+    const int rest = chart.indexOf(QStringLiteral(",  ,"));
+    const int chord = chart.indexOf(QStringLiteral("4/5"));
+    if (!mark(startTap, startTap + 1, QStringLiteral("||Drop\r\n2,|| \u4e2d\u6587\U0001F3B5\r\n||Drop\r\n"))
+        || !mark(hold + 4, startTap, QStringLiteral("3h[4:1],\r\n||Drop\r\n,"))
+        || !mark(rest, rest + 4, QStringLiteral("||Drop\r\n,  ,\r\n||Drop"))
+        || !mark(chord + 2, chord + 1, QStringLiteral("||Drop\r\n4/5,\r\n||Drop"))) return false;
+    document.activate(QStringLiteral("difficulty:5"), commented);
+    document.activate(QStringLiteral("difficulty:4"), chart);
+    if (!mark(hold + 6, hold + 3, QStringLiteral("||Drop\r\n3h[4:1],\r\n||Drop"))) return false;
     out << "undo selection and timeline comment checks passed" << Qt::endl;
     return true;
 }
@@ -177,6 +210,32 @@ bool testEditor(QTextStream& out, const QString& capturePath)
     styler.reset();
     styler.style();
     if (!checkFrame(editor, initial, out)) return false;
+
+    // Drag backwards through the native control, then open the menu outside
+    // the selection just as the bridge does on a right-button press.
+    const auto pointAt = [&](int byte) {
+        return QPointF(editor.send(SCI_POINTXFROMPOSITION, 0, byte),
+            editor.send(SCI_POINTYFROMPOSITION, 0, byte) + editor.send(SCI_TEXTHEIGHT, 0) * 0.5);
+    };
+    const auto dragFrom = pointAt(15);
+    const auto dragTo = pointAt(10);
+    QMouseEvent press(QEvent::MouseButtonPress, dragFrom, dragFrom,
+        Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QMouseEvent move(QEvent::MouseMove, dragTo, dragTo, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QMouseEvent release(QEvent::MouseButtonRelease, dragTo, dragTo,
+        Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&editor, &press);
+    QCoreApplication::sendEvent(&editor, &move);
+    QCoreApplication::sendEvent(&editor, &release);
+    miacode::ui::prepareEditorContextMenu(editor, QPointF(650, 400));
+    const int dragAnchor = document.utf16Position(editor.send(SCI_GETANCHOR));
+    const int dragCaret = document.utf16Position(editor.send(SCI_GETCURRENTPOS));
+    if (dragAnchor <= dragCaret || !miacode::chart_preview::planDropEdit(document.text(),
+            SimaiParser::parseGrid(document.text()), {}, 0, 0, dragAnchor, dragCaret)) {
+        out << "native backwards drag did not yield a usable Drop edit" << Qt::endl;
+        return false;
+    }
+    editor.send(SCI_SETEMPTYSELECTION, 0);
 
     const QByteArray syntaxSample("(180){4}1,2x-5>7^1[8:1],3b,4h[4:1],ABCDE,<HS*2>, ||b>");
     document.activate(QStringLiteral("difficulty:5"), QString::fromUtf8(syntaxSample));
@@ -329,6 +388,58 @@ bool testLineNumberMargin(QTextStream& out)
     return passed;
 }
 
+bool testSpaceFocus(QTextStream& out)
+{
+    using Guard = miacode::editor::SpaceInputGuard;
+    using Action = Guard::Action;
+    QQuickWindow window;
+    window.resize(480, 320);
+    QQuickItem panel(window.contentItem());
+    QQuickItem outside(window.contentItem());
+    ScintillaQuick_item editor(&panel);
+    editor.setSize({400, 260});
+    editor.sends(SCI_SETTEXT, 0, "1,2,3,");
+    window.show();
+    window.requestActivate();
+    editor.forceActiveFocus();
+    QCoreApplication::processEvents();
+    Guard guard;
+    qint64 now = 0;
+    const auto press = [&](QStringView selection = {}, bool enabled = true, bool repeat = false) {
+        return miacode::ui::editorSpaceAction(editor, guard, enabled, selection, now += 400, repeat);
+    };
+    editor.send(SCI_SETEMPTYSELECTION, 1);
+    bool ok = press() == Action::TogglePlayback && press({}, false) == Action::Insert;
+    editor.send(SCI_SETSEL, 0, 1);
+    ok &= press(u"1") == Action::Insert && press(u"1", true, true) == Action::Ignore && !guard.unlocked();
+    panel.forceActiveFocus();
+    ok &= window.activeFocusItem() == &panel && press(u"1") == Action::TogglePlayback;
+    outside.forceActiveFocus();
+    ok &= window.activeFocusItem() == &outside && press(u"1") == Action::TogglePlayback;
+    editor.forceActiveFocus();
+    ok &= press() == Action::TogglePlayback;
+    editor.send(SCI_SETSEL, 2, 3);
+    editor.send(SCI_SETREADONLY, 1);
+    ok &= press(u"2") == Action::TogglePlayback;
+    editor.send(SCI_SETREADONLY, 0);
+    ok &= press(u"2") == Action::Insert;
+    QKeyEvent space(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" "));
+    QCoreApplication::sendEvent(&window, &space);
+    ok &= editor.property("text").toString() == QStringLiteral("1, ,3,") && press() == Action::TogglePlayback;
+    editor.send(SCI_SELECTALL);
+    ok &= press(u"1, ,3,") == Action::TogglePlayback;
+    for (const auto token : {u"  ", u"1/5", u"15", u"1`5", u"1 5", u"1\r\n2"}) {
+        editor.sends(SCI_SETTEXT, 0, QString::fromUtf16(token).toUtf8().constData());
+        editor.send(SCI_SELECTALL);
+        ok &= press(token) == Action::TogglePlayback;
+    }
+    editor.sends(SCI_SETTEXT, 0, "1-5[4:1]");
+    editor.send(SCI_SELECTALL);
+    ok &= press(u"1-5[4:1]") == Action::Insert;
+    out << "space_guard_focus=" << (ok ? "PASS" : "FAIL") << Qt::endl;
+    return ok;
+}
+
 bool testEditorWindowReparent(QTextStream& out)
 {
     QQuickWindow mainWindow;
@@ -477,7 +588,7 @@ int main(int argc, char** argv)
     const bool passed = testUndoSelection(out)
         && testEditor(out, argc > 1 ? QString::fromLocal8Bit(argv[1]) : QString{})
         && testLineNumberMargin(out) && testWindowLayout(out)
-        && testEditorWindowReparent(out) && testNativeNoteCollectionUndo(out);
+        && testSpaceFocus(out) && testEditorWindowReparent(out) && testNativeNoteCollectionUndo(out);
     out << (passed ? "PASS" : "FAIL") << Qt::endl;
     return passed ? 0 : 1;
 }

@@ -18,7 +18,8 @@
 #include "app/services/UiRequestService.h"
 #include "app/services/ChartBannerData.h"
 #include "core/chart/ChartAssetPaths.h"
-#include "core/chart/ChartPreviewRegion.h"
+#include "core/chart/model/TimelineMarkerOffset.h"
+#include "core/chart/parser/SimaiParser.h"
 #include "app/services/ChartFileSafety.h"
 #include "common/DebugLog.h"
 #include "common/RuntimePaths.h"
@@ -2523,6 +2524,21 @@ miacode::simai::SimaiTimingMetadata DocumentModel::chartTimingMetadata() const
 {
     return workspace_ ? miacode::simai::buildTimingMetadata(workspace_->document())
         : miacode::simai::SimaiTimingMetadata{};
+}
+
+std::optional<chart_preview::DropEdit> DocumentModel::planSelectionDrop(
+    const QString& text, int anchor, int position) const
+{
+    if (!workspace_ || !hasDocument() || currentDifficultyId() <= 0 || text != chartText()) return {};
+    const auto& document = workspace_->document();
+    bool valid = false;
+    const double first = timeline::offset::parsedFirstSeconds(document.first, &valid);
+    if (!valid) return {};
+    // Manual edits use the current source grid. Neither a pressure estimate
+    // nor the duration of the last loaded track bounds a source selection.
+    const auto grid = SimaiParser::parseGrid(text, chartTimingMetadata());
+    const auto existing = chart_preview::readDropRegions(document, currentDifficultyId(), {}, 0.0, &grid);
+    return chart_preview::planDropEdit(text, grid, existing, first, 0.0, anchor, position);
 }
 
 QVariantList DocumentModel::handOrderMenu() const

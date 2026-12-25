@@ -55,6 +55,44 @@ QByteArray read(const QString& path)
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
 }
 
+bool verifyDropBeforePreview()
+{
+    miacode::ChartWorkspace workspace;
+    miacode::ChartWorkspaceFileService files(workspace);
+    workspace.openSource("&title=No audio\n&first=0.5\n&inote_4=(120){4}1,2,\nE\n"
+                         "&inote_5=(180){4}3,4,\nE\n", {}, 5);
+    miacode::AnalysisService analysis(workspace);
+    analysis.setDiagnosticsDeferred(true);
+    miacode::ShellNotifications notifications;
+    miacode::UiRequestService requests;
+    FakeBridge fake;
+    miacode::DocumentBridge* bridge = &fake;
+    miacode::PreviewSurface* preview = nullptr;
+    miacode::ui::DocumentModel model(notifications, workspace, files, analysis, requests, bridge, preview);
+    const auto old = model.chartText();
+    workspace.selectDifficulty(4);
+    const QString chart = QStringLiteral("(120){4}1,2,\n||Vig\n3,4,\n||Vig\nE");
+    model.setChartText(chart);
+    const int left = chart.indexOf(QStringLiteral("2,"));
+    const int right = chart.indexOf(QStringLiteral("3,")) + 1;
+    const auto revision = workspace.snapshot().revision;
+    const auto plan = model.planSelectionDrop(chart, right, left);
+    bool ok = expect(!model.planSelectionDrop(old, 0, old.size()) && plan
+        && workspace.snapshot().revision == revision, "menu planning uses the active edit without a preview or worker");
+    if (plan) {
+        model.setChartText(QString(chart).replace(plan->begin, plan->end - plan->begin, plan->replacement));
+        const auto reopened = SimaiDocument::fromText(workspace.document().toText());
+        ok &= expect(miacode::chart_preview::readDropRegions(reopened, 4).ranges
+                == miacode::chart_preview::MediaRanges{{1.0, 2.0}}
+            && reopened.difficulty(4)->chart.count(QStringLiteral("||Vig")) == 2
+            && miacode::chart_preview::readDropRegions(reopened, 5).ranges.isEmpty()
+            && !miacode::chart_preview::demoWindow(reopened).isValid(),
+            "reopening preserves the pair and leaves other difficulty, Vig and demo alone");
+    }
+    analysis.shutdown();
+    return ok;
+}
+
 bool verifyDifficultyCardProjection()
 {
     miacode::ChartWorkspace workspace;
@@ -663,7 +701,7 @@ int main(int argc, char** argv)
         return 1;
     }
     return verifyExternalChartReload() && verifyFirstOpenAutomaticPreparation()
-        && verifyDifficultyCardProjection() && verifyUnsupportedOpenShowsError()
+        && verifyDropBeforePreview() && verifyDifficultyCardProjection() && verifyUnsupportedOpenShowsError()
         && verifyStickingCopyOnSave() && verifyStickingPublicationMetadata()
         && verifyRejectedDraftBlocksPersistenceAndLeave() && verifyPickerDirectories() && verifyPlainSimaiExport() ? 0 : 1;
 }

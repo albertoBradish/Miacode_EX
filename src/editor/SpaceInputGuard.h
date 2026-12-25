@@ -9,10 +9,14 @@ public:
     bool unlocked() const { return unlocked_; }
     void reset() { unlocked_ = false; count_ = 0; first_ = last_ = -1; }
     void interruptSequence() { count_ = 0; first_ = last_ = -1; }
-    Action press(qint64 milliseconds, bool autoRepeat)
+    Action press(qint64 milliseconds, bool autoRepeat, bool editingSelection = false)
     {
         if (unlocked_) return Action::Insert;
         if (autoRepeat) return Action::Ignore;
+        if (editingSelection) {
+            interruptSequence();
+            return Action::Insert;
+        }
         if (last_ < 0 || milliseconds < last_ || milliseconds - last_ > 300
             || milliseconds - first_ > 600) {
             count_ = 0;

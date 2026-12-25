@@ -19,6 +19,10 @@ Flickable {
     }
 
     contentHeight: metadataColumn.y + metadataColumn.implicitHeight + Theme.dialogPadding
+    // A queued focus change can precede the nested layout's first polish.
+    // Recheck on actual geometry changes, never on a user's scroll.
+    onContentHeightChanged: if (rawViewport?.visible && extraFieldsEdit?.activeFocus)
+        Qt.callLater(rawViewport.revealEditor)
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: AppScrollBar {}
@@ -284,9 +288,11 @@ Flickable {
                 ScrollBar.horizontal: AppScrollBar { id: horizontalBar }
                 ScrollBar.vertical: AppScrollBar { id: verticalBar }
                 FontMetrics { id: lineMetrics; font: extraFieldsEdit.font }
+                onHeightChanged: if (visible) Qt.callLater(revealEditor)
+                onYChanged: if (visible) Qt.callLater(revealEditor)
 
                 function revealEditor() {
-                    if (!visible || !extraFieldsEdit.activeFocus) return
+                    if (!visible || height <= 0 || !extraFieldsEdit.activeFocus) return
                     const top = mapToItem(root.contentItem, 0, 0).y
                     const bottom = top + height + Theme.panelPadding
                     root.contentY = Math.max(0, Math.min(root.contentHeight - root.height,

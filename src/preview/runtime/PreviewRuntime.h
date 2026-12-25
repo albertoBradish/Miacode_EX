@@ -184,6 +184,7 @@ public:
     QVector<TimelineNoteMarker> audioNotes(const QVector<TimelineNoteMarker>& primary) const;
     void setNoteMarkers(const QVector<TimelineNoteMarker>& notes);
     void setVisualAidChartTiming(const SimaiParseResult& parsed, int clockCount, double firstSeconds);
+    void refreshPlayingVig(const SimaiParseResult& parsed, double firstSeconds);
     const QVector<TimelineTimingPoint>& timingPoints() const { return frameState_.timingPoints; }
     void setVisualAidSettings(bool measureLines, bool skeleton, int mode, int customBeats);
     void setSlideJudgementTiming(bool enabled);

@@ -62,10 +62,29 @@ bool vigTiming()
         && near(alpha(0.50), 0.75) && near(alpha(0.75), 1.0) && near(alpha(20), 0),
         "reversal starts at the current value, last same-beat target wins and open focus survives E");
     const auto legacy = SimaiParser::parseForTimeline(QStringLiteral(
-        "(120){8}1,|| VIG IN\n|| VIG IN extra\n|| vig in\n|| Drop Start\n2,\n|| Drop End\nE"));
+        "(120){8}1,|| VIG IN\n|| VIG IN extra\n|| Vigorous\n||VigIn\n|Vig\n||Vig notes\n"
+        "||Drop\n2,\n||Drop\nE"));
     frame.vig = PreviewVig(legacy.vigCues);
     ok &= require(legacy.vigCues.isEmpty() && near(alpha(20), 1) && legacy.noteMarkers.size() == 2
-        && near(legacy.noteMarkers[1].second, 0.25), "legacy comments, inline text and Drop do not trigger VIG");
+        && near(legacy.noteMarkers[1].second, 0.25), "prefixes, inline text and Drop do not trigger Vig");
+    const auto paired = SimaiParser::parseForTimeline(QStringLiteral(
+        "(120){16}1,,,,\n||Vig\n2,,,,\n||Drop\n3,,,,\n  ||  vIG \r\n4,,,,\n"
+        "||Drop\n||vIg\n5,,,,\n||VIG\n6,,,,\n||Vig\n7,,,,\nE\n||Vig"));
+    ok &= require(paired.vigCues.size() == 4 && paired.vigCues[0].focus && !paired.vigCues[1].focus
+        && near(paired.vigCues[0].quarterBeat, 1) && near(paired.vigCues[1].quarterBeat, 3)
+        && near(paired.vigCues[2].quarterBeat, 4) && near(paired.vigCues[3].quarterBeat, 5)
+        && paired.noteMarkers.size() == 7 && near(paired.noteMarkers.last().second, 3.0),
+        "pair only bare Vig rows in order, independently of Drop and a dangling opener");
+    const auto mixed = SimaiParser::parseForTimeline(QStringLiteral(
+        "(120){4}\n||Vig\n1,\n||VIG IN\n2,\n||   vig\tOuT\n3,\n||VIG IN\n4,\nE"));
+    ok &= require(mixed.vigCues.size() == 3 && near(mixed.vigCues[0].quarterBeat, 1)
+        && !mixed.vigCues[1].focus && near(mixed.vigCues[1].quarterBeat, 2)
+        && mixed.vigCues[2].focus && near(mixed.vigCues[2].quarterBeat, 3),
+        "incomplete pairs do not swallow explicit legacy cues, including an open IN");
+    const auto interleaved = SimaiParser::parseForTimeline(QStringLiteral(
+        "(120){4}\n||Vig\n1,\n||VIG OUT\n2,\n||VIG IN\n3,\n||Vig\n4,\nE"));
+    ok &= require(interleaved.vigCues.size() == 4 && !interleaved.vigCues.last().focus,
+        "explicit commands keep their direction and never consume a paired boundary");
     return ok;
 }
 

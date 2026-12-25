@@ -198,22 +198,27 @@ DropRegions readDropRegions(const SimaiDocument& document, int difficultyId,
     if (!difficulty) return result;
     bool valid = false;
     const double first = timeline::offset::parsedFirstSeconds(document.first, &valid);
-    if (difficulty->chart.contains(QStringLiteral("|| Drop "))) {
+    if (parsedGrid || difficulty->chart.contains(QStringLiteral("Drop"), Qt::CaseInsensitive)) {
         const auto local = parsedGrid ? SimaiChartGrid{}
             : SimaiParser::parseGrid(difficulty->chart, simai::buildTimingMetadata(document));
         const auto& grid = parsedGrid ? *parsedGrid : local;
         result.annotated = !grid.boundaries.isEmpty();
         result.malformed = result.annotated && (!grid.valid || !valid);
         if (!result.malformed) {
-            std::optional<double> start;
+            using Marker = SimaiChartGrid::DropMarker;
+            std::optional<double> pairStart;
+            std::optional<double> legacyStart;
             for (const auto& boundary : grid.boundaries) {
                 const double time = toMediaSeconds(boundary.second, first);
-                if (boundary.start) {
-                    // Recover at the next start without spanning an unmatched marker.
+                // Explicit legacy markers never consume a pending bare Drop.
+                const bool paired = boundary.marker == Marker::Pair;
+                auto& start = paired ? pairStart : legacyStart;
+                if (paired ? !start : boundary.marker == Marker::Start) {
                     if (start) result.malformed = true;
                     start = time;
                 } else if (start) {
-                    const MediaRange range{*start, time};
+                    // A negative &first can put the first chart cell before media zero.
+                    const MediaRange range{std::max(0.0, *start), time};
                     if (fitsMedia(range, duration)) result.ranges.append(range);
                     else result.malformed = true;
                     start.reset();
@@ -221,7 +226,21 @@ DropRegions readDropRegions(const SimaiDocument& document, int difficultyId,
                     result.malformed = true;
                 }
             }
-            if (start) result.malformed = true;
+            if (pairStart || legacyStart) result.malformed = true;
+            // The two notations can overlap. Keep their union ordered for the
+            // binary-search consumers, leaving adjacent pairs independent.
+            if (result.ranges.size() > 1) {
+                std::sort(result.ranges.begin(), result.ranges.end(), [](const auto& a, const auto& b) {
+                    return a.startSeconds < b.startSeconds;
+                });
+                qsizetype used = 0;
+                for (const auto range : result.ranges) {
+                    if (used && range.startSeconds < result.ranges[used - 1].endSeconds)
+                        result.ranges[used - 1].endSeconds = std::max(result.ranges[used - 1].endSeconds, range.endSeconds);
+                    else result.ranges[used++] = range;
+                }
+                result.ranges.resize(used);
+            }
         }
     }
     const auto legacy = readDropSelection(document, difficultyId, fingerprint, duration);
@@ -239,7 +258,8 @@ std::optional<DropEdit> planDropEdit(const QString& chart, const SimaiChartGrid&
     const DropRegions& existing, double first, double duration, int anchor, int position,
     std::optional<MediaRange> recommendation)
 {
-    if (!grid.valid || existing.malformed || grid.cells.isEmpty()) return {};
+    if (!grid.valid || grid.cells.isEmpty() || (recommendation && (!recommendation->isValid() || existing.malformed)))
+        return {};
     int left = std::min(anchor, position), right = std::max(anchor, position);
     if (!recommendation) {
         if (left < 0 || right > chart.size() || left == right) return {};
@@ -254,49 +274,72 @@ std::optional<DropEdit> planDropEdit(const QString& chart, const SimaiChartGrid&
         }
         if (left == right) return {};
     }
-    const SimaiChartGrid::Cell* begin = nullptr;
-    const SimaiChartGrid::Cell* end = nullptr;
+    struct Span { int begin, end; };
+    QVector<Span> spans;
+    bool extending = false;
+    bool insidePair = false;
+    qsizetype marker = 0;
+    qsizetype occupied = 0;
     for (const auto& cell : grid.cells) {
+        if (!recommendation && cell.begin >= right) break;
+        int begin = cell.begin;
+        while (marker < grid.boundaries.size() && grid.boundaries[marker].position < cell.end) {
+            const auto& boundary = grid.boundaries[marker++];
+            if (boundary.marker == SimaiChartGrid::DropMarker::Pair) insidePair = !insidePair;
+            // A timing directive may precede a marker at the same comma.
+            // Keep the original boundary outside the inserted pair.
+            if (boundary.position >= begin)
+                begin = int(chart.indexOf(u'\n', boundary.position)) + 1;
+            extending = false;
+        }
+        const double start = first + cell.second;
+        const double end = first + cell.nextSecond;
         if (recommendation) {
-            const double center = first + (cell.second + cell.nextSecond) * 0.5;
+            const double center = (start + end) * 0.5;
             if (center < recommendation->startSeconds || center >= recommendation->endSeconds
-                || !fitsMedia({first + cell.second, first + cell.nextSecond}, duration)) continue;
+                || !fitsMedia({start, end}, duration)) continue;
         } else if (cell.end <= left || cell.begin >= right) {
             continue;
         }
-        if (!begin) begin = &cell;
-        end = &cell;
+        if (begin < 0 || begin >= cell.end || cell.end > chart.size()
+            || !std::isfinite(start) || !std::isfinite(end) || !(end > start)) return {};
+        while (occupied < existing.ranges.size() && existing.ranges[occupied].endSeconds <= start) ++occupied;
+        const bool covered = occupied < existing.ranges.size() && existing.ranges[occupied].startSeconds < end;
+        // Adding two bare markers inside a pair (including an orphan opener)
+        // would silently change its partner. Only fill uncovered whole cells.
+        if (insidePair || covered) {
+            if (recommendation) return {};
+            extending = false;
+            continue;
+        }
+        if (extending) spans.last().end = cell.end;
+        else spans.append({begin, cell.end});
+        extending = true;
     }
-    if (!begin) return {};
-    const MediaRange range{first + begin->second, first + end->nextSecond};
-    if (!fitsMedia(range, duration)) return {};
-    for (const auto& other : existing.ranges)
-        if (other.startSeconds < range.endSeconds && other.endSeconds > range.startSeconds) return {};
-
-    int from = begin->begin, to = end->end;
-    // Timing directives between a comma and a preceding End belong to the
-    // same cell. Never enclose the other pair's End in a new Start.
-    for (const auto& boundary : grid.boundaries) {
-        if (boundary.position < from || boundary.position >= to) continue;
-        if (boundary.start || boundary.second != begin->second) return {};
-        from = chart.indexOf(u'\n', boundary.position) + 1;
-        if (from <= 0 || from >= to) return {};
-    }
+    if (spans.isEmpty()) return {};
     const auto newline = chart.contains(QStringLiteral("\r\n")) ? QStringLiteral("\r\n") : QStringLiteral("\n");
-    while (from > 0 && chart[from - 1] != u'\n' && chart[from - 1].isSpace()) --from;
-    // Keep a trailing comment on its original line.
-    int tail = to;
-    while (tail < chart.size() && chart[tail] != u'\n' && chart[tail].isSpace()) ++tail;
-    if (tail < chart.size() && chart[tail] == u'|') {
-        const int lineEnd = chart.indexOf(u'\n', tail);
-        to = lineEnd < 0 ? int(chart.size()) : lineEnd;
-        if (to > 0 && chart[to - 1] == u'\r') --to;
-    }
     QString text;
-    if (from && chart[from - 1] != u'\n') text += newline;
-    text += QStringLiteral("|| Drop Start") + newline + chart.mid(from, to - from)
-        + newline + QStringLiteral("|| Drop End");
-    if (to < chart.size() && chart[to] != u'\n' && chart[to] != u'\r') text += newline;
+    int from = -1;
+    int to = -1;
+    for (const auto span : spans) {
+        int begin = span.begin;
+        while (begin > 0 && chart[begin - 1] != u'\n' && chart[begin - 1].isSpace()) --begin;
+        if (from < 0) from = begin;
+        else text += chart.mid(to, begin - to);
+        to = span.end;
+        // Keep a trailing comment on its original line.
+        int tail = to;
+        while (tail < chart.size() && chart[tail] != u'\n' && chart[tail].isSpace()) ++tail;
+        if (tail < chart.size() && chart[tail] == u'|') {
+            const int lineEnd = chart.indexOf(u'\n', tail);
+            to = lineEnd < 0 ? int(chart.size()) : lineEnd;
+            if (to > 0 && chart[to - 1] == u'\r') --to;
+        }
+        if (begin && chart[begin - 1] != u'\n') text += newline;
+        text += QStringLiteral("||Drop") + newline + chart.mid(begin, to - begin)
+            + newline + QStringLiteral("||Drop");
+        if (to < chart.size() && chart[to] != u'\n' && chart[to] != u'\r') text += newline;
+    }
     return DropEdit{from, to, text};
 }
 

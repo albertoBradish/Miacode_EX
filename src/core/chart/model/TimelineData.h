@@ -27,6 +27,7 @@ struct TimelineTimingPoint {
 struct TimelineVigCue {
     double quarterBeat = 0.0;
     bool focus = false;
+    bool operator==(const TimelineVigCue&) const = default;
 };
 
 struct TimelineBeatMarker {

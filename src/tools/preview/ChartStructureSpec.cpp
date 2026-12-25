@@ -267,6 +267,41 @@ bool testPressureStartsAtActivity()
     return ok;
 }
 
+bool testCompactDrops()
+{
+    auto doc = SimaiDocument::createEmpty();
+    doc.first = QStringLiteral("0.25");
+    doc.ensureDifficulty(4).chart = QStringLiteral("(120){4}\n||Drop\n1,\nE");
+    auto& chart = doc.ensureDifficulty(5).chart;
+    chart = QStringLiteral("(120){4}\n ||  dRoP \n1,\n||Vig\n2,\n||Drop\n3,\n||Vig\n"
+        "||Dropzone\n|| Drop extra\n4,||Drop\n||Drop\n5,6,\n||DROP\n"
+        "||Drop\n7,\n|| Drop   START\n(60){4}8,\n||drop End\nE");
+    const auto drops = readDropRegions(doc, 5);
+    bool ok = expect(drops.malformed && drops.ranges == MediaRanges{{0.25, 1.25}, {2.25, 3.25}, {3.75, 4.75}}
+        && readDropRegions(doc, 4).ranges.isEmpty(), "bare pairs, old explicit pairs and difficulties are independent");
+    const int tail = chart.indexOf(QStringLiteral("7,"));
+    const auto grid = SimaiParser::parseGrid(chart);
+    ok &= expect(!planDropEdit(chart, grid, drops, 0.25, 0, tail, tail + 1),
+        "a new pair cannot steal a dangling opener");
+    const int gap = chart.indexOf(QStringLiteral("3,"));
+    ok &= expect(planDropEdit(chart, grid, drops, 0.25, 0, gap, gap + 1).has_value(),
+        "a later orphan does not lock earlier gaps");
+    chart = QStringLiteral("(120){4}1,2,3,4,\nE");
+    const auto autoEdit = planDropEdit(chart, SimaiParser::parseGrid(chart), {}, 0.25, 3, 0, 0,
+        MediaRange{0.75, 1.75});
+    if (!expect(autoEdit.has_value(), "automatic candidate snaps to complete cells")) return false;
+    chart.replace(autoEdit->begin, autoEdit->end - autoEdit->begin, autoEdit->replacement);
+    ok &= expect(chart.count(QStringLiteral("||Drop")) == 2 && !chart.contains(QStringLiteral("|| Drop"))
+        && readDropRegions(doc, 5).ranges == MediaRanges{{0.75, 1.75}}
+        && resolveIntroWindow(doc, 5, {}, IntroWindowMode::FollowDrop, 5).range == MediaRange{0.75, 1.75},
+        "automatic edit writes compact markers and explicit follow uses them");
+    doc.first = QStringLiteral("-0.125");
+    chart = QStringLiteral("(120){4}\n||Drop\n1,2,\n||Drop\nE");
+    ok &= expect(readDropRegions(doc, 5).ranges == MediaRanges{{0.0, 0.875}},
+        "a negative first preserves the audible part of the leading Drop");
+    return ok;
+}
+
 bool testDropComments()
 {
     auto doc = SimaiDocument::createEmpty();
@@ -294,8 +329,19 @@ bool testDropComments()
     ok &= expect(expanded.ranges == MediaRanges{{0.75, 2.25}, {2.75, 3.75}, {4.25, 15.25}}
         && chart.contains(QStringLiteral("|| ordinary, || Drop Start")) && !demoWindow(reopened).isValid(),
         "insertion preserves comments and other windows through serialization");
-    ok &= expect(!planDropEdit(chart, SimaiParser::parseGrid(chart), expanded, 0.25, 20, 0, chart.size()),
-        "overlap never overwrites a manual pair");
+    const auto fill = planDropEdit(chart, SimaiParser::parseGrid(chart), expanded, 0.25, 20, 0, chart.size());
+    if (!expect(fill.has_value(), "crossing existing pairs fills only unmarked cells")) return false;
+    auto filled = reopened;
+    filled.ensureDifficulty(5).chart = QString(chart).replace(fill->begin, fill->end - fill->begin, fill->replacement);
+    const auto covered = readDropRegions(filled, 5);
+    ok &= expect(!covered.malformed && covered.ranges == MediaRanges{
+        {0.25, 0.75}, {0.75, 2.25}, {2.25, 2.75}, {2.75, 3.75}, {3.75, 4.25}, {4.25, 15.25}}
+        && filled.difficulty(5)->chart.contains(QStringLiteral("|| Drop Start\n<HS*2>2,3,(60){8}4,\n|| Drop End"))
+        && filled.difficulty(5)->chart.contains(QStringLiteral("||Drop\n6,7,\n||Drop")),
+        "existing legacy and compact pairs keep both partners");
+    const auto& marked = filled.difficulty(5)->chart;
+    ok &= expect(!planDropEdit(marked, SimaiParser::parseGrid(marked), covered, 0.25, 20, 0, marked.size()),
+        "an already covered selection is a no-op");
     chart.replace(edit->begin, edit->replacement.size(), before.mid(edit->begin, edit->end - edit->begin));
     ok &= expect(chart == before && readDropRegions(doc, 5).ranges == pairs.ranges,
         "one replacement can be undone exactly");
@@ -386,7 +432,7 @@ int main(int argc, char** argv)
     const bool movement = testMovementAndEndurance();
     const bool traces = testTouchAndTraceGeometry();
     const bool gaps = testPressureStartsAtActivity();
-    const bool document = testDocumentRegion() && testDropComments();
+    const bool document = testDocumentRegion() && testDropComments() && testCompactDrops();
     const QString lf = QStringLiteral("&lv_5=12\n&inote_5=(120)\n{4}1,2,3,4,E\n");
     QString crlf = lf; crlf.replace(QStringLiteral("\n"), QStringLiteral("\r\n"));
     const bool newlineIdentity = expect(dropChartFingerprint(SimaiDocument::fromText(lf), 5)

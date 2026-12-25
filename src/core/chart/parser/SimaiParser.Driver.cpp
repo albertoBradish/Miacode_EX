@@ -742,6 +742,52 @@ void markOpenIntervalMatches(
     }
 }
 
+// Only standalone, complete words are directives. A bare Vig does not
+// consume an explicit legacy boundary, even while waiting for its mate.
+enum class VigDirective { None, Pair, In, Out };
+
+VigDirective vigDirective(QStringView line)
+{
+    if (!line.startsWith(u"||")) return VigDirective::None;
+    const auto body = line.sliced(2).trimmed();
+    if (!body.startsWith(u"Vig", Qt::CaseInsensitive)) return VigDirective::None;
+    if (body.size() == 3) return VigDirective::Pair;
+    if (!body.at(3).isSpace()) return VigDirective::None;
+    const auto direction = body.sliced(3).trimmed();
+    if (direction.compare(u"IN", Qt::CaseInsensitive) == 0) return VigDirective::In;
+    if (direction.compare(u"OUT", Qt::CaseInsensitive) == 0) return VigDirective::Out;
+    return VigDirective::None;
+}
+
+void finishVigCues(QVector<TimelineVigCue>& cues, qsizetype pending)
+{
+    // Drop only the unpaired opener before resolving simultaneous commands.
+    qsizetype count = 0;
+    for (qsizetype i = 0; i < cues.size(); ++i) {
+        miacode::task::CancellationScope::checkpoint();
+        if (i == pending) continue;
+        const auto cue = cues.at(i);
+        if (count && cues.at(count - 1).quarterBeat == cue.quarterBeat) --count;
+        if (cue.focus != (count > 0 && cues.at(count - 1).focus))
+            cues[count++] = cue;
+    }
+    cues.resize(count);
+}
+
+std::optional<SimaiChartGrid::DropMarker> dropDirective(QStringView line)
+{
+    using Marker = SimaiChartGrid::DropMarker;
+    if (!line.startsWith(u"||")) return {};
+    const auto body = line.sliced(2).trimmed();
+    if (!body.startsWith(u"Drop", Qt::CaseInsensitive)) return {};
+    if (body.size() == 4) return Marker::Pair;
+    if (!body.at(4).isSpace()) return {};
+    const auto direction = body.sliced(4).trimmed();
+    if (direction.compare(u"Start", Qt::CaseInsensitive) == 0) return Marker::Start;
+    if (direction.compare(u"End", Qt::CaseInsensitive) == 0) return Marker::End;
+    return {};
+}
+
 SimaiParseResult parseInternal(
     const QString& text,
     bool strictMode,
@@ -782,6 +828,7 @@ SimaiParseResult parseInternal(
     int pendingSeparatorCol = -1;
     bool initializedMeasureLines = false;
     bool visualAidChartEnded = false;
+    qsizetype pendingVig = -1;
     // Strict-mode tracking for directives ({beats}, (bpm), <HS*N>) that directly
     // follow a note with no ',' in between — usually a forgotten beat separator
     // (e.g. "{16} 1,1,1,1,1\n{16},,,"). True once a note character has been read
@@ -939,19 +986,23 @@ SimaiParseResult parseInternal(
                 flushToken(lineNumber);
                 const auto body = QStringView(line).trimmed();
                 if (grid) {
-                    if (body == u"|| Drop Start" || body == u"|| Drop End")
-                        grid->boundaries.append({lineOffset, state.second, body == u"|| Drop Start"});
+                    if (const auto marker = dropDirective(body))
+                        grid->boundaries.append({lineOffset, state.second, *marker});
                     break;
                 }
-                if (!visualAidChartEnded && (body == u"|| VIG IN" || body == u"|| VIG OUT")) {
-                    auto& cues = state.result.vigCues;
-                    // Resolve simultaneous instructions before suppressing repeated targets.
-                    if (!cues.isEmpty() && cues.last().quarterBeat == state.quarterBeat)
-                        cues.removeLast();
-                    const bool focus = body == u"|| VIG IN";
-                    if (focus != (!cues.isEmpty() && cues.last().focus))
-                        cues.append({state.quarterBeat, focus});
-                    break;
+                if (!visualAidChartEnded) {
+                    const auto directive = vigDirective(body);
+                    if (directive != VigDirective::None) {
+                        auto& cues = state.result.vigCues;
+                        if (directive == VigDirective::Pair) {
+                            const bool opening = pendingVig < 0;
+                            pendingVig = opening ? cues.size() : -1;
+                            cues.append({state.quarterBeat, opening});
+                        } else {
+                            cues.append({state.quarterBeat, directive == VigDirective::In});
+                        }
+                        break;
+                    }
                 }
                 int numerator = 0;
                 int denominator = 0;
@@ -1231,6 +1282,7 @@ SimaiParseResult parseInternal(
         grid->valid = state.result.errors.isEmpty() && std::isfinite(state.second);
         return {};
     }
+    if (!state.result.vigCues.isEmpty()) finishVigCues(state.result.vigCues, pendingVig);
     warnMissingExplicitSubdivision(&state);
 
     if (strictMode) {

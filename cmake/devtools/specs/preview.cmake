@@ -22,6 +22,20 @@ miacode_add_dev_tool(preview_visual_aids_spec TEST
     INCLUDES src
 )
 
+miacode_add_dev_tool(preview_vig_render_spec TEST NATIVE_RENDER
+    SOURCES
+        src/tools/preview/PreviewVigRenderSpec.cpp
+        src/app/services/ChartWorkspace.cpp
+        src/app/services/ChartWorkspace.h
+        src/app/services/AnalysisService.cpp
+        src/app/services/AnalysisService.h
+    LIBS miacode_export miacode_analysis Qt6::Quick Qt6::Test
+    INCLUDES src
+)
+target_compile_definitions(preview_vig_render_spec PRIVATE
+    "MIACODE_SOURCE_ROOT=\"${CMAKE_CURRENT_SOURCE_DIR}\""
+)
+
 miacode_add_dev_tool(preview_asset_loader_spec TEST
     SOURCES
         src/tools/preview/PreviewSceneAssetLoaderSpec.cpp

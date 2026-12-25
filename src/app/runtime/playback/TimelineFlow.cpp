@@ -940,6 +940,8 @@ void miacode::runtime::PlaybackCoordinator::dispatchTimelineSlowRefresh()
     state_.timeline_.latestTimelinePreviewSnapshotReady_ = true;
     if (!state_.playing_) {
         applyLatestTimelinePreviewStateToPausedPreview();
+    } else if (state_.scene_ && !state_.exportPreviewAuditionActive_) {
+        state_.scene_->refreshPlayingVig(parseResult, request.firstSeconds);
     }
     if (state_.pendingDifficultySwitchPreviewRestore_
         && state_.pendingDifficultySwitchPreviewRestoreDifficultyId_ == request.difficultyId) {

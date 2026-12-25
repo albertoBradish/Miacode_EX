@@ -901,6 +901,22 @@ void PreviewRuntime::setVisualAidChartTiming(const SimaiParseResult& parsed, int
         visualAidMode_, visualAidCustomBeats_);
 }
 
+void PreviewRuntime::refreshPlayingVig(const SimaiParseResult& parsed, double firstSeconds)
+{
+    // Playback owns a frozen note and audio timeline. Apply only cues that
+    // still address the same quarter beats, including after a comment edit.
+    if (visualAidTiming_.vigCues == parsed.vigCues || firstSeconds != visualAidFirstSeconds_
+        || parsed.endQuarterBeat != visualAidTiming_.endQuarterBeat) return;
+    const auto& current = visualAidTiming_.timingPoints;
+    if (!std::equal(current.cbegin(), current.cend(), parsed.timingPoints.cbegin(), parsed.timingPoints.cend(),
+            [](const auto& a, const auto& b) {
+                return a.second == b.second && a.quarterBeat == b.quarterBeat && a.bpm == b.bpm;
+            })) return;
+    visualAidTiming_.vigCues = parsed.vigCues;
+    frameState_.vig = miacode::preview::scene::PreviewVig(parsed.vigCues);
+    update();
+}
+
 void PreviewRuntime::setSlideTimingFromLaunchBeat(bool enabled)
 {
     if (frameState_.render.slideTimingFromLaunchBeat == enabled) return;

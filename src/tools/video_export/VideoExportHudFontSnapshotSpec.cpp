@@ -47,7 +47,7 @@ bool verifyVigHud(QTextStream& err)
 {
     bool ok = true;
     auto parsed = SimaiParser::parseForTimeline(QStringLiteral(
-        "(120){4}\n|| VIG IN\n1,2,\n|| VIG OUT\n3,4,\nE"));
+        "(120){4}\n||Vig\n1,2,\n||Vig\n3,4,\nE"));
     PreviewRuntime live;
     PreviewQuickHudLayer hud;
     hud.setRuntime(&live);

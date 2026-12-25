@@ -443,6 +443,12 @@ miacode_add_dev_tool(hand_order_pattern_rules_spec TEST
     INCLUDES src
 )
 
+miacode_add_dev_tool(hand_order_rhythm_spec TEST
+    SOURCES src/tools/analysis/HandOrderRhythmSpec.cpp
+    LIBS miacode_analysis Qt6::Core Qt6::Gui
+    INCLUDES src
+)
+
 miacode_add_dev_tool(pattern_candidate_render_spec TEST NATIVE_RENDER
     SOURCES src/tools/video_export/PatternCandidateRenderSpec.cpp
     LIBS miacode_export miacode_analysis Qt6::Core Qt6::Gui

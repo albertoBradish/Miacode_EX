@@ -1,0 +1,138 @@
+#include "core/analysis/hand_order/CombinedHandOrder.h"
+#include "core/chart/document/SimaiDocument.h"
+#include "core/chart/parser/HandOrderAnnotationSyntax.h"
+
+#include <QCoreApplication>
+#include <QTextStream>
+#include <utility>
+
+using namespace miacode::hand_order;
+
+namespace {
+int failures = 0;
+
+void expect(bool ok, const QString& message)
+{
+    if (ok) return;
+    ++failures;
+    QTextStream(stderr) << "FAIL " << message << Qt::endl;
+}
+
+ChartDifficulty level(int slot, const QString& text, const QString& constant = {})
+{
+    const auto document = SimaiDocument::fromText(
+        QStringLiteral("&lv_%1=%2\n&level_constant_%1=%3\n&inote_%1=(120){4}1,2,E\n")
+            .arg(slot).arg(text, constant));
+    return chartDifficulty(document, slot);
+}
+
+QString solve(const QString& text, ChartDifficulty difficulty = {}, int begin = 0, int end = 0)
+{
+    BasicParameters params;
+    params.difficulty = difficulty;
+    const auto parsed = SimaiParser::validateSyntax(text);
+    const auto result = optimizeHandOrder(text, parsed, begin, end, params, {});
+    QString output = text;
+    for (auto it = result.patches.crbegin(); it != result.patches.crend(); ++it)
+        output.replace(it->start, it->end - it->start, it->text);
+    const auto verified = SimaiParser::validateSyntax(output);
+    expect(result.error.isEmpty() && !result.truncated && !result.conflictReviewLimited
+        && verified.ok && verified.annotationErrors.isEmpty() && !result.confirmedConflictNotes
+        && stripAnnotations(output) == stripAnnotations(text), "invalid or degraded edit " + output);
+    if (begin == end) {
+        const auto again = optimizeHandOrder(output, verified, 0, 0, params, {});
+        expect(again.error.isEmpty() && again.patches.isEmpty(), "unstable repeat " + output);
+    }
+    return output;
+}
+
+QString heads(const QString& text, ChartDifficulty difficulty = {})
+{
+    const auto notes = SimaiParser::validateSyntax(solve(text, difficulty)).noteMarkers;
+    QString hands(notes.size(), '_');
+    for (const auto& note : notes) {
+        if (note.handOrderHead == HandOrderHand::Left) hands[note.parseOrder] = 'L';
+        if (note.handOrderHead == HandOrderHand::Right) hands[note.parseOrder] = 'R';
+    }
+    return hands;
+}
+} // namespace
+
+int main(int argc, char** argv)
+{
+    QCoreApplication app(argc, argv);
+    const QString roll = "{16}2,2,2,2,2,2,2,2,";
+    const auto master = level(5, "14");
+    const auto expert = level(4, "11+");
+    expect(master.slot == 5 && master.level == 14 && !master.plus, "explicit Master 14");
+    expect(expert.slot == 4 && expert.level == 11 && expert.plus, "Expert plus");
+    expect(!level(5, "14.5").plus && level(5, "14.6").plus && level(5, "14+").plus,
+        "display-level boundary");
+    expect(level(5, "", "13.7").level == 13 && level(5, "", "13.7").plus
+        && !level(5, "14", "14.8").plus, "the explicit level takes priority over a separate constant");
+    for (const auto& unknown : {"", "?", "99", "-1", "unknown"})
+        expect(level(5, unknown).level == 14 && !level(5, unknown).plus, "unknown levels fall back to 14");
+    expect(heads("(100)" + roll, master) == "RLRLRLRL" && heads("(100)" + roll, expert) == "RRRRRRRR",
+        "the same medium-speed roll can be rebounded or alternated");
+    expect(heads("(96)" + roll, level(5, "14+")) == heads("(96)" + roll, level(5, "14.8"))
+        && heads("(96)" + roll, level(6, "14")) != heads("(96)" + roll, master),
+        "equivalent plus labels agree and a borderline roll uses the difficulty slot");
+    for (const auto& profile : {master, expert, level(6, "14.8")}) {
+        expect(heads("(170)" + roll, profile) == "RLRLRLRL"
+            && heads("(175){8}3,3,3,3,", profile) == "RRRR", "clear timing outweighs difficulty");
+        expect(heads("(260){16}3,2,3,4,3,", profile) == "RLRLR"
+            && heads("(260){16}6,7,6,5,6,", profile) == "LRLRL", "a fast pivot outranks a partial sweep");
+        expect(heads("(190){16}1,2,2,3,2,2,1,2,", profile)
+            == heads("(190){32}1,,2,,2,,3,,2,,2,,1,,2,,", profile), "empty subdivisions preserve the pulse");
+    }
+    expect(heads("(150){16}3,2,3,(180)4,3,2,3,,,,,,,,,,(179){16}6,7,6,5,6,7,6,")
+        == "RLRLRLRLRLRLRL", "a tempo change keeps a pivot, a later mirror reflects it");
+    expect(heads("(175){8}8/1,8/1,7/8,7/8,6/7,5/6,4/5,3/4,") == "LRLRLRLRRLRLRLRL"
+        && heads("(175){8}1/8,1/8,2/1,2/1,3/2,4/3,5/4,6/5,") == "RLRLRLRLLRLRLRLR",
+        "moderate walking chords release and re-grip in spatial order");
+    expect(heads("(176){16}1/5,2/6,3/7,4/8,5/1,") == "RLRLRLRLRL", "fast paired sweeps keep both rails");
+    expect(heads("(200){16}4,5,3/6,") == "RLRL" && heads("(200){16}5,4,6/3,") == "LRLR",
+        "two seam taps open into a chord without a spurious sweep");
+    expect(heads("(180){32}3,4,7,6,3,4,7,6,") == "RRLLRRLL"
+        && heads("(180){32}6,5,2,3,6,5,2,3,") == "LLRRLLRR", "alternating pairs avoid airborne diameter jumps");
+    expect(heads("(180){16}4,2,8,6,4,2,8,6,4,2,8,6,") == "RLRLRLRLRLRL"
+        && heads("(180){16}5,7,1,3,5,7,1,3,5,7,1,3,") == "LRLRLRLRLRLR",
+        "a balanced four-lane rotation has a mirrored entry");
+    const auto ordered = heads("(200){8}2/5,3,2,4/5,5,7,");
+    auto shuffled = heads("(200){8}5/2,3,2,5/4,5,7,");
+    if (shuffled.size() == 8) {
+        std::swap(shuffled[0], shuffled[1]);
+        std::swap(shuffled[4], shuffled[5]);
+    }
+    expect(ordered.size() == 8 && ordered == shuffled, "swapping Each members preserves the surrounding singles");
+    expect(heads("(125){16}5/2,1,4,6/7,6,3,7/6,8,6,5/2,")
+        == heads("(125){32}5/2,,1,,4,,6/7,,6,,3,,7/6,,8,,6,,5/2,,"),
+        "mixed chords are stable on both sides of floating point rounding");
+    expect(heads("(180){16}7,A2,7,A3,7,A4,7,A5,7,A6,7,A7,") == "LRLRLRLRLRLR"
+        && heads("(180){16}2,A7,2,A6,2,A5,2,A4,2,A3,2,A2,") == "RLRLRLRLRLRL",
+        "a Touch stream leaves the repeated outer key to one hand");
+    expect(heads("(160){16}D1,D8,D7,D6,D5,D4,D3,D2,D1,") == "LLLLLLLLL"
+        && heads("(160){16}D1,D2,D3,D4,D5,D6,D7,D8,D1,") == "RRRRRRRRR",
+        "a central sensor follows the direction of the sweep");
+    expect(solve("(167){4}2/1-6[8:1],4-8[8:1],7,").startsWith(
+        "(167){4}2~r/1-6[8:1]~[head=l;track=0:l],4-8[8:1]~[head=r;"), "a paired star prepares its next launch");
+    expect(heads("(140){8}3-7[8:1],7,8,4-1[8:1],4,1,6-4[8:1],2,2,") == "RLLLRLLRR"
+        && heads("(140){8}6-2[8:1],2,1,5-8[8:1],5,8,3-5[8:1],7,7,") == "LRRRLRRLL",
+        "two off-side taps let a resting hand start its own slide");
+    expect(solve("(250){8}7-1[8:1],,3,2-5[8:1],,8,8,").contains("3~r,2-5[8:1]~[head=r;"),
+        "a tap and the next star can stay on the free hand during a slide");
+    expect(heads("(200){16}7h[4:2]~l/2,2,2,2,2,2,2,2,") == "LRRRRRRRR",
+        "manual Hold overrides the alternating roll");
+    const QString partial = "(180){16}1~l,5,1,5,1,5,1~l,";
+    const auto selected = solve(partial, master, partial.indexOf("5,"), partial.lastIndexOf("1~l") + 1);
+    expect(selected.startsWith("(180){16}1~l,5~r,") && selected.endsWith(",1~l,")
+        && selected.count('~') == 7, "a partial end token and adjacent locked phase are preserved");
+    expect(heads("(176){4}E2h[1:1],,E6h[2:1],,B2/B3/B4/E4/B5,,") == "RLRRLLL"
+        && heads("(176){4}E8h[1:1],,E4h[2:1],,B7/B6/B5/E6/B4,,") == "LRLLRRR",
+        "each release fan needs a verified contact from both palms");
+    expect(heads("(180){4}1h[4:2]~r/6h[4:2]~l,3,,,,E2h[1:1],,E6h[2:1],,B2/B3/B4/E4/B5,,")
+        == "RL_RLRRLLL", "an impossible locked third contact cannot suppress a later recovery");
+    expect(heads("(134){4}B2/B3/E5h[1:2],1h[4:1],B5,8h[4:1],B4,1h[4:1],B5,8h[4:1],B4,,,")
+        == "RRLRLRLRLRL", "restore an entire Touch Hold before allocating its alternating neighbours");
+    return failures ? 1 : 0;
+}

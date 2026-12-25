@@ -71,5 +71,14 @@ int main(int argc, char** argv)
     source = chart();
     expect(service.request(source, 0, 0) && wait() && !service.canApply() && !progress.active(),
         "invalid manual annotations never produce an edit");
+    workspace.openSource("&lv_4=11+\n&inote_4=(100){16}2,2,2,2,2,2,2,2,E\n"
+        "&lv_5=14\n&inote_5=(100){16}2,2,2,2,2,2,2,2,E\n", {}, 4);
+    source = chart();
+    expect(service.request(source, 0, 0) && wait() && apply(source).count("2~r") == 8,
+        "the worker uses the active Expert level for a relaxed rebound");
+    workspace.selectDifficulty(5);
+    source = chart();
+    expect(service.request(source, 0, 0) && wait() && apply(source).count("2~l") == 4,
+        "switching to Master recomputes the same text with the new level");
     return ok ? 0 : 1;
 }

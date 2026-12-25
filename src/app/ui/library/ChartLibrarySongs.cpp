@@ -128,6 +128,10 @@ QVariantMap ChartLibraryModel::songDetails(const QString& path)
 {
     const auto* entry = entryFor(path);
     if (!entry) return {};
+    if (detailPath_ != path) {
+        detailPath_ = path;
+        updateActiveWatches();
+    }
     QString error;
     const auto text = songText(path, &error);
     if (!error.isEmpty()) { status_ = error; emit changed(); return {}; }
@@ -243,7 +247,7 @@ QString ChartLibraryModel::createSong(const QString& pack, const QString& title,
         target.rmdir(folder);
         status_ = qtTrId("library.create_failed").arg(path); emit changed(); return {};
     }
-    if (!library::registerSong(root_, path, name, true)) { QFile::remove(path); target.rmdir(folder); status_=qtTrId("library.conflict");emit changed();return {}; }
+    if (!library::registerSong(root_, path, name, true, &libraryIndex_)) { QFile::remove(path); target.rmdir(folder); status_=qtTrId("library.conflict");emit changed();return {}; }
     pack_ = name; genre_.clear(); versionCategory_.clear(); query_.clear(); duplicatesOnly_ = false;
     refresh();
     return path;
@@ -257,7 +261,7 @@ void ChartLibraryModel::removeSong(const QString& path)
     requests_->requestConfirmation(qtTrId("library.remove_song"),qtTrId("library.unlink_prompt").arg(chartCaption(path)),
         qtTrId("library.remove_song"),[guard,root=root_,path](bool yes){
             if (!guard || !yes || guard->busy_ || guard->root_!=root || guard->pathOpen(path)) return;
-            if (library::unlinkSongs(root, {path})) guard->refresh();
+            if (library::unlinkSongs(root, {path}, &guard->libraryIndex_)) guard->refresh();
             else { guard->status_=qtTrId("library.remove_failed");emit guard->changed(); }
         });
 }
@@ -272,7 +276,7 @@ void ChartLibraryModel::removeSelectedSongs()
             return;
         }
     }
-    if (library::unlinkSongs(root_, selected_)) refresh();
+    if (library::unlinkSongs(root_, selected_, &libraryIndex_)) refresh();
     else { status_ = qtTrId("library.remove_failed"); emit changed(); }
 }
 
@@ -300,15 +304,13 @@ bool ChartLibraryModel::deleteCollection(const QString& pack, const QString& typ
             protectedPaths.insert(QFileInfo(open).canonicalFilePath());
     for (const auto* session : sessions_)
         protectedPaths.insert(QFileInfo(session->path()).canonicalFilePath());
-    const auto result = library::removeCollection(root_, pack, protectedPaths);
+    const auto result = library::removeCollection(root_, pack, protectedPaths, &libraryIndex_);
     if (result != library::CollectionRemoval::Removed)
         return reject(result == library::CollectionRemoval::InUse
                 ? qtTrId("library.close_editor_first") : qtTrId("library.remove_failed"));
 
     if (wholeLibrary) {
-        refreshTimer_.stop();
-        if (!watcher_.directories().isEmpty()) watcher_.removePaths(watcher_.directories());
-        if (!watcher_.files().isEmpty()) watcher_.removePaths(watcher_.files());
+        clearLibraryIndex();
         QDir().rmdir(root_);
         root_.clear();
         indexedPacks_.clear();

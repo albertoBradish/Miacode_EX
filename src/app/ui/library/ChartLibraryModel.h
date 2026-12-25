@@ -1,5 +1,6 @@
 #pragma once
 #include "app/services/ChartLibraryFiles.h"
+#include "app/services/ManagedChartLibrary.h"
 #include "app/services/JobProgressService.h"
 #include <QAbstractListModel>
 #include <QJsonArray>
@@ -181,6 +182,7 @@ public:
     Q_INVOKABLE void undoBatch();
     // Explicit API for deterministic non-GUI tests; choosing a root never writes it.
     bool setRoot(const QString& path);
+    int reusedChartCount() const { return reusedCharts_; }
 signals:
     void changed();
     void editorOpened(bool wholeSong);
@@ -214,6 +216,10 @@ private:
     void saveRecovery();
     bool writeRecovery();
     void restoreRecovery();
+    void restoreIndexedSessions();
+    void updateActiveWatches();
+    void addPendingWatches();
+    void clearLibraryIndex();
     QString journalPath() const;
     bool pathOpen(const QString& path) const;
     bool protectedChanges(const QVector<library::Change>& changes) const;
@@ -236,7 +242,11 @@ private:
     quint64 generation_=0;
     QVector<Entry> entries_;
     QVector<int> visible_;
-    QSet<QString> selected_, recoveryPaths_;
+    QSet<QString> selected_;
+    library::LibraryIndex libraryIndex_;
+    int reusedCharts_ = 0;
+    QString detailPath_;
+    bool restoringSessions_ = false;
     QSet<QString> indexedPacks_, pendingSavedCharts_;
     QVector<library::Change> prepared_,undo_;
     QList<LibraryDocument*> sessions_;
@@ -247,7 +257,8 @@ private:
     std::shared_ptr<std::atomic_bool> cancel_;
     // Background indexing owns its progress rather than blocking the main editor.
     miacode::JobProgressService progress_{this};
-    QFileSystemWatcher watcher_;
-    QTimer refreshTimer_,recoveryTimer_;
+    QFileSystemWatcher watcher_, activeWatcher_;
+    QStringList pendingWatches_;
+    QTimer refreshTimer_, recoveryTimer_, watchTimer_;
 };
 }

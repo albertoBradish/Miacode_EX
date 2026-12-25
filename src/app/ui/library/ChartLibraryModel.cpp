@@ -12,7 +12,7 @@
 #include <QCollator>
 #include <QDateTime>
 #include <QGuiApplication>
-#include <QDirIterator>
+#include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -29,6 +29,18 @@
 
 namespace miacode::ui {
 namespace {
+// Reserve room for the detail pane, current editor and up to five open buffers.
+constexpr int activeWatchSlots = 7;
+
+QStringList missingWatches(QFileSystemWatcher& watcher, QSet<QString> desired)
+{
+    QStringList obsolete;
+    for (const auto& path : watcher.directories() + watcher.files())
+        if (!desired.remove(path)) obsolete.append(path);
+    if (!obsolete.isEmpty()) watcher.removePaths(obsolete);
+    return desired.values();
+}
+
 bool saveJson(const QString& path,const QJsonObject& value,QString* error=nullptr)
 {
     if(!QDir().mkpath(QFileInfo(path).absolutePath())) {
@@ -111,6 +123,8 @@ void LibraryDocument::markSaved(QByteArray bytes)
 ChartLibraryModel::ChartLibraryModel(miacode::UiRequestService& requests,DocumentModel& document,QObject* parent)
     : QAbstractListModel(parent),requests_(&requests),document_(&document)
 {
+    watchTimer_.setSingleShot(true);
+    connect(&watchTimer_, &QTimer::timeout, this, &ChartLibraryModel::addPendingWatches);
     refreshTimer_.setSingleShot(true); refreshTimer_.setInterval(800);
     recoveryTimer_.setSingleShot(true); recoveryTimer_.setInterval(500);
     connect(&refreshTimer_, &QTimer::timeout, this, [this] {
@@ -119,8 +133,14 @@ ChartLibraryModel::ChartLibraryModel(miacode::UiRequestService& requests,Documen
     });
     connect(&recoveryTimer_,&QTimer::timeout,this,&ChartLibraryModel::saveRecovery);
     connect(&document, &DocumentModel::documentSaved, this, &ChartLibraryModel::queueSavedChart);
-    connect(&watcher_,&QFileSystemWatcher::directoryChanged,this,[this]{refreshTimer_.start();});
-    connect(&watcher_,&QFileSystemWatcher::fileChanged,this,[this]{refreshTimer_.start();});
+    for (auto* watcher : {&watcher_, &activeWatcher_}) {
+        connect(watcher, &QFileSystemWatcher::directoryChanged, this, [this] { refreshTimer_.start(); });
+        connect(watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString& path) {
+            pendingSavedCharts_.insert(path);
+            refreshTimer_.start();
+        });
+    }
+    connect(&document, &DocumentModel::currentFilePathChanged, this, &ChartLibraryModel::updateActiveWatches);
     connect(&progress_, &JobProgressService::cancellationRequested, this, [this](quint64 token) { if(token==progress_.token())cancel(); });
     connect(&document, &DocumentModel::currentFilePathChanged, this, &ChartLibraryModel::currentChartChanged);
     connect(&document, &DocumentModel::metadataChanged, this, &ChartLibraryModel::currentChartChanged);
@@ -444,6 +464,45 @@ void ChartLibraryModel::runImport(const QStringList& folders, const QString& tar
     worker_->start();
 }
 
+void ChartLibraryModel::clearLibraryIndex()
+{
+    refreshTimer_.stop();
+    watchTimer_.stop();
+    pendingWatches_.clear();
+    missingWatches(watcher_, {});
+    missingWatches(activeWatcher_, {});
+    libraryIndex_ = {};
+    reusedCharts_ = 0;
+    detailPath_.clear();
+    restoringSessions_ = false;
+}
+
+void ChartLibraryModel::updateActiveWatches()
+{
+    QSet<QString> desired;
+    const auto watch = [&](const QString& path) {
+        if (!libraryIndex_.sourceByPath.contains(path)) return;
+        desired.insert(path);
+        desired.insert(QFileInfo(path).absolutePath());
+    };
+    watch(detailPath_);
+    if (document_) watch(document_->currentFilePath());
+    for (const auto* session : sessions_) watch(session->path());
+    const auto missing = missingWatches(activeWatcher_, std::move(desired));
+    if (!missing.isEmpty()) activeWatcher_.addPaths(missing);
+}
+
+void ChartLibraryModel::addPendingWatches()
+{
+    // Native watch creation can block on filesystem I/O. Yield between batches.
+    constexpr int batchSize = 48;
+    if (pendingWatches_.isEmpty()) return;
+    const auto batch = pendingWatches_.mid(0, batchSize);
+    pendingWatches_.remove(0, batch.size());
+    watcher_.addPaths(batch);
+    if (!pendingWatches_.isEmpty()) watchTimer_.start(0);
+}
+
 bool ChartLibraryModel::setRoot(const QString& path)
 {
     if(busy_)return false;
@@ -461,11 +520,14 @@ bool ChartLibraryModel::setRoot(const QString& path)
         unavailableRecovery_={}; deferredRoot_.clear();
         requests_->postNotice(NoticeSeverity::Information,qtTrId("library.title"),qtTrId("library.recovery_archived").arg(archive));
     }
-    if (root_ != canonical) {
-        difficultyMask_ = 0;
-        pack_.clear(); genre_.clear(); versionCategory_.clear(); importStatus_.clear();
-        indexedPacks_.clear(); pendingSavedCharts_.clear(); clearImportSources();
+    if (root_ == canonical) {
+        refresh();
+        return true;
     }
+    clearLibraryIndex();
+    difficultyMask_ = 0;
+    pack_.clear(); genre_.clear(); versionCategory_.clear(); importStatus_.clear();
+    indexedPacks_.clear(); pendingSavedCharts_.clear(); clearImportSources();
     root_=canonical;selected_.clear();selectionAnchor_.clear();prepared_.clear();undo_.clear();QVector<Entry> restored;
     rebuildFilter(&restored); refresh(); return true;
 }
@@ -484,33 +546,49 @@ void ChartLibraryModel::refresh()
 {
     if(busy_||root_.isEmpty())return;
     if(!library::isManagedLibrary(root_)){status_=qtTrId("library.recovery_unavailable");emit changed();return;}
-    busy_=true;status_=qtTrId("library.scanning");emit changed();
-    const auto root=root_; const auto generation=++generation_;cancel_=std::make_shared<std::atomic_bool>(false);
-    progress_.begin(localizedText("library.title"),localizedText("library.scanning"),true);
-    progress_.report(0,localizedText("library.scanning"));
-    const auto canceled=cancel_;
+    refreshTimer_.stop();
+    const auto root = root_;
+    const auto generation = ++generation_;
+    cancel_ = std::make_shared<std::atomic_bool>(false);
+    busy_ = true;
+    status_ = qtTrId("library.scanning");
+    emit changed();
+    progress_.begin(localizedText("library.title"), localizedText("library.scanning"), true);
+    progress_.reportIndeterminate(localizedText("library.scanning"));
     const auto savedCharts = std::exchange(pendingSavedCharts_, QSet<QString>{});
-    QHash<QString,Entry> cached;
-    for (const auto& e : entries_) if (!savedCharts.contains(e.path)) cached.insert(e.path, e);
-    worker_=QThread::create([this,root,generation,canceled,cached]{
-        QVector<Entry> found;QHash<QString,int> hashes;int skipped=0;qint64 indexBytes=0;
-        QStringList watchedDirectories{root};
-        for (const auto& child : QDir(root).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
-            if (watchedDirectories.size() >= 512) break;
-            if (!child.isJunction() && !child.fileName().startsWith('.')) watchedDirectories.append(child.absoluteFilePath());
+    worker_ = QThread::create([this, root, generation, canceled = cancel_, previous = entries_, savedCharts] {
+        QVector<Entry> found;
+        QHash<QString, int> hashes;
+        int skipped = 0;
+        qint64 indexBytes = 0;
+        QHash<QString, const Entry*> cached;
+        cached.reserve(previous.size());
+        for (const auto& entry : previous) {
+            if (canceled->load()) break;
+            if (!savedCharts.contains(entry.path)) cached.insert(entry.path, &entry);
         }
+        library::LibraryIndex scan;
         QSet<QString> packs;
         const auto rows = library::librarySongs(root, &skipped, false, canceled.get(),
-            [this](int percent) { reportProgress(percent); }, &packs);
-        for (const auto& row:rows) {
+            [this](int percent) { if (percent % 5 == 0) reportProgress(percent / 5); }, &packs, &scan);
+        int done = 0, last = -1, reused = 0;
+        for (const auto& row : rows) {
             if (canceled->load()) break;
-            const auto path=row.path;
+            const int percent = 20 + int(80LL * done++ / rows.size());
+            if (percent != last) {
+                last = percent;
+                reportProgress(percent);
+            }
+            const auto path = row.path;
             const QFileInfo info(path);
-            const auto watchDirectory=QFileInfo(row.origin.section("!/",0,0)).absolutePath();
-            if (watchedDirectories.size()<512 && !watchedDirectories.contains(watchDirectory)) watchedDirectories.append(watchDirectory);
             if (found.size()>=100000) {++skipped;break;}
-            Entry e=cached.value(path);
-            if(e.path.isEmpty()||e.size!=info.size()||e.modified!=info.lastModified().toMSecsSinceEpoch()){
+            const auto* prior = cached.value(path);
+            Entry e;
+            if (prior && prior->size == info.size() && prior->modified == info.lastModified().toMSecsSinceEpoch()
+                && prior->record.value("id") == row.record.value("id")) {
+                e = *prior;
+                ++reused;
+            } else {
                 QByteArray bytes;QString text,error;
                 if (!library::read(path, &bytes, &error) || !library::decode(bytes, &text, &error)) { ++skipped; continue; }
                 if (!library::isBrowsableChart(root, path, text)) {
@@ -521,7 +599,6 @@ void ChartLibraryModel::refresh()
                 for(int id:doc.difficultyIds())if(const auto* d=doc.difficulty(id))levels.append(SimaiDocument::difficultyShortName(id)+" "+d->level);
                 const QString version = metadata::fieldValue(doc, "version").trimmed();
                 e={path,doc.title.left(512),doc.artist.left(512),levels.join(" / ").left(256),version.left(256),QString::fromLatin1(library::digest(bytes).toHex()),{},info.size(),info.lastModified().toMSecsSinceEpoch(),1};
-                e.pack = row.pack;
                 e.versionCategory = metadata::fieldValue(doc, "miacode_version_category").trimmed().left(256);
                 e.genre = metadata::fieldValue(doc, "genre").trimmed().left(256);
                 if (const auto knownVersion = chart_version::namedVersion(version))
@@ -547,16 +624,14 @@ void ChartLibraryModel::refresh()
                     if (e.title.isEmpty()) e.title = QFileInfo(original).dir().dirName().left(512);
                     if (e.songId.isEmpty()) {
                         // Recognized archive and game folder layouts, never an arbitrary numeric parent.
-                        static const QRegularExpression catalogId(
-                            QStringLiteral("(?:/谱面/|/music)([0-9]{1,6})/"), QRegularExpression::CaseInsensitiveOption);
-                        e.songId = catalogId.match(original).captured(1);
+                        e.songId = library::catalogIdFromPath(original);
                     }
                 }
                 const auto cabinet = metadata::fieldValue(doc, "cabinet").trimmed().toUpper();
                 bool knownId = false;
                 int id = e.songId.toInt(&knownId);
                 knownId = knownId && id >= 0 && id <= 999999;
-                const bool banquet = e.title.endsWith("[宴]") || e.genre == QStringLiteral("宴会場")
+                const bool banquet = library::hasUtageMetadata(e.title, e.genre)
                     || (knownId && id >= 100000 && id < 200000);
                 if (banquet) e.kind = "UTAGE";
                 else if ((knownId && id >= 10000 && id < 20000) || cabinet == "DX"
@@ -568,42 +643,71 @@ void ChartLibraryModel::refresh()
                     else if (e.kind == "DX" && id < 10000) id += 10000;
                     e.songId = QString::number(id);
                 } else e.songId.clear();
-                if (e.songId.isEmpty()) e.songId=row.id;
+                if (!row.id.isEmpty()) e.songId = row.id;
+            }
+            e.record = row.record;
+            if (e.search.isEmpty() || e.pack != row.pack) {
+                e.pack = row.pack;
                 e.updateSearch();
             }
-            e.record=row.record;
-            e.pack=row.pack;
-            if (!row.id.isEmpty()) e.songId=row.id;
-            e.updateSearch();
             indexBytes += 2 * (e.path.size()+e.title.size()+e.artist.size()+e.levels.size()+e.version.size()+e.hash.size()+e.search.size()) + 128;
             if(indexBytes>64*1024*1024){++skipped;break;}
             ++hashes[e.hash];found.append(e);
         }
-        for(auto& e:found)e.copies=hashes[e.hash];
-        std::sort(found.begin(), found.end(), [](const Entry& a, const Entry& b) {
-            if (a.pack != b.pack) return a.pack < b.pack;
-            if (a.songId.isEmpty() != b.songId.isEmpty()) return !a.songId.isEmpty();
-            if (a.songId != b.songId) return a.songId.toInt() < b.songId.toInt();
-            if (a.title != b.title) return a.title < b.title;
-            return a.path < b.path;
-        });
-        QMetaObject::invokeMethod(this,[this,generation,canceled,found=std::move(found),watchedDirectories,
-            packs=std::move(packs),skipped]()mutable{
-            if(generation!=generation_)return;
-            finishThread();
-            if(canceled->load()){status_=qtTrId("library.canceled");emit changed();return;}
-            QSet<QString> existing;for(const auto& e:found)existing.insert(e.path);
+        QSet<QString> watches;
+        if (!canceled->load()) {
+            for (auto& e : found) e.copies = hashes.value(e.hash);
+            std::sort(found.begin(), found.end(), [](const Entry& a, const Entry& b) {
+                if (a.pack != b.pack) return a.pack < b.pack;
+                if (a.songId.isEmpty() != b.songId.isEmpty()) return !a.songId.isEmpty();
+                if (a.songId != b.songId) return a.songId.toInt() < b.songId.toInt();
+                if (a.title != b.title) return a.title < b.title;
+                return a.path < b.path;
+            });
+            for (const auto& path : scan.watchDirectories) {
+                if (watches.size() >= library::maxWatchDirectories - activeWatchSlots) break;
+                watches.insert(path);
+            }
+            for (const auto& row : rows) {
+                if (watches.size() >= library::maxWatchDirectories - activeWatchSlots) break;
+                const auto zip = row.origin.indexOf(".zip!/", 0, Qt::CaseInsensitive);
+                watches.insert(QFileInfo(zip < 0 ? row.origin : row.origin.left(zip + 4)).absolutePath());
+            }
+            const auto directoryCount = watches.size();
+            for (const auto& path : {library::librarySettingsFile(root), QDir(root).filePath(".better-library.json")})
+                if (QFileInfo::exists(path)) watches.insert(path);
+            for (const auto& entry : found) {
+                if (watches.size() - directoryCount >= library::maxWatchFiles - activeWatchSlots) break;
+                watches.insert(entry.path);
+            }
+        }
+        QMetaObject::invokeMethod(this, [this, generation, canceled, found = std::move(found), savedCharts,
+            watches = std::move(watches), scan = std::move(scan), packs = std::move(packs), skipped, reused]() mutable {
+            if (generation != generation_) return;
+            if (canceled->load()) {
+                pendingSavedCharts_.unite(savedCharts);
+                refreshTimer_.stop();
+                status_ = qtTrId("library.canceled");
+                finishThread();
+                return;
+            }
+            QSet<QString> existing;
+            for (const auto& e : found) existing.insert(e.path);
             indexedPacks_ = std::move(packs);
-            selected_.intersect(existing);rebuildFilter(&found);recoveryTimer_.start();
-            watcher_.removePaths(watcher_.directories());watcher_.removePaths(watcher_.files());
-            watcher_.addPaths(watchedDirectories);
-            QStringList watchedFiles;
-            for (const auto& settings : {library::librarySettingsFile(root_), QDir(root_).filePath(".better-library.json")})
-                if (QFileInfo::exists(settings)) watchedFiles.append(settings);
-            for(const auto& e:entries_){if(watchedFiles.size()>=2048)break;watchedFiles.append(e.path);}
-            if(!watchedFiles.isEmpty())watcher_.addPaths(watchedFiles);
+            libraryIndex_ = std::move(scan);
+            reusedCharts_ = reused;
+            selected_.intersect(existing);
+            rebuildFilter(&found);
+            watchTimer_.stop();
+            pendingWatches_ = missingWatches(watcher_, std::move(watches));
+            if (pendingWatches_.removeOne(root_)) pendingWatches_.prepend(root_);
+            addPendingWatches();
+            updateActiveWatches();
+            recoveryTimer_.start();
             status_=importStatus_.isEmpty() ? qtTrId("library.indexed").arg(entries_.size()).arg(skipped) : importStatus_;
-            importStatus_.clear();emit changed();
+            importStatus_.clear();
+            if (restoringSessions_) restoreIndexedSessions();
+            finishThread();
         },Qt::QueuedConnection);
     });worker_->start();
 }
@@ -649,7 +753,7 @@ QString ChartLibraryModel::chartCaption(const QString& path) const
         if (entry.path != path) continue;
         QStringList parts{entry.title.isEmpty() ? qtTrId("library.untitled") : entry.title};
         const bool banquet = entry.kind == "UTAGE";
-        const QString tag = banquet ? QStringLiteral("[宴]") : QStringLiteral("[%1]").arg(entry.kind);
+        const QString tag = banquet ? library::utageSuffix : QStringLiteral("[%1]").arg(entry.kind);
         if (!entry.kind.isEmpty() && !entry.title.endsWith(tag, Qt::CaseInsensitive))
             parts << (banquet ? qtTrId("library.utage") : entry.kind);
         if (!entry.songId.isEmpty()) parts << entry.songId;
@@ -665,18 +769,19 @@ void ChartLibraryModel::openBuffer(const QString& path)
     for(auto* s:sessions_)if(s->path()==path){formDrafts_.remove(s);active_=s;emit changed();return;}
     if(sessions_.size()>=5){status_=qtTrId("library.session_limit");emit changed();return;}
     QByteArray bytes;QString text,error;
-    if((!entryFor(path) && !recoveryPaths_.contains(path))||!library::read(path,&bytes,&error)||!library::decode(bytes,&text,&error)){
+    if(!entryFor(path)||!library::read(path,&bytes,&error)||!library::decode(bytes,&text,&error)){
         status_=error.isEmpty()?qtTrId("library.invalid_root"):error;emit changed();return;
     }
     auto* session=new LibraryDocument(path,bytes,this);sessions_.append(session);active_=session;
     connect(session,&LibraryDocument::changed,this,[this]{recoveryTimer_.start();});
+    updateActiveWatches();
     recoveryTimer_.start();emit changed();
 }
 void ChartLibraryModel::activateBuffer(int index){if(index>=0&&index<sessions_.size()){active_=sessions_[index];emit changed();}}
 void ChartLibraryModel::closeActive()
 {
     QPointer<LibraryDocument> session=active_;if(!session)return;
-    const auto close=[this,session](bool yes){if(!session||!yes)return;formDrafts_.remove(session);sessions_.removeAll(session);if(active_==session)active_=sessions_.isEmpty()?nullptr:sessions_.first();delete session;saveRecovery();emit changed();};
+    const auto close=[this,session](bool yes){if(!session||!yes)return;formDrafts_.remove(session);sessions_.removeAll(session);if(active_==session)active_=sessions_.isEmpty()?nullptr:sessions_.first();delete session;updateActiveWatches();saveRecovery();emit changed();};
     if(session->dirty()) requests_->requestConfirmation(qtTrId("library.close_buffer"),qtTrId("library.discard_prompt"),qtTrId("library.discard"),close);
     else close(true);
 }
@@ -825,16 +930,22 @@ void ChartLibraryModel::restoreRecovery()
 {
     const auto saved=loadJson(recoveryPath());if(saved.value("schema").toInt()!=1)return;
     root_=saved.value("root").toString();
-    if(!library::isManagedLibrary(root_)){
-        deferredRoot_=root_; root_.clear();
-        unavailableRecovery_=saved.value("sessions").toArray();
-        recoveryPaths_.clear();
-    if(!unavailableRecovery_.isEmpty())status_=qtTrId("library.recovery_unavailable");
+    unavailableRecovery_ = saved.value("sessions").toArray();
+    if (!library::isManagedLibrary(root_)) {
+        deferredRoot_ = root_;
+        root_.clear();
+        if (!unavailableRecovery_.isEmpty()) status_ = qtTrId("library.recovery_unavailable");
         return;
     }
-    if (!saved.value("sessions").toArray().isEmpty())
-        for (const auto& song:library::librarySongs(root_)) recoveryPaths_.insert(song.path);
-    for(const auto&value:saved.value("sessions").toArray()){
+    restoringSessions_ = !unavailableRecovery_.isEmpty();
+    refresh();
+}
+
+void ChartLibraryModel::restoreIndexedSessions()
+{
+    restoringSessions_ = false;
+    const auto saved = std::exchange(unavailableRecovery_, QJsonArray{});
+    for (const auto& value : saved) {
         const auto object=value.toObject();const auto path=object.value("path").toString();
         if(sessions_.size()>=5){unavailableRecovery_.append(object);continue;}
         openBuffer(path);
@@ -844,9 +955,7 @@ void ChartLibraryModel::restoreRecovery()
             active_->setText(object.value("text").toString());
         }
     }
-    recoveryPaths_.clear();
     if(!unavailableRecovery_.isEmpty())status_=qtTrId("library.recovery_unavailable");
     else if(!sessions_.isEmpty())status_=qtTrId("library.recovered");
-    refresh();
 }
 }

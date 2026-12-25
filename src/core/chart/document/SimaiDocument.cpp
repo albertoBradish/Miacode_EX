@@ -172,6 +172,11 @@ SimaiDocument SimaiDocument::fromText(const QString& text)
     return doc;
 }
 
+bool SimaiDocument::hasFieldHeader(const QString& text)
+{
+    return kFieldHeaderRe.match(text).hasMatch();
+}
+
 QVector<SimaiRawField> SimaiDocument::parseRawFields(const QString& text, bool prefixDummyIfNeeded)
 {
     QVector<SimaiRawField> fields;

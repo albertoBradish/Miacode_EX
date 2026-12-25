@@ -7789,7 +7789,7 @@ Movement L %3 / R %4 · Alternation %5</translation>
 <message id="library.target_pack"><source>Destination pack</source><translation>Destination pack</translation></message>
 <message id="library.choose_folders"><source>Choose folders</source><translation>Choose folders</translation></message>
 <message id="library.import_to"><source>Import songs into %1</source><translation>Import songs into %1</translation></message>
-<message id="library.empty_song_manager"><source>No songs found. Place maidata.txt in each song folder, or use Import songs.</source><translation>No songs found. Place maidata.txt in each song folder, or use Import songs.</translation></message>
+<message id="library.empty_song_manager"><source>No songs found. Place maidata.txt in the selected folder or up to four levels below it, or use Import songs.</source><translation>No songs found. Place maidata.txt in the selected folder or up to four levels below it, or use Import songs.</translation></message>
 <message id="library.genre"><source>Genre</source><translation>Genre</translation></message>
 <message id="library.version_category"><source>Library group</source><translation>Library group</translation></message>
 <message id="library.all_versions"><source>All library groups</source><translation>All library groups</translation></message>

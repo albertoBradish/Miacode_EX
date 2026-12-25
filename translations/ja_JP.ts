@@ -7808,7 +7808,7 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.target_pack"><source>Destination pack</source><translation>取り込み先パック</translation></message>
 <message id="library.choose_folders"><source>Choose folders</source><translation>フォルダーを選択</translation></message>
 <message id="library.import_to"><source>Import songs into %1</source><translation>%1 に取り込む楽曲フォルダーを選択</translation></message>
-<message id="library.empty_song_manager"><source>No songs found. Place maidata.txt in each song folder, or use Import songs.</source><translation>楽曲がありません。各楽曲のサブフォルダーに maidata.txt を置くか、「楽曲を取り込む」を使用してください。</translation></message>
+<message id="library.empty_song_manager"><source>No songs found. Place maidata.txt in the selected folder or up to four levels below it, or use Import songs.</source><translation>楽曲がありません。選択したフォルダーまたはその下の4階層以内に maidata.txt を置くか、「楽曲を取り込む」を使用してください。</translation></message>
 <message id="library.genre"><source>Genre</source><translation>ジャンル</translation></message>
 <message id="library.version_category"><source>Library group</source><translation>ライブラリグループ</translation></message>
 <message id="library.all_versions"><source>All library groups</source><translation>すべてのグループ</translation></message>

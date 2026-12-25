@@ -38,6 +38,7 @@
 #include <QTextStream>
 #include <QThread>
 #include <QTimeZone>
+#include <QTimer>
 #include <QTranslator>
 #include <algorithm>
 #include <memory>
@@ -1709,6 +1710,165 @@ void batchLibraryActions(const QString& base)
         "one undo restores the large batch");
 }
 
+void nestedLibrary(const QString& base)
+{
+    clearRecovery();
+    const QDir root(QDir(base).filePath("nested-library"));
+    const auto first = root.filePath("谱面/42/One/Twin!/maidata.txt");
+    const auto second = root.filePath("谱面/42/Two/Twin!/maidata.txt");
+    const auto silent = root.filePath("谱面/42/Three/Twin!/maidata.txt");
+    const auto track = [](const QString& path) { return QFileInfo(path).dir().filePath("track.mp3"); };
+    const auto shallow = root.filePath("Shallow/maidata.txt");
+    const auto original = chart("Twin!");
+    check(put(first, original) && put(second, original) && put(silent, original)
+        && put(track(first), "first") && put(track(second), "second")
+        && put(root.filePath("谱面/42/Three/track.mp3"), "wrong parent")
+        && put(shallow, "&inote_5=(120){4}1,E\n")
+        && put(root.filePath("Shallow/child/maidata.txt"), original)
+        && put(root.filePath("a/b/c/d/e/maidata.txt"), original),
+        "synthetic library has identical titles, matching IDs and independent media");
+    for (const auto& folder : {"autosave", "AutoSave", ".autosave", ".hidden", "Cache", "node_modules", ".edits"})
+        check(put(root.filePath(QStringLiteral("ignored/%1/Song/maidata.txt").arg(folder)), original),
+            "excluded folder fixture created");
+    const auto outside = QDir(base).filePath("outside-nested");
+    check(put(QDir(outside).filePath("maidata.txt"), original), "link target is outside the selected folder");
+    const auto link = root.filePath("linked");
+#ifdef Q_OS_WIN
+    const auto system = root.filePath("system");
+    const auto hidden = root.filePath("hidden");
+    check(put(QDir(system).filePath("maidata.txt"), original)
+        && put(QDir(hidden).filePath("maidata.txt"), original)
+        && SetFileAttributesW(reinterpret_cast<LPCWSTR>(system.utf16()), FILE_ATTRIBUTE_SYSTEM)
+        && SetFileAttributesW(reinterpret_cast<LPCWSTR>(hidden.utf16()), FILE_ATTRIBUTE_HIDDEN),
+        "system and hidden directory attributes set");
+    QProcess junction;
+    junction.setWorkingDirectory(root.path());
+    junction.start("cmd.exe", {"/d", "/c", "mklink", "/J", "linked", "..\\outside-nested"});
+    check(junction.waitForFinished() && junction.exitCode() == 0 && QFileInfo(link).isJunction(),
+        "synthetic junction created");
+#else
+    check(QFile::link(outside, link), "synthetic directory symlink created");
+#endif
+    files::LibraryIndex snapshot;
+    const auto rows = files::librarySongs(root.path(), nullptr, false, nullptr, {}, nullptr, &snapshot);
+    check(rows.size() == 4 && snapshot.sourceByPath.contains(shallow)
+        && snapshot.sourceByPath.contains(first) && snapshot.sourceByPath.contains(second)
+        && snapshot.sourceByPath.contains(silent) && !snapshot.watchDirectories.contains(link)
+        && !snapshot.watchDirectories.contains(root.filePath("Shallow/child"))
+        && !snapshot.watchDirectories.contains(root.filePath("a/b/c/d/e")),
+        "depth four is inclusive, links and caches are skipped, and song branches stop immediately");
+    const auto selectedSong = files::librarySongs(QFileInfo(shallow).absolutePath());
+    check(selectedSong.size() == 1 && selectedSong.first().path == shallow,
+        "the selected folder itself is depth zero");
+    std::atomic_bool stop{true};
+    check(files::librarySongs(root.path(), nullptr, false, &stop, {}, nullptr, &snapshot).isEmpty()
+        && snapshot.rows.size() == 4, "pre-canceled scan preserves the previous snapshot");
+    stop = false;
+    check(files::librarySongs(root.path(), nullptr, false, &stop, [&](int) { stop = true; }).isEmpty()
+        && stop.load(), "cancel during resolution never publishes partial rows");
+
+    Host host;
+    auto& model = *host.library;
+    check(model.setRoot(root.path()) && settled(model) && model.totalCount() == 4
+        && model.reusedChartCount() == 0 && !QFileInfo::exists(files::librarySettingsFile(root.path())),
+        "initial nested browse creates no catalog");
+    const auto audio = [&](const QString& path) { return model.songDetails(path).value("track").toUrl().toLocalFile(); };
+    check(model.songDetails(first).value("songId") == "42" && model.songDetails(second).value("songId") == "42"
+        && audio(first) == track(first) && audio(second) == track(second) && audio(silent).isEmpty(),
+        "same-ID versions use only their own track and never borrow from a parent or sibling");
+    model.refresh();
+    check(settled(model) && model.reusedChartCount() == 4, "unchanged nested refresh reuses every parsed entry");
+    check(files::registerSong(root.path(), first, "First", false, &snapshot)
+        && !files::unlinkSongs(root.path(), {second}, &snapshot),
+        "catalog mutations reject a stale scan after another assignment");
+    model.refresh();
+    check(settled(model) && model.songDetails(first).value("pack") == "First"
+        && model.songDetails(second).value("pack") != "First", "pack assignments are scoped by full path");
+    model.selectPath(second, true);
+    model.removeSelectedSongs();
+    check(settled(model) && !model.hasSong(second) && model.hasSong(first)
+        && get(second) == original && get(track(second)) == "second", "unlink hides only one version and preserves files");
+    const auto settings = QJsonDocument::fromJson(get(files::librarySettingsFile(root.path()))).object();
+    check(settings.value("folders").toObject().contains("谱面/42/One/Twin!")
+        && settings.value("hidden").toArray().contains(root.relativeFilePath(second))
+        && files::librarySongs(root.path()).size() == 3, "full relative keys persist on disk and survive a fresh scan");
+    check(files::registerSong(root.path(), second, "Second"), "hidden nested source can be restored");
+    model.refresh();
+    model.cancel();
+    check(settled(model) && model.totalCount() == 3 && !model.hasSong(second),
+        "canceled rescan retains the last complete visible index");
+    model.refresh();
+    check(settled(model) && model.totalCount() == 4 && model.songDetails(second).value("pack") == "Second",
+        "explicit refresh restores the re-registered version");
+    const QDir output(QDir(base).filePath("nested-export"));
+    QString exportError;
+    const std::atomic_bool running{false};
+    check(QDir().mkpath(output.path()), "synthetic export destination created");
+    const auto exported = files::exportLibrary(root.path(), output.path(), running, {}, &exportError);
+    QSet<QByteArray> tracks;
+    if (!exported.isEmpty()) {
+        for (const auto& song : files::librarySongs(exported)) {
+            if (get(song.path) == original) tracks.insert(get(track(song.path)));
+        }
+    }
+    check(!exported.isEmpty() && tracks == QSet<QByteArray>{"first", "second", ""},
+        "same-title and same-ID exports retain separate chart and audio folders");
+    check(put(second, chart("Changed version")), "one nested chart changes");
+    model.refresh();
+    check(settled(model) && model.reusedChartCount() == 3 && model.songDetails(second).value("fields").toMap().value("title") == "Changed version"
+        && get(first) == original && get(track(first)) == "first", "refresh reparses only the changed version");
+    const QDir incoming(QDir(base).filePath("nested-import"));
+    check(put(incoming.filePath("a/b/c/d/e/alternate.simai"), chart("Deep import")),
+        "import fixture is deeper than the ordinary browse limit");
+    model.importFolders({incoming.path()});
+    check(settled(model) && model.totalCount() == 5 && model.songDetails(first).value("songId") == "42"
+        && model.songDetails(second).value("songId") == "42" && audio(first) == track(first)
+        && audio(second) == track(second), "recursive import remains independent and preserves same-ID versions");
+    check(model.deleteCollection("First", "First") && settled(model) && !model.hasSong(first)
+        && model.hasSong(second) && get(first) == original && get(track(first)) == "first",
+        "removing a nested pack never deletes an unowned version or hides its siblings");
+}
+
+void nestedBenchmark(const QString& base)
+{
+    clearRecovery();
+    constexpr int count = 2100;
+    const QDir root(QDir(base).filePath("nested-benchmark"));
+    QString last;
+    for (int i = 1; i <= count; ++i) {
+        last = root.filePath(QStringLiteral("谱面/%1/Generation/Song/maidata.txt").arg(i));
+        if (!put(last, chart(QStringLiteral("Generated %1").arg(i)))
+            || !put(QFileInfo(last).dir().filePath("track.mp3"), "synthetic")) {
+            check(false, "nested performance fixtures created");
+            return;
+        }
+    }
+    Host host;
+    auto& model = *host.library;
+    QElapsedTimer timer;
+    timer.start();
+    check(model.setRoot(root.path()) && settled(model, 120000) && model.totalCount() == count
+        && model.reusedChartCount() == 0, "nested benchmark initial scan");
+    const auto initial = timer.restart();
+    model.refresh();
+    check(settled(model, 120000) && model.totalCount() == count && model.reusedChartCount() == count,
+        "nested benchmark cached scan reparses no charts");
+    const auto cached = timer.restart();
+    model.refresh();
+    QTimer::singleShot(5, &model, &ChartLibraryModel::cancel);
+    check(settled(model, 10000) && model.totalCount() == count, "cancel large nested scan without losing entries");
+    const auto canceled = timer.elapsed();
+    QTextStream(stdout) << "NESTED_BENCHMARK " << QJsonDocument(QJsonObject{{"files", count},
+        {"initial_scan_ms", initial}, {"cached_refresh_ms", cached}, {"cancel_ms", canceled},
+        {"reused_charts", model.reusedChartCount()}}).toJson(QJsonDocument::Compact) << Qt::endl;
+    model.songDetails(last);
+    check(put(last, chart("Active watch updated")) && QTest::qWaitFor([&] {
+        if (model.busy()) return false;
+        const auto row = model.rowForPath(last);
+        return row >= 0 && model.data(model.index(row), ChartLibraryModel::TitleRole).toString() == "Active watch updated";
+    }, 30000), "an active song beyond the file watch cap still refreshes automatically");
+}
+
 void benchmark(const QString& base)
 {
     for (const int count : {1000, 10000}) {
@@ -1775,6 +1935,10 @@ int main(int argc, char** argv)
         handOrderZip(fixtures.path());
         return failures ? 1 : 0;
     }
+    nestedLibrary(fixtures.path());
+    if (app.arguments().contains("--performance")) nestedBenchmark(fixtures.path());
+    if (app.arguments().contains("--nested-library")) return failures ? 1 : 0;
+    clearRecovery();
     independentSongTabs(fixtures.path());
     encodingAndNormalization(fixtures.path());
     zipPreferences();

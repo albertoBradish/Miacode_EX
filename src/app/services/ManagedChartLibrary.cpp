@@ -21,8 +21,24 @@
 #include <QSet>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <utility>
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
 
 namespace miacode::library {
+QString catalogIdFromPath(const QString& path)
+{
+    static const QRegularExpression gameId(
+        QStringLiteral("(?:/谱面/|/music)([0-9]{1,6})/"), QRegularExpression::CaseInsensitiveOption);
+    return gameId.match(path).captured(1);
+}
+
+bool hasUtageMetadata(const QString& title, const QString& genre)
+{
+    return title.endsWith(utageSuffix) || genre == QStringLiteral("宴会場");
+}
+
 namespace {
     const QString marker = QStringLiteral("miacode-library.json");
 
@@ -37,7 +53,7 @@ namespace {
     bool realDirectory(const QString& path)
     {
         const QFileInfo info(path);
-        return info.isDir() && !info.isSymLink()
+        return info.isDir() && !info.isSymLink() && !info.isJunction()
             && QDir::cleanPath(info.absoluteFilePath())
                    .compare(info.canonicalFilePath(),
 #ifdef Q_OS_WIN
@@ -74,55 +90,154 @@ namespace {
         return relative.startsWith("../") ? path : relative;
     }
 
-    QStringList directoryCharts(const QString& root)
+    constexpr int maxChartDepth = 4;
+
+    bool excludedDirectory(const QString& name)
     {
-        const QDir dir(root);
-        QStringList paths;
-        for (const auto& folder : dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
-            if (folder.isJunction() || folder.fileName().startsWith('.')) continue;
-            const QString path = folder.fileName() + "/maidata.txt";
-            if (withinRoot(root, dir.filePath(path)) && QFileInfo(dir.filePath(path)).isFile())
-                paths.append(path);
-        }
-        return paths;
+        return name.startsWith('.') || name.compare("autosave", Qt::CaseInsensitive) == 0
+            || name.compare("cache", Qt::CaseInsensitive) == 0 || name == "__MACOSX"
+            || name == "node_modules" || name.startsWith(QStringLiteral("转谱核验"));
     }
 
-    QJsonArray records(const QString& root)
+    bool scanDirectory(const QFileInfo& directory)
     {
+        if (excludedDirectory(directory.fileName()) || directory.isHidden() || directory.isSymLink()
+            || directory.isJunction()) return false;
+#ifdef Q_OS_WIN
+        auto path = QDir::toNativeSeparators(directory.absoluteFilePath());
+        if (path.size() >= MAX_PATH && !path.startsWith("\\\\?\\"))
+            path = path.startsWith("\\\\") ? "\\\\?\\UNC\\" + path.mid(2) : "\\\\?\\" + path;
+        const auto flags = GetFileAttributesW(reinterpret_cast<LPCWSTR>(path.utf16()));
+        if (flags == INVALID_FILE_ATTRIBUTES || (flags & (FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_REPARSE_POINT)))
+            return false;
+#endif
+        return true;
+    }
+
+    qsizetype archiveSeparator(const QString& source)
+    {
+        // A song folder name can itself end in an exclamation mark.
+        const auto zip = source.indexOf(".zip!/", 0, Qt::CaseInsensitive);
+        return zip < 0 ? -1 : zip + 4;
+    }
+
+    bool chartSource(const QString& path)
+    {
+        if (path == "maidata.txt") return true;
+        if (!path.endsWith("/maidata.txt") || path.count('/') > maxChartDepth || QDir::isAbsolutePath(path)
+            || archiveSeparator(path) >= 0 || QDir::cleanPath(path) != path)
+            return false;
+        for (const auto& name : path.split('/'))
+            if (excludedDirectory(name)) return false;
+        return true;
+    }
+
+    QString sourceKey(const QDir& root, const QString& source)
+    {
+        auto path = QDir::cleanPath(QDir::fromNativeSeparators(source));
+        if (QDir::isAbsolutePath(path)) path = root.relativeFilePath(path);
+#ifdef Q_OS_WIN
+        path = path.toCaseFolded();
+#endif
+        return path;
+    }
+
+    QJsonObject librarySettings(const QString& root)
+    {
+        const auto local = librarySettingsFile(root);
+        return jsonFile(QFileInfo::exists(local) ? local : QDir(root).filePath(".better-library.json"));
+    }
+
+    QJsonArray records(const QString& root, const std::atomic_bool& canceled, LibraryIndex* index = nullptr)
+    {
+        if (canceled.load() || !isManagedLibrary(root)) return {};
         const QDir dir(root);
-        const auto localSettings = librarySettingsFile(root);
-        const auto state = jsonFile(QFileInfo::exists(localSettings) ? localSettings : dir.filePath(".better-library.json"));
+        const auto state = librarySettings(root);
         auto rows = state.value("legacyReferences").toArray();
         const auto folders = state.value("folders").toObject();
+        bool legacyPacks = false;
         if (state.isEmpty()) {
-            const auto legacy = dir.entryList({"*.miabundle"}, QDir::Files | QDir::NoSymLinks);
-            if (legacy.size() == 1) {
-                const auto manifest = jsonFile(dir.filePath(legacy.first()));
+            QDirIterator bundles(root, {"*.miabundle"}, QDir::Files | QDir::NoSymLinks);
+            const auto legacy = bundles.hasNext() ? bundles.next() : QString{};
+            if (!legacy.isEmpty() && !bundles.hasNext()) {
+                const auto manifest = jsonFile(legacy);
                 if (manifest.value("format") == formatName && manifest.value("version").toInt() == 2)
                     rows = manifest.value("songs").toArray();
-            } else if (jsonFile(dir.filePath(marker)).value("format") == formatName) {
-                const QDir packs(dir.filePath("packs"));
-                QDirIterator it(packs.path(), QDir::Files | QDir::NoSymLinks, QDirIterator::Subdirectories);
-                while (it.hasNext()) {
-                    const auto path = it.next();
-                    if (withinRoot(root, path) && chart_assets::isChartDocumentPath(path))
-                        rows.append(QJsonObject{{"sources", QJsonArray{dir.relativeFilePath(path)}},
-                            {"pack", packs.relativeFilePath(path).section('/', 0, 0)}});
-                }
+            } else {
+                legacyPacks = jsonFile(dir.filePath(marker)).value("format") == formatName;
             }
         }
         QSet<QString> known;
-        for (const auto& value : state.value("hidden").toArray()) known.insert(value.toString());
-        for (const auto& value : rows)
-            for (const auto& source : value.toObject().value("sources").toArray()) known.insert(source.toString());
-        for (const auto& path : directoryCharts(root)) {
-            if (known.contains(path)) continue;
-            auto row = folders.value(path.section('/', 0, 0)).toObject();
-            row["sources"] = QJsonArray{path};
-            if (!row.contains("pack")) row["pack"] = dir.dirName();
-            rows.append(row);
+        for (const auto& value : state.value("hidden").toArray()) {
+            if (canceled.load()) return {};
+            known.insert(sourceKey(dir, value.toString()));
+        }
+        for (const auto& value : rows) {
+            if (canceled.load()) return {};
+            for (const auto& source : value.toObject().value("sources").toArray())
+                known.insert(sourceKey(dir, source.toString()));
+        }
+
+        // Probe only the standard chart name. Never enumerate a song's media or its subfolders.
+        struct Folder { QString relative; int depth; bool legacy; };
+        QList<Folder> pending{Folder{QString{}, 0, false}};
+        const auto defaultPack = dir.dirName();
+        while (!pending.isEmpty()) {
+            if (canceled.load()) return {};
+            const auto folder = pending.takeFirst();
+            const auto absolute = folder.relative.isEmpty() ? root : dir.filePath(folder.relative);
+            if (index && index->watchDirectories.size() < maxWatchDirectories)
+                index->watchDirectories.append(absolute);
+            const auto prefix = folder.relative.isEmpty() ? QString{} : folder.relative + '/';
+            if (!folder.legacy) {
+                const auto path = prefix + "maidata.txt";
+                const QFileInfo chart(dir.filePath(path));
+                if (chart.isFile()) {
+                    if (!chart.isSymLink() && !known.contains(sourceKey(dir, path))) {
+                        auto row = folders.value(folder.relative.isEmpty() ? QStringLiteral(".") : folder.relative).toObject();
+                        row["sources"] = QJsonArray{path};
+                        if (!row.contains("pack")) row["pack"] = defaultPack;
+                        rows.append(row);
+                    }
+                    continue;
+                }
+                if (folder.depth >= maxChartDepth) continue;
+            }
+            // Only the pre-bundle packs format accepts arbitrary filenames and depths.
+            auto filters = QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks;
+            if (folder.legacy) filters |= QDir::Files;
+            QDirIterator it(absolute, filters);
+            while (it.hasNext()) {
+                if (canceled.load()) return {};
+                const auto child = it.nextFileInfo();
+                const auto name = child.fileName();
+                const auto relative = prefix + name;
+                if (child.isDir()) {
+                    if (!scanDirectory(child)) continue;
+                    pending.append({relative, folder.depth + 1, folder.legacy || (legacyPacks && relative == "packs")});
+                } else if (folder.legacy && chart_assets::isChartDocumentPath(child.absoluteFilePath())
+                    && withinRoot(root, child.absoluteFilePath())) {
+                    rows.append(QJsonObject{{"sources", QJsonArray{relative}}, {"pack", relative.section('/', 1, 1)}});
+                }
+            }
+        }
+        if (index) {
+            index->root = root;
+            index->settings = state;
+            index->rows = rows;
         }
         return rows;
+    }
+
+    bool mutationRecords(const QString& root, const LibraryIndex* index, QJsonArray& rows)
+    {
+        if (!index) {
+            rows = records(root, false);
+            return true;
+        }
+        if (index->root != root || index->settings != librarySettings(root)) return false;
+        rows = index->rows;
+        return true;
     }
 
     bool saveLibrarySettings(const QString& root, const QJsonArray& songs, const QJsonArray& previous = {})
@@ -132,19 +247,27 @@ namespace {
         if (settings.isEmpty() || !QDir().mkpath(info.absolutePath()) || info.isSymLink()
             || (info.exists() && jsonFile(settings).isEmpty()))
             return false;
-        QSet<QString> included;
+        const QDir dir(root);
+        const auto defaultPack = dir.dirName();
+        const bool rootIsSong = QFileInfo(dir.filePath("maidata.txt")).isFile();
+        QSet<QString> included, hiddenKeys;
         for (const auto& item : songs)
-            for (const auto& source : item.toObject().value("sources").toArray()) included.insert(source.toString());
+            for (const auto& source : item.toObject().value("sources").toArray())
+                included.insert(sourceKey(dir, source.toString()));
         QJsonArray hidden;
-        const auto previousSettings = jsonFile(info.exists() ? settings : QDir(root).filePath(".better-library.json"));
-        for (const auto& value : previousSettings.value("hidden").toArray())
-            if (!included.contains(value.toString())) hidden.append(value);
+        const auto hide = [&](const QString& path) {
+            const auto key = sourceKey(dir, path);
+            if (!included.contains(key) && !hiddenKeys.contains(key)) {
+                hiddenKeys.insert(key);
+                hidden.append(path);
+            }
+        };
+        for (const auto& value : librarySettings(root).value("hidden").toArray()) hide(value.toString());
         for (const auto& item : previous) {
-            const auto sources = item.toObject().value("sources").toArray();
-            for (const auto& source : sources) {
-                const auto path = source.toString();
-                if (!included.contains(path) && !hidden.contains(path) && !QDir::isAbsolutePath(path)
-                    && path.count('/') == 1 && path.endsWith("/maidata.txt")) hidden.append(path);
+            for (const auto& source : item.toObject().value("sources").toArray()) {
+                auto path = QDir::cleanPath(QDir::fromNativeSeparators(source.toString()));
+                if (QDir::isAbsolutePath(path)) path = dir.relativeFilePath(path);
+                if (chartSource(path)) hide(path);
             }
         }
         QJsonObject folders;
@@ -153,10 +276,9 @@ namespace {
             auto row = item.toObject();
             const auto sources = row.take("sources").toArray();
             const auto path = sources.first().toString();
-            if (sources.size() == 1 && !QDir::isAbsolutePath(path) && path.count('/') == 1
-                && path.endsWith("/maidata.txt")) {
-                if (row.size() != 1 || row.value("pack").toString() != QDir(root).dirName())
-                    folders.insert(path.section('/', 0, 0), row);
+            if (sources.size() == 1 && chartSource(path) && (!rootIsSong || path == "maidata.txt")) {
+                if (row.size() != 1 || row.value("pack").toString() != defaultPack)
+                    folders.insert(QFileInfo(path).path(), row);
             } else legacy.append(item);
         }
         QJsonObject state{{"folders", folders}, {"hidden", hidden}};
@@ -189,7 +311,7 @@ namespace {
     {
         if (reference.isEmpty())
             return {};
-        const int zip = reference.indexOf("!/");
+        const auto zip = archiveSeparator(reference);
         const auto raw = QDir::cleanPath(QDir(root).absoluteFilePath(zip < 0 ? reference : reference.left(zip)));
         const QFileInfo info(raw);
         if (!info.isFile() || info.isSymLink() || raw != info.canonicalFilePath())
@@ -326,14 +448,10 @@ namespace {
     {
         bool ok = false;
         int id = metadata::fieldValue(doc, "shortid").toInt(&ok);
-        if (!ok) {
-            static const QRegularExpression gameId(
-                "(?:/谱面/|/music)([0-9]{1,6})/", QRegularExpression::CaseInsensitiveOption);
-            id = gameId.match(source).captured(1).toInt(&ok);
-        }
+        if (!ok) id = catalogIdFromPath(source).toInt(&ok);
         if (!ok || id < 0 || id > 999999)
             return {};
-        if (id < 20000 && (doc.title.endsWith("[宴]") || metadata::fieldValue(doc, "genre") == "宴会場"))
+        if (id < 20000 && hasUtageMetadata(doc.title, metadata::fieldValue(doc, "genre")))
             id += 100000;
         else if (id < 10000
             && (doc.title.endsWith("[DX]", Qt::CaseInsensitive)
@@ -410,9 +528,8 @@ bool isLibraryChartText(const QString& text)
 bool isBrowsableChart(const QString& root, const QString& path, const QString& text)
 {
     const auto relative = QDir(root).relativeFilePath(path);
-    if (!QDir::isAbsolutePath(relative) && !relative.startsWith("../") && relative.count('/') == 1
-        && relative.endsWith("/maidata.txt"))
-        return !SimaiDocument::parseRawFields(text).isEmpty();
+    if (chartSource(relative))
+        return SimaiDocument::hasFieldHeader(text);
     return isLibraryChartText(text);
 }
 
@@ -445,49 +562,67 @@ QString playbackChartPath(const QString& root, const QJsonObject& record, const 
     return workingChart(root, record, canceled ? *canceled : neverCancel, true);
 }
 QList<LibrarySong> librarySongs(const QString& root, int* skipped, bool fullMedia, const std::atomic_bool* cancel,
-    const std::function<void(int)>& progress, QSet<QString>* packs)
+    const std::function<void(int)>& progress, QSet<QString>* packs, LibraryIndex* index)
 {
     QList<LibrarySong> result;
     const std::atomic_bool canceled { false };
-    const auto rows = records(root);
+    const auto& stop = cancel ? *cancel : canceled;
+    LibraryIndex scan;
+    const auto rows = records(root, stop, index ? &scan : nullptr);
+    if (stop.load()) return {};
+    const QDir directory(root);
+    const bool hasEdits = directory.exists(".edits");
     int last = -1, done = 0;
     for (const auto& v : rows) {
-        if (cancel && cancel->load())
-            break;
+        if (stop.load()) return {};
         const int percent = 100 * done++ / rows.size();
         if (progress && percent != last) {
             progress(percent);
             last = percent;
         }
-        auto row = v.toObject();
+        if (stop.load()) return {};
+        const auto row = v.toObject();
         const auto pack = row["pack"].toString();
         if (packs && !pack.isEmpty())
             packs->insert(pack);
-        const auto path = workingChart(root, row, cancel ? *cancel : canceled, fullMedia);
+        const auto sources = row.value("sources").toArray();
+        const auto origin = sources.isEmpty() ? QString{} : sources.first().toString();
+        const auto path = !hasEdits && sources.size() == 1
+            ? resolveSource(root, origin, stop, fullMedia) : workingChart(root, row, stop, fullMedia);
         if (path.isEmpty()) {
             if (skipped)
                 ++*skipped;
             continue;
         }
-        auto origin = row.value("sources").toArray().first().toString();
-        result.append({ path, pack, QDir(root).absoluteFilePath(origin), row["id"].toString(), row });
+        if (index) scan.sourceByPath.insert(path, origin);
+        result.append({ path, pack, directory.absoluteFilePath(origin), row.value("id").toString(), row });
     }
+    if (stop.load()) return {};
+    if (index) *index = std::move(scan);
     return result;
 }
-bool registerSong(const QString& root, const QString& path, const QString& pack, bool owned)
+bool registerSong(const QString& root, const QString& path, const QString& pack, bool owned,
+    const LibraryIndex* index)
 {
     QLockFile lock(QDir(root).filePath(".import.lock"));
     if (!lock.tryLock() || !isManagedLibrary(root) || !withinRoot(root, path))
         return false;
-    auto rows = records(root);
+    QJsonArray rows;
+    if (!mutationRecords(root, index, rows)) return false;
+    const QDir directory(root);
     const auto source = relativeSource(root, path);
+    const auto key = sourceKey(directory, source);
     for (qsizetype i = 0; i < rows.size(); ++i) {
-        auto row = rows[i].toObject();
-        if (!row["sources"].toArray().contains(source))
-            continue;
-        if (row["pack"].toString() != pack || (owned && row["ownedChart"].toString() != source)) {
+        auto row = rows.at(i).toObject();
+        const auto sources = row.value("sources").toArray();
+        const auto existing = std::find_if(sources.cbegin(), sources.cend(), [&](const auto& reference) {
+            return sourceKey(directory, reference.toString()) == key;
+        });
+        if (existing == sources.cend()) continue;
+        const auto reference = (*existing).toString();
+        if (row.value("pack").toString() != pack || (owned && row.value("ownedChart").toString() != reference)) {
             row["pack"] = pack;
-            if (owned) row["ownedChart"] = source;
+            if (owned) row["ownedChart"] = reference;
             rows[i] = row;
             return saveLibrarySettings(root, rows);
         }
@@ -497,25 +632,33 @@ bool registerSong(const QString& root, const QString& path, const QString& pack,
     return saveLibrarySettings(root, rows);
 }
 
-bool unlinkSongs(const QString& root, const QSet<QString>& paths)
+bool unlinkSongs(const QString& root, const QSet<QString>& paths, const LibraryIndex* index)
 {
     QLockFile lock(QDir(root).filePath(".import.lock"));
     if (!lock.tryLock() || !isManagedLibrary(root))
         return false;
-    const auto rows = records(root);
-    QSet<QString> pending = paths;
+    QJsonArray rows;
+    if (!mutationRecords(root, index, rows)) return false;
+    QSet<QString> pending = paths, selectedSources;
+    if (index) {
+        for (const auto& path : paths) selectedSources.insert(index->sourceByPath.value(path));
+    }
     QJsonArray retained;
     for (const auto& value : rows) {
-        const auto path = workingChart(root, value.toObject(), false);
-        if (!paths.contains(path))
+        const auto row = value.toObject();
+        if (index && !selectedSources.contains(row.value("sources").toArray().first().toString())) {
             retained.append(value);
-        else
-            pending.remove(path);
+            continue;
+        }
+        const auto path = workingChart(root, row, false);
+        if (!paths.contains(path)) retained.append(value);
+        else pending.remove(path);
     }
     return !paths.isEmpty() && pending.isEmpty() && saveLibrarySettings(root, retained, rows);
 }
 
-CollectionRemoval removeCollection(const QString& root, const QString& pack, const QSet<QString>& protectedPaths)
+CollectionRemoval removeCollection(const QString& root, const QString& pack, const QSet<QString>& protectedPaths,
+    const LibraryIndex* index)
 {
     const QDir library(root);
     QLockFile lock(library.filePath(".import.lock"));
@@ -525,18 +668,24 @@ CollectionRemoval removeCollection(const QString& root, const QString& pack, con
     QList<QJsonObject> removed;
     QJsonArray retained;
     QSet<QString> retainedSources, retainedEdits;
-    const auto previous = records(root);
+    const bool hasEdits = library.exists(".edits");
+    QJsonArray previous;
+    if (!mutationRecords(root, index, previous)) return CollectionRemoval::Failed;
     for (const auto& value : previous) {
         const auto row = value.toObject();
         if (wholeLibrary || row["pack"].toString() == pack) {
             removed.append(row);
         } else {
             retained.append(value);
-            if (!row["sources"].toArray().isEmpty())
+            if (hasEdits && !row["sources"].toArray().isEmpty())
                 retainedEdits.insert(editDir(root, row));
-            for (const auto& source : row["sources"].toArray())
-                retainedSources.insert(QFileInfo(library.absoluteFilePath(source.toString().section("!/", 0, 0)))
-                                           .canonicalFilePath());
+            for (const auto& source : row["sources"].toArray()) {
+                const auto reference = source.toString();
+                const auto sourcePath = reference.left(archiveSeparator(reference));
+                const auto resolved = chartSource(sourcePath) ? sourcePath
+                    : QFileInfo(library.absoluteFilePath(sourcePath)).canonicalFilePath();
+                retainedSources.insert(sourceKey(library, resolved));
+            }
         }
     }
     if (!wholeLibrary && removed.isEmpty())
@@ -557,23 +706,23 @@ CollectionRemoval removeCollection(const QString& root, const QString& pack, con
         const auto sources = row["sources"].toArray();
         if (sources.isEmpty())
             continue;
-        const QDir edits(editDir(root, row));
-        if (!retainedEdits.contains(edits.path())) {
+        if (hasEdits && !retainedEdits.contains(editDir(root, row))) {
+            const QDir edits(editDir(root, row));
             const auto chart = edits.filePath("maidata.txt");
-            if (!retainedSources.contains(QFileInfo(chart).canonicalFilePath())) {
+            if (!retainedSources.contains(sourceKey(library, chart))) {
                 appendOwnedSongFiles(root, chart, files);
                 addFile(edits.filePath(".miamedia"));
             }
         }
         for (const auto& reference : sources) {
             const auto source = reference.toString();
-            if (source.contains("!/"))
+            if (archiveSeparator(source) >= 0)
                 continue;
             const auto path = QDir::cleanPath(library.absoluteFilePath(source));
-            if (retainedSources.contains(QFileInfo(path).canonicalFilePath()))
-                continue;
             const auto packName = row["pack"].toString();
             const auto legacy = legacyCopyDirectory(root, path, packName);
+            if (legacy.isEmpty() && row.value("ownedChart").toString() != source) continue;
+            if (retainedSources.contains(sourceKey(library, path))) continue;
             if (!legacy.isEmpty()) {
                 appendOwnedSongFiles(root, path, files);
                 addFile(QDir(legacy).filePath("source.json"));
@@ -648,7 +797,7 @@ QString editableChartPath(const QString& root, const QString& path, const QJsonO
         const auto sources = record.value("sources").toArray();
         if (withinRoot(root, path))
             return workingChart(root, record, false, true);
-        if (sources.size() == 1 && !sources.first().toString().contains("!/"))
+        if (sources.size() == 1 && archiveSeparator(sources.first().toString()) < 0)
             return path;
         const QDir dest(editDir(root, record));
         if (!QDir().mkpath(dest.path()) || !realDirectory(dest.path()))
@@ -679,7 +828,8 @@ ImportResult importChartFolders(const QString& root, const QStringList& folders,
         fail(root);
         return result;
     }
-    const auto initial = records(root);
+    const auto initial = records(root, canceled);
+    if (canceled.load()) return {};
     QJsonArray rows;
     QHash<QString, QByteArray> initialDigests;
     QHash<QString, QJsonArray> initialSources;
@@ -696,6 +846,7 @@ ImportResult importChartFolders(const QString& root, const QStringList& folders,
     };
     QList<Candidate> candidates;
     for (const auto& value : initial) {
+        if (canceled.load()) return {};
         const auto row = value.toObject();
         const auto sources = row["sources"].toArray();
         if (sources.isEmpty()) {
@@ -839,6 +990,9 @@ ImportResult importChartFolders(const QString& root, const QStringList& folders,
                 }
                 auto row = rows[idx].toObject();
                 if (match == ImportMatch::Merged) {
+                    // Discovery must not make a versioned source an in-place import target.
+                    const auto first = row.value("sources").toArray().first().toString();
+                    if (chartSource(first) && first.count('/') != 1) continue;
                     const auto chart = workingChart(root, row, canceled);
                     if (protectedPaths.contains(chart) || withinRoot(editDir(root, row), chart)
                         || combined.toUtf8().size() > kMaximumFileBytes) {
@@ -874,20 +1028,20 @@ ImportResult importChartFolders(const QString& root, const QStringList& folders,
         }
         auto row = prior ? c.previous : songRecord(c.origin, c.pack);
         if (handOrderArchive) row["handOrderArchive"] = true;
-        auto id = row["id"].toString();
+        const bool discovered = prior && chartSource(c.origin) && c.origin.count('/') != 1;
+        auto id = row.value("id").toString();
         if (id.isEmpty())
-            id = numericId(doc, c.origin);
-        if (id.isEmpty() || assigned.contains(id)) {
+            id = numericId(doc, prior ? c.path : c.origin);
+        if (!discovered && (id.isEmpty() || assigned.contains(id))) {
             const bool dx = doc.title.endsWith("[DX]", Qt::CaseInsensitive)
                 || metadata::fieldValue(doc, "cabinet").compare("DX", Qt::CaseInsensitive) == 0;
-            const int offset = doc.title.endsWith("[宴]") || metadata::fieldValue(doc, "genre") == "宴会場" ? 100000
-                : dx                                                                                        ? 10000
-                                                                                                            : 0;
+            const int offset = hasUtageMetadata(doc.title, metadata::fieldValue(doc, "genre")) ? 100000
+                : dx ? 10000 : 0;
             while (ids.contains(QString::number(offset + nextId)))
                 ++nextId;
             id = QString::number(offset + nextId++);
         }
-        row["id"] = id;
+        if (!discovered) row["id"] = id;
         ids.insert(id);
         assigned.insert(id);
         for (const auto& ref : row["sources"].toArray())
@@ -915,8 +1069,8 @@ ImportResult importChartFolders(const QString& root, const QStringList& folders,
                 auto row = rows[i].toObject();
                 const auto sources = row.value("sources").toArray();
                 const auto first = sources.first().toString();
-                const bool direct = !QDir::isAbsolutePath(first) && first.count('/') == 1
-                    && first.endsWith("/maidata.txt") && withinRoot(root, directory.filePath(first));
+                const bool direct = chartSource(first) && first.count('/') == 1
+                    && withinRoot(root, directory.filePath(first));
                 if (initialSources.value(first) == sources || (direct && sources.size() == 1)) continue;
                 const auto path = workingChart(root, row, canceled, true);
                 QByteArray bytes;
@@ -928,7 +1082,7 @@ ImportResult importChartFolders(const QString& root, const QStringList& folders,
                     ? QString::fromLatin1(sticking::chartFileName) : QStringLiteral("maidata.txt");
                 if (!QDir().mkdir(staging.path()) || !copySongFiles(path, staging, bytes, text, doc, chartName).isEmpty())
                     return false;
-                QString folder = first.section('/', 0, 0);
+                QString folder = QFileInfo(first).path();
                 if (direct) {
                     const QDir target(directory.filePath(folder));
                     QDirIterator files(staging.path(), QDir::Files, QDirIterator::Subdirectories);
@@ -1017,7 +1171,7 @@ QString exportLibrary(const QString& root, const QString& parent, const std::ato
         return fail(parent);
     int skipped = 0;
     const auto songs = librarySongs(root, &skipped, true, &canceled);
-    if (skipped)
+    if (skipped || canceled.load())
         return fail(root);
     QSet<QString> used;
     int done = 0;
@@ -1038,8 +1192,11 @@ QString exportLibrary(const QString& root, const QString& parent, const std::ato
         if (id.isEmpty())
             id = QString::number(done + 1);
         const auto title = doc.title.trimmed().isEmpty() ? QFileInfo(song.path).dir().dirName() : doc.title;
-        const auto folder = safeFolderName(title) + " - " + id;
-        if (used.contains(folder.toCaseFolded()) || !output.mkdir(folder))
+        const auto base = safeFolderName(title) + " - " + id;
+        auto folder = base;
+        for (int suffix = 2; used.contains(folder.toCaseFolded()); ++suffix)
+            folder = base + " (" + QString::number(suffix) + ")";
+        if (!output.mkdir(folder))
             return fail(folder);
         used.insert(folder.toCaseFolded());
         const QDir track(output.filePath(folder));

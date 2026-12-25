@@ -7,6 +7,11 @@ import MiaCode.UI
 ColumnLayout {
     id: root
     required property var library
+    readonly property var difficultyNames: [
+        "", qsTrId("library.difficulty.1"), qsTrId("library.difficulty.2"), qsTrId("library.difficulty.3"),
+        qsTrId("library.difficulty.4"), qsTrId("library.difficulty.5"), qsTrId("library.difficulty.6"),
+        qsTrId("library.difficulty.7")
+    ]
     required property AppMenu currentMenu
     required property AppMenu batchMenu
     signal reviewRequested()
@@ -164,7 +169,10 @@ ColumnLayout {
     }
     Label {
         visible: root.ready && !root.populated && !root.library.busy
-        text: qsTrId("library.empty_song_manager"); color: Theme.colors.text.secondary
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        text: qsTrId("library.empty_song_manager")
+        color: Theme.colors.text.secondary
     }
     RowLayout {
         Layout.minimumWidth: 0
@@ -228,7 +236,7 @@ ColumnLayout {
                                     width: difficultyOptions.width
                                     focusPolicy: Qt.StrongFocus
                                     difficultyId: index + 1
-                                    text: qsTrId("library.difficulty." + difficultyId)
+                                    text: root.difficultyNames[difficultyId]
                                     checkable: true
                                     checked: !!(root.library.difficultyMask & (1 << difficultyId))
                                     KeyNavigation.priority: KeyNavigation.BeforeItem
@@ -506,7 +514,7 @@ ColumnLayout {
                                             enabled: !root.batchMode
                                             focusPolicy: Qt.StrongFocus
                                             text: modelData.label.trim() || modelData.name
-                                            Accessible.name: qsTrId("action.open") + " " + qsTrId("library.difficulty." + difficultyId)
+                                            Accessible.name: qsTrId("action.open") + " " + root.difficultyNames[difficultyId]
                                             ToolTip.visible: hovered
                                             ToolTip.text: Accessible.name
                                             function openDifficulty() {

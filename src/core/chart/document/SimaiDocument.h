@@ -40,6 +40,7 @@ public:
     static SimaiDocument createEmpty();
     static SimaiDocument fromText(const QString& text);
 
+    static bool hasFieldHeader(const QString& text);
     static QVector<SimaiRawField> parseRawFields(const QString& text, bool prefixDummyIfNeeded = false);
     // Returns structured locations for property-looking lines that are not a
     // complete `&key=value` assignment. Lines are one-based and CRLF is

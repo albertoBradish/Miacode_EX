@@ -7808,7 +7808,7 @@ Movement L %3 / R %4 · Alternation %5</source>
 <message id="library.target_pack"><source>Destination pack</source><translation>目标曲包</translation></message>
 <message id="library.choose_folders"><source>Choose folders</source><translation>选择乐曲文件夹</translation></message>
 <message id="library.import_to"><source>Import songs into %1</source><translation>选择要导入「%1」的乐曲文件夹</translation></message>
-<message id="library.empty_song_manager"><source>No songs found. Place maidata.txt in each song folder, or use Import songs.</source><translation>此目录下还没有曲目。将 maidata.txt 放在各曲目的子文件夹中，或使用「导入乐曲」。</translation></message>
+<message id="library.empty_song_manager"><source>No songs found. Place maidata.txt in the selected folder or up to four levels below it, or use Import songs.</source><translation>未找到曲目。请将 maidata.txt 放在所选目录或其下四层以内的曲目文件夹中，也可以使用「导入乐曲」。</translation></message>
 <message id="library.genre"><source>Genre</source><translation>流派</translation></message>
 <message id="library.version_category"><source>Library group</source><translation>谱库分组</translation></message>
 <message id="library.all_versions"><source>All library groups</source><translation>全部谱库分组</translation></message>

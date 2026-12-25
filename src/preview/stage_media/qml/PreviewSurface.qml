@@ -245,7 +245,7 @@ Item {
             }
             PreviewQuickHudLayer {
                 anchors.fill: parent
-                opacity: sceneRoot.opacity
+                opacity: sceneRoot.opacity * vigOpacity
                 partnerSource: root.runtime
                 textColor: firstHud.textColor
                 shadowColor: firstHud.shadowColor
@@ -296,7 +296,7 @@ Item {
         height: root.firstRect.height
         clip: root.chartPreviewSplit || root.paired
         z: 2
-        opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
+        opacity: sceneRoot.opacity * vigOpacity
         runtime: root.runtime
         textColor: root.stageMediaVisible ? root.mediaHudTextColor : root.hudTextColor
         shadowColor: root.stageMediaVisible ? root.mediaHudShadowColor : root.hudShadowColor
@@ -356,6 +356,12 @@ Item {
             onLoaded: {
                 introOverlayLayer.syncIntroOverlayData()
                 introOverlayLayer.syncIntroOverlayFrame()
+                item.dropViewport = Qt.binding(() => {
+                    const scale = Math.max(0.001, introOverlayLoader.scale)
+                    return Qt.size(introOverlayLayer.width / scale, introOverlayLayer.height / scale)
+                })
+                if (root.runtime?.attachIntroDropLayer)
+                    root.runtime.attachIntroDropLayer(item)
             }
         }
 

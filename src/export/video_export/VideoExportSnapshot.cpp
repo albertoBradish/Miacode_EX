@@ -12,6 +12,7 @@
 #include "core/analysis/MuriAnalyzer.h"
 
 #include <QDir>
+#include <QJsonArray>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
@@ -109,28 +110,36 @@ QString jsonString(const QJsonObject& object, const char* key)
     return object.value(QLatin1String(key)).toString();
 }
 
-using DropRange = miacode::chart_preview::MediaRange;
+using miacode::chart_preview::MediaRange;
+using miacode::chart_preview::MediaRanges;
 
-void writeDrop(QJsonObject& render, const QString& key, const std::optional<DropRange>& range)
+void writeDrop(QJsonObject& render, const QString& key, const std::optional<MediaRanges>& ranges)
 {
-    if (!range) return;
-    if (!range->isValid()) {
+    if (!ranges) return;
+    if (ranges->isEmpty()) {
         render.insert(key, QJsonValue::Null);
         return;
     }
-    render.insert(key, QJsonObject{{"start", range->startSeconds}, {"end", range->endSeconds}});
+    QJsonArray entries;
+    for (const auto& range : *ranges)
+        entries.append(QJsonObject{{"start", range.startSeconds}, {"end", range.endSeconds}});
+    render.insert(key, entries.size() == 1 ? entries.at(0) : QJsonValue(entries));
 }
 
-bool readDrop(const QJsonValue& value, std::optional<DropRange>& range)
+bool readDrop(const QJsonValue& value, std::optional<MediaRanges>& ranges)
 {
     if (value.isUndefined()) return true;
-    if (value.isNull()) {
-        range = DropRange{};
-        return true;
+    ranges.emplace();
+    if (value.isNull()) return true;
+    const auto entries = value.isArray() ? value.toArray() : QJsonArray{value};
+    for (const auto& entry : entries) {
+        const auto obj = entry.toObject();
+        const MediaRange range{obj.value("start").toDouble(-1), obj.value("end").toDouble(-1)};
+        if (!range.isValid() || (!ranges->isEmpty() && ranges->last().endSeconds > range.startSeconds))
+            return false;
+        ranges->append(range);
     }
-    const auto obj = value.toObject();
-    range = DropRange{obj.value("start").toDouble(-1), obj.value("end").toDouble(-1)};
-    return range->isValid();
+    return true;
 }
 
 }  // namespace
@@ -182,9 +191,9 @@ QJsonObject VideoExportSnapshot::toJson() const
     render.insert(QStringLiteral("firework_style"), QString::fromLatin1(fireworkStyleToken(fireworkStyle)));
     render.insert(QStringLiteral("effects"), effects.toJson());
     if (effects.usesDrop()) {
-        writeDrop(render, QStringLiteral("beat_drop"), editorBeatDrop);
+        writeDrop(render, QStringLiteral("beat_drop"), editorBeatDrops);
         if (!secondChartPath.isEmpty())
-            writeDrop(render, QStringLiteral("second_beat_drop"), secondEditorBeatDrop);
+            writeDrop(render, QStringLiteral("second_beat_drop"), secondEditorBeatDrops);
     }
     render.insert(QStringLiteral("smooth_brightness"), smoothBrightness);
     render.insert(QStringLiteral("outline_variant"), outlineVariantToken(outlineVariant));
@@ -378,8 +387,8 @@ bool VideoExportSnapshot::fromJson(
     parsed.completionDisplay = completionDisplayFromId(render.value(QStringLiteral("completion_display")).toInt(static_cast<int>(CompletionDisplay::Both)));
     parsed.fireworkStyle = fireworkStyleFromToken(render.value(QStringLiteral("firework_style")).toString());
     const auto effectSettings = render.value(QStringLiteral("effects"));
-    if (!readDrop(render.value("beat_drop"), parsed.editorBeatDrop)
-        || !readDrop(render.value("second_beat_drop"), parsed.secondEditorBeatDrop)) {
+    if (!readDrop(render.value("beat_drop"), parsed.editorBeatDrops)
+        || !readDrop(render.value("second_beat_drop"), parsed.secondEditorBeatDrops)) {
         if (errorMessage) *errorMessage = QStringLiteral("invalid beat Drop range");
         return false;
     }
@@ -631,22 +640,23 @@ bool buildChartData(const VideoExportSnapshot& snapshot, const QString& text, in
     if (snapshot.effects.usesDrop()) {
         using namespace miacode::chart_preview;
         // Drop ranges already use media time. Never add &first a second time.
-        const auto editorRange = second ? snapshot.secondEditorBeatDrop : snapshot.editorBeatDrop;
+        const auto editorRange = second ? snapshot.secondEditorBeatDrops : snapshot.editorBeatDrops;
         if (editorRange) {
-            chart.beatDrop = *editorRange;
-        } else if (const auto stored = storedDropSelection(document, difficultyId)) {
+            chart.beatDrops = *editorRange;
+        } else {
+            const auto stored = storedDropSelection(document, difficultyId);
             QString fingerprint;
-            if (stored->source == DropSource::Auto) {
+            if (stored && stored->source == DropSource::Auto) {
                 QFile track(snapshot.trackPath);
                 QCryptographicHash hash(QCryptographicHash::Sha256);
                 if (track.open(QIODevice::ReadOnly) && hash.addData(&track))
                     fingerprint = dropInputFingerprint(document, difficultyId, QString::fromLatin1(hash.result().toHex()));
             }
-            if (const auto drop = readDropSelection(document, difficultyId, fingerprint, 0.0))
-                chart.beatDrop = drop->range;
+            chart.beatDrops = readDropRegions(document, difficultyId, fingerprint).ranges;
         }
     }
     chart.timingPoints = nativeResult.timingPoints;
+    chart.vigCues = nativeResult.vigCues;
     for (auto& point : chart.timingPoints) point.second += firstSeconds;
     chart.chartVersion = miacode::chart_version::detect(document, nativeResult.noteMarkers);
     chart.completionDisplay = resolvedCompletionDisplay(snapshot.completionDisplay, chart.chartVersion.deluxe());
@@ -714,7 +724,7 @@ std::shared_ptr<const VideoExportChartData> prepareExportPartner(const VideoExpo
     VideoExportSnapshot snapshot;
     snapshot.secondChartPath = task.secondChartPath;
     snapshot.trackPath = task.trackPath;
-    snapshot.secondEditorBeatDrop = task.secondEditorBeatDrop;
+    snapshot.secondEditorBeatDrops = task.secondEditorBeatDrops;
     snapshot.effects = task.effects;
     snapshot.completionDisplay = task.completionDisplay;
     snapshot.measureLineMode = task.measureLineMode;

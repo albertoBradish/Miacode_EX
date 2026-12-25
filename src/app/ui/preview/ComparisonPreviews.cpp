@@ -355,11 +355,11 @@ void ComparisonPreviews::addCurrent()
     emit previewAdded();
 }
 
-void ComparisonPreviews::syncBeatDrops(const std::function<chart_preview::MediaRange(int)>& rangeForDifficulty)
+void ComparisonPreviews::syncBeatDrops(const std::function<chart_preview::MediaRanges(int)>& rangeForDifficulty)
 {
     for (auto* item : items_) {
         if (item->song_.chartPath == current_.chartPath && item->song_.generation == current_.generation)
-            item->scene_.setBeatDrop(rangeForDifficulty(item->difficulty_));
+            item->scene_.setBeatDrops(rangeForDifficulty(item->difficulty_));
     }
 }
 

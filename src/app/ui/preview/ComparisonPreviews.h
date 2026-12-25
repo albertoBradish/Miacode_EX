@@ -158,7 +158,7 @@ public:
     bool synchronize() const { return synchronize_; }
     void setSynchronize(bool value);
     Q_INVOKABLE void addCurrent();
-    void syncBeatDrops(const std::function<chart_preview::MediaRange(int)>& rangeForDifficulty);
+    void syncBeatDrops(const std::function<chart_preview::MediaRanges(int)>& rangeForDifficulty);
     using SpectrumLoader = std::function<std::shared_ptr<const preview::scene::AudioSpectrum>(
         const QString&, const std::atomic_bool*)>;
     void setSpectrumLoader(SpectrumLoader loader) { spectrumLoader_ = std::move(loader); }

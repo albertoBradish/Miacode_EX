@@ -19,7 +19,7 @@ ApplicationContext::ApplicationContext(miacode::ApplicationServices& services,
     , handOrderAnalysis_(services.workspace(), &services.analysis(), this)
     , preview_(services.shellNotifications(), services.previewSurfaceSlot(), services.playbackControlSlot(), this)
     , comparisons_(services.workspace(), preview_, this)
-    , chartStructure_(services.workspace(), services.files(), this)
+    , chartStructure_(services.workspace(), this)
     , timeline_(services.shellNotifications(), services.timelineSurfaceSlot(), this)
     , commands_(document_, services.documentBridgeSlot(), services.uiRequests(), this)
     , pages_(services.shellNotifications(), document_, services.editorPageRouterSlot(),
@@ -59,8 +59,7 @@ ApplicationContext::ApplicationContext(miacode::ApplicationServices& services,
     preview_.setStructure(&chartStructure_);
     const auto syncComparisonDrops = [this] {
         comparisons_.syncBeatDrops([this](int difficulty) {
-            const auto drop = chartStructure_.effectiveDropForDifficulty(difficulty);
-            return drop ? drop->range : chart_preview::MediaRange{};
+            return chartStructure_.effectiveDropsForDifficulty(difficulty);
         });
     };
     connect(&chartStructure_, &ChartStructureModel::changed, this, syncComparisonDrops);

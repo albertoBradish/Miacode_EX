@@ -281,9 +281,10 @@ inline MuriRenderOptions videoExportMuriOptions(bool analysisEnabled, const Muri
 // Each playfield owns its timeline, analysis and HUD data. Media and output
 // settings belong to the enclosing task and are never duplicated for player B.
 struct VideoExportChartData {
-    miacode::chart_preview::MediaRange beatDrop;
+    miacode::chart_preview::MediaRanges beatDrops;
     QVector<TimelineNoteMarker> noteMarkers;
     QVector<TimelineTimingPoint> timingPoints;
+    QVector<TimelineVigCue> vigCues;
     QVector<double> measureLineSeconds;
     MuriAnalysisReport muriAnalysisReport;
     miacode::chart_version::Version chartVersion;
@@ -310,9 +311,9 @@ struct VideoExportTask : VideoExportChartData {
     bool combineDuoAchievement = false;
     QString secondChartTextUtf8;
     std::shared_ptr<const VideoExportChartData> secondChart;
-    // An engaged, empty range represents a Drop cleared in the editor.
-    std::optional<miacode::chart_preview::MediaRange> editorBeatDrop;
-    std::optional<miacode::chart_preview::MediaRange> secondEditorBeatDrop;
+    // An engaged, empty list suppresses on-disk Drops.
+    std::optional<miacode::chart_preview::MediaRanges> editorBeatDrops;
+    std::optional<miacode::chart_preview::MediaRanges> secondEditorBeatDrops;
     QString backgroundMediaPath;
     QString trackPath;
     QString skinDirectory;

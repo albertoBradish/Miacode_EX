@@ -37,7 +37,8 @@ void paintPreviewHudOverlay(
     const miacode::preview::quick_scene::QuickGraphicsInfo& graphicsInfo = {},
     const QColor& textColor = QColor(Qt::white),
     const QColor& shadowColor = QColor(0, 0, 0, 190),
-    HudInformationLayoutCache* informationLayoutCache = nullptr);
+    HudInformationLayoutCache* informationLayoutCache = nullptr,
+    bool vigComposited = false);
 
 struct CenterDisplayKey {
     QString title;
@@ -75,6 +76,7 @@ class PreviewQuickHudLayer : public QQuickPaintedItem
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(QObject* partnerSource READ partnerSource WRITE setPartnerSource FINAL)
+    Q_PROPERTY(qreal vigOpacity READ vigOpacity NOTIFY vigOpacityChanged FINAL)
     Q_PROPERTY(QObject* runtime READ runtimeObject WRITE setRuntimeObject NOTIFY runtimeChanged)
     Q_PROPERTY(QColor textColor READ textColor WRITE setTextColor NOTIFY textColorChanged)
     Q_PROPERTY(QColor shadowColor READ shadowColor WRITE setShadowColor NOTIFY shadowColorChanged)
@@ -89,6 +91,8 @@ public:
     QObject* runtimeObject() const;
     void setRuntimeObject(QObject* runtimeObject);
     void setFrameState(const miacode::preview::scene::PreviewFrameState* frameState);
+    void refreshExportFrame();
+    qreal vigOpacity() const { return vigOpacity_; }
     void setLayerFlags(miacode::preview::scene::PreviewRenderLayerFlags layerFlags);
     QColor textColor() const;
     void setTextColor(const QColor& color);
@@ -97,11 +101,15 @@ public:
     void paint(QPainter* painter) override;
 
 signals:
+    void vigOpacityChanged();
     void runtimeChanged();
     void textColorChanged();
     void shadowColorChanged();
 
 private:
+    void refreshLiveFrame(bool throttle);
+    qreal vigOpacity_ = 1.0;
+    qreal paintedVigOpacity_ = 1.0;
     void requestThrottledUpdate();
 
     QPointer<PreviewRuntime> partnerSource_;

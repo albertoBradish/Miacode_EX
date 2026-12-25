@@ -9,9 +9,9 @@
 
 namespace miacode::audio {
 
-inline bool needsAudioSpectrum(const preview_video::PreviewEffects& effects)
+inline bool needsAudioSpectrum(const preview_video::PreviewEffects& effects, bool hasDrop = true)
 {
-    return effects.beat.active() && effects.beat.style == 2;
+    return (hasDrop && effects.dropSpectrum.active()) || (effects.beat.active() && effects.beat.style == 2);
 }
 
 std::shared_ptr<const preview::scene::AudioSpectrum> analyzeSpectrum(

@@ -6,6 +6,7 @@
 #include "common/DebugLog.h"
 #include "common/GpuDevicePolicy.h"
 #include "preview/quick_scene/PreviewQuickHudLayer.h"
+#include "preview/quick_scene/PreviewQuickBackdropLayer.h"
 #include "preview/quick_scene/PreviewQuickSceneRoot.h"
 
 #include <QElapsedTimer>
@@ -874,6 +875,7 @@ void PreviewQuickD3D11ExportSession::applyIntroGeometry()
     const double frameH = qMax(1, frameSize_.height());
     const double nativeWidth = chartPair_ || introItem_->property("chartPreviewMode").toBool()
         ? frameW * kNativeH / frameH : 1920.0;
+    introItem_->setProperty("dropViewport", QSizeF(frameW * kNativeH / frameH, kNativeH));
     introItem_->setWidth(nativeWidth);
     introItem_->setHeight(kNativeH);
     introItem_->setTransformOrigin(QQuickItem::Center);
@@ -887,6 +889,7 @@ void PreviewQuickD3D11ExportSession::destroyIntroOverlay()
     // introItem_ lives in the quickWindow_ scene tree and is deleted with the
     // window during invalidate(); here we only drop our references.
     introItem_ = nullptr;
+    introDropItem_ = nullptr;
     introActive_ = false;
     introChartPreviewSplit_ = false;
 }
@@ -933,6 +936,7 @@ bool PreviewQuickD3D11ExportSession::setupIntroOverlay(const QUrl& qmlUrl, QStri
     introItem_->setParentItem(rootItem_);
     introItem_->setParent(rootItem_);
     introItem_->setZ(2.0);
+    introDropItem_ = PreviewIntroDropItem::attach(introItem_);
     introItem_->setVisible(false);
     applyIntroGeometry();
     return true;
@@ -1037,11 +1041,12 @@ void PreviewQuickD3D11ExportSession::applyLayerFlagsIfNeeded()
 
 void PreviewQuickD3D11ExportSession::requestFrameRefresh()
 {
+    if (introActive_ && introDropItem_ && introDropItem_->isVisible()) introDropItem_->sync(frameState_);
     if (sceneRoot_ != nullptr) {
         sceneRoot_->update();
     }
     if (hudLayer_ != nullptr) {
-        hudLayer_->update();
+        hudLayer_->refreshExportFrame();
     }
 }
 

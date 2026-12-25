@@ -12,11 +12,8 @@
 #include <QVariantMap>
 #include <memory>
 
-namespace miacode::timeline::model { class Model; }
-
 namespace miacode {
 class ChartWorkspace;
-class ChartWorkspaceFileService;
 }
 
 namespace miacode::ui {
@@ -28,36 +25,29 @@ class ChartStructureModel final : public QObject
     Q_PROPERTY(bool pressureAvailable READ pressureAvailable NOTIFY changed)
     Q_PROPERTY(bool pending READ pending NOTIFY changed)
     Q_PROPERTY(bool dropAvailable READ dropAvailable NOTIFY changed)
-    Q_PROPERTY(double dropStartSeconds READ dropStartSeconds NOTIFY changed)
-    Q_PROPERTY(double dropEndSeconds READ dropEndSeconds NOTIFY changed)
+    Q_PROPERTY(QVariantList dropRanges READ dropRanges NOTIFY changed)
     Q_PROPERTY(double mediaDuration READ mediaDuration NOTIFY changed)
-    Q_PROPERTY(QVariantList candidates READ candidates NOTIFY changed)
-    Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
-    Q_PROPERTY(bool canRedo READ canRedo NOTIFY changed)
-    Q_PROPERTY(bool unsaved READ unsaved NOTIFY changed)
+    Q_PROPERTY(bool determiningDrop READ determiningDrop NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
     Q_PROPERTY(QString heatmapStyle READ heatmapStyle WRITE setHeatmapStyle NOTIFY heatmapStyleChanged)
 
 public:
-    ChartStructureModel(ChartWorkspace& workspace, ChartWorkspaceFileService& files, QObject* parent = nullptr);
+    ChartStructureModel(ChartWorkspace& workspace, QObject* parent = nullptr);
     ~ChartStructureModel() override;
 
     bool available() const;
     bool pressureAvailable() const;
     bool pending() const;
     bool dropAvailable() const;
-    double dropStartSeconds() const;
-    double dropEndSeconds() const;
+    QVariantList dropRanges() const;
     double mediaDuration() const;
-    QVariantList candidates() const;
-    bool canUndo() const;
-    bool canRedo() const;
-    bool unsaved() const;
+    bool determiningDrop() const { return determining_; }
     QString status() const;
     QString heatmapStyle() const { return heatmapStyle_; }
     void setHeatmapStyle(const QString& style);
 
-    std::optional<chart_preview::DropSelection> effectiveDrop() const;
+    chart_preview::MediaRanges effectiveDropsForDifficulty(int difficultyId) const;
+    Q_INVOKABLE QVariantMap demoSuggestion(int difficultyId) const;
     std::optional<chart_preview::DropSelection> effectiveDropForDifficulty(int difficultyId) const;
     QString inputFingerprintForDifficulty(int difficultyId) const;
     int activeDifficultyId() const { return input_.difficulty; }
@@ -70,25 +60,22 @@ public:
 
     Q_INVOKABLE QVariantList heatmapSpans(double start, double end) const;
     Q_INVOKABLE QVariantMap pressureAt(double seconds) const;
-    Q_INVOKABLE bool setManualDrop(double start, double end);
     Q_INVOKABLE bool canSetDropFromEditorSelection(int difficulty, qulonglong revision, qulonglong generation,
         const QString& text, int start, int end);
     Q_INVOKABLE bool setDropFromEditorSelection(int difficulty, qulonglong revision, qulonglong generation,
         const QString& text, int start, int end);
-    Q_INVOKABLE bool clearDrop();
-    Q_INVOKABLE bool saveSessionDrop();
-    Q_INVOKABLE void undoDrop();
-    Q_INVOKABLE void redoDrop();
-    Q_INVOKABLE void startAnalysis();
+    Q_INVOKABLE void determineDrop();
     Q_INVOKABLE void cancelAnalysis();
 
 signals:
     void changed();
     void heatmapStyleChanged();
+    void editRequested(int begin, int end, const QString& replacement, int difficulty,
+        qulonglong revision, qulonglong generation);
+    void determinationFeedback(const QString& message);
 
 private:
     QString heatmapStyle_ = QStringLiteral("overlay");
-    using Selection = std::optional<chart_preview::DropSelection>;
     struct Input {
         quint64 generation = 0;
         quint64 revision = 0;
@@ -117,19 +104,19 @@ private:
         bool validChart = false;
         bool staleAudio = false;
     };
-    struct Edit {
-        Selection before;
-        Selection after;
+    struct DropCache {
+        SimaiChartGrid grid;
+        chart_preview::DropRegions regions;
+        QString fingerprint;
+        double duration = -1.0;
+        quint64 revision = 0;
+        bool gridReady = false;
     };
-    struct EditState {
-        QVector<Edit> undo;
-        QVector<Edit> redo;
-        Selection overrideValue;
-        QString attemptedAutoFingerprint;
-        bool hasOverride = false;
-        bool suppressAuto = false;
-        bool unsaved = false;
-    };
+    const DropCache& drops(int difficultyId, bool requireGrid = false) const;
+    std::optional<chart_preview::DropEdit> selectionEdit(int difficulty, quint64 revision,
+        quint64 generation, const QString& text, int start, int end) const;
+    bool requestEdit(const chart_preview::DropEdit& edit);
+    void applyRecommendation();
 
     void refresh(bool audioChanged = false);
     void schedule();
@@ -137,20 +124,13 @@ private:
     void stopCurrentTask();
     static Result calculate(const Input& input, const QString& cacheRoot, const std::atomic_bool& cancelled);
     void acceptResult(const Input& input, quint64 sequence, Result result);
-    bool persist(Selection selection, bool explicitSave = false);
-    bool applyEdit(Selection selection);
-    void restoreEdit(Selection selection);
-    Selection currentSelection() const;
-    std::optional<chart_preview::MediaRange> dropRangeForEditorSelection(int difficulty, quint64 revision,
-        quint64 generation, const QString& text, int start, int end);
     void updateWatches();
 
     ChartWorkspace& workspace_;
-    ChartWorkspaceFileService& files_;
     Input input_;
     std::optional<Result> result_;
-    std::unique_ptr<miacode::timeline::model::Model> editorDropTimeline_;
-    QHash<int, EditState> edits_;
+    mutable QHash<int, DropCache> dropCache_;
+    bool determining_ = false;
     QThreadPool pool_;
     QTimer debounce_;
     QFileSystemWatcher watcher_;
@@ -161,7 +141,6 @@ private:
     bool playing_ = false;
     bool lowPerformanceMode_ = false;
     bool cancelled_ = false;
-    bool applying_ = false;
 };
 
 } // namespace miacode::ui

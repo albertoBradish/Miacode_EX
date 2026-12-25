@@ -4,6 +4,7 @@
 - [应用所有权](specs/ui/CURRENT_ARCHITECTURE_ZH.md)
 - [预览与导出](specs/preview/CURRENT_RENDER_EXPORT_CONTRACT_ZH.md)
 - [编辑定位、选区试听与预览辅助](specs/preview/EDITOR_VISUAL_AIDS_ZH.md)
+- [VIG 专注效果与行注释示例](specs/preview/VIG_FOCUS_ZH.md)
 - [Slide 语法](specs/chart/SLIDE_DELAY_AND_HEAD_MATERIAL_SPEC.md)
 - [手序标注语法与语义](specs/chart/HAND_ORDER_ANNOTATION_SPEC_ZH.md)
 - [无理检测](specs/muri/MURI_DETECTION_SPEC.md)

@@ -30,6 +30,7 @@
 #include <QQuickWindow>
 #include <QSGSimpleTextureNode>
 #include <QSGSimpleRectNode>
+#include <QSGOpacityNode>
 #include <QSGNode>
 #include <rhi/qrhi.h>
 
@@ -39,7 +40,7 @@
 
 namespace {
 
-constexpr int kPreviewQuickSceneLayerSlotCount = 25;
+constexpr int kPreviewQuickSceneLayerSlotCount = 26;
 constexpr qint64 kNoteLayersEmptyAnomalyLogIntervalMs = 2000;
 
 class PreviewQuickRootNode final : public QSGNode
@@ -213,6 +214,27 @@ QSGNode* layerSlotAt(QSGNode* root, int index)
         slot = slot->nextSibling();
     }
     return slot;
+}
+
+// Wrap just the auxiliary slots, lazily. A cached center texture can stay
+// untouched throughout a fade, including on a seek back to full opacity.
+QSGNode* auxiliarySlot(QSGNode* slot, qreal opacity)
+{
+    if (!slot) return nullptr;
+    QSGNode* child = slot->firstChild();
+    if (child && child->type() == QSGNode::OpacityNodeType) {
+        static_cast<QSGOpacityNode*>(child)->setOpacity(opacity);
+        return child;
+    }
+    if (opacity == 1.0) return slot;
+    auto* group = new QSGOpacityNode();
+    if (child) {
+        slot->removeChildNode(child);
+        group->appendChildNode(child);
+    }
+    group->setOpacity(opacity);
+    slot->appendChildNode(group);
+    return group;
 }
 
 PreviewTextureLayerStats& ensureLayerProfileStat(
@@ -1238,6 +1260,15 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         });
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
+        state->render.effects.hasDropEffects()
+            && miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::BackdropLayer),
+        "drop_background",
+        layerStatsForFrame,
+        [&](QSGNode* oldChild) {
+            return backdropLayer_.updateDropNode(oldChild, *state, renderSize);
+        });
+    updateLayerSlotProfiled(
+        layerSlotAt(root, slotIndex++),
         state->render.effects.beat.active()
             && miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::BackdropLayer),
         "beat_background",
@@ -1245,12 +1276,10 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         [&](QSGNode* oldChild) {
             return backdropLayer_.updateBeatNode(oldChild, *state, renderSize);
         });
-    updateCenterDisplaySlot(
-        layerSlotAt(root, slotIndex++),
-        *state,
-        renderSize,
-        window(),
-        cachedCenterDisplayKey_);
+    const qreal vigOpacity = state->vigOpacity();
+    auto* centerSlot = auxiliarySlot(layerSlotAt(root, slotIndex++), vigOpacity);
+    if (vigOpacity > 0.0)
+        updateCenterDisplaySlot(centerSlot, *state, renderSize, window(), cachedCenterDisplayKey_);
     // The skin overlays the full-circle firework through its own alpha.
     bool judgeFireworkNodeProduced = false;
     updateLayerSlotProfiled(
@@ -1304,11 +1333,12 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
             return muriActionLayer_.updateNode(oldChild, *state, muriActionIndices_, renderSize, window(), textures);
         });
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        auxiliarySlot(layerSlotAt(root, slotIndex++), vigOpacity),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::VisualAidLayer)
             && state->render.showMeasureLines,
         "measure_lines", layerStatsForFrame,
         [&](QSGNode* oldChild) {
+            if (vigOpacity == 0.0) return oldChild;
             return measureLineLayer_.updateNode(oldChild, *state, &preparedCache_, &trackCursor_, renderSize, true);
         });
     updateLayerSlotProfiled(
@@ -1361,11 +1391,12 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         trackCursor_.activePreparedIndices.size()
     );
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        auxiliarySlot(layerSlotAt(root, slotIndex++), vigOpacity),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::VisualAidLayer)
             && state->render.showJudgementSkeleton,
         "judgement_skeleton", layerStatsForFrame,
         [&](QSGNode* oldChild) {
+            if (vigOpacity == 0.0) return oldChild;
             return judgementSkeletonLayer_.updateNode(oldChild, *state, &preparedCache_, &trackCursor_, renderSize, false);
         });
     updateLayerSlotProfiled(

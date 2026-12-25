@@ -1,6 +1,8 @@
 #include "scintillaquick_validation_access.h"
 #include "app/ui/editor/ScintillaDocumentAdapter.h"
 #include "editor/SimaiTextEditPolicy.h"
+#include "core/chart/ChartPreviewRegion.h"
+#include "core/chart/parser/SimaiParser.h"
 #include "app/ui/editor/ScintillaDslStyler.h"
 #include "app/services/EditorTypography.h"
 #include "app/ui/editor/EditorContextMenu.h"
@@ -116,6 +118,24 @@ bool testUndoSelection(QTextStream& out)
     if (!commented.contains(QStringLiteral("1,|换手🎵\n2,")) || document.text() != original) return false;
     editor.send(SCI_REDO);
     if (document.text() != commented) return false;
+    const QString chart = QStringLiteral("(120){4}1,2,|| comment\n3,4,\nE");
+    document.activate(QStringLiteral("difficulty:4"), chart);
+    const int left = chart.indexOf(QStringLiteral("2,"));
+    const auto drop = miacode::chart_preview::planDropEdit(
+        chart, SimaiParser::parseGrid(chart), {}, 0, 10, left, left + 2);
+    if (!drop) return false;
+    const QByteArray replacement = drop->replacement.toUtf8();
+    editor.send(SCI_BEGINUNDOACTION);
+    editor.send(SCI_SETTARGETSTART, document.bytePosition(drop->begin));
+    editor.send(SCI_SETTARGETEND, document.bytePosition(drop->end));
+    editor.sends(SCI_REPLACETARGET, replacement.size(), replacement.constData());
+    editor.send(SCI_ENDUNDOACTION);
+    const QString marked = document.text();
+    if (!marked.contains(QStringLiteral("|| Drop Start\n2,|| comment\n|| Drop End\n3,"))) return false;
+    document.undo();
+    if (document.text() != chart) return false;
+    editor.send(SCI_REDO);
+    if (document.text() != marked) return false;
     out << "undo selection and timeline comment checks passed" << Qt::endl;
     return true;
 }

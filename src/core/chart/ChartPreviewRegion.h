@@ -1,9 +1,11 @@
 #pragma once
 
 #include <QString>
+#include <QVector>
 #include <optional>
 
 class SimaiDocument;
+struct SimaiChartGrid;
 
 namespace miacode::chart_preview {
 
@@ -16,6 +18,27 @@ struct MediaRange {
     bool isValid() const;
     bool operator==(const MediaRange&) const = default;
 };
+
+using MediaRanges = QVector<MediaRange>;
+
+struct DropRegions {
+    MediaRanges ranges;
+    bool malformed = false;
+    bool annotated = false;
+};
+
+// Ordered, non-overlapping media windows. A single-window consumer uses the last pair.
+DropRegions readDropRegions(const SimaiDocument& document, int difficultyId,
+    const QString& currentFingerprint = {}, double mediaDuration = 0.0,
+    const SimaiChartGrid* parsedGrid = nullptr);
+struct DropEdit {
+    int begin;
+    int end;
+    QString replacement;
+};
+std::optional<DropEdit> planDropEdit(const QString& chart, const SimaiChartGrid& grid,
+    const DropRegions& existing, double first, double duration, int anchor, int position,
+    std::optional<MediaRange> recommendation = {});
 
 enum class DropSource { Auto, Manual };
 
@@ -41,15 +64,15 @@ QString dropChartFingerprint(const SimaiDocument& document, int difficultyId);
 QString combineDropFingerprints(const QString& chartFingerprint, const QString& audioFingerprint);
 QString dropInputFingerprint(const SimaiDocument& document, int difficultyId, const QString& audioFingerprint);
 
-// Stored ranges are media seconds. Auto requires a matching current input fingerprint.
+// Legacy single-window metadata. Auto requires a matching current input fingerprint.
 std::optional<DropSelection> storedDropSelection(const SimaiDocument& document, int difficultyId);
 bool hasManualDropMarker(const SimaiDocument& document, int difficultyId);
 std::optional<DropSelection> readDropSelection(const SimaiDocument& document, int difficultyId,
     const QString& currentFingerprint, double mediaDuration);
 bool writeDropSelection(SimaiDocument& document, int difficultyId,
     std::optional<DropSelection> selection);
-bool hasDemoMetadata(const SimaiDocument& document);
-bool seedDemoWindow(SimaiDocument& document, MediaRange range, double mediaDuration);
+bool writeDemoWindow(SimaiDocument& document, MediaRange range);
+MediaRange demoWindow(const SimaiDocument& document, double mediaDuration = 0.0);
 
 IntroWindow resolveIntroWindow(const SimaiDocument& document, int difficultyId,
     std::optional<MediaRange> explicitOverride, IntroWindowMode mode, double mediaDuration,

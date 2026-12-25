@@ -822,9 +822,28 @@ bool verifyBeatEvents(QTextStream& err)
     if (!require(seek && seek->phase == sustained->phase && seek->phase == 0.25,
         QStringLiteral("long-note pulse is seek-stable across a tempo change"), err)) return false;
 
+    {
+        PreviewFrameState frame;
+        frame.render.effects.dropFlash = {true, 0, 100};
+        frame.render.effects.dropSpectrum = {true, 0, 60};
+        const auto sample = [&](double second) {
+            frame.playheadSeconds = second;
+            return miacode::preview::scene::sampleDropEffects(frame);
+        };
+        if (!require(sample(0).flash == 0 && sample(1).spectrum == 0,
+            QStringLiteral("no Drop annotations leave both overlays empty"), err)) return false;
+        frame.beatDrops = {{0.25, 1.5}, {7, 7.2}, {7.3, 8.0}};
+        if (!require(sample(0.24).flash == 0 && sample(0.25).flash == 1 && sample(0.35).flash < 1
+            && sample(0.8).flash == 0 && sample(0.8).spectrum == 0.6
+            && sample(1.49).spectrum < 0.1 && sample(1.5).spectrum == 0
+            && sample(7.0).flash == 1 && sample(7.3).flash == 0 && sample(7.5).spectrum == 0.6
+            && sample(0.25).flash == 1 && sample(-1).flash == 0,
+            QStringLiteral("Drop envelopes are seek-stable, half-open and suppress rapid repeated flashes"), err))
+            return false;
+    }
     effects.beatTrigger = PreviewEffects::Drop;
     if (!require(!at(0.25), QStringLiteral("missing Drop never falls back to continuous"), err)) return false;
-    state.beatDrop = {0.25, 1.5};
+    state.beatDrops = {{0.25, 1.5}, {7, 9}};
     for (const double interval : {0.5, 1.0, 2.0, 4.0}) {
         effects.beatInterval = interval;
         const auto pulse = at(0.25);
@@ -832,6 +851,31 @@ bool verifyBeatEvents(QTextStream& err)
             && !at(0.249) && !at(1.5), QStringLiteral("Drop gates chart beats on a half-open media range"), err))
             return false;
     }
+    if (!require(at(7.5) && !at(9), QStringLiteral("Drop mode gates every region"), err)) return false;
+    effects.beatTrigger = PreviewEffects::Smart;
+    auto firework = makeMarker(3.5, QStringLiteral("touch"));
+    firework.isFirework = true;
+    auto chord = makeMarker(4.0, QStringLiteral("tap"));
+    chord.isEach = true;
+    auto close = chord;
+    close.second = 4.05;
+    auto entry = tap;
+    entry.second = 6.96;
+    auto exit = tap;
+    exit.second = 9.04;
+    state.beatEvents = buildBeatEvents({slide, slide, firework, chord, close, entry, exit});
+    if (!require(at(0.25) && at(0.75) && !at(1.5) && at(2.0) && at(3.5) && at(4.0)
+        && at(4.05) && at(4.05)->phase > 0 && !at(6.96) && at(7.0) && !at(7.5)
+        && at(8.0) && !at(9.04) && at(7.0)->phase == 0,
+        QStringLiteral("Smart prioritizes quarter beats across BPM changes, coalesces accents and guards both edges"), err))
+        return false;
+    QVector<TimelineNoteMarker> run;
+    for (int i = 0; i < 30; ++i) run.append(makeMarker(0.1 * i, QStringLiteral("tap")));
+    run.append(makeMarker(4.5, QStringLiteral("tap")));
+    state.beatDrops.clear();
+    state.beatEvents = buildBeatEvents(run);
+    if (!require(!at(2.0) && at(4.5) && at(4.5)->strength < 1,
+        QStringLiteral("uniform density alone stays quiet, a phrase after silence earns a subdued accent"), err)) return false;
     effects.beatTrigger = PreviewEffects::Continuous;
     effects.beatInterval = 1;
     const auto continuous = at(7.75);

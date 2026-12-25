@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
 import MiaCode.UI
@@ -6,6 +7,7 @@ import MiaCode.UI
 ColumnLayout {
     id: root
     required property var documentSession
+    readonly property var structure: root.Window.window?.applicationContext?.chartStructure ?? null
     property int pickedSlot: 0
     readonly property var slots: documentSession.difficulties
     readonly property int difficultyId: slots.find(d => d.id === pickedSlot)?.id
@@ -95,6 +97,22 @@ ColumnLayout {
                         text: row.storedValue
                         selectByMouse: true
                         onEditingFinished: row.submit(text)
+                    }
+                    Loader {
+                        active: row.modelData.key === "demo_len"
+                        visible: active
+                        sourceComponent: AppButton {
+                            objectName: "determineDemoTime"
+                            enabled: !!root.structure && root.difficultyId > 0
+                            text: qsTrId("structure.determine_demo")
+                            onClicked: {
+                                const suggestion = root.structure.demoSuggestion(root.difficultyId)
+                                row.validationError = suggestion.end > suggestion.start
+                                    ? root.documentSession.applyDemoWindow(suggestion.start, suggestion.end)
+                                    : qsTrId("effects.no_drop")
+                                if (!row.validationError) root.refreshGroups()
+                            }
+                        }
                     }
                     Label {
                         Layout.fillWidth: true

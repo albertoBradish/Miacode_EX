@@ -36,10 +36,7 @@ Item {
         const bridge = root.timelineSession?.stateBridge
         if (!bridge)
             return
-        const valid = root.structure && root.structure.dropAvailable
-        bridge.setDropRegion(valid ? root.structure.dropStartSeconds : -1,
-                             valid ? root.structure.dropEndSeconds : -1,
-                             root.dropLabel)
+        bridge.setDropRegions(root.structure?.dropRanges ?? [], root.dropLabel)
     }
 
     function syncNoteScale() {

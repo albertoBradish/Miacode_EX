@@ -1,14 +1,12 @@
 #include "app/ui/preview/ChartStructureModel.h"
 
-#include "app/services/ChartFileSafety.h"
 #include "app/services/PreferenceDocument.h"
-#include "app/services/ChartWorkspaceFileService.h"
+#include "app/services/ChartWorkspace.h"
 #include "audio/bass/OfflineAudioDecoder.h"
 #include "common/RuntimePaths.h"
 #include "common/TaskCancellation.h"
 #include "core/chart/ChartAssetPaths.h"
 #include "core/chart/model/TimelineMarkerOffset.h"
-#include "timeline/model/Model.h"
 
 #include <QDataStream>
 #include <QCryptographicHash>
@@ -17,7 +15,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSaveFile>
-#include <QScopedValueRollback>
 #include <QThread>
 #include <algorithm>
 #include <cmath>
@@ -155,8 +152,8 @@ QString cachePath(const QString& root, const char* kind, const QString& key)
 
 } // namespace
 
-ChartStructureModel::ChartStructureModel(ChartWorkspace& workspace, ChartWorkspaceFileService& files, QObject* parent)
-    : QObject(parent), workspace_(workspace), files_(files)
+ChartStructureModel::ChartStructureModel(ChartWorkspace& workspace, QObject* parent)
+    : QObject(parent), workspace_(workspace)
 {
     const auto ui = PreferenceDocument::loadPreferencesObject().value(QStringLiteral("ui")).toObject();
     const auto style = ui.value(QStringLiteral("pressure_heatmap_style")).toString(QStringLiteral("overlay"));
@@ -167,7 +164,7 @@ ChartStructureModel::ChartStructureModel(ChartWorkspace& workspace, ChartWorkspa
     debounce_.setSingleShot(true);
     debounce_.setInterval(450);
     connect(&debounce_, &QTimer::timeout, this, &ChartStructureModel::run);
-    connect(&workspace_, &ChartWorkspace::changed, this, [this] { if (!applying_) refresh(); });
+    connect(&workspace_, &ChartWorkspace::changed, this, [this] { refresh(); });
     connect(&watcher_, &QFileSystemWatcher::fileChanged, this, [this] { refresh(true); });
     connect(&watcher_, &QFileSystemWatcher::directoryChanged, this, [this] { refresh(); });
     refresh();
@@ -227,13 +224,14 @@ void ChartStructureModel::refresh(bool audioChanged)
         next.audioSize = audio.size();
         next.audioModified = audio.lastModified().toMSecsSinceEpoch();
     }
-    if (input_.generation != next.generation) {
-        edits_.clear();
+    const bool reset = !input_.hasSameContent(next) || audioChanged;
+    if (reset || input_.revision != next.revision) {
+        determining_ = false;
+        dropCache_.clear();
     }
-    if (!input_.hasSameContent(next) || audioChanged) {
+    if (reset) {
         stopCurrentTask();
         result_.reset();
-        editorDropTimeline_.reset();
         cancelled_ = false;
         next.chartFingerprint = dropChartFingerprint(document, next.difficulty);
         input_ = std::move(next);
@@ -365,28 +363,23 @@ void ChartStructureModel::acceptResult(const Input& input, quint64 sequence, Res
         return;
     }
     result_ = std::move(result);
-    const auto existing = currentSelection();
-    auto& edit = edits_[input_.difficulty];
-    const bool manual = (existing && existing->source == DropSource::Manual)
-        || (!edit.hasOverride && hasManualDropMarker(workspace_.document(), input_.difficulty));
-    if (!manual && !edit.suppressAuto && !readDropSelection(workspace_.document(), input_.difficulty,
-        inputFingerprint(), mediaDuration()) && !result_->candidates.isEmpty()
-        && (result_->candidates.first().confident || !hasDemoMetadata(workspace_.document()))) {
-        const Selection selected = DropSelection{result_->candidates.first().range, DropSource::Auto, inputFingerprint()};
-        if (edit.attemptedAutoFingerprint != inputFingerprint()) {
-            edit.attemptedAutoFingerprint = inputFingerprint();
-            persist(selected);
-        }
-    }
+    if (determining_) applyRecommendation();
     emit changed();
 }
 
 bool ChartStructureModel::available() const { return input_.difficulty > 0 && !input_.chart.trimmed().isEmpty(); }
 bool ChartStructureModel::pressureAvailable() const { return result_ && !result_->pressure.frames.isEmpty(); }
 bool ChartStructureModel::pending() const { return debounce_.isActive() || cancellation_ != nullptr; }
-bool ChartStructureModel::dropAvailable() const { return effectiveDrop().has_value(); }
-double ChartStructureModel::dropStartSeconds() const { const auto drop = effectiveDrop(); return drop ? drop->range.startSeconds : 0.0; }
-double ChartStructureModel::dropEndSeconds() const { const auto drop = effectiveDrop(); return drop ? drop->range.endSeconds : 0.0; }
+bool ChartStructureModel::dropAvailable() const { return !drops(input_.difficulty).regions.ranges.isEmpty(); }
+
+QVariantList ChartStructureModel::dropRanges() const
+{
+    QVariantList values;
+    for (const auto range : drops(input_.difficulty).regions.ranges)
+        values.append(QVariantMap{{QStringLiteral("start"), range.startSeconds},
+            {QStringLiteral("end"), range.endSeconds}});
+    return values;
+}
 
 double ChartStructureModel::mediaDuration() const
 {
@@ -401,84 +394,70 @@ QString ChartStructureModel::audioFingerprint() const { return result_ ? result_
 QString ChartStructureModel::inputFingerprintForDifficulty(int difficultyId) const
 {
     if (difficultyId == input_.difficulty) return inputFingerprint();
+    if (audioFingerprint().isEmpty()) return {};
+    const auto stored = storedDropSelection(workspace_.document(), difficultyId);
+    if (!stored || stored->source != DropSource::Auto) return {};
     return dropInputFingerprint(workspace_.document(), difficultyId, audioFingerprint());
 }
 
-ChartStructureModel::Selection ChartStructureModel::currentSelection() const
+const ChartStructureModel::DropCache& ChartStructureModel::drops(int id, bool requireGrid) const
 {
-    const auto state = edits_.constFind(input_.difficulty);
-    if (state != edits_.cend() && state->hasOverride) return state->overrideValue;
-    return storedDropSelection(workspace_.document(), input_.difficulty);
-}
-
-ChartStructureModel::Selection ChartStructureModel::effectiveDrop() const
-{
-    auto selection = currentSelection();
-    if (!selection || (mediaDuration() > 0.0 && selection->range.endSeconds > mediaDuration() + 0.001)) return {};
-    if (selection->source == DropSource::Auto && selection->inputFingerprint != inputFingerprint()) return {};
-    return selection;
-}
-
-ChartStructureModel::Selection ChartStructureModel::effectiveDropForDifficulty(int difficultyId) const
-{
-    if (difficultyId == input_.difficulty) return effectiveDrop();
-    const auto state = edits_.constFind(difficultyId);
-    if (state != edits_.cend() && state->hasOverride) {
-        const auto selection = state->overrideValue;
-        if (!selection || (mediaDuration() > 0.0 && selection->range.endSeconds > mediaDuration() + 0.001)) return {};
-        if (selection->source == DropSource::Auto && selection->inputFingerprint != inputFingerprintForDifficulty(difficultyId)) return {};
-        return selection;
+    auto& cache = dropCache_[id];
+    const auto& document = workspace_.document();
+    const auto* difficulty = document.difficulty(id);
+    if (!difficulty) return cache;
+    if (!cache.gridReady && (requireGrid || difficulty->chart.contains(QStringLiteral("|| Drop ")))) {
+        cache.grid = SimaiParser::parseGrid(difficulty->chart, simai::buildTimingMetadata(document));
+        cache.gridReady = true;
     }
-    return readDropSelection(workspace_.document(), difficultyId, inputFingerprintForDifficulty(difficultyId), mediaDuration());
-}
-
-QVariantList ChartStructureModel::candidates() const
-{
-    QVariantList values;
-    if (!result_) return values;
-    for (const auto& candidate : result_->candidates) {
-        values.append(QVariantMap{{QStringLiteral("start"), candidate.range.startSeconds},
-            {QStringLiteral("end"), candidate.range.endSeconds}, {QStringLiteral("confident"), candidate.confident}});
+    const auto duration = mediaDuration();
+    const auto fingerprint = inputFingerprintForDifficulty(id);
+    if (cache.duration != duration || cache.fingerprint != fingerprint || cache.revision != input_.revision) {
+        cache.duration = duration;
+        cache.fingerprint = fingerprint;
+        cache.revision = input_.revision;
+        cache.regions = readDropRegions(document, id, fingerprint, duration, &cache.grid);
     }
-    return values;
+    return cache;
 }
 
-bool ChartStructureModel::canUndo() const
+MediaRanges ChartStructureModel::effectiveDropsForDifficulty(int id) const
 {
-    const auto it = edits_.constFind(input_.difficulty);
-    return it != edits_.cend() && !it->undo.isEmpty();
+    return drops(id).regions.ranges;
 }
 
-bool ChartStructureModel::canRedo() const
+std::optional<DropSelection> ChartStructureModel::effectiveDropForDifficulty(int id) const
 {
-    const auto it = edits_.constFind(input_.difficulty);
-    return it != edits_.cend() && !it->redo.isEmpty();
+    const auto& regions = drops(id).regions;
+    if (regions.ranges.isEmpty()) return {};
+    if (!regions.annotated) return readDropSelection(workspace_.document(), id, inputFingerprintForDifficulty(id), mediaDuration());
+    return DropSelection{regions.ranges.last(), DropSource::Manual, {}};
 }
 
-bool ChartStructureModel::unsaved() const
+QVariantMap ChartStructureModel::demoSuggestion(int id) const
 {
-    const auto it = edits_.constFind(input_.difficulty);
-    return it != edits_.cend() && it->unsaved;
+    const auto selection = effectiveDropForDifficulty(id);
+    if (!selection) return {};
+    const auto& range = selection->range;
+    return {{QStringLiteral("start"), range.startSeconds}, {QStringLiteral("end"), range.endSeconds}};
 }
 
 QString ChartStructureModel::status() const
 {
-    const auto selection = currentSelection();
-    if (unsaved()) return qtTrId("structure.session_only");
-    if (!selection && hasManualDropMarker(workspace_.document(), input_.difficulty)) return qtTrId("structure.manual_outside");
-    if (selection && selection->source == DropSource::Manual) {
-        if (!effectiveDrop()) return qtTrId("structure.manual_outside");
+    if (drops(input_.difficulty).regions.malformed) return qtTrId("structure.invalid_pair");
+    const auto selection = effectiveDropForDifficulty(input_.difficulty);
+    if (selection) {
+        if (selection->source == DropSource::Auto) return qtTrId("structure.detected");
         if (result_ && !selection->inputFingerprint.isEmpty() && selection->inputFingerprint != result_->audioHash)
             return qtTrId("structure.manual_audio_changed");
         return qtTrId("structure.manual");
     }
-    if (effectiveDrop()) return qtTrId("structure.detected");
     if (pending()) return qtTrId("structure.analyzing");
     if (cancelled_) return qtTrId("structure.canceled");
     if (!result_) return qtTrId("structure.wait_for_pause");
     if (!result_->validChart) return qtTrId("structure.syntax_estimate");
     if (!result_->audioAvailable) return qtTrId("structure.no_audio");
-    if (!result_->candidates.isEmpty()) return qtTrId("structure.candidates");
+    if (!result_->candidates.isEmpty()) return qtTrId("structure.determine");
     return qtTrId("structure.no_clear_drop");
 }
 
@@ -486,7 +465,10 @@ void ChartStructureModel::setPlaying(bool playing)
 {
     if (playing_ == playing) return;
     playing_ = playing;
-    if (playing_) stopCurrentTask();
+    if (playing_) {
+        determining_ = false;
+        stopCurrentTask();
+    }
     else schedule();
     emit changed();
 }
@@ -544,141 +526,81 @@ QVariantMap ChartStructureModel::pressureAt(double seconds) const
     return values;
 }
 
-bool ChartStructureModel::persist(Selection selection, bool explicitSave)
+std::optional<DropEdit> ChartStructureModel::selectionEdit(int difficulty, quint64 revision,
+    quint64 generation, const QString& text, int start, int end) const
 {
-    auto& state = edits_[input_.difficulty];
-    const auto snapshot = workspace_.snapshot();
-    const auto original = workspace_.document();
-    auto document = original;
-    if (!writeDropSelection(document, input_.difficulty, selection)) {
-        state.hasOverride = false;
-        state.unsaved = false;
-        return true;
-    }
-    state.overrideValue = selection;
-    state.hasOverride = true;
-    state.unsaved = true;
-    const bool unsavedChart = selection && selection->source == DropSource::Auto
-        && snapshot.dirtyDifficultyIds.contains(input_.difficulty);
-    const bool preserveOtherTextFormat = !explicitSave
-        && QFileInfo(snapshot.filePath).fileName().compare(QStringLiteral("maidata.txt"), Qt::CaseInsensitive) != 0;
-    if (snapshot.origin != ChartDocumentOrigin::Local || snapshot.filePath.isEmpty()
-        || workspace_.metadataDirty() || unsavedChart || preserveOtherTextFormat
-        || !QFileInfo(snapshot.filePath).isWritable() || !chart_file_safety::backupOriginal(snapshot.filePath)) return false;
-    if (selection) seedDemoWindow(document, selection->range, mediaDuration());
-    const QScopedValueRollback guard(applying_, true);
-    const auto change = workspace_.replaceExtraFields(document.extraFields);
-    if (!change.accepted) return false;
-    const auto saved = files_.save(ChartWorkspace::MetadataSection);
-    if (!saved.accepted) workspace_.replaceExtraFields(original.extraFields);
-    input_.revision = workspace_.snapshot().revision;
-    state.hasOverride = !saved.accepted;
-    state.unsaved = !saved.accepted;
-    return saved.accepted;
-}
-
-bool ChartStructureModel::applyEdit(Selection selection)
-{
-    if (!available()) return false;
-    auto& state = edits_[input_.difficulty];
-    const auto before = currentSelection();
-    if (before != selection) {
-        state.undo.append({before, selection});
-        if (state.undo.size() > 32) state.undo.removeFirst();
-        state.redo.clear();
-    }
-    restoreEdit(selection);
-    return true;
-}
-
-void ChartStructureModel::restoreEdit(Selection selection)
-{
-    edits_[input_.difficulty].suppressAuto = !selection || selection->source == DropSource::Manual;
-    persist(selection, true);
-    emit changed();
-}
-
-bool ChartStructureModel::setManualDrop(double start, double end)
-{
-    const MediaRange range{start, end};
-    if (!range.isValid() || (mediaDuration() > 0.0 && end > mediaDuration() + 0.001)) return false;
-    return applyEdit(DropSelection{range, DropSource::Manual, result_ ? result_->audioHash : QString()});
-}
-
-std::optional<chart_preview::MediaRange> ChartStructureModel::dropRangeForEditorSelection(
-    int difficulty, quint64 revision, quint64 generation, const QString& text, int start, int end)
-{
-    if (!available() || start == end || difficulty != input_.difficulty || revision != input_.revision
-        || generation != input_.generation || text != input_.chart) return std::nullopt;
-    bool firstValid = false;
-    timeline::offset::parsedFirstSeconds(workspace_.document().first, &firstValid);
-    if (!firstValid) return std::nullopt;
-
-    if (!editorDropTimeline_) {
-        editorDropTimeline_ = std::make_unique<miacode::timeline::model::Model>();
-        editorDropTimeline_->rebuildFromText(input_.chart, input_.first, input_.timing);
-    }
-    return editorDropTimeline_->resolveMediaRangeForSelection(start, end, mediaDuration());
+    if (!available() || difficulty != input_.difficulty || revision != input_.revision
+        || generation != input_.generation || text != input_.chart || workspace_.isNetPreview()) return {};
+    bool valid = false;
+    timeline::offset::parsedFirstSeconds(workspace_.document().first, &valid);
+    if (!valid) return {};
+    const auto& cache = drops(difficulty, true);
+    return planDropEdit(text, cache.grid, cache.regions, input_.first, mediaDuration(), start, end);
 }
 
 bool ChartStructureModel::canSetDropFromEditorSelection(
     int difficulty, qulonglong revision, qulonglong generation, const QString& text, int start, int end)
 {
-    return dropRangeForEditorSelection(difficulty, revision, generation, text, start, end).has_value();
+    return selectionEdit(difficulty, revision, generation, text, start, end).has_value();
+}
+
+bool ChartStructureModel::requestEdit(const DropEdit& edit)
+{
+    const auto before = input_.revision;
+    emit editRequested(edit.begin, edit.end, edit.replacement, input_.difficulty, before, input_.generation);
+    return workspace_.snapshot().revision != before;
 }
 
 bool ChartStructureModel::setDropFromEditorSelection(
     int difficulty, qulonglong revision, qulonglong generation, const QString& text, int start, int end)
 {
-    const auto range = dropRangeForEditorSelection(difficulty, revision, generation, text, start, end);
-    return range && setManualDrop(range->startSeconds, range->endSeconds);
+    const auto edit = selectionEdit(difficulty, revision, generation, text, start, end);
+    return edit && requestEdit(*edit);
 }
 
-bool ChartStructureModel::clearDrop() { return applyEdit({}); }
-
-bool ChartStructureModel::saveSessionDrop()
+void ChartStructureModel::determineDrop()
 {
-    if (!unsaved()) return false;
-    const auto selection = currentSelection();
-    if (selection && !effectiveDrop()) return false;
-    const bool saved = persist(selection, true);
-    emit changed();
-    return saved;
-}
-
-void ChartStructureModel::undoDrop()
-{
-    if (!canUndo()) return;
-    auto& state = edits_[input_.difficulty];
-    const auto edit = state.undo.takeLast();
-    state.redo.append(edit);
-    restoreEdit(edit.before);
-}
-
-void ChartStructureModel::redoDrop()
-{
-    if (!canRedo()) return;
-    auto& state = edits_[input_.difficulty];
-    const auto edit = state.redo.takeLast();
-    state.undo.append(edit);
-    restoreEdit(edit.after);
-}
-
-void ChartStructureModel::startAnalysis()
-{
+    if (!available() || workspace_.isNetPreview()) return;
+    if (playing_ && !result_) {
+        emit determinationFeedback(qtTrId("structure.wait_for_pause"));
+        return;
+    }
     cancelled_ = false;
-    result_.reset();
-    auto& state = edits_[input_.difficulty];
-    state.suppressAuto = false;
-    state.attemptedAutoFingerprint.clear();
-    stopCurrentTask();
-    schedule();
+    determining_ = true;
+    if (result_) applyRecommendation();
+    else if (!cancellation_) debounce_.start(0);
     emit changed();
+}
+
+void ChartStructureModel::applyRecommendation()
+{
+    determining_ = false;
+    bool valid = false;
+    timeline::offset::parsedFirstSeconds(workspace_.document().first, &valid);
+    const auto& cache = drops(input_.difficulty, true);
+    if (!valid || cache.regions.malformed) {
+        emit determinationFeedback(qtTrId("structure.invalid_pair"));
+        return;
+    }
+    // The editor transaction synchronously invalidates the analysis result.
+    const auto candidates = result_->candidates;
+    for (const auto& candidate : candidates) {
+        const auto edit = planDropEdit(input_.chart, cache.grid, cache.regions, input_.first,
+            mediaDuration(), 0, 0, candidate.range);
+        if (edit) {
+            const bool applied = requestEdit(*edit);
+            emit determinationFeedback(applied ? qtTrId("structure.added") : qtTrId("editor.transform_review_stale"));
+            return;
+        }
+    }
+    emit determinationFeedback(!result_->audioAvailable ? qtTrId("structure.no_audio")
+        : qtTrId("structure.no_clear_drop"));
 }
 
 void ChartStructureModel::cancelAnalysis()
 {
     stopCurrentTask();
+    determining_ = false;
     cancelled_ = true;
     emit changed();
 }

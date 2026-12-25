@@ -196,8 +196,8 @@ QSGNode* GridLinesLayer::updateNode(
         nodes::clear(contentRoot);
         for (const auto& rect : state.dropRegionRects)
             contentRoot->appendChildNode(rectNode(rect));
-        if (state.dropRegionLabel)
-            contentRoot->appendChildNode(textNode(window, *state.dropRegionLabel, state.axisProjection()));
+        for (const auto& label : state.dropRegionLabels)
+            contentRoot->appendChildNode(textNode(window, label, state.axisProjection()));
         if (QSGGeometryNode* lines = buildGridLinesNode(state.gridLines, devicePixelRatio)) {
             contentRoot->appendChildNode(lines);
         }

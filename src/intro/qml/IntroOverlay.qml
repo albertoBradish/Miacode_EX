@@ -26,6 +26,7 @@ Item {
     property bool cardShadowEnabled: true
 
     // ---- PV-preview style (IntroBannerSpec.pvPreview) ----
+    property size dropViewport: Qt.size(width, height)
     property bool pvPreviewMode: false
     property bool chartPreviewMode: false
     property bool backgroundSuppressed: false
@@ -228,6 +229,14 @@ Item {
         color: "#000000"
         opacity: 1.0 - root.clamp(root.pvPreviewBrightness, 0.0, 1.0)
         visible: root.stagePreviewHold && !root.chartPreviewMode && opacity > 0
+    }
+
+    Item {
+        objectName: "introDropSlot"
+        anchors.centerIn: parent
+        width: root.dropViewport.width
+        height: root.dropViewport.height
+        visible: root.stagePreviewHold && !root.chartPreviewMode
     }
 
     // PV-preview fade-in: black over the PV underneath (below the card, so the

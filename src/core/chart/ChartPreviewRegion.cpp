@@ -4,6 +4,7 @@
 #include "core/chart/document/SimaiDocument.h"
 #include "core/chart/model/TimelineMarkerOffset.h"
 #include "core/chart/parser/SimaiParser.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 
 #include <QCryptographicHash>
 #include <QDataStream>
@@ -51,9 +52,10 @@ MediaRange previewWindow(MediaRange range, double mediaDuration)
         range.startSeconds = std::min(range.startSeconds, mediaDuration);
         range.endSeconds = std::min(range.endSeconds, mediaDuration);
     }
-    range.endSeconds = std::min(range.endSeconds, range.startSeconds + intro::kPvPreviewHoldSeconds);
     return range;
 }
+
+} // namespace
 
 MediaRange demoWindow(const SimaiDocument& document, double mediaDuration)
 {
@@ -63,7 +65,18 @@ MediaRange demoWindow(const SimaiDocument& document, double mediaDuration)
     return previewWindow({start, start + length}, mediaDuration);
 }
 
-} // namespace
+bool writeDemoWindow(SimaiDocument& document, MediaRange range)
+{
+    if (!range.isValid()) return false;
+    document.extraFields.removeIf([](const SimaiRawField& field) {
+        const QString key = field.key.toLower();
+        return key == QLatin1String("demo_seek") || key == QLatin1String("demo_len")
+            || key == QLatin1String("miacode_demo_source");
+    });
+    document.extraFields.append({QStringLiteral("demo_seek"), QString::number(range.startSeconds, 'g', 15)});
+    document.extraFields.append({QStringLiteral("demo_len"), QString::number(range.endSeconds - range.startSeconds, 'g', 15)});
+    return true;
+}
 
 bool MediaRange::isValid() const
 {
@@ -118,7 +131,9 @@ std::optional<DropSelection> storedDropSelection(const SimaiDocument& document, 
     if (!range.isValid()) return {};
     const QString source = extraValue(document, dropKey("source", difficultyId));
     const QString fingerprint = extraValue(document, dropKey("fingerprint", difficultyId));
-    if (source == QLatin1String("manual")) return DropSelection{range, DropSource::Manual, fingerprint};
+    if (source == QLatin1String("manual") || (source.isEmpty() && fingerprint.isEmpty()
+        && extraValue(document, dropKey("version", difficultyId)).isEmpty()))
+        return DropSelection{range, DropSource::Manual, fingerprint};
     if (source == QLatin1String("auto") && !fingerprint.isEmpty()
         && number(document, dropKey("version", difficultyId)) == kDropAlgorithmVersion) {
         return DropSelection{range, DropSource::Auto, fingerprint};
@@ -175,53 +190,142 @@ bool writeDropSelection(SimaiDocument& document, int difficultyId, std::optional
     return true;
 }
 
-bool hasDemoMetadata(const SimaiDocument& document)
+DropRegions readDropRegions(const SimaiDocument& document, int difficultyId,
+    const QString& fingerprint, double duration, const SimaiChartGrid* parsedGrid)
 {
-    return !extraValue(document, QStringLiteral("demo_seek")).isEmpty()
-        || !extraValue(document, QStringLiteral("demo_len")).isEmpty()
-        || extraValue(document, QStringLiteral("miacode_demo_source")) == QLatin1String("manual");
+    DropRegions result;
+    const auto* difficulty = document.difficulty(difficultyId);
+    if (!difficulty) return result;
+    bool valid = false;
+    const double first = timeline::offset::parsedFirstSeconds(document.first, &valid);
+    if (difficulty->chart.contains(QStringLiteral("|| Drop "))) {
+        const auto local = parsedGrid ? SimaiChartGrid{}
+            : SimaiParser::parseGrid(difficulty->chart, simai::buildTimingMetadata(document));
+        const auto& grid = parsedGrid ? *parsedGrid : local;
+        result.annotated = !grid.boundaries.isEmpty();
+        result.malformed = result.annotated && (!grid.valid || !valid);
+        if (!result.malformed) {
+            std::optional<double> start;
+            for (const auto& boundary : grid.boundaries) {
+                const double time = toMediaSeconds(boundary.second, first);
+                if (boundary.start) {
+                    // Recover at the next start without spanning an unmatched marker.
+                    if (start) result.malformed = true;
+                    start = time;
+                } else if (start) {
+                    const MediaRange range{*start, time};
+                    if (fitsMedia(range, duration)) result.ranges.append(range);
+                    else result.malformed = true;
+                    start.reset();
+                } else {
+                    result.malformed = true;
+                }
+            }
+            if (start) result.malformed = true;
+        }
+    }
+    const auto legacy = readDropSelection(document, difficultyId, fingerprint, duration);
+    if (legacy && (!result.annotated || legacy->source == DropSource::Manual)) {
+        const auto range = legacy->range;
+        auto it = std::lower_bound(result.ranges.cbegin(), result.ranges.cend(), range.startSeconds,
+            [](MediaRange other, double time) { return other.endSeconds <= time; });
+        if (it == result.ranges.cend() || range.endSeconds <= it->startSeconds)
+            result.ranges.insert(it, range);
+    }
+    return result;
 }
 
-bool seedDemoWindow(SimaiDocument& document, MediaRange range, double mediaDuration)
+std::optional<DropEdit> planDropEdit(const QString& chart, const SimaiChartGrid& grid,
+    const DropRegions& existing, double first, double duration, int anchor, int position,
+    std::optional<MediaRange> recommendation)
 {
-    if (demoWindow(document, mediaDuration).isValid() || !range.isValid()) return false;
-    const QString source = extraValue(document, QStringLiteral("miacode_demo_source"));
-    if (source != QLatin1String("auto") && hasDemoMetadata(document)) return false;
-    const auto window = previewWindow(range, mediaDuration);
-    if (!window.isValid()) return false;
-    document.extraFields.removeIf([](const SimaiRawField& field) {
-        const QString key = field.key.toLower();
-        return key == QLatin1String("demo_seek") || key == QLatin1String("demo_len")
-            || key == QLatin1String("miacode_demo_source");
-    });
-    document.extraFields.append({QStringLiteral("demo_seek"), QString::number(window.startSeconds, 'g', 17)});
-    document.extraFields.append({QStringLiteral("demo_len"), QString::number(window.endSeconds - window.startSeconds, 'g', 17)});
-    document.extraFields.append({QStringLiteral("miacode_demo_source"), QStringLiteral("auto")});
-    return true;
+    if (!grid.valid || existing.malformed || grid.cells.isEmpty()) return {};
+    int left = std::min(anchor, position), right = std::max(anchor, position);
+    if (!recommendation) {
+        if (left < 0 || right > chart.size() || left == right) return {};
+        const auto spans = simai::chartContentSpans(chart, left, right);
+        left = right;
+        for (const auto& span : spans) {
+            const auto content = QStringView(chart).mid(span.start, span.end - span.start).trimmed();
+            if (content.isEmpty()) continue;
+            const int start = int(content.data() - chart.constData());
+            left = std::min(left, start);
+            right = start + int(content.size());
+        }
+        if (left == right) return {};
+    }
+    const SimaiChartGrid::Cell* begin = nullptr;
+    const SimaiChartGrid::Cell* end = nullptr;
+    for (const auto& cell : grid.cells) {
+        if (recommendation) {
+            const double center = first + (cell.second + cell.nextSecond) * 0.5;
+            if (center < recommendation->startSeconds || center >= recommendation->endSeconds
+                || !fitsMedia({first + cell.second, first + cell.nextSecond}, duration)) continue;
+        } else if (cell.end <= left || cell.begin >= right) {
+            continue;
+        }
+        if (!begin) begin = &cell;
+        end = &cell;
+    }
+    if (!begin) return {};
+    const MediaRange range{first + begin->second, first + end->nextSecond};
+    if (!fitsMedia(range, duration)) return {};
+    for (const auto& other : existing.ranges)
+        if (other.startSeconds < range.endSeconds && other.endSeconds > range.startSeconds) return {};
+
+    int from = begin->begin, to = end->end;
+    // Timing directives between a comma and a preceding End belong to the
+    // same cell. Never enclose the other pair's End in a new Start.
+    for (const auto& boundary : grid.boundaries) {
+        if (boundary.position < from || boundary.position >= to) continue;
+        if (boundary.start || boundary.second != begin->second) return {};
+        from = chart.indexOf(u'\n', boundary.position) + 1;
+        if (from <= 0 || from >= to) return {};
+    }
+    const auto newline = chart.contains(QStringLiteral("\r\n")) ? QStringLiteral("\r\n") : QStringLiteral("\n");
+    while (from > 0 && chart[from - 1] != u'\n' && chart[from - 1].isSpace()) --from;
+    // Keep a trailing comment on its original line.
+    int tail = to;
+    while (tail < chart.size() && chart[tail] != u'\n' && chart[tail].isSpace()) ++tail;
+    if (tail < chart.size() && chart[tail] == u'|') {
+        const int lineEnd = chart.indexOf(u'\n', tail);
+        to = lineEnd < 0 ? int(chart.size()) : lineEnd;
+        if (to > 0 && chart[to - 1] == u'\r') --to;
+    }
+    QString text;
+    if (from && chart[from - 1] != u'\n') text += newline;
+    text += QStringLiteral("|| Drop Start") + newline + chart.mid(from, to - from)
+        + newline + QStringLiteral("|| Drop End");
+    if (to < chart.size() && chart[to] != u'\n' && chart[to] != u'\r') text += newline;
+    return DropEdit{from, to, text};
 }
 
 IntroWindow resolveIntroWindow(const SimaiDocument& document, int difficultyId,
     std::optional<MediaRange> explicitOverride, IntroWindowMode mode, double mediaDuration,
     const QString& currentFingerprint, std::optional<DropSelection> sessionDrop, bool preferSessionDrop)
 {
+    const auto introRange = [mediaDuration](MediaRange range) {
+        range.endSeconds = std::min(range.endSeconds, range.startSeconds + intro::kPvPreviewHoldSeconds);
+        return previewWindow(range, mediaDuration);
+    };
     if (explicitOverride && explicitOverride->isValid()) {
-        const MediaRange window = previewWindow(*explicitOverride, mediaDuration);
+        const MediaRange window = introRange(*explicitOverride);
         if (window.isValid()) return {window, IntroWindowSource::Explicit};
     }
-    if (mode == IntroWindowMode::Automatic && extraValue(document, QStringLiteral("miacode_demo_source")) != QLatin1String("auto")) {
+    if (mode == IntroWindowMode::Automatic) {
         const MediaRange demo = demoWindow(document, mediaDuration);
-        if (demo.isValid()) return {demo, IntroWindowSource::Demo};
+        if (demo.isValid()) return {introRange(demo), IntroWindowSource::Demo};
     }
-    if (mode != IntroWindowMode::Default) {
-        const auto stored = preferSessionDrop ? std::optional<DropSelection>{}
-            : readDropSelection(document, difficultyId, currentFingerprint, mediaDuration);
-        if (!sessionDrop || !fitsMedia(sessionDrop->range, mediaDuration)
-            || (sessionDrop->source == DropSource::Auto && (currentFingerprint.isEmpty()
-                || sessionDrop->inputFingerprint != currentFingerprint))
-            || (stored && stored->source == DropSource::Manual && sessionDrop->source == DropSource::Auto)) {
-            sessionDrop = stored;
+    if (mode == IntroWindowMode::FollowDrop) {
+        if (sessionDrop && fitsMedia(sessionDrop->range, mediaDuration)
+            && (sessionDrop->source == DropSource::Manual || (!currentFingerprint.isEmpty()
+                && sessionDrop->inputFingerprint == currentFingerprint))) {
+            return {introRange(sessionDrop->range), IntroWindowSource::Drop};
         }
-        if (sessionDrop) return {previewWindow(sessionDrop->range, mediaDuration), IntroWindowSource::Drop};
+        if (!preferSessionDrop) {
+            const auto drops = readDropRegions(document, difficultyId, currentFingerprint, mediaDuration);
+            if (!drops.ranges.isEmpty()) return {introRange(drops.ranges.last()), IntroWindowSource::Drop};
+        }
     }
     return {previewWindow({0.0, intro::kPvPreviewHoldSeconds}, mediaDuration), IntroWindowSource::Default};
 }

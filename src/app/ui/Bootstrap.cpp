@@ -140,7 +140,8 @@ bool Bootstrap::start(const QString& startupOpenTarget)
             const auto state = workspace.snapshot();
             return ExportSession::ChartPreviewContext{state.filePath, state.documentOpenGeneration,
                 &workspace.document(), currentStructure.inputFingerprintForDifficulty(difficulty),
-                currentStructure.effectiveDropForDifficulty(difficulty), currentStructure.mediaDuration()};
+                currentStructure.effectiveDropForDifficulty(difficulty), currentStructure.mediaDuration(),
+                currentStructure.effectiveDropsForDifficulty(difficulty)};
         });
         QObject::connect(&workspace, &miacode::ChartWorkspace::changed,
             exportSession, &ExportSession::chartPreviewContextChanged);
@@ -152,8 +153,7 @@ bool Bootstrap::start(const QString& startupOpenTarget)
             if (!runtime) return;
             const int id = exportSession->pageSessionActive() && exportSession->activeTab() == "export"
                 ? exportSession->selectedDifficultyId() : structure.activeDifficultyId();
-            const auto drop = structure.effectiveDropForDifficulty(id);
-            runtime->setBeatDrop(drop ? drop->range : miacode::chart_preview::MediaRange{});
+            runtime->setBeatDrops(structure.effectiveDropsForDifficulty(id));
         };
         QObject::connect(&structure, &ChartStructureModel::changed, exportSession, syncBeatDrop);
         QObject::connect(exportSession, &ExportSession::selectedDifficultyIdChanged, exportSession, syncBeatDrop);

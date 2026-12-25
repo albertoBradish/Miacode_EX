@@ -12,6 +12,7 @@
 #include <QSGNode>
 #include <QSGSimpleTextureNode>
 #include <QSGTexture>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <numbers>
@@ -34,7 +35,123 @@ const auto& circleDirections()
     return directions;
 }
 
+QSGGeometryNode* effectGeometryNode(QSGNode* oldNode)
+{
+    auto* node = static_cast<QSGGeometryNode*>(oldNode);
+    if (!node) {
+        node = new QSGGeometryNode;
+        auto* geometry = new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(), 0);
+        geometry->setDrawingMode(QSGGeometry::DrawTriangles);
+        geometry->setVertexDataPattern(QSGGeometry::DynamicPattern);
+        node->setGeometry(geometry);
+        node->setFlag(QSGNode::OwnsGeometry);
+        node->setMaterial(new QSGVertexColorMaterial);
+        node->setFlag(QSGNode::OwnsMaterial);
+    }
+    return node;
+}
+
 } // namespace
+
+QSGNode* PreviewQuickBackdropLayer::updateDropNode(
+    QSGNode* oldNode, const miacode::preview::scene::PreviewFrameState& state, const QSize& renderSize) const
+{
+    using namespace miacode::preview::scene;
+    const auto sample = sampleDropEffects(state);
+    const bool flash = sample.flash > 0.0;
+    bool bars = false;
+    AudioSpectrum::Bands levels{};
+    if (sample.spectrum > 0.0 && state.spectrum) {
+        levels = state.spectrum->at(state.playheadSeconds);
+        for (auto& level : levels) {
+            level = std::isfinite(level) ? qBound(0.0f, level, 1.0f) : 0.0f;
+            bars |= level > 0.0f;
+        }
+    }
+    if (!flash && !bars) return nullptr;
+
+    const auto stage = stageRectForSize(renderSize);
+    const auto field = playfieldRectForStage(stage, state.render.layoutSquareScale);
+    const auto [primary, secondary] = miacode::preview::hud::videoHudThemeColors(
+        state.render.videoHudVersion.value_or(miacode::chart_version::Version{}));
+    constexpr int columns = AudioSpectrum::kBands * 2;
+    const double step = stage.width() / columns;
+    const double side = qMin(stage.width(), stage.height());
+    const double radius = field.width() * 0.5 + qMax(2.0, side / 270.0);
+    auto* node = effectGeometryNode(oldNode);
+    auto* geometry = node->geometry();
+    const int count = columns * 2 * (int(flash) + int(bars)) * 6;
+    if (geometry->vertexCount() != count) geometry->allocate(count);
+    auto* vertex = geometry->vertexDataAsColoredPoint2D();
+    const auto strip = [&](double left, double right, double edge, double depth,
+                           const QColor& color, double outer, double inner) {
+        const auto put = [&](double x, double y, double a) {
+            (vertex++)->set(float(x), float(y), qRound(color.red() * a), qRound(color.green() * a),
+                qRound(color.blue() * a), qRound(255 * a));
+        };
+        put(left, edge, outer); put(right, edge, outer); put(left, edge + depth, inner);
+        put(left, edge + depth, inner); put(right, edge, outer); put(right, edge + depth, inner);
+    };
+    for (int i = 0; i < columns; ++i) {
+        const double x = i * step;
+        // Clip each whole strip at its nearest point to the skin, including the AA fringe.
+        const double dx = std::max(0.0, std::abs(x + step * 0.5 - field.center().x()) - step * 0.5);
+        const double room = std::max(0.0, field.center().y() - std::sqrt(std::max(0.0, radius * radius - dx * dx)));
+        const int bin = qMin(i, columns - 1 - i);
+        const double level = levels[bin];
+        for (int sign : {1, -1}) {
+            const double edge = sign > 0 ? 0.0 : stage.height();
+            if (flash) {
+                const double depth = qMin(room, side * 0.36);
+                strip(x, x + step, edge, sign * depth, QColor(233, 247, 255),
+                    0.26 * sample.flash * qMin(1.0, depth / (side * 0.14)), 0.0);
+            }
+            if (bars) {
+                const double depth = qMin(room, side * 0.085 * level);
+                const double alpha = sample.spectrum * std::sqrt(level);
+                strip(x + step * 0.14, x + step * 0.86, edge, sign * depth,
+                    bin % 7 == 0 ? secondary : primary, 0.82 * alpha, 0.32 * alpha);
+            }
+        }
+    }
+    Q_ASSERT(vertex == geometry->vertexDataAsColoredPoint2D() + count);
+    geometry->markVertexDataDirty();
+    node->markDirty(QSGNode::DirtyGeometry);
+    return node;
+}
+
+PreviewIntroDropItem* PreviewIntroDropItem::attach(QObject* overlay)
+{
+    auto* slot = overlay ? overlay->findChild<QQuickItem*>(QStringLiteral("introDropSlot")) : nullptr;
+    return slot ? new PreviewIntroDropItem(slot) : nullptr;
+}
+
+PreviewIntroDropItem::PreviewIntroDropItem(QQuickItem* slot) : QQuickItem(slot)
+{
+    setFlag(ItemHasContents);
+    const auto resize = [this, slot] { setSize(QSizeF(slot->width(), slot->height())); };
+    connect(slot, &QQuickItem::widthChanged, this, resize);
+    connect(slot, &QQuickItem::heightChanged, this, resize);
+    resize();
+}
+
+void PreviewIntroDropItem::sync(const miacode::preview::scene::PreviewFrameState& frame)
+{
+    if (!frame.render.effects.hasDropEffects() && !state_.render.effects.hasDropEffects()) return;
+    state_.render.effects = frame.render.effects;
+    state_.render.videoHudVersion = frame.render.videoHudVersion;
+    state_.beatDrops = frame.beatDrops;
+    state_.spectrum = frame.spectrum;
+    state_.playheadSeconds = frame.playheadSeconds;
+    update();
+}
+
+QSGNode* PreviewIntroDropItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*)
+{
+    auto* node = PreviewQuickBackdropLayer{}.updateDropNode(oldNode, state_, boundingRect().size().toSize());
+    if (!node) delete oldNode;
+    return node;
+}
 
 QSGNode* PreviewQuickBackdropLayer::updateBeatNode(
     QSGNode* oldNode, const miacode::preview::scene::PreviewFrameState& state, const QSize& renderSize) const
@@ -69,18 +186,8 @@ QSGNode* PreviewQuickBackdropLayer::updateBeatNode(
     // Geometry has no sampled alpha or filtering footprint inside this boundary.
     const double radius = (field.width() * 0.5 + qMax(2.0, 4.0 * unit)) / std::cos(std::numbers::pi / kSegments);
     const auto& dirs = circleDirections();
-    const double strength = setting.strength();
-    auto* node = static_cast<QSGGeometryNode*>(oldNode);
-    if (!node) {
-        node = new QSGGeometryNode;
-        auto* geometry = new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(), 0);
-        geometry->setDrawingMode(QSGGeometry::DrawTriangles);
-        geometry->setVertexDataPattern(QSGGeometry::DynamicPattern);
-        node->setGeometry(geometry);
-        node->setFlag(QSGNode::OwnsGeometry);
-        node->setMaterial(new QSGVertexColorMaterial);
-        node->setFlag(QSGNode::OwnsMaterial);
-    }
+    const double strength = setting.strength() * pulse.strength;
+    auto* node = effectGeometryNode(oldNode);
     auto* geometry = node->geometry();
     const int count = bars ? barCount : kSegments * (waves ? 4 : 2);
     if (geometry->vertexCount() != count * 6) geometry->allocate(count * 6);

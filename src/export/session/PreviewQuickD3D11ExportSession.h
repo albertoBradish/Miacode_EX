@@ -23,6 +23,7 @@ class QQuickRenderControl;
 class QQuickWindow;
 class PreviewQuickHudLayer;
 class PreviewQuickSceneRoot;
+class PreviewIntroDropItem;
 class ExportQuickBackgroundItem;
 class ExportQuickChartPair;
 
@@ -156,6 +157,7 @@ private:
     PreviewQuickHudLayer* hudLayer_ = nullptr;
     QQmlEngine* qmlEngine_ = nullptr;
     QQuickItem* introItem_ = nullptr;
+    PreviewIntroDropItem* introDropItem_ = nullptr;
     bool introActive_ = false;
     bool introChartPreviewSplit_ = false;
     std::unique_ptr<D3dObjects> d3d_;

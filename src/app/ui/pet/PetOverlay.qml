@@ -18,9 +18,23 @@ Window {
     property real rhythmQuarterBeat: 0
     property bool rhythmPlaying: false
     property real rhythmSecond: 0
-    property bool dropAvailable: false
-    property real dropStart: 0
-    property real dropEnd: 0
+    property var dropRanges: []
+    readonly property var nearestDrop: {
+        if (!visible || !dropRanges.length) return null
+        let lo = 0, hi = dropRanges.length
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1
+            if (dropRanges[mid].end < rhythmSecond) lo = mid + 1
+            else hi = mid
+        }
+        if (lo && (lo === dropRanges.length
+            || rhythmSecond - dropRanges[lo - 1].end < dropRanges[lo].start - rhythmSecond))
+            return dropRanges[lo - 1]
+        return dropRanges[lo]
+    }
+    readonly property bool dropAvailable: nearestDrop !== null
+    readonly property real dropStart: nearestDrop?.start ?? 0
+    readonly property real dropEnd: nearestDrop?.end ?? 0
     property real previousRhythmBeat: 0
     property real phaseCorrection: 0
     readonly property real dropEnvelope: {

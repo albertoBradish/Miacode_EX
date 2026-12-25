@@ -215,6 +215,17 @@ std::optional<miacode::chart_preview::DropSelection> ExportSession::currentDrop(
     return context.document && context.chartPath == task_.chartPath ? context.drop : std::nullopt;
 }
 
+QVariantList ExportSession::dropRanges() const
+{
+    const auto context = chartPreviewContext();
+    if (!context.document || context.chartPath != task_.chartPath) return {};
+    QVariantList result;
+    for (const auto& range : context.ranges)
+        result.append(QVariantMap{{QStringLiteral("start"), range.startSeconds},
+            {QStringLiteral("end"), range.endSeconds}});
+    return result;
+}
+
 bool ExportSession::dropAvailable() const
 {
     const auto drop = currentDrop();
@@ -233,10 +244,17 @@ double ExportSession::dropEndSeconds() const
     return drop ? drop->range.endSeconds : 0.0;
 }
 
-void ExportSession::adoptDropRange()
+void ExportSession::adoptDropRange(int index)
 {
-    if (!dropAvailable()) return;
-    applyExportRangeSeconds(dropStartSeconds(), dropEndSeconds(), 0.0);
+    if (index < 0) {
+        if (dropAvailable()) applyExportRangeSeconds(dropStartSeconds(), dropEndSeconds(), 0.0);
+        return;
+    }
+    const auto context = chartPreviewContext();
+    if (!context.document || context.chartPath != task_.chartPath || index >= context.ranges.size()) return;
+    const auto range = context.ranges.at(index);
+    if (range.isValid() && range.endSeconds <= chartDurationSeconds_ + 0.001)
+        applyExportRangeSeconds(range.startSeconds, range.endSeconds, 0.0);
 }
 
 double ExportSession::introMediaDuration() const
@@ -1145,14 +1163,17 @@ VideoExportTask ExportSession::buildRequestedTask() const
     }
     applyOwnerLiveFields(&task);
     if (task.effects.usesDrop() && activeTab_ == QLatin1String("export") && chartPreviewContextProvider_) {
-        const auto freeze = [&](int id) -> std::optional<miacode::chart_preview::MediaRange> {
+        const auto freeze = [&](int id) -> std::optional<miacode::chart_preview::MediaRanges> {
             const auto context = chartPreviewContextProvider_(id);
             if (!context.document || context.chartPath != task.chartPath) return std::nullopt;
-            return context.drop ? context.drop->range : miacode::chart_preview::MediaRange{};
+            if (!context.ranges.isEmpty()) return context.ranges;
+            miacode::chart_preview::MediaRanges ranges;
+            if (context.drop) ranges.append(context.drop->range);
+            return ranges;
         };
-        task.editorBeatDrop = freeze(selectedDifficultyId_);
+        task.editorBeatDrops = freeze(selectedDifficultyId_);
         if (!task.secondChartPath.isEmpty() && duoChartPath_.isEmpty())
-            task.secondEditorBeatDrop = freeze(task.secondDifficultyId);
+            task.secondEditorBeatDrops = freeze(task.secondDifficultyId);
     }
     task.showHandOrderAnnotations = activeTab_ == QLatin1String("batch")
         ? task.handOrderExportMode == HandOrderExportMode::Annotated

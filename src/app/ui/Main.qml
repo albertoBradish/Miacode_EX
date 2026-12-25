@@ -74,9 +74,7 @@ AppWindow {
         rhythmQuarterBeat: window.applicationContext.preview.quarterBeat
         rhythmPlaying: window.applicationContext.preview.playing
         rhythmSecond: window.applicationContext.preview.positionSeconds
-        dropAvailable: structure !== null && structure.dropAvailable
-        dropStart: structure ? structure.dropStartSeconds : 0
-        dropEnd: structure ? structure.dropEndSeconds : 0
+        dropRanges: structure?.dropRanges ?? []
         throttleAuxiliary: window.applicationContext.preferences.lowPerformanceMode === true
     }
 

@@ -207,6 +207,7 @@ ApplicationWindow {
         property bool introAuditionPlaying: false
         property string introSourceLabel: ""
         property bool dropAvailable: false
+        property var dropRanges: []
         property real dropStartSeconds: 0
         property real dropEndSeconds: 0
         property string introSoundLabel: "Intro music"
@@ -681,7 +682,7 @@ bool verifyRealExportPageControls(QTextStream& err)
     apply();
     ok &= require(!custom->isVisible() && launch->isEnabled() && launch->property("checked").toBool(),
         QStringLiteral("changing modes restores launch and hides custom beats"), err);
-    for (int i : {1, 2, 3, 0}) {
+    for (int i : {1, 2, 3, 4, 0}) {
         values.insert("effects", QVariantMap{{"beat", QVariantMap{{"trigger", i}, {"interval", 2.0}}}});
         apply();
         ok &= require(trigger->property("currentIndex").toInt() == i
@@ -705,6 +706,13 @@ bool verifyRealExportPageControls(QTextStream& err)
             ok &= require(tile && tile->isVisible() && tile->width() > 0 && tile->height() > 0,
                           QStringLiteral("all eight effect choices have visible sample tiles"), err);
         }
+    }
+    for (const auto& group : {QStringLiteral("dropSpectrum"), QStringLiteral("dropFlash")}) {
+        auto* toggle = findVisualItem(effectWindow->contentItem(), "effectToggle_" + group);
+        auto* slider = findVisualItem(effectWindow->contentItem(), "effectIntensity_" + group);
+        ok &= require(toggle && toggle->isVisible() && !toggle->property("checked").toBool()
+                          && slider && slider->property("value").toInt() == 70,
+                      QStringLiteral("Drop effects remain independently available with circular bars"), err);
     }
     auto* ghosts = findVisualItem(effectWindow->contentItem(), QStringLiteral("effectStyle_trail_2"));
     if (ghosts) {

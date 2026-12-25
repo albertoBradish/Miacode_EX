@@ -19,7 +19,7 @@ struct BuildRequest {
     TimelineAxisMode axisMode = TimelineAxisMode::Horizontal;
     TimelineLaneOrder laneOrder = TimelineLaneOrder::Natural;
     miacode::timeline::model::Snapshot snapshot;
-    TimelineDropRegion dropRegion;
+    QVector<TimelineDropRegion> dropRegions;
     QSet<quint64> selectedNoteLocations;
     std::shared_ptr<const miacode::waveform::WaveformData> waveformData;
     QHash<quint64, QVector<MarkerPlacement>> muriMarkersByLocation;

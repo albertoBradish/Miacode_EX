@@ -69,5 +69,5 @@ void ExportQuickChartPair::sync(miacode::preview::scene::PreviewFrameState& firs
     scene_->setLayerFlags(layers);
     hud_->setLayerFlags(layers);
     scene_->update();
-    hud_->update();
+    hud_->refreshExportFrame();
 }

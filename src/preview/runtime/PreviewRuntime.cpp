@@ -3,6 +3,7 @@
 #include "core/scene/BeatEvents.h"
 
 #include "preview/quick_scene/PreviewVideoHud.h"
+#include "preview/quick_scene/PreviewQuickBackdropLayer.h"
 #include "core/chart/IntroConfig.h"
 #include "common/quick/WindowPresentation.h"
 #include "core/scene/PreviewFireworkWarmupPolicy.h"
@@ -289,6 +290,12 @@ void PreviewRuntime::publishFrameStateSnapshot(bool sceneFrameChanged)
 {
     auto snapshot =
         std::make_shared<miacode::preview::scene::PreviewFrameState>(frameState_);
+    // During the cover and the second wipe the chart is parked at zero.
+    if (introOverlayActive_ && (!chartIntroPresentation_
+        || introOverlayFrame_ >= introHoldFrames_ + miacode::intro::kCycle2MergeOffsetFrames)) {
+        snapshot->render.effects.dropFlash.enabled = false;
+        snapshot->render.effects.dropSpectrum.enabled = false;
+    }
     if (introOverlayActive_ && chartIntroPresentation_
         && introOverlayFrame_ < introHoldFrames_ + miacode::intro::kCycle2RevealOffsetFrames) {
         miacode::preview::scene::applyChartIntroPresentation(*snapshot);
@@ -741,6 +748,15 @@ void PreviewRuntime::setIntroOverlayData(
     emit introOverlayDataChanged();
 }
 
+void PreviewRuntime::attachIntroDropLayer(QObject* overlay)
+{
+    if (auto* layer = PreviewIntroDropItem::attach(overlay)) {
+        const auto sync = [this, layer] { layer->sync(frameState_); };
+        connect(this, &PreviewRuntime::frameStateChanged, layer, sync);
+        sync();
+    }
+}
+
 void PreviewRuntime::setIntroChartOutline(PreviewOutlineVariant variant, const QString& imagePath)
 {
     variant = chartIntroOutlineVariant(variant);
@@ -869,8 +885,11 @@ void PreviewRuntime::setVisualAidChartTiming(const SimaiParseResult& parsed, int
         && visualAidTiming_.noteMarkers.constData() == parsed.noteMarkers.constData()
         && visualAidTiming_.textLineStartSeconds.constData() == parsed.textLineStartSeconds.constData()
         && visualAidTiming_.timingPoints.constData() == parsed.timingPoints.constData()
+        && visualAidTiming_.vigCues.constData() == parsed.vigCues.constData()
         && visualAidClockCount_ == clockCount && visualAidFirstSeconds_ == firstSeconds) return;
     visualAidTiming_.timingPoints = parsed.timingPoints;
+    visualAidTiming_.vigCues = parsed.vigCues;
+    frameState_.vig = miacode::preview::scene::PreviewVig(parsed.vigCues);
     frameState_.timingPoints = parsed.timingPoints;
     for (auto& point : frameState_.timingPoints) point.second += firstSeconds;
     visualAidTiming_.endQuarterBeat = parsed.endQuarterBeat;
@@ -1059,10 +1078,10 @@ void PreviewRuntime::setFireworkStyle(PreviewFireworkStyle style)
     update();
 }
 
-void PreviewRuntime::setBeatDrop(miacode::chart_preview::MediaRange range)
+void PreviewRuntime::setBeatDrops(const miacode::chart_preview::MediaRanges& ranges)
 {
-    if (frameState_.beatDrop == range) return;
-    frameState_.beatDrop = range;
+    if (frameState_.beatDrops == ranges) return;
+    frameState_.beatDrops = ranges;
     if (frameState_.render.effects.usesDrop()) update();
 }
 
@@ -1445,6 +1464,7 @@ void PreviewRuntime::reset(bool releaseStorage)
             .arg(frameState_.chartTitle.size())
             .arg(frameState_.render.showChartInfoHud ? 1 : 0));
     visualAidTiming_ = SimaiParseResult();
+    frameState_.vig = {};
     frameState_.measureLineSeconds.clear();
     frameState_.timingPoints.clear();
     const auto presentationMode = frameState_.media.presentationMode;
@@ -1514,7 +1534,8 @@ void PreviewRuntime::noteTickForProfiling()
         tickIntervalSampleCount_,
         playbackScope
     );
-    publishFrameStateSnapshot();
+    // The tick publishes with setPlayheadSeconds immediately afterwards. Publishing
+    // here would pair the new tick count with the previous chart time.
 }
 
 QString PreviewRuntime::resourceGaugePayload() const

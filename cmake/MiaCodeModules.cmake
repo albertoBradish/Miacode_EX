@@ -289,6 +289,7 @@ miacode_add_module(miacode_scene
         src/core/scene/PreviewSkinSelectors.h
         src/core/scene/PreviewSlideMotionLayerState.cpp
         src/core/scene/PreviewSlideMotionLayerState.h
+        src/core/scene/PreviewVig.h
         src/core/scene/PreviewVisualAidTiming.cpp
         src/core/scene/PreviewVisualAidTiming.h
         src/core/scene/PreviewVisualAidLayerState.cpp

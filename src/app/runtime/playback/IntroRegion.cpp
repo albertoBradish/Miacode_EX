@@ -183,7 +183,7 @@ void miacode::runtime::PlaybackCoordinator::renderExportIntroFrame(double positi
         requestPausedPreviewSeek(0.0, false, true);
         state_.exportIntroParkedChartSecond_ = 0.0;
     }
-    if (chartPreview) {
+    if (chartPreview || (pvPreview && state_.scene_->frameState().render.effects.hasDropEffects())) {
         // Set the chart before publishing the overlay frame that can reveal it.
         // The preview audio may still be fading out, or may have failed to start.
         state_.scene_->setPlayheadSeconds(inPreviewSegment ? introPreviewMediaSecond(spec, into) : 0.0, false);

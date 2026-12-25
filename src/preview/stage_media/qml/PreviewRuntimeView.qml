@@ -59,7 +59,7 @@ Rectangle {
         height: parent.height
         clip: root.chartPreviewSplit
         z: 2
-        opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
+        opacity: previewQuickSceneRoot.opacity * vigOpacity
         runtime: root.runtime
     }
 
@@ -117,6 +117,12 @@ Rectangle {
             onLoaded: {
                 introOverlayLayer.syncIntroOverlayData()
                 introOverlayLayer.syncIntroOverlayFrame()
+                item.dropViewport = Qt.binding(() => {
+                    const scale = Math.max(0.001, introOverlayLoader.scale)
+                    return Qt.size(introOverlayLayer.width / scale, introOverlayLayer.height / scale)
+                })
+                if (root.runtime?.attachIntroDropLayer)
+                    root.runtime.attachIntroDropLayer(item)
             }
         }
 

@@ -745,7 +745,8 @@ void markOpenIntervalMatches(
 SimaiParseResult parseInternal(
     const QString& text,
     bool strictMode,
-    const miacode::simai::SimaiTimingMetadata& timingMetadata)
+    const miacode::simai::SimaiTimingMetadata& timingMetadata,
+    SimaiChartGrid* grid = nullptr)
 {
     ParseState state;
     state.strictMode = strictMode;
@@ -800,6 +801,10 @@ SimaiParseResult parseInternal(
         if (token.isEmpty()) {
             return;
         }
+        if (grid) {
+            token.clear();
+            return;
+        }
         const int parsedTokenColumn = tokenColumn;
         const int parsedTokenEndCol = tokenColumn + token.size() - 1;
         const int noteCountBefore = state.result.noteMarkers.size();
@@ -835,6 +840,7 @@ SimaiParseResult parseInternal(
         clearPendingLineEndNote();
     };
     const auto advanceMeasureLinesTo = [&](double targetSecond) {
+        if (grid) return;
         const double measureDuration = measureDurationSeconds(
             state.bpm,
             state.meterNumerator,
@@ -894,9 +900,14 @@ SimaiParseResult parseInternal(
         noteSinceComma = false;
         clearPendingLineEndNote();
     };
+    int nextLineOffset = 0;
+    int cellBegin = -1;
     for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
         miacode::task::CancellationScope::checkpoint();
+        if (grid && visualAidChartEnded) break;
         QString line = lines.at(lineIndex);
+        const int lineOffset = nextLineOffset;
+        nextLineOffset += int(line.size()) + 1;
         if (line.endsWith('\r')) {
             line.chop(1);
         }
@@ -926,6 +937,22 @@ SimaiParseResult parseInternal(
             // an unfinished annotation. The suffix is diagnosed at flush.
             if (ch == QChar('|') && miacode::simai::commentMarkerLengthAt(line, i)) {
                 flushToken(lineNumber);
+                const auto body = QStringView(line).trimmed();
+                if (grid) {
+                    if (body == u"|| Drop Start" || body == u"|| Drop End")
+                        grid->boundaries.append({lineOffset, state.second, body == u"|| Drop Start"});
+                    break;
+                }
+                if (!visualAidChartEnded && (body == u"|| VIG IN" || body == u"|| VIG OUT")) {
+                    auto& cues = state.result.vigCues;
+                    // Resolve simultaneous instructions before suppressing repeated targets.
+                    if (!cues.isEmpty() && cues.last().quarterBeat == state.quarterBeat)
+                        cues.removeLast();
+                    const bool focus = body == u"|| VIG IN";
+                    if (focus != (!cues.isEmpty() && cues.last().focus))
+                        cues.append({state.quarterBeat, focus});
+                    break;
+                }
                 int numerator = 0;
                 int denominator = 0;
                 if (miacode::simai::parseInlineTimeSignatureComment(
@@ -945,6 +972,7 @@ SimaiParseResult parseInternal(
                 break;
             }
 
+            if (grid && cellBegin < 0 && !ch.isSpace()) cellBegin = lineOffset + i;
             // Keep an annotation container together even when it is malformed
             // with spaces. A comma always ends it so later notes recover.
             const int annotationOffset = token.indexOf(QChar('~'));
@@ -1139,6 +1167,13 @@ SimaiParseResult parseInternal(
                 lineSawComma = true;
                 finalizeEachGroup(&state, currentGroup);
                 currentGroup.clear();
+                if (grid) {
+                    const double next = state.second + noteStepSeconds(state.bpm, state.beats);
+                    grid->cells.append({cellBegin, lineOffset + i + 1, state.second, next});
+                    state.second = next;
+                    cellBegin = -1;
+                    continue;
+                }
                 TimelineBeatMarker marker;
                 marker.second = state.second;
                 marker.sourceLine = qMax(1, lineNumber);
@@ -1192,6 +1227,10 @@ SimaiParseResult parseInternal(
         currentGroup.clear();
     }
 
+    if (grid) {
+        grid->valid = state.result.errors.isEmpty() && std::isfinite(state.second);
+        return {};
+    }
     warnMissingExplicitSubdivision(&state);
 
     if (strictMode) {
@@ -1602,6 +1641,14 @@ bool SimaiParser::isValidHoldDurationSignature(const QString& signature)
         }
     }
     return true;
+}
+
+SimaiChartGrid SimaiParser::parseGrid(
+    const QString& text, const miacode::simai::SimaiTimingMetadata& timingMetadata)
+{
+    SimaiChartGrid grid;
+    parseInternal(text, false, timingMetadata, &grid);
+    return grid;
 }
 
 SimaiParseResult SimaiParser::parseForTimeline(

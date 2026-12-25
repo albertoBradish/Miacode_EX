@@ -155,6 +155,7 @@ public:
         const QUrl& backgroundImage,
         const QUrl& logoImage,
         const QVariantMap& bannerStyle = {});
+    Q_INVOKABLE void attachIntroDropLayer(QObject* overlay);
     void setIntroChartOutline(PreviewOutlineVariant variant, const QString& imagePath);
     void setIntroOverlayFrame(int authoringFrame, bool active, bool requestUpdate = true);
     void clearIntroOverlay(bool requestUpdate = true);
@@ -215,7 +216,7 @@ public:
     void setFireworkBrightness(double brightness);
     void setEffects(const miacode::preview_video::PreviewEffects& effects);
     void setAudioSpectrum(std::shared_ptr<const miacode::preview::scene::AudioSpectrum> spectrum);
-    void setBeatDrop(miacode::chart_preview::MediaRange range);
+    void setBeatDrops(const miacode::chart_preview::MediaRanges& ranges);
     void setFireworkStyle(PreviewFireworkStyle style);
     void setSmoothBrightness(bool smooth);
     void setBackgroundScaleMode(PreviewBackgroundScaleMode mode);

@@ -1224,7 +1224,7 @@ miacode::timeline::Scene TimelineItem::currentSceneState() const
         timer.start();
         miacode::timeline::BuildRequest request;
         request.snapshot = stateBridge_->renderSnapshot();
-        request.dropRegion = stateBridge_->dropRegion();
+        request.dropRegions = stateBridge_->dropRegions();
         request.waveformData = stateBridge_->waveformData();
         request.muriMarkersByLocation = stateBridge_->muriMarkersByLocation();
         request.muriMarkerTooltips = stateBridge_->muriMarkerTooltips();

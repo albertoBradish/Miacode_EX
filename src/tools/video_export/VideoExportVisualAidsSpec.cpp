@@ -1,5 +1,6 @@
 #include "export/video_export/VideoExportSnapshot.h"
 #include "export/video_export/VideoExportSettings.h"
+#include "export/video_export/VideoExportQuickRenderBackend.h"
 #include "export/session/PreviewQuickExportSession.h"
 #include "export/session/PreviewQuickD3D11ExportSession.h"
 #include "core/scene/PreviewVisualAidLayerState.h"
@@ -30,7 +31,7 @@ bool verifyPairedSnapshot()
     source.effects.beat = {true, 0, 56};
     source.effects.beatTrigger = miacode::preview_video::PreviewEffects::Drop;
     source.effects.beatInterval = 2.0;
-    source.editorBeatDrop = miacode::chart_preview::MediaRange{0.5, 1.8};
+    source.editorBeatDrops = miacode::chart_preview::MediaRanges{{0.5, 1.8}, {2.1, 3.25}};
     source.effects.trail = {true, 1, 82};
     bool ok = require(!source.toJson().contains(QStringLiteral("second_chart")),
         "single-chart snapshots keep their original wire format");
@@ -44,6 +45,20 @@ bool verifyPairedSnapshot()
     if (!require(VideoExportSnapshot::fromJson(source.toJson(), &restored, &error)
         && buildVideoExportTaskFromSnapshot(restored, &task, &error) && task.secondChart,
         "worker can rebuild the second difficulty entirely from frozen text")) return false;
+    {
+        auto onlyDrop = source;
+        onlyDrop.effects = {};
+        onlyDrop.effects.dropSpectrum = {true, 0, 80};
+        onlyDrop.effects.dropFlash = {true, 0, 45};
+        onlyDrop.secondEditorBeatDrops = miacode::chart_preview::MediaRanges{{0.2, 1.2}};
+        VideoExportSnapshot frozen;
+        VideoExportTask pair;
+        ok &= require(VideoExportSnapshot::fromJson(onlyDrop.toJson(), &frozen, &error)
+            && buildVideoExportTaskFromSnapshot(frozen, &pair, &error) && pair.secondChart
+            && pair.effects == onlyDrop.effects && pair.beatDrops == *onlyDrop.editorBeatDrops
+            && pair.secondChart->beatDrops == *onlyDrop.secondEditorBeatDrops,
+            "standalone Drop effects carry independent media windows through the worker snapshot");
+    }
     const auto& b = *task.secondChart;
     ok &= require(!task.combineDuoAchievement, "the default keeps separate achievements");
     {
@@ -77,21 +92,35 @@ bool verifyPairedSnapshot()
         excessive.deluxeRate = 102.0;
         ok &= require(near(combinedDuoAchievement(excessive, excessive), 202.0), "the total never exceeds 202 percent");
     }
-    ok &= require(task.beatDrop == *source.editorBeatDrop && !b.beatDrop.isValid(),
+    ok &= require(task.beatDrops == *source.editorBeatDrops && b.beatDrops.isEmpty(),
         "Drop uses frozen media seconds without applying the first offset twice or leaking across players");
     {
+        auto external = source;
+        external.effects.beatTrigger = miacode::preview_video::PreviewEffects::Smart;
+        external.editorBeatDrops = miacode::chart_preview::MediaRanges{{0.25, 1.25}};
+        external.secondChartTextUtf8 = QStringLiteral(
+            "&first=1.5\n&lv_4=11\n&inote_4=(60){4}\n|| Drop Start\n5,\n|| Drop End\n"
+            "6,\n|| Drop Start\n7,8,\n|| Drop End\nE\n");
+        VideoExportSnapshot wire;
+        VideoExportTask rebuilt;
+        ok &= require(external.toJson().value("render").toObject().value("beat_drop").isObject()
+            && VideoExportSnapshot::fromJson(external.toJson(), &wire, &error)
+            && buildVideoExportTaskFromSnapshot(wire, &rebuilt, &error) && rebuilt.secondChart
+            && rebuilt.beatDrops == *external.editorBeatDrops
+            && rebuilt.secondChart->beatDrops == miacode::chart_preview::MediaRanges{{1.5, 2.5}, {3.5, 5.5}},
+            "Smart reads legacy single-object snapshots and independent partner comment pairs");
         auto stored = source;
         stored.secondChartTextUtf8.prepend(QStringLiteral(
             "&miacode_drop_start_4=1.75\n&miacode_drop_end_4=3.5\n&miacode_drop_source_4=manual\n"));
         VideoExportTask pair;
         ok &= require(buildVideoExportTaskFromSnapshot(stored, &pair, &error) && pair.secondChart
-            && near(pair.secondChart->beatDrop.startSeconds, 1.75) && near(pair.secondChart->beatDrop.endSeconds, 3.5),
+            && pair.secondChart->beatDrops == miacode::chart_preview::MediaRanges{{1.75, 3.5}},
             "external charts use their own stored Drop");
-        stored.secondEditorBeatDrop = miacode::chart_preview::MediaRange{};
+        stored.secondEditorBeatDrops = miacode::chart_preview::MediaRanges{};
         VideoExportSnapshot cleared;
         ok &= require(VideoExportSnapshot::fromJson(stored.toJson(), &cleared, &error)
             && buildVideoExportTaskFromSnapshot(cleared, &pair, &error) && pair.secondChart
-            && !pair.secondChart->beatDrop.isValid(), "a cleared Drop stays empty after serialization");
+            && pair.secondChart->beatDrops.isEmpty(), "a cleared Drop stays empty after serialization");
     }
     ok &= require(restored.effects == source.effects && task.effects == source.effects,
         "paired export freezes one effects configuration for both charts");
@@ -120,6 +149,23 @@ bool verifyPairedSnapshot()
     ok &= require(buildVideoExportTaskFromSnapshot(source, &task, &error)
         && near(task.exportStartSeconds, 1.5) && near(task.contentDurationSeconds, 1.0),
         "partial exports keep the same window on both sides");
+    {
+        auto vig = source;
+        vig.chartTextUtf8.replace(QStringLiteral("1,2,"), QStringLiteral("1,\n|| VIG IN\n2,"));
+        vig.secondChartTextUtf8.replace(QStringLiteral("5,6,"), QStringLiteral("\n|| VIG IN\n5,6,"));
+        VideoExportTask cut;
+        if (!require(VideoExportSnapshot::fromJson(vig.toJson(), &restored, &error)
+            && buildVideoExportTaskFromSnapshot(restored, &cut, &error) && cut.secondChart,
+            "VIG is rebuilt from each frozen chart")) return false;
+        PreviewFrameState aFrame, bFrame;
+        applyVideoExportChartData(aFrame, cut, cut.infoStyle, {}, {});
+        applyVideoExportChartData(bFrame, *cut.secondChart, cut.infoStyle, {}, {});
+        aFrame.playheadSeconds = bFrame.playheadSeconds = cut.exportStartSeconds;
+        ok &= require(near(aFrame.vigOpacity(), 0) && near(bFrame.vigOpacity(), 1),
+            "a cut preserves earlier focus while B starts its fade at its own first offset");
+        bFrame.playheadSeconds += 0.5;
+        ok &= require(near(bFrame.vigOpacity(), 0.5), "B uses its own tempo without visible notes");
+    }
     source.secondChartTextUtf8.replace(QStringLiteral("&first=1.5"), QStringLiteral("&first=NaN"));
     ok &= require(!buildVideoExportTaskFromSnapshot(source, &task, &error) && error.startsWith(QStringLiteral("B:")),
         "invalid B timing is diagnosed instead of rendering a single chart");
@@ -274,6 +320,7 @@ int main(int argc, char** argv)
     frame.render.slideTimingEarlyPerfectFromHead = task.slideTimingEarlyPerfectFromHead;
     frame.render.slideTimingAlwaysGradient = task.slideTimingAlwaysGradient;
     frame.render.effects = task.effects;
+    frame.render.starFadeTiming = task.starFadeTiming;
     PreviewQuickExportSession gl;
     PreviewQuickD3D11ExportSession d3d;
     gl.setFrameState(frame);
@@ -286,6 +333,7 @@ int main(int argc, char** argv)
     frame.render.slideTimingEarlyPerfectFromHead = false;
     frame.render.slideTimingAlwaysGradient = false;
     frame.render.effects = {};
+    frame.render.starFadeTiming = 1.0;
     frame.measureLineSeconds.clear();
     for (double second : {2.2, 2.375, 2.4, 2.2}) {
         gl.applyExportFrameTick(second, false, false, false, 0, 60);
@@ -294,6 +342,7 @@ int main(int argc, char** argv)
             ok &= require(captured->render.showMeasureLines && captured->render.showJudgementSkeleton && captured->render.showSlideJudgementTiming && captured->render.slideTimingFromLaunchBeat && captured->render.slideTimingEarlyPerfectFromHead
                 && captured->render.slideTimingAlwaysGradient
                 && captured->render.effects == source.effects
+                && near(captured->render.starFadeTiming, source.starFadeTiming)
                 && captured->measureLineSeconds == task.measureLineSeconds && near(captured->playheadSeconds, second),
                 "both explicit-frame export sessions retain captured aid settings through ticks and backward seeks");
         }

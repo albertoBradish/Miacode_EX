@@ -134,6 +134,7 @@ class ExportSession final : public QObject, public miacode::ExportPagePort
     Q_PROPERTY(QString introSoundImportLabel READ introSoundImportLabel NOTIFY localeLabelsChanged)
 
     // Range
+    Q_PROPERTY(QVariantList dropRanges READ dropRanges NOTIFY dropChanged)
     Q_PROPERTY(bool dropAvailable READ dropAvailable NOTIFY dropChanged)
     Q_PROPERTY(double dropStartSeconds READ dropStartSeconds NOTIFY dropChanged)
     Q_PROPERTY(double dropEndSeconds READ dropEndSeconds NOTIFY dropChanged)
@@ -170,14 +171,16 @@ public:
         QString dropFingerprint;
         std::optional<miacode::chart_preview::DropSelection> drop;
         double mediaDuration = 0.0;
+        miacode::chart_preview::MediaRanges ranges;
     };
     using ChartPreviewContextProvider = std::function<ChartPreviewContext(int)>;
     void setChartPreviewContextProvider(ChartPreviewContextProvider provider);
     void chartPreviewContextChanged();
+    QVariantList dropRanges() const;
     bool dropAvailable() const;
     double dropStartSeconds() const;
     double dropEndSeconds() const;
-    Q_INVOKABLE void adoptDropRange();
+    Q_INVOKABLE void adoptDropRange(int index = -1);
     QObject* uiRequests() { return uiRequests_; }
     bool preparationPending() const { return preparationPending_; }
     bool auditionDeferred() const { return auditionDeferred_; }

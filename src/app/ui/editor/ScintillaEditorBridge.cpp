@@ -1455,6 +1455,26 @@ bool ScintillaEditorBridge::applyBpmImport(const QString& original, const QStrin
     forceActiveFocus();
     return success;
 }
+bool ScintillaEditorBridge::applyDropEdit(int begin, int end, const QString& replacement,
+    int difficulty, quint64 revision, quint64 generation)
+{
+    if (!ready_ || !documentSession_ || synchronizing_ || handlingIme_ || imeComposing_
+        || send(SCI_GETREADONLY) || difficulty <= 0 || documentSession_->currentDifficultyId() != difficulty
+        || generation_ != generation || documentSession_->documentOpenGeneration() != generation
+        || synchronizedRevision_ != revision || documentSession_->documentRevision() != revision
+        || document_.text() != documentSession_->chartText() || begin < 0 || end <= begin
+        || end > document_.text().size() || replacement.isEmpty()) return false;
+    miacode::editor::SimaiTextEditResult edit;
+    edit.consumed = edit.transaction.hasEdit = true;
+    edit.transaction.replacementStart = begin;
+    edit.transaction.replacementEnd = end;
+    edit.transaction.replacementText = replacement;
+    edit.transaction.anchor = begin;
+    edit.transaction.position = begin + int(replacement.size());
+    if (controller_) controller_->closeCompletion();
+    return applyEditorTransaction(edit);
+}
+
 bool ScintillaEditorBridge::applyTimelineComment(int position, bool existing, const QString& body,
     int difficulty, quint64 revision, quint64 generation)
 {

@@ -370,7 +370,8 @@ bool prepareTask(const CliRequest& request, const ChartInput& chart, const QStri
         QString fingerprint;
         const auto savedDrop = storedDropSelection(chart.document, chart.difficulty);
         const QFileInfo track(snapshot.trackPath);
-        if (!requestedRange && savedDrop && savedDrop->source == DropSource::Auto
+        if (!requestedRange && snapshot.intro.previewWindowMode == IntroWindowMode::FollowDrop
+            && savedDrop && savedDrop->source == DropSource::Auto
             && track.size() > 0 && track.size() <= 128LL * 1024 * 1024) {
             const QByteArray hash = miacode::chart_file_safety::fileDigest(snapshot.trackPath);
             if (!hash.isEmpty())

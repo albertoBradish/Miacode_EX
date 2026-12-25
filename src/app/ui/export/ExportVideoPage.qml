@@ -1027,9 +1027,7 @@ Rectangle {
                                 Layout.fillWidth: true
                                 exportSession: root.session
                                 previewSession: root.previewSession
-                                highlightRange: root.session && root.session.dropAvailable
-                                highlightStartSeconds: root.session ? root.session.dropStartSeconds : 0
-                                highlightEndSeconds: root.session ? root.session.dropEndSeconds : 0
+                                highlightRanges: root.session?.dropRanges ?? []
                             }
                             RowLayout {
                                 Layout.fillWidth: true
@@ -1252,7 +1250,24 @@ Rectangle {
                             RowLayout {
                                 Layout.fillWidth: true
                                 visible: root.session && root.session.activeTab === "export" && root.session.dropAvailable
+                                AppComboBox {
+                                    id: dropPicker
+                                    readonly property var ranges: root.session?.dropRanges ?? []
+                                    visible: ranges.length > 1
+                                    Layout.fillWidth: true
+                                    Accessible.name: qsTrId("video_export.use_drop_range")
+                                    model: ranges.map(range => qsTrId("video_export.drop_range")
+                                        .arg(exportRangeSelector.formatSecond(range.start))
+                                        .arg(exportRangeSelector.formatSecond(range.end)))
+                                    property real pickedStart: -1
+                                    onActivated: index => pickedStart = ranges[index].start
+                                    onModelChanged: {
+                                        const picked = ranges.findIndex(range => range.start === pickedStart)
+                                        currentIndex = picked >= 0 ? picked : ranges.length - 1
+                                    }
+                                }
                                 Text {
+                                    visible: !dropPicker.visible
                                     Layout.fillWidth: true
                                     wrapMode: Text.WordWrap
                                     text: root.session ? qsTrId("video_export.drop_range")
@@ -1266,7 +1281,7 @@ Rectangle {
                                     text: qsTrId("video_export.use_drop_range")
                                     enabled: root.settingsAvailable && root.session.rangePreviewAvailable
                                     onClicked: {
-                                        root.session.adoptDropRange()
+                                        root.session.adoptDropRange(dropPicker.visible ? dropPicker.currentIndex : -1)
                                         exportRangeSelector.seekToSelectedStart()
                                     }
                                 }

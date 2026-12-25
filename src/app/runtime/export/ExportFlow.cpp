@@ -440,6 +440,7 @@ VideoExportTask assembleSeedTask(
         miacode::preview::scene::normalizedMeasureLineMode(task.measureLineMode), task.measureLineCustomBeats,
         first);
     task.timingPoints = parseResult.timingPoints;
+    task.vigCues = parseResult.vigCues;
     for (auto& point : task.timingPoints) point.second += first;
 
     const QString chartTitle = document.title;
@@ -683,7 +684,7 @@ void miacode::runtime::VideoExportHost::updatePartnerPreview(const VideoExportTa
         if (last.secondDifficultyId == task.secondDifficultyId
             && last.secondChartPath == task.secondChartPath
             && last.secondChartTextUtf8 == task.secondChartTextUtf8
-            && last.secondEditorBeatDrop == task.secondEditorBeatDrop
+            && last.secondEditorBeatDrops == task.secondEditorBeatDrops
             && last.trackPath == task.trackPath
             && last.measureLineMode == task.measureLineMode
             && last.measureLineCustomBeats == task.measureLineCustomBeats

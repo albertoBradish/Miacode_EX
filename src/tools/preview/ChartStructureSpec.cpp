@@ -267,6 +267,53 @@ bool testPressureStartsAtActivity()
     return ok;
 }
 
+bool testDropComments()
+{
+    auto doc = SimaiDocument::createEmpty();
+    doc.first = QStringLiteral("0.25");
+    doc.ensureDifficulty(4).chart = QStringLiteral("(120){4}1,2,\nE");
+    auto& chart = doc.ensureDifficulty(5).chart;
+    chart = QStringLiteral("(120){4}1,|| ordinary, || Drop Start\n"
+        "|| Drop Start\n<HS*2>2,3,(60){8}4,\n|| Drop End\n"
+        "5,6,7,8,\n|| Drop Start\n(60){4}1,2,3,4,5,6,7,8,1,2,3,\n|| Drop End\nE");
+    const auto pairs = readDropRegions(doc, 5);
+    bool ok = expect(!pairs.malformed && pairs.ranges == MediaRanges{{0.75, 2.25}, {4.25, 15.25}}
+        && readDropRegions(doc, 4).ranges.isEmpty(), "native BPM/grid, HS, first and standalone markers per slot");
+    if (!ok) return false;
+    const QString before = chart;
+    const auto grid = SimaiParser::parseGrid(chart);
+    const int comment = chart.indexOf(QStringLiteral("ordinary"));
+    ok &= expect(!planDropEdit(chart, grid, pairs, 0.25, 20, comment, comment + 8),
+        "ordinary comment text alone never selects a grid cell");
+    const int left = chart.indexOf(QStringLiteral("6,7,"));
+    const auto edit = planDropEdit(chart, grid, pairs, 0.25, 20, left + 3, left);
+    if (!expect(edit.has_value(), "backwards selection expands to whole comma cells")) return false;
+    chart.replace(edit->begin, edit->end - edit->begin, edit->replacement);
+    const auto reopened = SimaiDocument::fromText(doc.toText());
+    const auto expanded = readDropRegions(reopened, 5);
+    ok &= expect(expanded.ranges == MediaRanges{{0.75, 2.25}, {2.75, 3.75}, {4.25, 15.25}}
+        && chart.contains(QStringLiteral("|| ordinary, || Drop Start")) && !demoWindow(reopened).isValid(),
+        "insertion preserves comments and other windows through serialization");
+    ok &= expect(!planDropEdit(chart, SimaiParser::parseGrid(chart), expanded, 0.25, 20, 0, chart.size()),
+        "overlap never overwrites a manual pair");
+    chart.replace(edit->begin, edit->replacement.size(), before.mid(edit->begin, edit->end - edit->begin));
+    ok &= expect(chart == before && readDropRegions(doc, 5).ranges == pairs.ranges,
+        "one replacement can be undone exactly");
+    ok &= expect(writeDemoWindow(doc, pairs.ranges.last()), "copy the later pair explicitly");
+    chart = QStringLiteral("|| Drop End\n(120){4}1,\n|| Drop Start\n|| Drop End\n"
+        "|| Drop Start\n2,3,\n|| Drop End\n|| Drop Start\n4,\nE\n|| Drop End");
+    const auto broken = readDropRegions(doc, 5);
+    ok &= expect(broken.malformed && broken.ranges == MediaRanges{{0.75, 1.75}}
+        && !planDropEdit(chart, SimaiParser::parseGrid(chart), broken, 0.25, 20, 0, 10)
+        && demoWindow(doc) == MediaRange{4.25, 15.25}, "skip orphan, zero-length and post-E pairs safely");
+    ok &= expect(resolveIntroWindow(doc, 5, {}, IntroWindowMode::Automatic, 20).range == MediaRange{4.25, 12.75}
+        && resolveIntroWindow(doc, 5, {}, IntroWindowMode::FollowDrop, 20).range == MediaRange{0.75, 1.75},
+        "only explicit follow tracks subsequent Drop edits, only the intro is duration-capped");
+    doc.first = QStringLiteral("nan");
+    ok &= expect(readDropRegions(doc, 5).ranges.isEmpty(), "invalid first cannot silently retime markers");
+    return ok;
+}
+
 bool testDocumentRegion()
 {
     auto document = SimaiDocument::createEmpty();
@@ -295,13 +342,15 @@ bool testDocumentRegion()
     auto changedChart = document;
     changedChart.first = QStringLiteral("-0.3");
     ok &= expect(dropInputFingerprint(changedChart, 6, audio) != fingerprint, "first changes the chart input fingerprint");
-    ok &= expect(seedDemoWindow(document, detected.range, 30.0), "seed a portable demo when absent");
+    ok &= expect(!demoWindow(document).isValid()
+        && resolveIntroWindow(document, 6, {}, IntroWindowMode::Automatic, 30.0, fingerprint).source
+            == IntroWindowSource::Default, "automatic intro never borrows a Drop");
+    ok &= expect(writeDemoWindow(document, detected.range) && demoWindow(document) == detected.range,
+        "an explicit demo edit stores the complete window including durations beyond the intro cap");
+    document.extraFields.append({QStringLiteral("miacode_demo_source"), QStringLiteral("auto")});
     ok &= expect(resolveIntroWindow(document, 6, {}, IntroWindowMode::Automatic, 30.0, fingerprint).source
-        == IntroWindowSource::Drop, "generated demo never hides the current drop");
-    document.extraFields.append({QStringLiteral("miacode_demo_source"), QStringLiteral("manual")});
-    document.extraFields.append({QStringLiteral("demo_seek"), QStringLiteral("3")});
-    document.extraFields.append({QStringLiteral("demo_len"), QStringLiteral("4")});
-    ok &= expect(!seedDemoWindow(document, detected.range, 30.0), "retain the saved demo");
+        == IntroWindowSource::Demo, "legacy demo metadata is independent of the former source flag");
+    ok &= expect(writeDemoWindow(document, {3.0, 7.0}), "explicit edit replaces the demo");
     ok &= expect(resolveIntroWindow(document, 6, {}, IntroWindowMode::Automatic, 30.0, fingerprint).range
         == MediaRange{3.0, 7.0}, "the saved demo is independent of the drop");
     ok &= expect(resolveIntroWindow(document, 6, {}, IntroWindowMode::FollowDrop, 30.0, fingerprint).range
@@ -337,7 +386,7 @@ int main(int argc, char** argv)
     const bool movement = testMovementAndEndurance();
     const bool traces = testTouchAndTraceGeometry();
     const bool gaps = testPressureStartsAtActivity();
-    const bool document = testDocumentRegion();
+    const bool document = testDocumentRegion() && testDropComments();
     const QString lf = QStringLiteral("&lv_5=12\n&inote_5=(120)\n{4}1,2,3,4,E\n");
     QString crlf = lf; crlf.replace(QStringLiteral("\n"), QStringLiteral("\r\n"));
     const bool newlineIdentity = expect(dropChartFingerprint(SimaiDocument::fromText(lf), 5)

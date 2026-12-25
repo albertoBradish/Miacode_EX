@@ -26,15 +26,22 @@ struct PreviewEffects {
     EffectSetting judge;
     EffectSetting beat;
     // Stable template values. Spectral bars use neither setting.
-    enum Trigger { Continuous, Break, Drop, Chart };
+    enum Trigger { Continuous, Break, Drop, Chart, Smart };
     int beatTrigger = Continuous;
     double beatInterval = 1.0;
+    EffectSetting dropSpectrum;
+    EffectSetting dropFlash;
 
     bool usesBeatEvents() const
     {
-        return beat.active() && beat.style != 2 && (beatTrigger == Break || beatTrigger == Chart);
+        return beat.active() && beat.style != 2 && (beatTrigger == Break || beatTrigger == Chart || beatTrigger == Smart);
     }
-    bool usesDrop() const { return beat.active() && beat.style != 2 && beatTrigger == Drop; }
+    bool hasDropEffects() const { return dropSpectrum.active() || dropFlash.active(); }
+    bool usesDrop() const
+    {
+        return hasDropEffects()
+            || (beat.active() && beat.style != 2 && (beatTrigger == Drop || beatTrigger == Smart));
+    }
 
     bool operator==(const PreviewEffects&) const = default;
     QJsonObject toJson() const
@@ -43,7 +50,9 @@ struct PreviewEffects {
         background.insert(QStringLiteral("trigger"), beatTrigger);
         background.insert(QStringLiteral("interval"), beatInterval);
         return {{QStringLiteral("trail"), trail.toJson()}, {QStringLiteral("judge"), judge.toJson()},
-                {QStringLiteral("beat"), background}};
+                {QStringLiteral("beat"), background},
+                {QStringLiteral("dropSpectrum"), dropSpectrum.toJson()},
+                {QStringLiteral("dropFlash"), dropFlash.toJson()}};
     }
 
     // A live edit can change one field. Reject the entire update on bad input.
@@ -67,13 +76,15 @@ struct PreviewEffects {
         };
         if (!read(QStringLiteral("trail"), next.trail, 3)
             || !read(QStringLiteral("judge"), next.judge, 2)
-            || !read(QStringLiteral("beat"), next.beat, 3)) return false;
+            || !read(QStringLiteral("beat"), next.beat, 3)
+            || !read(QStringLiteral("dropSpectrum"), next.dropSpectrum, 1)
+            || !read(QStringLiteral("dropFlash"), next.dropFlash, 1)) return false;
         const auto background = settings.value(QStringLiteral("beat")).toObject();
         const auto trigger = background.value(QStringLiteral("trigger"));
         const auto interval = background.value(QStringLiteral("interval"));
         if (!trigger.isUndefined()) next.beatTrigger = trigger.toInt(-1);
         if (!interval.isUndefined()) next.beatInterval = interval.toDouble(-1.0);
-        if (next.beatTrigger < Continuous || next.beatTrigger > Chart
+        if (next.beatTrigger < Continuous || next.beatTrigger > Smart
             || (next.beatInterval != 0.5 && next.beatInterval != 1.0
                 && next.beatInterval != 2.0 && next.beatInterval != 4.0)) return false;
         *this = next;

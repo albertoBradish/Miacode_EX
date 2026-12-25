@@ -2121,6 +2121,26 @@ Restore the backup from %1?</source>
         <source>Chart activity</source>
         <translation>譜面に合わせる</translation>
     </message>
+    <message id="effects.smart">
+        <source>Smart</source>
+        <translation>スマート</translation>
+    </message>
+    <message id="structure.determine">
+        <source>Detect Drop</source>
+        <translation>Drop を自動検出</translation>
+    </message>
+    <message id="structure.determine_demo">
+        <source>Set preview time automatically</source>
+        <translation>試聴時間を自動設定</translation>
+    </message>
+    <message id="structure.invalid_pair">
+        <source>Check Drop markers and timing</source>
+        <translation>Drop マーカーの組み合わせと時刻を確認してください</translation>
+    </message>
+    <message id="structure.added">
+        <source>Drop added. Save the chart to keep it.</source>
+        <translation>Drop を追加しました。譜面を保存してください。</translation>
+    </message>
     <message id="effects.half_beat">
         <source>Twice per beat</source>
         <translation>半拍ごと</translation>
@@ -2136,6 +2156,14 @@ Restore the backup from %1?</source>
     <message id="effects.four_beats">
         <source>Every 4 beats</source>
         <translation>4 拍ごと</translation>
+    </message>
+    <message id="effects.drop_spectrum">
+        <source>Drop spectrum (top and bottom)</source>
+        <translation>Drop 上下スペクトラム</translation>
+    </message>
+    <message id="effects.drop_flash">
+        <source>Drop entry flash</source>
+        <translation>Drop 開始時のフラッシュ</translation>
     </message>
     <message id="effects.no_drop">
         <source>No Drop is set for this difficulty.</source>

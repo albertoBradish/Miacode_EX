@@ -581,6 +581,24 @@ void DocumentModel::setMetadataClockCount(const QString& value)
         })) return;
     publishWorkspaceCommit(WorkspaceCommitKind::Incremental);
 }
+QString DocumentModel::applyDemoWindow(double start, double end)
+{
+    if (!workspace_ || !hasDocument() || workspace_->isNetPreview()) return qtTrId("metadata.advanced.no_document");
+    if (!metadataExtraDraft_.isNull()) return metadataExtraError();
+    const auto conflicts = metadataConflictText();
+    if (!conflicts.isEmpty()) return conflicts;
+    auto document = workspace_->document();
+    if (!chart_preview::writeDemoWindow(document, {start, end})) return qtTrId("effects.no_drop");
+    if (!currentFilePath().isEmpty() && QFileInfo::exists(currentFilePath())) {
+        QString error;
+        if (!chart_file_safety::backupOriginal(currentFilePath(), nullptr, &error)) return error;
+    }
+    if (!runWorkspaceMutation([&] { return workspace_->replaceExtraFields(document.extraFields).accepted; }))
+        return qtTrId("metadata.advanced.update_failed");
+    publishWorkspaceCommit(WorkspaceCommitKind::Incremental);
+    return {};
+}
+
 void DocumentModel::setMetadataExtraText(const QString& value)
 {
     if (workspace_ == nullptr || !hasDocument()) return;

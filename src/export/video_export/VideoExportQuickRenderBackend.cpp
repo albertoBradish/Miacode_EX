@@ -60,7 +60,7 @@ void applyVideoExportChartData(miacode::preview::scene::PreviewFrameState& state
     }
     state.render.completionDisplay = chart.completionDisplay;
     state.noteMarkers = markers;
-    state.beatDrop = chart.beatDrop;
+    state.beatDrops = chart.beatDrops;
     // Keep the original event timeline even for cuts inside a sustained note.
     state.beatEvents = state.render.effects.usesBeatEvents()
         ? miacode::preview::scene::buildBeatEvents(chart.noteMarkers.isEmpty() ? markers : chart.noteMarkers)
@@ -69,6 +69,7 @@ void applyVideoExportChartData(miacode::preview::scene::PreviewFrameState& state
         state.slideTimingLaunchBeats = std::make_shared<const miacode::slide_judge::LaunchBeatIndex>(chart.noteMarkers);
     }
     state.timingPoints = chart.timingPoints;
+    state.vig = miacode::preview::scene::PreviewVig(chart.vigCues);
     state.measureLineSeconds = chart.measureLineSeconds;
     // A clip still reports progress against the entire chart.
     state.progressStatsCache = buildProgressStatsCache(chart.noteMarkers.isEmpty() ? markers : chart.noteMarkers);
@@ -139,8 +140,9 @@ bool VideoExportQuickRenderBackend::bootstrap(
     frameState_.render.fireworkStyle = task.fireworkStyle;
     frameState_.render.effects = task.effects;
     // Analyse the source track once, before copying shared state to chart B.
-    if (miacode::audio::needsAudioSpectrum(task.effects))
-        frameState_.spectrum = miacode::audio_decode::decodeTrackSpectrum(task.trackPath);
+    const bool hasDrop = !task.beatDrops.isEmpty() || (task.secondChart && !task.secondChart->beatDrops.isEmpty());
+    frameState_.spectrum = miacode::audio::needsAudioSpectrum(task.effects, hasDrop)
+        ? miacode::audio_decode::decodeTrackSpectrum(task.trackPath) : nullptr;
     frameState_.render.smoothBrightness = task.smoothBrightness;
     frameState_.render.backgroundScaleMode = task.backgroundScaleMode;
     frameState_.render.tapFlowSpeed = normalizedFlowSpeed(task.tapFlowSpeed);
@@ -763,7 +765,7 @@ void VideoExportQuickRenderBackend::updateFrameStateForRender(
         showTimestamp = false;
         showObjectStatsHud = false;
     }
-    if (chartIntroPresentationActive() && introSegmentVisible()) {
+    if (introSegmentVisible() && (chartIntroPresentationActive() || frameState_.render.effects.hasDropEffects())) {
         playheadSeconds = introPreviewMediaSecond(intro_, introOutputSecond_);
         hudPlayheadSecondsOverride = std::numeric_limits<double>::quiet_NaN();
     }

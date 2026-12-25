@@ -335,6 +335,8 @@ bool verifyRejectedDraftBlocksPersistenceAndLeave()
         && workspace.snapshot().revision == revision && read(path) == originalBytes,
         "input rejected during flush stays visible and dirty without changing workspace or file");
     QObject::disconnect(submitDraft);
+    ok &= expect(!model.applyDemoWindow(5.5, 23.0).isEmpty() && workspace.snapshot().revision == revision,
+        "invalid extra metadata blocks both demo fields atomically");
     model.setMetadataTitle("new title");
     QCoreApplication::processEvents();
     ok &= expect(model.metadataExtraText() == rejected && read(path) == originalBytes,
@@ -360,6 +362,11 @@ bool verifyRejectedDraftBlocksPersistenceAndLeave()
         && !model.dirty() && read(path).contains("&custom=new") && read(path).contains("&another=new")
         && read(path).contains("&title=new title"),
         "correcting the draft saves every accepted field and clears its dirty state");
+    const auto demoRevision = workspace.snapshot().revision;
+    ok &= expect(model.applyDemoWindow(5.5, 23.0).isEmpty() && workspace.snapshot().revision == demoRevision + 1
+        && model.saveWholeDocument() && read(path).contains("&demo_seek=5.5")
+        && read(path).contains("&demo_len=17.5") && read(path).contains("&custom=new")
+        && !read(path).contains("miacode_drop"), "one demo commit saves full duration without touching Drop");
     model.setMetadataExtraText(rejected);
     ok &= expect(model.discardChanges() && model.metadataExtraError().isEmpty() && !model.dirty()
         && model.metadataExtraText().contains("&custom=new"),

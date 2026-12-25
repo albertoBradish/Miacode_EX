@@ -32,12 +32,18 @@ bool verifyTemplateEffects(QTextStream& err)
     source.effects.beatInterval = 0.5;
     auto edited = source.effects;
     if (!require(!edited.applyJson({{"beat", QJsonObject{{"interval", 0.0}, {"style", 1}}}})
-            && !edited.applyJson({{"beat", QJsonObject{{"trigger", 4}}}})
+            && !edited.applyJson({{"beat", QJsonObject{{"trigger", 5}}}})
             && edited == source.effects, "invalid beat settings rejected atomically", err)) return false;
     if (!require(edited.applyJson({{"beat", QJsonObject{{"style", 2}}}})
             && edited.beatTrigger == source.effects.beatTrigger && edited.beatInterval == 0.5
             && !edited.usesDrop() && !edited.usesBeatEvents(),
             "bars retain but ignore the selected trigger", err)) return false;
+    source.effects.dropSpectrum = {true, 0, 52};
+    source.effects.dropFlash = {true, 0, 24};
+    auto invalidDrop = source.effects;
+    if (!require(!invalidDrop.applyJson({{"dropSpectrum", QJsonObject{{"enabled", false}}},
+            {"dropFlash", QJsonObject{{"style", 1}}}}) && invalidDrop == source.effects,
+            "Drop effect changes are validated atomically", err)) return false;
     source.judgeEffectStyle = PreviewJudgeEffectStyle::Starry;
     source.tapJudgeTextDistance = PreviewTapJudgeTextDistance::Outer;
     source.slideEarlierSecondAndTextOnTop = !source.slideEarlierSecondAndTextOnTop;

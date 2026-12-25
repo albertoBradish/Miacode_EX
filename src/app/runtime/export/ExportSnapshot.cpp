@@ -48,7 +48,8 @@ void resolveFileIntroWindow(IntroBannerSpec& intro, const SimaiDocument& documen
     }
     QString fingerprint;
     const auto stored = storedDropSelection(document, difficultyId);
-    if (!explicitRange && stored && stored->source == DropSource::Auto && !trackPath.isEmpty()) {
+    if (!explicitRange && intro.previewWindowMode == IntroWindowMode::FollowDrop
+        && stored && stored->source == DropSource::Auto && !trackPath.isEmpty()) {
         QFile track(trackPath);
         QCryptographicHash hash(QCryptographicHash::Sha256);
         if (track.open(QIODevice::ReadOnly) && hash.addData(&track)) {
@@ -450,8 +451,8 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
     built.difficultyId = resolvedDifficultyId;
     built.difficultyName = SimaiDocument::difficultyShortName(resolvedDifficultyId);
     built.originalChartPath = session_.currentFilePath_;
-    built.editorBeatDrop = requestedTask.editorBeatDrop;
-    built.secondEditorBeatDrop = requestedTask.secondEditorBeatDrop;
+    built.editorBeatDrops = requestedTask.editorBeatDrops;
+    built.secondEditorBeatDrops = requestedTask.secondEditorBeatDrops;
     if (!requestedTask.secondChartPath.trimmed().isEmpty()) {
         const QFileInfo secondFile(requestedTask.secondChartPath);
         built.secondChartPath = secondFile.absoluteFilePath();

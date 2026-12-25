@@ -589,17 +589,17 @@ Scene SceneBuilder::build(const BuildRequest& request)
         state.laneLabels.append(label);
     }
 
-    if (request.dropRegion.valid() && state.timelineHeight > 0.0) {
-        const qreal start = secondToSceneXExact(state, request.dropRegion.start);
-        const qreal end = secondToSceneXExact(state, request.dropRegion.end);
+    for (const auto& region : request.dropRegions) {
+        if (!region.valid() || state.timelineHeight <= 0.0) continue;
+        const qreal start = secondToSceneXExact(state, region.start);
+        const qreal end = secondToSceneXExact(state, region.end);
         const QColor marker = theme.base.lightnessF() < 0.5
             ? QColor(255, 214, 112, 65) : QColor(140, 94, 0, 70);
-        state.dropRegionRects = {
-            {QRectF(start, state.timelineTop, end - start, state.timelineHeight), QColor(255, 212, 108, 18)},
-            {QRectF(start, state.timelineTop, 1, state.timelineHeight), marker},
-            {QRectF(end, state.timelineTop, 1, state.timelineHeight), marker},
-        };
-        const QString& text = request.dropRegion.label;
+        state.dropRegionRects.append(Rect{
+            QRectF(start, state.timelineTop, end - start, state.timelineHeight), QColor(255, 212, 108, 18)});
+        state.dropRegionRects.append(Rect{QRectF(start, state.timelineTop, 1, state.timelineHeight), marker});
+        state.dropRegionRects.append(Rect{QRectF(end, state.timelineTop, 1, state.timelineHeight), marker});
+        const QString& text = region.label;
         QFont dropLabelFont(laneLabelFont);
         dropLabelFont.setPixelSize(9);
         const QSizeF size = timelineTextLogicalSize(dropLabelFont, text);
@@ -608,10 +608,10 @@ Scene SceneBuilder::build(const BuildRequest& request)
         const qreal crossSize = vertical ? size.width() : size.height();
         if (!text.isEmpty() && end - start >= timeSize + 8 && state.timelineHeight >= crossSize + 6) {
             const QPointF center((start + end) * 0.5, state.timelineTop + crossSize * 0.5 + 3);
-            state.dropRegionLabel = TextLabel{
+            state.dropRegionLabels.append(TextLabel{
                 text, center - QPointF(size.width() * 0.5, size.height() * 0.5),
                 dropLabelFont, theme.label, size,
-            };
+            });
         }
     }
 

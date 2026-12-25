@@ -34,7 +34,7 @@ int main()
     preview_video::PreviewEffects effects;
     for (int style : {0, 1, 2}) {
         effects.beat = {true, style, 80};
-        for (int trigger = 0; trigger < 4; ++trigger) {
+        for (int trigger = 0; trigger <= preview_video::PreviewEffects::Smart; ++trigger) {
             effects.beatTrigger = trigger;
             effects.beatInterval = 4.0;
             expect(audio::needsAudioSpectrum(effects) == (style == 2), "only spectral bars need audio");
@@ -44,6 +44,15 @@ int main()
     expect(!audio::needsAudioSpectrum(effects), "disabled bars skip analysis");
     effects.beat = {true, 2, 0};
     expect(!audio::needsAudioSpectrum(effects), "zero strength skips analysis");
+
+    effects.dropFlash.enabled = true;
+    expect(effects.usesDrop() && !audio::needsAudioSpectrum(effects), "entry flash needs no FFT");
+    effects.dropFlash.enabled = false;
+    effects.dropSpectrum.enabled = true;
+    expect(effects.usesDrop() && audio::needsAudioSpectrum(effects)
+        && !audio::needsAudioSpectrum(effects, false), "standalone Drop bars skip exports without Drop ranges");
+    effects.dropSpectrum.intensity = 0;
+    expect(!effects.usesDrop() && !audio::needsAudioSpectrum(effects), "zero Drop intensity skips analysis");
 
     // In-memory frequency and silence probes only. No device, file or playback.
     audio_decode::DecodedMonoAudio pcm;

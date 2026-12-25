@@ -1,5 +1,7 @@
 #include "app/services/HudFontPreferences.h"
+#include "core/chart/parser/SimaiParser.h"
 #include "common/PreferenceProvider.h"
+#include "core/video/AssetPaths.h"
 #include "export/video_export/VideoExportSnapshot.h"
 #include "export/session/PreviewQuickExportSession.h"
 #include "export/session/PreviewQuickD3D11ExportSession.h"
@@ -39,6 +41,57 @@ QImage paint(const PreviewFrameState& state)
     QPainter painter(&image);
     miacode::preview::hud::paintPreviewHudOverlay(painter, state, image.size());
     return image;
+}
+
+bool verifyVigHud(QTextStream& err)
+{
+    bool ok = true;
+    auto parsed = SimaiParser::parseForTimeline(QStringLiteral(
+        "(120){4}\n|| VIG IN\n1,2,\n|| VIG OUT\n3,4,\nE"));
+    PreviewRuntime live;
+    PreviewQuickHudLayer hud;
+    hud.setRuntime(&live);
+    live.setVisualAidChartTiming(parsed, 4, 0.25);
+    live.setPlayheadSeconds(0.50);
+    ok &= require(qFuzzyCompare(hud.vigOpacity(), 0.5), "live texture opacity updates between HUD repaints", err);
+    live.setPlayheadSeconds(0.75);
+    ok &= require(qFuzzyIsNull(hud.vigOpacity()), "live panel reaches focus", err);
+    const auto focused = live.frameStateSnapshot();
+    live.setShowHandOrderWatermark(true);
+    ok &= require(hud.vigOpacity() == 1 && live.frameStateSnapshot()->vigOpacity() == 0,
+        "shared watermark texture remains visible while chart information is suppressed", err);
+    live.setShowHandOrderWatermark(false);
+    ok &= require(hud.vigOpacity() == 0, "disabling attribution returns focus to the texture", err);
+    parsed.vigCues.clear();
+    live.setVisualAidChartTiming(parsed, 4, 0.25);
+    ok &= require(hud.vigOpacity() == 1 && focused->vigOpacity() == 0,
+        "cue-only changes clear focus without mutating an earlier frame", err);
+
+    PreviewFrameState state = *focused;
+    state.render.showDebugInfo = false;
+    state.render.showTimestamp = true;
+    state.render.showObjectStatsHud = true;
+    QImage blank(800, 800, QImage::Format_ARGB32_Premultiplied);
+    blank.fill(Qt::transparent);
+    PreviewQuickHudLayer exported;
+    exported.setFrameState(&state);
+    ok &= require(exported.opacity() == 0, "export uses the same scene-time alpha", err);
+    for (const bool ex : {false, true}) {
+        if (ex) state.render.videoHudVersion = miacode::chart_version::Version{miacode::chart_version::Family::Prism, true};
+        state.playheadSeconds = 0.75;
+        ok &= require(paint(state) == blank, "focus hides normal and EX panels", err);
+        state.playheadSeconds = 1.50;
+        exported.refreshExportFrame();
+        ok &= require(qFuzzyCompare(exported.opacity(), 0.5) && paint(state) != blank,
+            "recovery starts within the selected range", err);
+        state.playheadSeconds = 1.75;
+        auto reference = state;
+        reference.vig = {};
+        ok &= require(paint(state) == paint(reference), "restored pixels match an unmarked frame", err);
+    }
+    state.render.showTimestamp = state.render.showObjectStatsHud = false;
+    ok &= require(paint(state) == blank, "OUT never enables a disabled panel", err);
+    return ok;
 }
 
 bool verifyCompletionDisplay(QTextStream& err)
@@ -504,6 +557,7 @@ int main(int argc, char** argv)
     QTextStream err(stderr);
     bool ok = verifyHudSpacing(err);
     ok &= verifyCompletionDisplay(err);
+    ok &= verifyVigHud(err);
     ok &= verifyDuoAchievement(err);
     ok &= verifyVideoHudLayout(err);
     ok &= require(previewHudDefaultFontForArea(PreviewHudFontArea::Timestamp, 14).family().contains(
@@ -555,6 +609,15 @@ int main(int argc, char** argv)
     ok &= require(task.infoStyle == source.infoStyle, "worker receives the manual HUD choice", err);
     ok &= require(task.hudFontSettings == source.hudFontSettings, "worker receives captured fonts", err);
     ok &= require(!task.showHandOrderAnnotations, "worker receives resolved hand-order mode", err);
+
+    VideoExportSnapshot magical = source;
+    magical.infoStyle = QStringLiteral("MAGiCAL");
+    magical.outlineImagePath = miacode::assets::kGeneratedMagicalOutline;
+    ok &= require(VideoExportSnapshot::fromJson(magical.toJson(), &restored, &error)
+        && buildVideoExportTaskFromSnapshot(restored, &task, &error)
+        && task.chartVersion == detected && task.outlineImagePath == magical.outlineImagePath
+        && resolveVideoHudStyle(task.infoStyle, task.chartVersion) == Version{Family::Magical},
+        "worker preserves the manual MAGiCAL badge and generated outline on a PRiSM PLUS chart", err);
 
     VideoExportSnapshot invalidHandOrder = source;
     invalidHandOrder.chartTextUtf8 = QStringLiteral(

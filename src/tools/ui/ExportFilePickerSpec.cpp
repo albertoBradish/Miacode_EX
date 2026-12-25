@@ -655,7 +655,7 @@ ApplicationWindow {
         miacode::ui::ExportSession session(notifications, historyRequests, progress, appearance, seedSlot, preview);
         session.setChartPreviewContextProvider([&](int) {
             return miacode::ui::ExportSession::ChartPreviewContext{
-                seed.task.chartPath, 1, &document, {}, drop, 120.0};
+                seed.task.chartPath, 1, &document, {}, drop, 120.0, {{10.0, 17.5}, {30.0, 33.5}}};
         });
         bool revisionPublished = false;
         seed.onStartAudition = [&] {
@@ -693,6 +693,9 @@ ApplicationWindow {
         expect(session.introPvStartSeconds() == 30.0, "clearing the override follows drop again");
         expect(session.exportStartSeconds() == 0.0 && session.dropAvailable(),
             "showing a drop does not replace the selected export range");
+        session.adoptDropRange(0);
+        expect(session.dropRanges().size() == 2 && session.exportStartSeconds() == 10.0
+            && session.exportEndSeconds() == 17.5, "the export picker can adopt an earlier pair explicitly");
         session.adoptDropRange();
         expect(session.exportStartSeconds() == 30.0 && session.exportEndSeconds() == 33.5,
             "the drop shortcut adopts both endpoints even below the usual five-second minimum");

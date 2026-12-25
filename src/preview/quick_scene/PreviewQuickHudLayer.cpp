@@ -923,6 +923,38 @@ PreviewQuickHudLayer::PreviewQuickHudLayer(QQuickItem* parent)
 
 PreviewQuickHudLayer::~PreviewQuickHudLayer() = default;
 
+// Diagnostic text and attribution share the texture, but must stay readable.
+static bool canCompositeVig(const miacode::preview::scene::PreviewFrameState& state)
+{
+    return !state.render.showDebugInfo && !state.render.showHandOrderWatermark;
+}
+
+void PreviewQuickHudLayer::refreshLiveFrame(bool throttle)
+{
+    const auto state = partnerSource_ ? partnerSource_->partnerFrameSnapshot()
+        : runtime_ ? runtime_->frameStateSnapshot() : nullptr;
+    const qreal opacity = state ? state->vigOpacity() : 1.0;
+    const bool composite = state && canCompositeVig(*state);
+    const qreal textureOpacity = composite ? opacity : 1.0;
+    const qreal paintOpacity = composite ? 1.0 : opacity;
+    const bool repaint = paintedVigOpacity_ != paintOpacity || (vigOpacity_ == 0.0 && textureOpacity > 0.0);
+    paintedVigOpacity_ = paintOpacity;
+    if (vigOpacity_ != textureOpacity) {
+        vigOpacity_ = textureOpacity;
+        emit vigOpacityChanged();
+    }
+    // Animate the texture every frame without rasterizing the live HUD at video rate.
+    if (textureOpacity == 0.0) return;
+    if (throttle && !repaint) requestThrottledUpdate();
+    else update();
+}
+
+void PreviewQuickHudLayer::refreshExportFrame()
+{
+    setOpacity(frameState_ && canCompositeVig(*frameState_) ? frameState_->vigOpacity() : 1.0);
+    update();
+}
+
 void PreviewQuickHudLayer::requestThrottledUpdate()
 {
     if (!hudUpdateThrottleTimer_.isValid()) {
@@ -964,8 +996,8 @@ void PreviewQuickHudLayer::setPartnerSource(QObject* source)
     disconnect(partnerUpdate_);
     partnerSource_ = qobject_cast<PreviewRuntime*>(source);
     if (partnerSource_)
-        partnerUpdate_ = connect(partnerSource_, &PreviewRuntime::frameStateChanged, this, [this] { update(); });
-    update();
+        partnerUpdate_ = connect(partnerSource_, &PreviewRuntime::frameStateChanged, this, [this] { refreshLiveFrame(false); });
+    refreshLiveFrame(false);
 }
 
 void PreviewQuickHudLayer::setRuntime(PreviewRuntime* runtime)
@@ -983,7 +1015,7 @@ void PreviewQuickHudLayer::setRuntime(PreviewRuntime* runtime)
     if (runtime_ != nullptr) {
         frameState_ = nullptr;
         runtimeUpdateConnection_ = QObject::connect(runtime_, &PreviewRuntime::frameStateChanged, this, [this]() {
-            requestThrottledUpdate();
+            refreshLiveFrame(true);
         });
         runtimeHudMetricsConnection_ = QObject::connect(runtime_, &PreviewRuntime::hudMetricsChanged, this, [this]() {
             requestThrottledUpdate();
@@ -991,7 +1023,7 @@ void PreviewQuickHudLayer::setRuntime(PreviewRuntime* runtime)
         runtime_->setFrameSize(miacode::pixel_geometry::coveringSize(boundingRect().size()));
     }
     emit runtimeChanged();
-    update();
+    refreshLiveFrame(false);
 }
 
 QObject* PreviewQuickHudLayer::runtimeObject() const
@@ -1010,7 +1042,7 @@ void PreviewQuickHudLayer::setFrameState(const miacode::preview::scene::PreviewF
     if (frameState_ != nullptr) {
         runtime_ = nullptr;
     }
-    update();
+    refreshExportFrame();
 }
 
 void PreviewQuickHudLayer::setLayerFlags(miacode::preview::scene::PreviewRenderLayerFlags layerFlags)
@@ -1132,7 +1164,8 @@ void PreviewQuickHudLayer::paint(QPainter* painter)
         graphicsInfoReady_ = true;
     }
     miacode::preview::hud::paintPreviewHudOverlay(
-        *painter, *state, canvasSize, layerFlags_, graphicsInfo_, textColor_, shadowColor_, informationLayoutCache_.get());
+        *painter, *state, canvasSize, layerFlags_, graphicsInfo_, textColor_, shadowColor_,
+        informationLayoutCache_.get(), canCompositeVig(*state));
     if (!canvasSize.isEmpty() && state->render.showHandOrderWatermark) {
         QPainterStateGuard attributionState(painter);
         QFont font = painter->font();
@@ -1167,7 +1200,8 @@ void paintPreviewHudOverlay(
     const miacode::preview::quick_scene::QuickGraphicsInfo& graphicsInfo,
     const QColor& textColor,
     const QColor& shadowColor,
-    HudInformationLayoutCache* informationLayoutCache)
+    HudInformationLayoutCache* informationLayoutCache,
+    bool vigComposited)
 {
     qreal debugBottom = 0;
     QRectF timestampRegion;
@@ -1257,6 +1291,11 @@ void paintPreviewHudOverlay(
         debugBottom = paintDebugOverlay(painter, *state, graphicsInfo, stageRect, hudPadding, hudScale);
     }
 
+    if (!vigComposited) {
+        const qreal opacity = state->vigOpacity();
+        if (opacity <= 0.0) return;
+        if (opacity < 1.0) painter.setOpacity(painter.opacity() * opacity);
+    }
     if (state->render.videoHudVersion) {
         paintVideoHud(painter, *state, stageRect);
         return;
@@ -1556,6 +1595,8 @@ CenterDisplayKey centerDisplayKey(
 void paintCenterDisplay(QPainter& painter,
     const miacode::preview::scene::PreviewFrameState& state, const QSize& canvasSize)
 {
+    QPainterStateGuard guard(&painter);
+    painter.setOpacity(painter.opacity() * state.vigOpacity());
     paintCenterDisplayLayout(painter, layoutCenterDisplay(state, canvasSize));
 }
 

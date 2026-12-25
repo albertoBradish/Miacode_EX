@@ -192,7 +192,6 @@ Item {
         anchors.fill: progress
         slider: progress
         structure: root.dataAvailable ? root.previewSession.structure || null : null
-        positionSeconds: root.displayedSeconds
     }
 
     RowLayout {

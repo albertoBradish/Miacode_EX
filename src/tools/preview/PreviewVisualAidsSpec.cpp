@@ -31,6 +31,44 @@ TimelineNoteMarker slide(const QString& token)
         if (marker.type == QLatin1String("slide") || marker.type == QLatin1String("wifi")) return marker;
     return {};
 }
+bool vigTiming()
+{
+    const auto chart = QStringLiteral(
+        "|| VIG OUT\n(120){8}1,\n  || VIG IN  \r\n2,\n|| VIG IN\n(240){8}3,4,\n|| VIG OUT\n5,6,\nE");
+    const auto parsed = SimaiParser::parseForTimeline(chart);
+    if (!require(parsed.ok && parsed.vigCues.size() == 2
+        && near(parsed.vigCues[0].quarterBeat, 0.5) && near(parsed.vigCues[1].quarterBeat, 2.0),
+        "standalone VIG comments use comma time, ignoring redundant targets")) return false;
+    PreviewFrameState frame;
+    frame.vig = PreviewVig(parsed.vigCues);
+    frame.timingPoints = parsed.timingPoints;
+    for (auto& point : frame.timingPoints) point.second += 1.0;
+    frame.hudPlayheadSecondsOverride = 99.0;
+    const auto alpha = [&](double second) {
+        frame.playheadSeconds = second;
+        return frame.vigOpacity();
+    };
+    bool ok = require(near(alpha(1.0), 1) && near(alpha(1.25), 1)
+        && near(alpha(1.375), 0.84375) && near(alpha(1.5), 0.5)
+        && near(alpha(1.5625), 0.15625) && near(alpha(1.625), 0)
+        && near(alpha(1.75), 0) && near(alpha(1.875), 0.5) && near(alpha(2.0), 1)
+        && near(alpha(1.5), 0.5) && near(alpha(1.5), 0.5),
+        "VIG follows a BPM change mid-fade, seeks and pauses on scene time independently of HUD time");
+    const auto reverse = SimaiParser::parseForTimeline(QStringLiteral(
+        "(120){8}\n|| VIG IN\n1,\n|| VIG OUT\n2,\n|| VIG IN\n|| VIG OUT\n3,\n|| VIG IN\n4,\nE\n|| VIG OUT"));
+    frame.vig = PreviewVig(reverse.vigCues);
+    frame.timingPoints = reverse.timingPoints;
+    ok &= require(reverse.vigCues.size() == 3 && near(alpha(0.25), 0.5)
+        && near(alpha(0.50), 0.75) && near(alpha(0.75), 1.0) && near(alpha(20), 0),
+        "reversal starts at the current value, last same-beat target wins and open focus survives E");
+    const auto legacy = SimaiParser::parseForTimeline(QStringLiteral(
+        "(120){8}1,|| VIG IN\n|| VIG IN extra\n|| vig in\n|| Drop Start\n2,\n|| Drop End\nE"));
+    frame.vig = PreviewVig(legacy.vigCues);
+    ok &= require(legacy.vigCues.isEmpty() && near(alpha(20), 1) && legacy.noteMarkers.size() == 2
+        && near(legacy.noteMarkers[1].second, 0.25), "legacy comments, inline text and Drop do not trigger VIG");
+    return ok;
+}
+
 bool timing()
 {
     bool ok = true;
@@ -162,7 +200,7 @@ bool skeletons()
 int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);
-    const bool ok = timing() & rings() & skeletons();
+    const bool ok = vigTiming() & timing() & rings() & skeletons();
     if (ok) QTextStream(stdout) << "preview_visual_aids_spec ok" << Qt::endl;
     return ok ? 0 : 1;
 }

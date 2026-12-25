@@ -21,6 +21,7 @@
 #include "core/scene/PreviewProgressStatsCache.h"
 #include "core/scene/PreviewFrameRateMonitor.h"
 #include "core/scene/PreviewHudState.h"
+#include "core/scene/PreviewVig.h"
 #include "core/video/PreviewRenderSettings.h"
 #include "core/video/PreviewEffects.h"
 #include "core/chart/ChartPreviewRegion.h"
@@ -291,7 +292,7 @@ struct PreviewRenderState {
 
 struct PreviewFrameState {
     std::shared_ptr<const BeatEvents> beatEvents;
-    miacode::chart_preview::MediaRange beatDrop;
+    miacode::chart_preview::MediaRanges beatDrops;
     std::shared_ptr<const AudioSpectrum> spectrum;
     PreviewHudFontSettings hudFontSettings;
     QImage videoHudLogo;
@@ -300,6 +301,8 @@ struct PreviewFrameState {
     // immutable full-chart lookup independently of the visible marker range.
     std::shared_ptr<const miacode::slide_judge::LaunchBeatIndex> slideTimingLaunchBeats;
     QVector<TimelineTimingPoint> timingPoints;
+    PreviewVig vig;
+    double vigOpacity() const { return vig.opacity(timingPoints, playheadSeconds); }
     QVector<double> measureLineSeconds;
     // Editor-only transient projection; never written into chart/render settings.
     QSet<quint64> selectedNoteLocations;

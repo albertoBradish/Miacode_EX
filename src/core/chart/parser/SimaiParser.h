@@ -33,6 +33,7 @@ struct SimaiParseResult {
     QVector<double> textLineStartSeconds;
     QVector<TimelineBeatMarker> beatMarkers;
     QVector<TimelineTimingPoint> timingPoints;
+    QVector<TimelineVigCue> vigCues;
     double endSecond = 0.0;
     double endQuarterBeat = 0.0;
     QVector<TimelineNoteMarker> noteMarkers;
@@ -70,11 +71,22 @@ struct SimaiValidationReport {
     QVector<SimaiValidationIssue> issues;
 };
 
+// Comma cells and standalone Drop comments in source order. Positions are UTF-16.
+struct SimaiChartGrid {
+    struct Cell { int begin, end; double second, nextSecond; };
+    struct Boundary { int position; double second; bool start; };
+    QVector<Cell> cells;
+    QVector<Boundary> boundaries;
+    bool valid = false;
+};
+
 class SimaiParser
 {
 public:
     // Shares the hold parser's duration grammar without parsing a chart.
     static bool isValidHoldDurationSignature(const QString& signature);
+    static SimaiChartGrid parseGrid(const QString& text,
+        const miacode::simai::SimaiTimingMetadata& timingMetadata = {});
     static SimaiParseResult parseForTimeline(
         const QString& text,
         const miacode::simai::SimaiTimingMetadata& timingMetadata = miacode::simai::SimaiTimingMetadata());

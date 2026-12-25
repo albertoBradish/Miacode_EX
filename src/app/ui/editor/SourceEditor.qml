@@ -16,6 +16,12 @@ Rectangle {
     property var shortcuts: null
     property var handOrderService: null
     property var chartStructure: null
+    Connections {
+        target: root.chartStructure
+        function onEditRequested(begin, end, replacement, difficulty, revision, generation) {
+            sourceArea.applyDropEdit(begin, end, replacement, difficulty, revision, generation)
+        }
+    }
     readonly property bool overviewRulerEnabled: preferences ? preferences.editorOverviewRulerEnabled : false
     readonly property var sceneWindow: root.Window.window
     onSceneWindowChanged: {
@@ -359,7 +365,6 @@ Rectangle {
             if (selected) {
                 action("qml.export_selection", "export")
                 action("editor.set_selection_as_drop", "set_drop")
-                action("editor.clear_drop", "clear_drop")
                 action("export.gif.action", "export_gif")
             }
             if (transform) {
@@ -401,13 +406,10 @@ Rectangle {
             case "set_drop":
                 if (!sourceArea.readonly && sourceArea.selectionStart === contextSelectionStart
                         && sourceArea.selectionEnd === contextSelectionEnd) {
-                    root.chartStructure?.setDropFromEditorSelection(contextDifficulty,
-                        contextRevision, contextGeneration, sourceArea.text, contextSelectionStart, contextSelectionEnd)
+                    if (!root.chartStructure?.setDropFromEditorSelection(contextDifficulty,
+                            contextRevision, contextGeneration, sourceArea.text, contextSelectionStart, contextSelectionEnd))
+                        root.ToolTip.show(qsTrId("editor.transform_review_stale"), 3500)
                 }
-                break
-            case "clear_drop":
-                if (!sourceArea.readonly && root.chartStructure?.dropAvailable)
-                    root.chartStructure.clearDrop()
                 break
             case "export_gif": root.exportSelectionGif(); break
             case "normalize": root.normalizeChartRequested(); break
@@ -432,7 +434,6 @@ Rectangle {
                             : operation === "copy" ? root.canCopy
                             : operation === "paste" ? root.canPaste
                             : operation === "set_drop" ? editorContextMenu.canSetDrop
-                            : operation === "clear_drop" ? (!sourceArea.readonly && root.chartStructure?.dropAvailable === true)
                             : true
                         onTriggered: editorContextMenu.triggerOperation(operation)
                     }

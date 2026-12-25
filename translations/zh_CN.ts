@@ -2121,6 +2121,26 @@ Restore the backup from %1?</source>
         <source>Chart activity</source>
         <translation>按谱面</translation>
     </message>
+    <message id="effects.smart">
+        <source>Smart</source>
+        <translation>智能</translation>
+    </message>
+    <message id="structure.determine">
+        <source>Detect Drop</source>
+        <translation>自动确定 Drop</translation>
+    </message>
+    <message id="structure.determine_demo">
+        <source>Set preview time automatically</source>
+        <translation>自动确定试听时间</translation>
+    </message>
+    <message id="structure.invalid_pair">
+        <source>Check Drop markers and timing</source>
+        <translation>请检查 Drop 标记配对和时间</translation>
+    </message>
+    <message id="structure.added">
+        <source>Drop added. Save the chart to keep it.</source>
+        <translation>已添加 Drop，保存谱面后生效</translation>
+    </message>
     <message id="effects.half_beat">
         <source>Twice per beat</source>
         <translation>每半拍一次</translation>
@@ -2136,6 +2156,14 @@ Restore the backup from %1?</source>
     <message id="effects.four_beats">
         <source>Every 4 beats</source>
         <translation>每 4 拍一次</translation>
+    </message>
+    <message id="effects.drop_spectrum">
+        <source>Drop spectrum (top and bottom)</source>
+        <translation>Drop 上下频谱</translation>
+    </message>
+    <message id="effects.drop_flash">
+        <source>Drop entry flash</source>
+        <translation>Drop 入场闪光</translation>
     </message>
     <message id="effects.no_drop">
         <source>No Drop is set for this difficulty.</source>

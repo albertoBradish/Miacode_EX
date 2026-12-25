@@ -390,15 +390,19 @@ void State::setLaneOrder(const QString& order)
     emit renderStateChanged();
 }
 
-void State::setDropRegion(double start, double end, const QString& label)
+void State::setDropRegions(const QVariantList& ranges, const QString& label)
 {
-    using miacode::timeline::TimelineDropRegion;
-    const TimelineDropRegion next{start, end, label};
-    const auto normalized = next.valid() ? next : TimelineDropRegion{};
-    if (dropRegion_ == normalized) {
-        return;
+    QVector<miacode::timeline::TimelineDropRegion> next;
+    next.reserve(ranges.size());
+    for (const auto& entry : ranges) {
+        const auto map = entry.toMap();
+        const miacode::timeline::TimelineDropRegion region{
+            map.value(QStringLiteral("start"), -1).toDouble(),
+            map.value(QStringLiteral("end"), -1).toDouble(), label};
+        if (region.valid()) next.append(region);
     }
-    dropRegion_ = normalized;
+    if (dropRegions_ == next) return;
+    dropRegions_ = next;
     ++gridRevision_;
     emit renderStateChanged();
 }

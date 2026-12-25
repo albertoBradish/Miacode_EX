@@ -150,6 +150,8 @@ public:
     Q_INVOKABLE bool applyHandOrderAnalysis();
     Q_INVOKABLE bool prepareNativeSlideSplit();
     Q_INVOKABLE bool applyNativeSlideSplit();
+    Q_INVOKABLE bool applyDropEdit(int begin, int end, const QString& replacement,
+        int difficulty, quint64 revision, quint64 generation);
     Q_INVOKABLE bool applyBpmImport(const QString& original, const QString& replacement, int difficulty, quint64 revision);
     Q_INVOKABLE bool createBookmarkAtLine(int line, const QString& title);
     Q_INVOKABLE bool renameBookmarkAtLine(int line, const QString& title);

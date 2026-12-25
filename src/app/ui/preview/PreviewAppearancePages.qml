@@ -70,6 +70,7 @@ AppTabPages {
 
         RowLayout {
             Layout.fillWidth: true
+            visible: row.options.length > 0
             spacing: 8
             Repeater {
                 model: row.options
@@ -577,7 +578,8 @@ AppTabPages {
                     {value: 0, label: qsTrId("effects.continuous")},
                     {value: 1, label: qsTrId("effects.break")},
                     {value: 2, label: qsTrId("effects.drop")},
-                    {value: 3, label: qsTrId("effects.chart")}
+                    {value: 3, label: qsTrId("effects.chart")},
+                    {value: 4, label: qsTrId("effects.smart")}
                 ]
                 currentValue: beatRow.setting.trigger ?? 0
                 onPicked: function(value) { beatRow.change("trigger", value) }
@@ -597,10 +599,23 @@ AppTabPages {
                 onPicked: function(value) { beatRow.change("interval", value) }
             }
         }
+        EffectRow {
+            id: dropSpectrumRow
+            group: "dropSpectrum"
+            title: qsTrId("effects.drop_spectrum")
+            options: []
+        }
+        EffectRow {
+            id: dropFlashRow
+            group: "dropFlash"
+            title: qsTrId("effects.drop_flash")
+            options: []
+        }
         Text {
             Layout.fillWidth: true
-            visible: beatRow.setting.style !== 2 && beatRow.setting.trigger === 2
-                && !!root.dropSource && !root.dropSource.dropAvailable
+            visible: !!root.dropSource && !root.dropSource.dropAvailable
+                && ((beatRow.setting.style !== 2 && beatRow.setting.trigger === 2)
+                    || dropSpectrumRow.setting.enabled === true || dropFlashRow.setting.enabled === true)
             text: qsTrId("effects.no_drop")
             wrapMode: Text.Wrap
             color: Theme.colors.text.secondary

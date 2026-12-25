@@ -2121,6 +2121,26 @@ Restore the backup from %1?</translation>
         <source>Chart activity</source>
         <translation>Chart activity</translation>
     </message>
+    <message id="effects.smart">
+        <source>Smart</source>
+        <translation>Smart</translation>
+    </message>
+    <message id="structure.determine">
+        <source>Detect Drop</source>
+        <translation>Detect Drop</translation>
+    </message>
+    <message id="structure.determine_demo">
+        <source>Set preview time automatically</source>
+        <translation>Set preview time automatically</translation>
+    </message>
+    <message id="structure.invalid_pair">
+        <source>Check Drop markers and timing</source>
+        <translation>Check Drop markers and timing</translation>
+    </message>
+    <message id="structure.added">
+        <source>Drop added. Save the chart to keep it.</source>
+        <translation>Drop added. Save the chart to keep it.</translation>
+    </message>
     <message id="effects.half_beat">
         <source>Twice per beat</source>
         <translation>Twice per beat</translation>
@@ -2136,6 +2156,14 @@ Restore the backup from %1?</translation>
     <message id="effects.four_beats">
         <source>Every 4 beats</source>
         <translation>Every 4 beats</translation>
+    </message>
+    <message id="effects.drop_spectrum">
+        <source>Drop spectrum (top and bottom)</source>
+        <translation>Drop spectrum (top and bottom)</translation>
+    </message>
+    <message id="effects.drop_flash">
+        <source>Drop entry flash</source>
+        <translation>Drop entry flash</translation>
     </message>
     <message id="effects.no_drop">
         <source>No Drop is set for this difficulty.</source>

@@ -128,6 +128,7 @@ public:
     void scheduleFirstOpenPreparation();
     Q_INVOKABLE QString advancedMetadataValue(const QString& key) const;
     Q_INVOKABLE QVariantList advancedMetadataGroups(int difficultyId) const;
+    Q_INVOKABLE QString applyDemoWindow(double start, double end);
     Q_INVOKABLE QString setAdvancedMetadataField(const QString& key, const QString& value);
     QString metadataExtraError() const;
     QString metadataConflictText() const;

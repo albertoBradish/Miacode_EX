@@ -75,8 +75,8 @@ public:
     void setLaneOrder(const QString& order);
     double noteScale() const { return noteScale_; }
     Q_INVOKABLE void setNoteScale(double scale);
-    const miacode::timeline::TimelineDropRegion& dropRegion() const { return dropRegion_; }
-    Q_INVOKABLE void setDropRegion(double start, double end, const QString& label);
+    const QVector<miacode::timeline::TimelineDropRegion>& dropRegions() const { return dropRegions_; }
+    Q_INVOKABLE void setDropRegions(const QVariantList& ranges, const QString& label);
     double zoomScale() const;
     void setZoomScale(double scale);
     QVector<double> zoomPresets() const;
@@ -202,7 +202,7 @@ private:
     QString axisMode_ = QStringLiteral("horizontal");
     QString laneOrder_ = QStringLiteral("natural");
     double noteScale_ = 1.5;
-    miacode::timeline::TimelineDropRegion dropRegion_;
+    QVector<miacode::timeline::TimelineDropRegion> dropRegions_;
     double zoomScale_ = 0.5;
     double horizontalScrollValue_ = 0.0;
     bool playbackCadenceActive_ = false;

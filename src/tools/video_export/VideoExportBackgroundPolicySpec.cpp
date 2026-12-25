@@ -209,9 +209,9 @@ bool verify(Session& session, const Step& step, bool pipelined)
     beatState.timingPoints = {{0, 0, 120}};
     for (int style : {0, 1}) {
         effects.beat.style = style;
-        for (int trigger : {PreviewEffects::Break, PreviewEffects::Drop, PreviewEffects::Chart}) {
+        for (int trigger : {PreviewEffects::Break, PreviewEffects::Drop, PreviewEffects::Chart, PreviewEffects::Smart}) {
             effects.beatTrigger = trigger;
-            beatState.beatDrop = {0.55, 0.85};
+            beatState.beatDrops = {{0.55, 0.85}, {2.0, 2.5}};
             beatState.playheadSeconds = 0.55;
             const auto active = renderBeat();
             beatState.playheadSeconds = 0.54;
@@ -223,6 +223,40 @@ bool verify(Session& session, const Step& step, bool pipelined)
             ok &= require(renderBeat() == active, QStringLiteral("backward seek restores the event frame"));
         }
     }
+
+    effects = {};
+    effects.dropFlash = {true, 0, 100};
+    beatState.beatDrops = {{0.4, 0.8}, {1.5, 2.2}};
+    beatState.playheadSeconds = 0.4;
+    const auto entry = renderBeat();
+    beatState.playheadSeconds = 0.79;
+    ok &= require(!entry.isNull() && entry != plain && renderBeat() == plain,
+        QStringLiteral("entry flash decays once without needing audio"));
+    beatState.playheadSeconds = 1.5;
+    ok &= require(renderBeat() == entry, QStringLiteral("second Drop restarts the same entry envelope"));
+    effects.dropFlash.enabled = false;
+    effects.dropSpectrum = {true, 0, 100};
+    beatState.playheadSeconds = 0.55;
+    ok &= require(renderBeat() == plain, QStringLiteral("missing audio never generates synthetic Drop bars"));
+    beatState.spectrum = spectrum;
+    const auto edges = renderBeat();
+    if (!require(edges.size() == beatSize && entry.size() == beatSize, error)) return false;
+    bool top = false, bottom = false;
+    for (int y = 0; y < beatSize.height(); ++y) {
+        for (int x = 0; x < beatSize.width(); ++x) {
+            const bool bar = edges.pixel(x, y) != plain.pixel(x, y);
+            top |= bar && y < 10;
+            bottom |= bar && y >= beatSize.height() - 10;
+            const double dx = x + 0.5 - beatSize.width() / 2.0;
+            const double dy = y + 0.5 - beatSize.height() / 2.0;
+            if (dx * dx + dy * dy <= 163 * 163 && (bar || entry.pixel(x, y) != plain.pixel(x, y)))
+                return require(false, QStringLiteral("Drop overlay leaked into the playfield"));
+        }
+    }
+    beatState.playheadSeconds = 0.8;
+    ok &= require(top && bottom && renderBeat() == plain, QStringLiteral("top and bottom bars stop at Drop end"));
+    beatState.playheadSeconds = 0.55;
+    ok &= require(renderBeat() == edges, QStringLiteral("Drop spectrum is identical after a seek"));
 
     // Distinct synthetic outlines expose duplicated, stretched or misaligned panels.
     state.assets.outlineImage.fill(Qt::red);
@@ -292,6 +326,41 @@ bool verify(Session& session, const Step& step, bool pipelined)
     ok &= require(!pv.isNull() && pv.pixelColor(1, 1) == QColor(Qt::green)
         && pv.pixelColor(pv.width() - 2, pv.height() - 2) == QColor(Qt::green),
         QStringLiteral("one full-frame intro background replaces both playfields"));
+
+    // Exercise the same slot as IntroOverlay without loading banner assets.
+    QTemporaryDir fixture(QDir::current().filePath(QStringLiteral("drop-overlay-spec-XXXXXX")));
+    if (!fixture.isValid()) return false;
+    QFile overlay(fixture.filePath(QStringLiteral("Intro.qml")));
+    if (!overlay.open(QIODevice::WriteOnly)) return false;
+    overlay.write(R"(import QtQuick
+Item {
+    property int frame: 0
+    property bool chartPreviewMode: false
+    property bool stagePreviewHold: frame < 10
+    property size dropViewport
+    Item {
+        objectName: "introDropSlot"
+        anchors.centerIn: parent
+        width: parent.dropViewport.width
+        height: parent.dropViewport.height
+        visible: parent.stagePreviewHold
+    }
+})");
+    overlay.close();
+    if (!require(session.setupIntroOverlay(QUrl::fromLocalFile(overlay.fileName()), &error), error)) return false;
+    state.render.effects.dropFlash = {true, 0, 100};
+    state.beatDrops = {{0.4, 0.8}};
+    session.setFrameState(state);
+    session.setBackgroundFrame(background, true, true, 1.0);
+    session.setIntroFrame(2, true);
+    session.applyExportFrameTick(0.2, false, false, true, 0, 0.0);
+    const auto beforeDrop = session.renderFrame(&error);
+    session.applyExportFrameTick(0.4, false, false, true, 0, 0.0);
+    const auto entered = session.renderFrame(&error);
+    session.setIntroFrame(10, true);
+    const auto covered = session.renderFrame(&error);
+    ok &= require(!beforeDrop.isNull() && !entered.isNull() && entered != beforeDrop && covered == beforeDrop,
+        QStringLiteral("PV intro shows a Drop under the card and clears it at the wipe"));
     return ok;
 }
 

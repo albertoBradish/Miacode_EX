@@ -24,6 +24,11 @@ struct TimelineTimingPoint {
     bool startsMeter() const { return meterExplicit && quarterBeat == meterStartQuarterBeat; }
 };
 
+struct TimelineVigCue {
+    double quarterBeat = 0.0;
+    bool focus = false;
+};
+
 struct TimelineBeatMarker {
     double second = 0.0;
     bool major = false;

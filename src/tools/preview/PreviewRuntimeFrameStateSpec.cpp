@@ -205,10 +205,16 @@ bool verifyChartIntroInnerBrightness(QTextStream& err)
     runtime.setBackgroundBrightnessOuter(0.4);
     runtime.setShowTimestamp(true);
     runtime.setShowChartInfoHud(true);
+    miacode::preview_video::PreviewEffects effects;
+    effects.dropSpectrum.enabled = true;
+    effects.dropFlash.enabled = true;
+    runtime.setEffects(effects);
+    runtime.setBeatDrops({{0.0, 1.0}});
     runtime.setIntroOverlayData({}, {}, {}, {}, {{QStringLiteral("chartPreviewMode"), true}});
     runtime.setIntroOverlayFrame(miacode::intro::kPvPreviewCoveredFrame - 1, true);
 
-    bool ok = true;
+    bool ok = require(runtime.frameStateSnapshot()->render.effects == effects,
+        QStringLiteral("moving chart intro keeps both Drop effects"), err);
     for (double inner : {0.0, 1.0, 0.2}) {
         runtime.setBackgroundBrightnessInner(inner);
         ok &= require(runtime.frameStateSnapshot()->render.backgroundBrightnessInner == inner,
@@ -216,6 +222,8 @@ bool verifyChartIntroInnerBrightness(QTextStream& err)
     }
     runtime.setIntroOverlayFrame(miacode::intro::kPvPreviewCoveredFrame, true);
     const auto cycleTwo = runtime.frameStateSnapshot();
+    ok &= require(!cycleTwo->render.effects.hasDropEffects() && runtime.frameState().render.effects == effects,
+                  QStringLiteral("parked intro frame cannot hold a Drop flash over the wipe"), err);
     ok &= require(cycleTwo->render.backgroundBrightnessInner == 0.2
                   && cycleTwo->render.backgroundBrightnessOuter == 0.4,
                   QStringLiteral("chart intro transition uses the configured brightness"), err);
@@ -229,6 +237,7 @@ bool verifyChartIntroInnerBrightness(QTextStream& err)
                   QStringLiteral("gameplay HUD returns while the intro wipe is still active"), err);
     runtime.clearIntroOverlay();
     const auto body = runtime.frameStateSnapshot();
+    ok &= require(body->render.effects == effects, QStringLiteral("body restores Drop effects"), err);
     ok &= require(body->render.backgroundBrightnessInner == 0.2
                   && body->render.backgroundBrightnessOuter == 0.4,
                   QStringLiteral("leaving the intro preserves the gameplay brightness"), err);

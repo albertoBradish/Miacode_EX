@@ -248,7 +248,7 @@ struct Scene {
     QVector<Rect> waveformBars;
     QVector<Line> gridLines;
     QVector<Rect> dropRegionRects;
-    std::optional<TextLabel> dropRegionLabel;
+    QVector<TextLabel> dropRegionLabels;
     QVector<Rect> frameRects;
     QVector<Line> frameLines;
     QVector<TextLabel> laneLabels;

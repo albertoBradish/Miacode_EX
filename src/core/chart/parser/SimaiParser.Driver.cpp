@@ -986,8 +986,13 @@ SimaiParseResult parseInternal(
                 flushToken(lineNumber);
                 const auto body = QStringView(line).trimmed();
                 if (grid) {
-                    if (const auto marker = dropDirective(body))
+                    if (const auto marker = dropDirective(body)) {
                         grid->boundaries.append({lineOffset, state.second, *marker});
+                    } else if (const auto vig = vigDirective(body); vig != VigDirective::None) {
+                        using Marker = SimaiChartGrid::DropMarker;
+                        grid->vigBoundaries.append({lineOffset, state.second, vig == VigDirective::Pair
+                            ? Marker::Pair : vig == VigDirective::In ? Marker::Start : Marker::End});
+                    }
                     break;
                 }
                 if (!visualAidChartEnded) {

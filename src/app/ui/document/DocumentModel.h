@@ -274,6 +274,7 @@ public:
     Q_INVOKABLE QVariantList chartTransformMenu() const;
     Q_INVOKABLE QVariantList handOrderMenu() const;
     miacode::simai::SimaiTimingMetadata chartTimingMetadata() const;
+    chart_preview::TimelineActions timelineActions(double second, int anchor, int position) const;
     std::optional<chart_preview::DropEdit> planSelectionDrop(const QString& text, int anchor, int position) const;
     miacode::ChartWorkspaceSnapshot chartWorkspaceSnapshot() const;
     Q_INVOKABLE QString chartTransformMoreLabel() const;

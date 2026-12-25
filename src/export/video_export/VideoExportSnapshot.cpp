@@ -12,8 +12,6 @@
 #include "core/analysis/MuriAnalyzer.h"
 
 #include <QDir>
-#include <QJsonArray>
-#include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
 #include <QStringDecoder>
@@ -110,38 +108,6 @@ QString jsonString(const QJsonObject& object, const char* key)
     return object.value(QLatin1String(key)).toString();
 }
 
-using miacode::chart_preview::MediaRange;
-using miacode::chart_preview::MediaRanges;
-
-void writeDrop(QJsonObject& render, const QString& key, const std::optional<MediaRanges>& ranges)
-{
-    if (!ranges) return;
-    if (ranges->isEmpty()) {
-        render.insert(key, QJsonValue::Null);
-        return;
-    }
-    QJsonArray entries;
-    for (const auto& range : *ranges)
-        entries.append(QJsonObject{{"start", range.startSeconds}, {"end", range.endSeconds}});
-    render.insert(key, entries.size() == 1 ? entries.at(0) : QJsonValue(entries));
-}
-
-bool readDrop(const QJsonValue& value, std::optional<MediaRanges>& ranges)
-{
-    if (value.isUndefined()) return true;
-    ranges.emplace();
-    if (value.isNull()) return true;
-    const auto entries = value.isArray() ? value.toArray() : QJsonArray{value};
-    for (const auto& entry : entries) {
-        const auto obj = entry.toObject();
-        const MediaRange range{obj.value("start").toDouble(-1), obj.value("end").toDouble(-1)};
-        if (!range.isValid() || (!ranges->isEmpty() && ranges->last().endSeconds > range.startSeconds))
-            return false;
-        ranges->append(range);
-    }
-    return true;
-}
-
 }  // namespace
 
 QJsonObject VideoExportSnapshot::toJson() const
@@ -190,11 +156,6 @@ QJsonObject VideoExportSnapshot::toJson() const
     render.insert(QStringLiteral("completion_display"), static_cast<int>(completionDisplay));
     render.insert(QStringLiteral("firework_style"), QString::fromLatin1(fireworkStyleToken(fireworkStyle)));
     render.insert(QStringLiteral("effects"), effects.toJson());
-    if (effects.usesDrop()) {
-        writeDrop(render, QStringLiteral("beat_drop"), editorBeatDrops);
-        if (!secondChartPath.isEmpty())
-            writeDrop(render, QStringLiteral("second_beat_drop"), secondEditorBeatDrops);
-    }
     render.insert(QStringLiteral("smooth_brightness"), smoothBrightness);
     render.insert(QStringLiteral("outline_variant"), outlineVariantToken(outlineVariant));
     render.insert(QStringLiteral("background_scale_mode"), QString::fromLatin1(backgroundScaleModeToken(backgroundScaleMode)));
@@ -303,6 +264,7 @@ QJsonObject VideoExportSnapshot::toJson() const
     }
     introObject.insert(QStringLiteral("pv_preview_media_duration"), intro.pvPreviewMediaDuration);
     introObject.insert(QStringLiteral("pv_preview_end_seconds"), intro.pvPreviewEndSeconds);
+    introObject.insert(QStringLiteral("preview_window_mode"), static_cast<int>(intro.previewWindowMode));
     introObject.insert(QStringLiteral("preview_window_source"), static_cast<int>(intro.previewWindowSource));
     introObject.insert(QStringLiteral("pv_preview_start_seconds"), intro.pvPreviewStartSeconds);
     introObject.insert(QStringLiteral("pv_preview_brightness"), intro.pvPreviewBrightness);
@@ -387,11 +349,6 @@ bool VideoExportSnapshot::fromJson(
     parsed.completionDisplay = completionDisplayFromId(render.value(QStringLiteral("completion_display")).toInt(static_cast<int>(CompletionDisplay::Both)));
     parsed.fireworkStyle = fireworkStyleFromToken(render.value(QStringLiteral("firework_style")).toString());
     const auto effectSettings = render.value(QStringLiteral("effects"));
-    if (!readDrop(render.value("beat_drop"), parsed.editorBeatDrops)
-        || !readDrop(render.value("second_beat_drop"), parsed.secondEditorBeatDrops)) {
-        if (errorMessage) *errorMessage = QStringLiteral("invalid beat Drop range");
-        return false;
-    }
     if (!effectSettings.isUndefined()
         && (!effectSettings.isObject() || !parsed.effects.applyJson(effectSettings.toObject()))) {
         if (errorMessage) *errorMessage = QStringLiteral("invalid render.effects in export snapshot");
@@ -558,6 +515,10 @@ bool VideoExportSnapshot::fromJson(
     parsed.intro.pvPreviewMediaDuration = qMax(0.0, introObject.value(QStringLiteral("pv_preview_media_duration")).toDouble());
     parsed.intro.pvPreviewEndSeconds = qMax(0.0,
         introObject.value(QStringLiteral("pv_preview_end_seconds")).toDouble());
+    using IntroWindowMode = miacode::chart_preview::IntroWindowMode;
+    const int mode = introObject.value(QStringLiteral("preview_window_mode")).toInt(-1);
+    if (mode >= static_cast<int>(IntroWindowMode::Automatic) && mode <= static_cast<int>(IntroWindowMode::Default))
+        parsed.intro.previewWindowMode = static_cast<IntroWindowMode>(mode);
     const int source = introObject.value(QStringLiteral("preview_window_source")).toInt(-1);
     using IntroWindowSource = miacode::chart_preview::IntroWindowSource;
     if (source >= static_cast<int>(IntroWindowSource::Explicit) && source <= static_cast<int>(IntroWindowSource::Default))
@@ -592,7 +553,7 @@ bool VideoExportSnapshot::fromJson(
 namespace {
 
 bool buildChartData(const VideoExportSnapshot& snapshot, const QString& text, int difficultyId,
-                    VideoExportChartData& chart, QString* errorMessage, bool second = false)
+                    VideoExportChartData& chart, QString* errorMessage, IntroBannerSpec* intro = nullptr)
 {
     const SimaiDocument document = SimaiDocument::fromText(text);
     const SimaiDifficultyData* difficulty = document.difficulty(difficultyId);
@@ -637,24 +598,17 @@ bool buildChartData(const VideoExportSnapshot& snapshot, const QString& text, in
     }
 
     chart.noteMarkers = shiftedNoteMarkers(nativeResult.noteMarkers, firstSeconds, NonFiniteHandling::Propagate);
-    if (snapshot.effects.usesDrop()) {
-        using namespace miacode::chart_preview;
-        // Drop ranges already use media time. Never add &first a second time.
-        const auto editorRange = second ? snapshot.secondEditorBeatDrops : snapshot.editorBeatDrops;
-        if (editorRange) {
-            chart.beatDrops = *editorRange;
-        } else {
-            const auto stored = storedDropSelection(document, difficultyId);
-            QString fingerprint;
-            if (stored && stored->source == DropSource::Auto) {
-                QFile track(snapshot.trackPath);
-                QCryptographicHash hash(QCryptographicHash::Sha256);
-                if (track.open(QIODevice::ReadOnly) && hash.addData(&track))
-                    fingerprint = dropInputFingerprint(document, difficultyId, QString::fromLatin1(hash.result().toHex()));
-            }
-            chart.beatDrops = readDropRegions(document, difficultyId, fingerprint).ranges;
-        }
+    if (intro && intro->previewWindowSource != miacode::chart_preview::IntroWindowSource::Explicit
+        && (intro->previewWindowSource == miacode::chart_preview::IntroWindowSource::Drop
+            || intro->previewWindowMode == miacode::chart_preview::IntroWindowMode::FollowDrop)) {
+        const double duration = intro->pvPreviewMediaDuration;
+        freezeIntroPreviewWindow(*intro, miacode::chart_preview::resolveIntroWindow(
+            document, difficultyId, {}, intro->previewWindowMode, duration), duration);
     }
+    // The frozen chart is authoritative even when it has no markers.
+    // Ignore obsolete beat_drop/second_beat_drop overrides from older workers.
+    if (snapshot.effects.usesDrop())
+        chart.beatDrops = miacode::chart_preview::readDropRegions(document, difficultyId).ranges;
     chart.timingPoints = nativeResult.timingPoints;
     chart.vigCues = nativeResult.vigCues;
     for (auto& point : chart.timingPoints) point.second += firstSeconds;
@@ -724,7 +678,6 @@ std::shared_ptr<const VideoExportChartData> prepareExportPartner(const VideoExpo
     VideoExportSnapshot snapshot;
     snapshot.secondChartPath = task.secondChartPath;
     snapshot.trackPath = task.trackPath;
-    snapshot.secondEditorBeatDrops = task.secondEditorBeatDrops;
     snapshot.effects = task.effects;
     snapshot.completionDisplay = task.completionDisplay;
     snapshot.measureLineMode = task.measureLineMode;
@@ -734,7 +687,7 @@ std::shared_ptr<const VideoExportChartData> prepareExportPartner(const VideoExpo
     snapshot.staticTapOnSlideThresholdSeconds = task.staticTapOnSlideThresholdSeconds;
     snapshot.showHandOrderAnnotations = task.showHandOrderAnnotations;
     auto chart = std::make_shared<VideoExportChartData>();
-    if (!buildChartData(snapshot, task.secondChartTextUtf8, task.secondDifficultyId, *chart, nullptr, true))
+    if (!buildChartData(snapshot, task.secondChartTextUtf8, task.secondDifficultyId, *chart, nullptr))
         return {};
     return chart;
 }
@@ -759,13 +712,14 @@ bool buildVideoExportTaskFromSnapshot(
     }
 
     VideoExportTask built;
-    if (!buildChartData(snapshot, snapshot.chartTextUtf8, snapshot.difficultyId, built, errorMessage)) {
+    built.intro = snapshot.intro;
+    if (!buildChartData(snapshot, snapshot.chartTextUtf8, snapshot.difficultyId, built, errorMessage, &built.intro)) {
         if (errorMessage && !snapshot.secondChartPath.isEmpty()) errorMessage->prepend(QStringLiteral("A: "));
         return false;
     }
     if (!snapshot.secondChartPath.isEmpty()) {
         auto second = std::make_shared<VideoExportChartData>();
-        if (!buildChartData(snapshot, snapshot.secondChartTextUtf8, snapshot.secondDifficultyId, *second, errorMessage, true)) {
+        if (!buildChartData(snapshot, snapshot.secondChartTextUtf8, snapshot.secondDifficultyId, *second, errorMessage)) {
             if (errorMessage) errorMessage->prepend(QStringLiteral("B: "));
             return false;
         }
@@ -850,7 +804,6 @@ bool buildVideoExportTaskFromSnapshot(
     built.showMeterHud = snapshot.showMeterHud;
     built.showModsHud = snapshot.showModsHud;
 
-    built.intro = snapshot.intro;
     built.introSoundFileName = snapshot.introSoundFileName;
     built.centerDisplayMode = snapshot.centerDisplayMode;
     built.skinLoadWaitMs = qBound(0, snapshot.skinLoadWaitMs, 20000);

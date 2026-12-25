@@ -649,13 +649,14 @@ ApplicationWindow {
     {
         seed.task.contentDurationSeconds = 120.0;
         auto document = SimaiDocument::fromText(QStringLiteral(
-            "&title=Preview ranges\n&demo_seek=4\n&demo_len=6\n&inote_5=(120){4}1,\nE\n"));
+            "&title=Preview ranges\n&demo_seek=4\n&demo_len=6\n&first=10\n&inote_5=(120){4}\n"
+            "||Drop\n1%1\n||Drop\n%2\n||Drop\n2%3\n||Drop\nE\n")
+            .arg(QString(15, u','), QString(25, u','), QString(7, u',')));
         using namespace miacode::chart_preview;
-        std::optional<DropSelection> drop = DropSelection{{30.0, 33.5}, DropSource::Manual, {}};
         miacode::ui::ExportSession session(notifications, historyRequests, progress, appearance, seedSlot, preview);
         session.setChartPreviewContextProvider([&](int) {
             return miacode::ui::ExportSession::ChartPreviewContext{
-                seed.task.chartPath, 1, &document, {}, drop, 120.0, {{10.0, 17.5}, {30.0, 33.5}}};
+                seed.task.chartPath, 1, &document, 120.0, readDropRegions(document, 5).ranges};
         });
         bool revisionPublished = false;
         seed.onStartAudition = [&] {
@@ -699,6 +700,14 @@ ApplicationWindow {
         session.adoptDropRange();
         expect(session.exportStartSeconds() == 30.0 && session.exportEndSeconds() == 33.5,
             "the drop shortcut adopts both endpoints even below the usual five-second minimum");
+        document.ensureDifficulty(5).chart.remove(QStringLiteral("||Drop"));
+        session.chartPreviewContextChanged();
+        expect(!session.dropAvailable() && session.dropRanges().isEmpty()
+            && session.previewIntroSpec().previewWindowSource == IntroWindowSource::Default,
+            "deleting all markers also clears the explicit follow source");
+        session.setIntroWindowModeIndex(0);
+        expect(session.introPvStartSeconds() == 4.0 && session.introPvSegmentSeconds() == 6.0,
+            "the independent demo survives removing the last pair");
         session.leave();
     }
     {

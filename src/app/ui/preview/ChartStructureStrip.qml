@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import QtQml.Models
 import MiaCode.UI
 
 Item {
@@ -40,6 +41,15 @@ Item {
     AppMenu {
         id: dropMenu
         hugContent: true
+        Instantiator {
+            model: root.structure?.legacyManualAvailable ? 1 : 0
+            delegate: AppMenuItem {
+                text: qsTrId("structure.adopt_legacy")
+                onTriggered: root.structure.adoptLegacyManualDrop()
+            }
+            onObjectAdded: (index, item) => dropMenu.addItem(item)
+            onObjectRemoved: (index, item) => dropMenu.removeItem(item)
+        }
         AppMenuItem {
             text: root.structure?.determiningDrop ? qsTrId("structure.cancel_analysis") : qsTrId("structure.determine")
             enabled: root.available

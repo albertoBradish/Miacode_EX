@@ -684,7 +684,6 @@ void miacode::runtime::VideoExportHost::updatePartnerPreview(const VideoExportTa
         if (last.secondDifficultyId == task.secondDifficultyId
             && last.secondChartPath == task.secondChartPath
             && last.secondChartTextUtf8 == task.secondChartTextUtf8
-            && last.secondEditorBeatDrops == task.secondEditorBeatDrops
             && last.trackPath == task.trackPath
             && last.measureLineMode == task.measureLineMode
             && last.measureLineCustomBeats == task.measureLineCustomBeats

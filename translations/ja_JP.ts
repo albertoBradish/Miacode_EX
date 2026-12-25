@@ -6999,6 +6999,38 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</sou
         <source>Lane order</source>
         <translation>レーンの順序</translation>
     </message>
+    <message id="timeline.marker.drop">
+        <source>Set as Drop</source>
+        <translation>Drop に設定</translation>
+    </message>
+    <message id="timeline.marker.demo">
+        <source>Set as preview</source>
+        <translation>試聴に設定</translation>
+    </message>
+    <message id="timeline.marker.vig">
+        <source>Add vignette</source>
+        <translation>暗転を追加</translation>
+    </message>
+    <message id="timeline.marker.point">
+        <source>One marker at %1</source>
+        <translation>マーカー1個 %1</translation>
+    </message>
+    <message id="timeline.marker.invalid">
+        <source>Check beat or marker pairing</source>
+        <translation>拍位置とマーカーの対応を確認</translation>
+    </message>
+    <message id="timeline.demo.invalid">
+        <source>No valid preview time</source>
+        <translation>試聴時刻が無効です</translation>
+    </message>
+    <message id="timeline.demo.saved">
+        <source>Preview time updated</source>
+        <translation>試聴時間を更新しました</translation>
+    </message>
+    <message id="structure.adopt_legacy">
+        <source>Insert previous manual Drop on the beat grid</source>
+        <translation>旧手動 Drop を拍に合わせて挿入</translation>
+    </message>
     <message id="timeline.comment.add">
         <source>Add comment</source>
         <translation>コメントを追加</translation>
@@ -7130,6 +7162,10 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</sou
     <message id="structure.manual_audio_changed">
         <source>Audio changed. Review the manual drop</source>
         <translation>音声が変更されました。手動ドロップを確認してください</translation>
+    </message>
+    <message id="structure.marked">
+        <source>Drop marked in chart</source>
+        <translation>譜面に Drop を設定済み</translation>
     </message>
     <message id="structure.manual">
         <source>Manual drop</source>

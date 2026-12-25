@@ -338,7 +338,6 @@ ChartStructureModel::Result ChartStructureModel::calculate(
         }
     }
     if (result.audioAvailable && result.validChart) {
-        result.fingerprint = combineDropFingerprints(input.chartFingerprint, result.audioHash);
         result.candidates = recommendDrops(audio, result.pressure);
     }
     return result;
@@ -387,19 +386,6 @@ double ChartStructureModel::mediaDuration() const
     return result_ ? std::max(playbackDuration_, result_->pressure.durationSeconds) : playbackDuration_;
 }
 
-QString ChartStructureModel::inputFingerprint() const { return result_ ? result_->fingerprint : QString(); }
-
-QString ChartStructureModel::audioFingerprint() const { return result_ ? result_->audioHash : QString(); }
-
-QString ChartStructureModel::inputFingerprintForDifficulty(int difficultyId) const
-{
-    if (difficultyId == input_.difficulty) return inputFingerprint();
-    if (audioFingerprint().isEmpty()) return {};
-    const auto stored = storedDropSelection(workspace_.document(), difficultyId);
-    if (!stored || stored->source != DropSource::Auto) return {};
-    return dropInputFingerprint(workspace_.document(), difficultyId, audioFingerprint());
-}
-
 const ChartStructureModel::DropCache& ChartStructureModel::drops(int id, bool requireGrid) const
 {
     auto& cache = dropCache_[id];
@@ -410,15 +396,10 @@ const ChartStructureModel::DropCache& ChartStructureModel::drops(int id, bool re
         cache.grid = SimaiParser::parseGrid(difficulty->chart, simai::buildTimingMetadata(document));
         cache.gridReady = true;
     }
-    // Playback may still report the previous difficulty's duration. A pressure
-    // curve can also stop before the final rests. Only decoded audio bounds a pair.
-    const double duration = result_ ? result_->audioDuration : 0.0;
-    const auto fingerprint = inputFingerprintForDifficulty(id);
-    if (cache.duration != duration || cache.fingerprint != fingerprint || cache.revision != input_.revision) {
-        cache.duration = duration;
-        cache.fingerprint = fingerprint;
+    if (!cache.resolved || cache.revision != input_.revision) {
         cache.revision = input_.revision;
-        cache.regions = readDropRegions(document, id, fingerprint, duration, &cache.grid);
+        cache.regions = readDropRegions(document, id, &cache.grid);
+        cache.resolved = true;
     }
     return cache;
 }
@@ -428,33 +409,18 @@ MediaRanges ChartStructureModel::effectiveDropsForDifficulty(int id) const
     return drops(id).regions.ranges;
 }
 
-std::optional<DropSelection> ChartStructureModel::effectiveDropForDifficulty(int id) const
-{
-    const auto& cache = drops(id);
-    const auto& regions = cache.regions;
-    if (regions.ranges.isEmpty()) return {};
-    if (!regions.annotated) return readDropSelection(workspace_.document(), id, cache.fingerprint, cache.duration);
-    return DropSelection{regions.ranges.last(), DropSource::Manual, {}};
-}
-
 QVariantMap ChartStructureModel::demoSuggestion(int id) const
 {
-    const auto selection = effectiveDropForDifficulty(id);
-    if (!selection) return {};
-    const auto& range = selection->range;
+    const auto& ranges = drops(id).regions.ranges;
+    if (ranges.isEmpty()) return {};
+    const auto& range = ranges.last();
     return {{QStringLiteral("start"), range.startSeconds}, {QStringLiteral("end"), range.endSeconds}};
 }
 
 QString ChartStructureModel::status() const
 {
     if (drops(input_.difficulty).regions.malformed) return qtTrId("structure.invalid_pair");
-    const auto selection = effectiveDropForDifficulty(input_.difficulty);
-    if (selection) {
-        if (selection->source == DropSource::Auto) return qtTrId("structure.detected");
-        if (result_ && !selection->inputFingerprint.isEmpty() && selection->inputFingerprint != result_->audioHash)
-            return qtTrId("structure.manual_audio_changed");
-        return qtTrId("structure.manual");
-    }
+    if (dropAvailable()) return qtTrId("structure.marked");
     if (pending()) return qtTrId("structure.analyzing");
     if (cancelled_) return qtTrId("structure.canceled");
     if (!result_) return qtTrId("structure.wait_for_pause");
@@ -531,9 +497,34 @@ QVariantMap ChartStructureModel::pressureAt(double seconds) const
 
 bool ChartStructureModel::requestEdit(const DropEdit& edit)
 {
-    const auto before = input_.revision;
-    emit editRequested(edit.begin, edit.end, edit.replacement, input_.difficulty, before, input_.generation);
-    return workspace_.snapshot().revision != before;
+    const auto before = workspace_.snapshot();
+    if (before.revision != input_.revision || before.documentOpenGeneration != input_.generation
+        || before.activeDifficultyId != input_.difficulty || workspace_.isNetPreview()) return false;
+    const QString expected = QString(input_.chart).replace(edit.begin, edit.end - edit.begin, edit.replacement);
+    emit editRequested(edit.begin, edit.end, edit.replacement, input_.difficulty, before.revision, input_.generation);
+    const auto after = workspace_.snapshot();
+    const auto* difficulty = workspace_.document().difficulty(before.activeDifficultyId);
+    return after.revision != before.revision && after.documentOpenGeneration == before.documentOpenGeneration
+        && after.activeDifficultyId == before.activeDifficultyId && difficulty && difficulty->chart == expected;
+}
+
+bool ChartStructureModel::legacyManualAvailable() const
+{
+    if (!available() || workspace_.isNetPreview() || drops(input_.difficulty).regions.annotated) return false;
+    const auto stored = storedDropSelection(workspace_.document(), input_.difficulty);
+    return stored && stored->source == DropSource::Manual;
+}
+
+void ChartStructureModel::adoptLegacyManualDrop()
+{
+    if (!legacyManualAvailable()) return;
+    const auto stored = storedDropSelection(workspace_.document(), input_.difficulty);
+    const auto& cache = drops(input_.difficulty, true);
+    bool valid = false;
+    timeline::offset::parsedFirstSeconds(workspace_.document().first, &valid);
+    const auto edit = planDropEdit(input_.chart, cache.grid, cache.regions, input_.first, 0, 0, 0, stored->range);
+    if (!valid || !edit) emit determinationFeedback(qtTrId("structure.invalid_pair"));
+    else emit determinationFeedback(requestEdit(*edit) ? qtTrId("structure.added") : qtTrId("editor.transform_review_stale"));
 }
 
 void ChartStructureModel::determineDrop()

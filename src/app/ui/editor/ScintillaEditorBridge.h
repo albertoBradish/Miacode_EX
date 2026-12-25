@@ -150,6 +150,8 @@ public:
     Q_INVOKABLE bool applyHandOrderAnalysis();
     Q_INVOKABLE bool prepareNativeSlideSplit();
     Q_INVOKABLE bool applyNativeSlideSplit();
+    Q_INVOKABLE QVariantMap prepareTimelineActions(double second);
+    Q_INVOKABLE QString applyTimelineAction(const QString& action);
     Q_INVOKABLE bool prepareSelectionDrop();
     Q_INVOKABLE bool applySelectionDrop();
     Q_INVOKABLE bool applyDropEdit(int begin, int end, const QString& replacement,
@@ -307,6 +309,14 @@ private:
         int end;
     };
     std::optional<PendingDrop> pendingDrop_;
+    struct TimelineRequest {
+        chart_preview::TimelineActions actions;
+        int difficulty;
+        quint64 revision;
+        quint64 generation;
+        chart_selection::NoteRanges ranges;
+    };
+    std::optional<TimelineRequest> timelineRequest_;
     qulonglong generation_ = 0;
     qulonglong synchronizedRevision_ = ~qulonglong(0);
     bool ready_ = false;

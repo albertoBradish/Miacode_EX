@@ -232,8 +232,10 @@ int main(int argc, char** argv)
             scene.commentHitAreas.first().rect.center() - QPointF(scene.horizontalScrollValue, 0)).toPoint();
         commentRequests.clear();
         QTest::mouseClick(&window, Qt::RightButton, Qt::NoModifier, point);
-        expect(commentRequests.size() == 1 && commentRequests.first()[0].toDouble() == 0.75,
-            "the full displayed label targets its anchor even away from its first pixel");
+        const double pointerSecond = SceneBuilder::sceneXToChartSecond(scene, scene.axisProjection().toAxis(point).x());
+        expect(commentRequests.size() == 1 && commentRequests.first()[0].toDouble() == 0.75
+            && qAbs(commentRequests.first()[2].toDouble() - pointerSecond) < 1e-6,
+            "comment edits target the label anchor while selection hit tests use the actual pointer time");
     }
     window.hide();
     return ok ? 0 : 1;

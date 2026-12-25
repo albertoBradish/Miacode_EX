@@ -21,7 +21,7 @@ bool near(double a, double b) { return std::abs(a - b) < 1e-6; }
 bool verifyPairedSnapshot()
 {
     VideoExportSnapshot source;
-    source.chartTextUtf8 = QStringLiteral("&title=A\n&first=0.25\n&lv_5=12\n&inote_5=(120){4}1,2,\nE\n");
+    source.chartTextUtf8 = QStringLiteral("&title=A\n&first=0.25\n&lv_5=12\n&inote_5=(120){4}\n||Drop\n1,2,\n||Drop\nE\n");
     source.difficultyId = 5;
     source.outputPath = QStringLiteral("pair.mp4");
     source.contentDurationSeconds = 4.0;
@@ -31,7 +31,7 @@ bool verifyPairedSnapshot()
     source.effects.beat = {true, 0, 56};
     source.effects.beatTrigger = miacode::preview_video::PreviewEffects::Drop;
     source.effects.beatInterval = 2.0;
-    source.editorBeatDrops = miacode::chart_preview::MediaRanges{{0.5, 1.8}, {2.1, 3.25}};
+    const miacode::chart_preview::MediaRanges primaryDrops{{0.25, 1.25}};
     source.effects.trail = {true, 1, 82};
     bool ok = require(!source.toJson().contains(QStringLiteral("second_chart")),
         "single-chart snapshots keep their original wire format");
@@ -50,13 +50,13 @@ bool verifyPairedSnapshot()
         onlyDrop.effects = {};
         onlyDrop.effects.dropSpectrum = {true, miacode::preview_video::PreviewEffects::Peaks, 80};
         onlyDrop.effects.dropFlash = {true, 0, 45};
-        onlyDrop.secondEditorBeatDrops = miacode::chart_preview::MediaRanges{{0.2, 1.2}};
+        onlyDrop.secondChartTextUtf8.replace("5,6,7,8,", "\n||Drop\n5,6,\n||Drop\n7,8,");
         VideoExportSnapshot frozen;
         VideoExportTask pair;
         ok &= require(VideoExportSnapshot::fromJson(onlyDrop.toJson(), &frozen, &error)
             && buildVideoExportTaskFromSnapshot(frozen, &pair, &error) && pair.secondChart
-            && pair.effects == onlyDrop.effects && pair.beatDrops == *onlyDrop.editorBeatDrops
-            && pair.secondChart->beatDrops == *onlyDrop.secondEditorBeatDrops,
+            && pair.effects == onlyDrop.effects && pair.beatDrops == primaryDrops
+            && pair.secondChart->beatDrops == miacode::chart_preview::MediaRanges{{1.5, 3.5}},
             "standalone Drop effects carry independent media windows through the worker snapshot");
     }
     const auto& b = *task.secondChart;
@@ -92,35 +92,36 @@ bool verifyPairedSnapshot()
         excessive.deluxeRate = 102.0;
         ok &= require(near(combinedDuoAchievement(excessive, excessive), 202.0), "the total never exceeds 202 percent");
     }
-    ok &= require(task.beatDrops == *source.editorBeatDrops && b.beatDrops.isEmpty(),
+    ok &= require(task.beatDrops == primaryDrops && b.beatDrops.isEmpty(),
         "Drop uses frozen media seconds without applying the first offset twice or leaking across players");
     {
         auto external = source;
         external.effects.beatTrigger = miacode::preview_video::PreviewEffects::Smart;
-        external.editorBeatDrops = miacode::chart_preview::MediaRanges{{0.25, 1.25}};
         external.secondChartTextUtf8 = QStringLiteral(
             "&first=1.5\n&lv_4=11\n&inote_4=(60){4}\n|| Drop Start\n5,\n|| Drop End\n"
             "6,\n||Drop\n7,8,\n||dRoP\nE\n");
         VideoExportSnapshot wire;
         VideoExportTask rebuilt;
-        ok &= require(external.toJson().value("render").toObject().value("beat_drop").isObject()
+        ok &= require(!external.toJson().value("render").toObject().contains("beat_drop")
             && VideoExportSnapshot::fromJson(external.toJson(), &wire, &error)
             && buildVideoExportTaskFromSnapshot(wire, &rebuilt, &error) && rebuilt.secondChart
-            && rebuilt.beatDrops == *external.editorBeatDrops
+            && rebuilt.beatDrops == primaryDrops
             && rebuilt.secondChart->beatDrops == miacode::chart_preview::MediaRanges{{1.5, 2.5}, {3.5, 5.5}},
-            "Smart reads legacy single-object snapshots and independent partner comment pairs");
+            "Smart uses only the independent frozen chart texts");
         auto stored = source;
         stored.secondChartTextUtf8.prepend(QStringLiteral(
             "&miacode_drop_start_4=1.75\n&miacode_drop_end_4=3.5\n&miacode_drop_source_4=manual\n"));
         VideoExportTask pair;
-        ok &= require(buildVideoExportTaskFromSnapshot(stored, &pair, &error) && pair.secondChart
-            && pair.secondChart->beatDrops == miacode::chart_preview::MediaRanges{{1.75, 3.5}},
-            "external charts use their own stored Drop");
-        stored.secondEditorBeatDrops = miacode::chart_preview::MediaRanges{};
+        auto oldWire = stored.toJson();
+        auto render = oldWire.value("render").toObject();
+        render.insert("beat_drop", QJsonObject{{"start", 1}, {"end", 2}});
+        render.insert("second_beat_drop", QJsonObject{{"start", 1}, {"end", 2}});
+        oldWire.insert("render", render);
         VideoExportSnapshot cleared;
-        ok &= require(VideoExportSnapshot::fromJson(stored.toJson(), &cleared, &error)
+        ok &= require(VideoExportSnapshot::fromJson(oldWire, &cleared, &error)
             && buildVideoExportTaskFromSnapshot(cleared, &pair, &error) && pair.secondChart
-            && pair.secondChart->beatDrops.isEmpty(), "a cleared Drop stays empty after serialization");
+            && pair.beatDrops == primaryDrops && pair.secondChart->beatDrops.isEmpty(),
+            "stale worker overrides and old manual metadata never restore missing marker pairs");
     }
     ok &= require(restored.effects == source.effects && task.effects == source.effects,
         "paired export freezes one effects configuration for both charts");

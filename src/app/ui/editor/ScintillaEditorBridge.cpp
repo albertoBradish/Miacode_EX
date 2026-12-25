@@ -1457,6 +1457,44 @@ bool ScintillaEditorBridge::applyBpmImport(const QString& original, const QStrin
     forceActiveFocus();
     return success;
 }
+QVariantMap ScintillaEditorBridge::prepareTimelineActions(double second)
+{
+    timelineRequest_.reset();
+    if (!ready_ || !documentSession_ || synchronizing_ || handlingIme_ || imeComposing_
+        || send(SCI_GETREADONLY) || generation_ != documentSession_->documentOpenGeneration()
+        || document_.text() != documentSession_->chartText()) return {};
+    const int id = documentSession_->currentDifficultyId();
+    if (id <= 0 || document_.scope() != QStringLiteral("difficulty:%1").arg(id)) return {};
+    const auto ranges = selectionRanges();
+    const auto actions = documentSession_->timelineActions(second, ranges.isEmpty() ? 0 : ranges.first().start,
+        ranges.isEmpty() ? 0 : ranges.last().end);
+    timelineRequest_ = TimelineRequest{actions, id, documentSession_->documentRevision(), generation_, ranges};
+    return {{QStringLiteral("drop"), actions.drop.has_value()}, {QStringLiteral("vig"), actions.vig.has_value()},
+        {QStringLiteral("demo"), actions.demo.isValid()}, {QStringLiteral("selection"), actions.usesSelection},
+        {QStringLiteral("start"), actions.demo.startSeconds}, {QStringLiteral("end"), actions.demo.endSeconds},
+        {QStringLiteral("marker"), actions.markerSecond}};
+}
+
+QString ScintillaEditorBridge::applyTimelineAction(const QString& action)
+{
+    const auto request = std::exchange(timelineRequest_, std::nullopt);
+    if (!request || !ready_ || !documentSession_ || synchronizing_ || handlingIme_ || imeComposing_
+        || send(SCI_GETREADONLY) || generation_ != request->generation
+        || request->generation != documentSession_->documentOpenGeneration()
+        || request->revision != documentSession_->documentRevision()
+        || request->difficulty != documentSession_->currentDifficultyId()
+        || document_.text() != documentSession_->chartText() || request->ranges != selectionRanges())
+        return qtTrId("timeline.comment.stale");
+    const auto& actions = request->actions;
+    if (action == QLatin1String("demo") && actions.demo.isValid())
+        return documentSession_->applyDemoWindow(actions.demo.startSeconds, actions.demo.endSeconds);
+    const auto& edit = action == QLatin1String("drop") ? actions.drop : actions.vig;
+    if ((action != QLatin1String("drop") && action != QLatin1String("vig")) || !edit)
+        return qtTrId("timeline.marker.invalid");
+    return applyDropEdit(edit->begin, edit->end, edit->replacement, request->difficulty,
+        request->revision, request->generation) ? QString{} : qtTrId("timeline.comment.stale");
+}
+
 bool ScintillaEditorBridge::prepareSelectionDrop()
 {
     pendingDrop_.reset();
@@ -1489,7 +1527,7 @@ bool ScintillaEditorBridge::applyDropEdit(int begin, int end, const QString& rep
         || generation_ != generation || documentSession_->documentOpenGeneration() != generation
         || document_.scope() != QStringLiteral("difficulty:%1").arg(difficulty)
         || documentSession_->documentRevision() != revision
-        || document_.text() != documentSession_->chartText() || begin < 0 || end <= begin
+        || document_.text() != documentSession_->chartText() || begin < 0 || end < begin
         || end > document_.text().size() || replacement.isEmpty()) return false;
     miacode::editor::SimaiTextEditResult edit;
     edit.consumed = edit.transaction.hasEdit = true;

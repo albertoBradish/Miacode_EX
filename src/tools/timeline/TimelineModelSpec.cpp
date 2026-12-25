@@ -1,4 +1,5 @@
 #include "core/chart/transform/ChartNormalization.h"
+#include "core/chart/ChartPreviewRegion.h"
 #include "timeline/model/Model.h"
 #include "app/runtime/ContentDurationConfig.h"
 #include "timeline/model/Internals.h"
@@ -888,6 +889,11 @@ int main(int argc, char** argv)
         expect(splitView.contains(QStringLiteral("sourceEditor: root.sourceEditorItem?.inputItem ?? null"))
                    && timelinePanel.contains(QStringLiteral("onCommentRequested:"))
                    && timelinePanel.contains(QStringLiteral("timelineItem.commentTarget("))
+                   && timelinePanel.contains(QStringLiteral("root.sourceEditor.prepareTimelineActions("))
+                   && timelinePanel.contains(QStringLiteral("root.sourceEditor.applyTimelineAction("))
+                   && timelinePanel.contains(QStringLiteral("timelineSetDrop"))
+                   && timelinePanel.contains(QStringLiteral("timelineSetDemo"))
+                   && timelinePanel.contains(QStringLiteral("timelineSetVig"))
                    && timelinePanel.contains(QStringLiteral("root.sourceEditor.applyTimelineComment(")),
                QStringLiteral("the independent timeline routes comment edits to its source editor"));
         const auto playingFlushStart = timelineTick.indexOf(
@@ -1270,6 +1276,30 @@ int main(int argc, char** argv)
         model.rebuildFromText(source, -0.25);
         const auto& snapshot = model.snapshot();
         const int afterFirst = source.indexOf(u'|');
+        auto document = SimaiDocument::createEmpty();
+        document.first = "-0.25";
+        document.ensureDifficulty(5).chart = source;
+        using namespace miacode::timeline;
+        for (auto mode : {TimelineAxisMode::Horizontal, TimelineAxisMode::Falling, TimelineAxisMode::Rising}) {
+            for (double zoom : {56.5, 240.0, 500.0}) {
+                Scene scene;
+                scene.viewportSize = QSize(900, 250);
+                scene.axisMode = mode;
+                scene.displayStartSeconds = -0.25;
+                scene.timelineLeft = 42;
+                scene.leadingCenteringPadding = 64;
+                scene.horizontalScrollValue = 31.75;
+                scene.pixelsPerSecond = zoom;
+                const auto projection = scene.axisProjection();
+                const double x = SceneBuilder::secondToSceneXExact(scene, 0.89) - scene.horizontalScrollValue;
+                const QPointF screen = projection.toScreenTransform().map(QPointF(x, 72));
+                const double time = SceneBuilder::sceneXToChartSecond(scene, projection.toAxis(screen).x());
+                const auto actions = miacode::chart_preview::planTimelineActions(document, 5, time, 0, 0);
+                expect(nearlyEqual(actions.markerSecond, 0.875) && nearlyEqual(actions.demo.startSeconds, 0.89)
+                    && actions.drop && actions.vig && !actions.usesSelection,
+                    QStringLiteral("scaled and scrolled axes use raw time for demo and nearest comma for both markers"));
+            }
+        }
         const auto first = snapshot.nearestCommentAnchor(-0.18);
         const auto empty = snapshot.nearestCommentAnchor(0.33);
         const auto changed = snapshot.nearestCommentAnchor(0.79);

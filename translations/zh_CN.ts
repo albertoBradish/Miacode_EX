@@ -2139,7 +2139,7 @@ Restore the backup from %1?</source>
     </message>
     <message id="structure.added">
         <source>Drop added. Save the chart to keep it.</source>
-        <translation>已添加 Drop，保存谱面后生效</translation>
+        <translation>已添加 Drop，请保存谱面以保留修改</translation>
     </message>
     <message id="effects.half_beat">
         <source>Twice per beat</source>
@@ -6999,6 +6999,38 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</sou
         <source>Lane order</source>
         <translation>键位排列</translation>
     </message>
+    <message id="timeline.marker.drop">
+        <source>Set as Drop</source>
+        <translation>设置成Drop</translation>
+    </message>
+    <message id="timeline.marker.demo">
+        <source>Set as preview</source>
+        <translation>设置成预览</translation>
+    </message>
+    <message id="timeline.marker.vig">
+        <source>Add vignette</source>
+        <translation>添加黑场</translation>
+    </message>
+    <message id="timeline.marker.point">
+        <source>One marker at %1</source>
+        <translation>单个标记 %1</translation>
+    </message>
+    <message id="timeline.marker.invalid">
+        <source>Check beat or marker pairing</source>
+        <translation>检查拍位或标记配对</translation>
+    </message>
+    <message id="timeline.demo.invalid">
+        <source>No valid preview time</source>
+        <translation>无有效预览时间</translation>
+    </message>
+    <message id="timeline.demo.saved">
+        <source>Preview time updated</source>
+        <translation>已更新预览时间</translation>
+    </message>
+    <message id="structure.adopt_legacy">
+        <source>Insert previous manual Drop on the beat grid</source>
+        <translation>按拍位插入旧手动 Drop</translation>
+    </message>
     <message id="timeline.comment.add">
         <source>Add comment</source>
         <translation>添加注释</translation>
@@ -7130,6 +7162,10 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</sou
     <message id="structure.manual_audio_changed">
         <source>Audio changed. Review the manual drop</source>
         <translation>音频已更换，请复核手动 Drop</translation>
+    </message>
+    <message id="structure.marked">
+        <source>Drop marked in chart</source>
+        <translation>谱面已标记 Drop</translation>
     </message>
     <message id="structure.manual">
         <source>Manual drop</source>

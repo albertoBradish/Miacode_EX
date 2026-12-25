@@ -191,7 +191,7 @@ bool writeDropSelection(SimaiDocument& document, int difficultyId, std::optional
 }
 
 DropRegions readDropRegions(const SimaiDocument& document, int difficultyId,
-    const QString& fingerprint, double duration, const SimaiChartGrid* parsedGrid)
+    const SimaiChartGrid* parsedGrid)
 {
     DropRegions result;
     const auto* difficulty = document.difficulty(difficultyId);
@@ -219,7 +219,7 @@ DropRegions readDropRegions(const SimaiDocument& document, int difficultyId,
                 } else if (start) {
                     // A negative &first can put the first chart cell before media zero.
                     const MediaRange range{std::max(0.0, *start), time};
-                    if (fitsMedia(range, duration)) result.ranges.append(range);
+                    if (range.isValid()) result.ranges.append(range);
                     else result.malformed = true;
                     start.reset();
                 } else {
@@ -243,16 +243,62 @@ DropRegions readDropRegions(const SimaiDocument& document, int difficultyId,
             }
         }
     }
-    const auto legacy = readDropSelection(document, difficultyId, fingerprint, duration);
-    if (legacy && (!result.annotated || legacy->source == DropSource::Manual)) {
-        const auto range = legacy->range;
-        auto it = std::lower_bound(result.ranges.cbegin(), result.ranges.cend(), range.startSeconds,
-            [](MediaRange other, double time) { return other.endSeconds <= time; });
-        if (it == result.ranges.cend() || range.endSeconds <= it->startSeconds)
-            result.ranges.insert(it, range);
-    }
     return result;
 }
+
+namespace {
+struct Span { int begin, end; };
+
+std::optional<Span> selectedContent(const QString& chart, int anchor, int position)
+{
+    int left = std::min(anchor, position), right = std::max(anchor, position);
+    if (left < 0 || right > chart.size() || left == right) return {};
+    const auto spans = simai::chartContentSpans(chart, left, right);
+    left = right;
+    for (const auto& span : spans) {
+        const auto content = QStringView(chart).mid(span.start, span.end - span.start).trimmed();
+        if (content.isEmpty()) continue;
+        const int start = int(content.data() - chart.constData());
+        left = std::min(left, start);
+        right = start + int(content.size());
+    }
+    if (left == right) return {};
+    return Span{left, right};
+}
+
+int afterTrailingComment(const QString& chart, int to)
+{
+    // Keep a trailing comment on its original line.
+    int tail = to;
+    while (tail < chart.size() && chart[tail] != u'\n' && chart[tail].isSpace()) ++tail;
+    if (tail < chart.size() && chart[tail] == u'|') {
+        const int lineEnd = chart.indexOf(u'\n', tail);
+        to = lineEnd < 0 ? int(chart.size()) : lineEnd;
+        if (to > 0 && chart[to - 1] == u'\r') --to;
+    }
+    return to;
+}
+
+DropEdit markSpans(const QString& chart, const QVector<Span>& spans, const QString& marker)
+{
+    const auto newline = chart.contains(QStringLiteral("\r\n")) ? QStringLiteral("\r\n") : QStringLiteral("\n");
+    QString text;
+    int from = -1;
+    int to = -1;
+    for (const auto span : spans) {
+        int begin = span.begin;
+        while (begin > 0 && chart[begin - 1] != u'\n' && chart[begin - 1].isSpace()) --begin;
+        if (from < 0) from = begin;
+        else text += chart.mid(to, begin - to);
+        to = afterTrailingComment(chart, span.end);
+        if (begin && chart[begin - 1] != u'\n') text += newline;
+        text += marker + newline + chart.mid(begin, to - begin)
+            + newline + marker;
+        if (to < chart.size() && chart[to] != u'\n' && chart[to] != u'\r') text += newline;
+    }
+    return DropEdit{from, to, text};
+}
+} // namespace
 
 std::optional<DropEdit> planDropEdit(const QString& chart, const SimaiChartGrid& grid,
     const DropRegions& existing, double first, double duration, int anchor, int position,
@@ -260,21 +306,13 @@ std::optional<DropEdit> planDropEdit(const QString& chart, const SimaiChartGrid&
 {
     if (!grid.valid || grid.cells.isEmpty() || (recommendation && (!recommendation->isValid() || existing.malformed)))
         return {};
-    int left = std::min(anchor, position), right = std::max(anchor, position);
+    int left = 0, right = 0;
     if (!recommendation) {
-        if (left < 0 || right > chart.size() || left == right) return {};
-        const auto spans = simai::chartContentSpans(chart, left, right);
-        left = right;
-        for (const auto& span : spans) {
-            const auto content = QStringView(chart).mid(span.start, span.end - span.start).trimmed();
-            if (content.isEmpty()) continue;
-            const int start = int(content.data() - chart.constData());
-            left = std::min(left, start);
-            right = start + int(content.size());
-        }
-        if (left == right) return {};
+        const auto content = selectedContent(chart, anchor, position);
+        if (!content) return {};
+        left = content->begin;
+        right = content->end;
     }
-    struct Span { int begin, end; };
     QVector<Span> spans;
     bool extending = false;
     bool insidePair = false;
@@ -317,35 +355,107 @@ std::optional<DropEdit> planDropEdit(const QString& chart, const SimaiChartGrid&
         extending = true;
     }
     if (spans.isEmpty()) return {};
-    const auto newline = chart.contains(QStringLiteral("\r\n")) ? QStringLiteral("\r\n") : QStringLiteral("\n");
-    QString text;
-    int from = -1;
-    int to = -1;
-    for (const auto span : spans) {
-        int begin = span.begin;
-        while (begin > 0 && chart[begin - 1] != u'\n' && chart[begin - 1].isSpace()) --begin;
-        if (from < 0) from = begin;
-        else text += chart.mid(to, begin - to);
-        to = span.end;
-        // Keep a trailing comment on its original line.
-        int tail = to;
-        while (tail < chart.size() && chart[tail] != u'\n' && chart[tail].isSpace()) ++tail;
-        if (tail < chart.size() && chart[tail] == u'|') {
-            const int lineEnd = chart.indexOf(u'\n', tail);
-            to = lineEnd < 0 ? int(chart.size()) : lineEnd;
-            if (to > 0 && chart[to - 1] == u'\r') --to;
+    return markSpans(chart, spans, QStringLiteral("||Drop"));
+}
+
+namespace {
+std::optional<DropEdit> timelineMarker(const QString& text, const QVector<SimaiChartGrid::Boundary>& boundaries,
+    const QString& marker, double start, double end, int begin, int finish)
+{
+    using Kind = SimaiChartGrid::DropMarker;
+    const bool single = begin == finish;
+    bool paired = false;
+    bool explicitOpen = false;
+    for (const auto& edge : boundaries) {
+        if (single) {
+            // Inserting one marker before a later bare marker would re-pair it.
+            if (edge.second == start || (edge.marker == Kind::Pair && edge.second > start)) return {};
+            if (edge.second > start) continue;
+            if (paired && edge.marker != Kind::Pair) return {};
+        } else if (edge.second > start) {
+            if (edge.second < end) return {};
+            break;
         }
-        if (begin && chart[begin - 1] != u'\n') text += newline;
-        text += QStringLiteral("||Drop") + newline + chart.mid(begin, to - begin)
-            + newline + QStringLiteral("||Drop");
-        if (to < chart.size() && chart[to] != u'\n' && chart[to] != u'\r') text += newline;
+        if (edge.marker == Kind::Pair) paired = !paired;
+        else explicitOpen = edge.marker == Kind::Start;
+        if (!single && edge.position >= begin) begin = int(text.indexOf(u'\n', edge.position)) + 1;
     }
-    return DropEdit{from, to, text};
+    if (explicitOpen || (!single && paired)) return {};
+    if (!single) {
+        if (begin < 0 || begin >= finish) return {};
+        return markSpans(text, {{begin, finish}}, marker);
+    }
+    const auto newline = text.contains(QStringLiteral("\r\n")) ? QStringLiteral("\r\n") : QStringLiteral("\n");
+    QString insertion;
+    if (begin > 0 && text[begin - 1] != u'\n') insertion += newline;
+    insertion += marker;
+    if (begin < text.size() && text[begin] != u'\r' && text[begin] != u'\n') insertion += newline;
+    return DropEdit{begin, begin, insertion};
+}
+} // namespace
+
+TimelineActions planTimelineActions(const SimaiDocument& document, int difficultyId,
+    double clickSecond, int anchor, int position)
+{
+    TimelineActions result;
+    const auto* difficulty = document.difficulty(difficultyId);
+    bool valid = false;
+    const double first = timeline::offset::parsedFirstSeconds(document.first, &valid);
+    if (!difficulty || !valid || !std::isfinite(clickSecond)) return result;
+    const auto& text = difficulty->chart;
+    const double oldLength = number(document, QStringLiteral("demo_len"));
+    const double length = oldLength > 0 ? oldLength : intro::kPvPreviewHoldSeconds;
+    if (clickSecond >= 0) result.demo = {clickSecond, clickSecond + length};
+    const auto grid = SimaiParser::parseGrid(text, simai::buildTimingMetadata(document));
+    if (!grid.valid || grid.cells.isEmpty()) return result;
+
+    double start = 0, end = 0;
+    int begin = 0, finish = 0;
+    const auto content = selectedContent(text, anchor, position);
+    if (content) {
+        for (const auto& cell : grid.cells) {
+            if (cell.begin >= content->end) break;
+            if (cell.end <= content->begin) continue;
+            if (!finish) {
+                start = cell.second;
+                begin = cell.begin;
+            }
+            finish = cell.end;
+            end = cell.nextSecond;
+        }
+        // Hit-test against the raw media time, before snapping the point.
+        if (finish && clickSecond >= first + start && clickSecond < first + end) {
+            result.usesSelection = true;
+            result.demo = {std::max(0.0, first + start), first + end};
+        }
+    }
+    if (!result.usesSelection) {
+        const double time = clickSecond - first;
+        const auto& last = grid.cells.last();
+        start = grid.cells.first().second;
+        begin = grid.cells.first().begin;
+        for (const auto& cell : grid.cells) {
+            if (std::abs(cell.second - time) < std::abs(start - time)) {
+                start = cell.second;
+                begin = cell.begin;
+            }
+            if (cell.second > time) break;
+        }
+        if (std::abs(last.nextSecond - time) < std::abs(start - time)) {
+            start = last.nextSecond;
+            begin = afterTrailingComment(text, last.end);
+        }
+        finish = begin;
+        end = start;
+    }
+    result.markerSecond = first + start;
+    result.drop = timelineMarker(text, grid.boundaries, QStringLiteral("||Drop"), start, end, begin, finish);
+    result.vig = timelineMarker(text, grid.vigBoundaries, QStringLiteral("||Vig"), start, end, begin, finish);
+    return result;
 }
 
 IntroWindow resolveIntroWindow(const SimaiDocument& document, int difficultyId,
-    std::optional<MediaRange> explicitOverride, IntroWindowMode mode, double mediaDuration,
-    const QString& currentFingerprint, std::optional<DropSelection> sessionDrop, bool preferSessionDrop)
+    std::optional<MediaRange> explicitOverride, IntroWindowMode mode, double mediaDuration)
 {
     const auto introRange = [mediaDuration](MediaRange range) {
         range.endSeconds = std::min(range.endSeconds, range.startSeconds + intro::kPvPreviewHoldSeconds);
@@ -360,14 +470,10 @@ IntroWindow resolveIntroWindow(const SimaiDocument& document, int difficultyId,
         if (demo.isValid()) return {introRange(demo), IntroWindowSource::Demo};
     }
     if (mode == IntroWindowMode::FollowDrop) {
-        if (sessionDrop && fitsMedia(sessionDrop->range, mediaDuration)
-            && (sessionDrop->source == DropSource::Manual || (!currentFingerprint.isEmpty()
-                && sessionDrop->inputFingerprint == currentFingerprint))) {
-            return {introRange(sessionDrop->range), IntroWindowSource::Drop};
-        }
-        if (!preferSessionDrop) {
-            const auto drops = readDropRegions(document, difficultyId, currentFingerprint, mediaDuration);
-            if (!drops.ranges.isEmpty()) return {introRange(drops.ranges.last()), IntroWindowSource::Drop};
+        const auto drops = readDropRegions(document, difficultyId);
+        for (auto it = drops.ranges.crbegin(); it != drops.ranges.crend(); ++it) {
+            const auto window = introRange(*it);
+            if (window.isValid()) return {window, IntroWindowSource::Drop};
         }
     }
     return {previewWindow({0.0, intro::kPvPreviewHoldSeconds}, mediaDuration), IntroWindowSource::Default};

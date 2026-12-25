@@ -2526,6 +2526,12 @@ miacode::simai::SimaiTimingMetadata DocumentModel::chartTimingMetadata() const
         : miacode::simai::SimaiTimingMetadata{};
 }
 
+chart_preview::TimelineActions DocumentModel::timelineActions(double second, int anchor, int position) const
+{
+    if (!workspace_ || !hasDocument() || workspace_->isNetPreview()) return {};
+    return chart_preview::planTimelineActions(workspace_->document(), currentDifficultyId(), second, anchor, position);
+}
+
 std::optional<chart_preview::DropEdit> DocumentModel::planSelectionDrop(
     const QString& text, int anchor, int position) const
 {
@@ -2537,7 +2543,7 @@ std::optional<chart_preview::DropEdit> DocumentModel::planSelectionDrop(
     // Manual edits use the current source grid. Neither a pressure estimate
     // nor the duration of the last loaded track bounds a source selection.
     const auto grid = SimaiParser::parseGrid(text, chartTimingMetadata());
-    const auto existing = chart_preview::readDropRegions(document, currentDifficultyId(), {}, 0.0, &grid);
+    const auto existing = chart_preview::readDropRegions(document, currentDifficultyId(), &grid);
     return chart_preview::planDropEdit(text, grid, existing, first, 0.0, anchor, position);
 }
 

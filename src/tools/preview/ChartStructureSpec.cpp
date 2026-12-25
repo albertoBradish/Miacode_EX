@@ -360,6 +360,68 @@ bool testDropComments()
     return ok;
 }
 
+bool testTimelineActions()
+{
+    auto doc = SimaiDocument::createEmpty();
+    doc.first = "0.25";
+    auto& text = doc.ensureDifficulty(5).chart;
+    text = QStringLiteral("(120){4}1,2,|| \u4e2d\u6587\U0001F3B5\r\n(60){4}3,4,5,\r\nE");
+    const auto original = text;
+    const int a = text.indexOf(QStringLiteral("2,"));
+    const int b = text.indexOf(QStringLiteral("3,")) + 1;
+    const auto point = planTimelineActions(doc, 5, 1.231, 0, 0);
+    if (!expect(!point.usesSelection && point.drop && point.vig && point.markerSecond == 1.25
+            && std::abs(point.demo.startSeconds - 1.231) < 1e-9
+            && std::abs(point.demo.endSeconds - point.demo.startSeconds - 8.5) < 1e-9
+            && !demoWindow(doc).isValid() && text == original,
+            "a bare point previews from the pointer for 8.5 seconds without committing the menu plan")) return false;
+    const auto plan = planTimelineActions(doc, 5, 1.5, b, a);
+    if (!expect(plan.usesSelection && plan.drop && plan.vig && plan.demo == MediaRange{0.75, 2.25},
+        "a reversed selection follows BPM and first in media time")) return false;
+    const auto apply = [&](const DropEdit& edit) {
+        text.replace(edit.begin, edit.end - edit.begin, edit.replacement);
+    };
+    apply(*plan.drop);
+    auto current = readDropRegions(doc, 5);
+    bool ok = expect(current.ranges == MediaRanges{{0.75, 2.25}} && !current.malformed
+        && text.contains(QStringLiteral("||Drop\r\n2,|| \u4e2d\u6587\U0001F3B5\r\n"))
+        && !demoWindow(doc).isValid(), "a pair keeps the inline comment, UTF-16 offsets and CRLF");
+    auto same = planTimelineActions(doc, 5, 1.5, text.indexOf(QStringLiteral("2,")), text.indexOf(QStringLiteral("3,")) + 1);
+    if (!expect(!same.drop && same.vig, "overlap is blocked per kind, allowing Vig on the same beats")) return false;
+    apply(*same.vig);
+    const auto parsed = SimaiParser::parseForTimeline(text);
+    ok &= expect(parsed.vigCues.size() == 2 && parsed.noteMarkers.size() == 5
+        && readDropRegions(doc, 5).ranges == current.ranges, "Vig and Drop survive together without retiming");
+    text = original;
+    writeDemoWindow(doc, {1, 17});
+    const auto outside = planTimelineActions(doc, 5, 2.28, a, b);
+    if (!expect(!outside.usesSelection && outside.drop && outside.vig && outside.markerSecond == 2.25
+        && std::abs(outside.demo.startSeconds - 2.28) < 1e-9
+        && std::abs(outside.demo.endSeconds - 18.28) < 1e-9, "outside click snaps only the marker and keeps demo length")) return false;
+    apply(*outside.drop);
+    ok &= expect(readDropRegions(doc, 5).ranges.isEmpty()
+        && !planTimelineActions(doc, 5, 2.25, 0, 0).drop
+        && !planTimelineActions(doc, 5, 0.75, 0, 0).drop,
+        "one point is pending, and another click cannot steal its partner");
+    const auto close = planTimelineActions(doc, 5, 4.24, 0, 0);
+    if (!expect(close.drop.has_value(), "the last comma is a writable end")) return false;
+    apply(*close.drop);
+    ok &= expect(readDropRegions(doc, 5).ranges == MediaRanges{{2.25, 4.25}}
+        && demoWindow(doc) == MediaRange{1,17}, "a second point closes the pair without changing the demo");
+    text = original;
+    writeDropSelection(doc, 5, DropSelection{{0.75, 2.25}, DropSource::Manual, {}});
+    const auto legacy = storedDropSelection(doc, 5);
+    const auto edit = planDropEdit(text, SimaiParser::parseGrid(text), {}, 0.25, 0, 0, 0, legacy->range);
+    if (!expect(edit.has_value(), "old manual window can explicitly become markers")) return false;
+    apply(*edit);
+    ok &= expect(readDropRegions(doc, 5).ranges == current.ranges, "manual adoption uses the same grid");
+    text = original;
+    const auto reopened = SimaiDocument::fromText(doc.toText());
+    ok &= expect(readDropRegions(reopened, 5).ranges.isEmpty() && storedDropSelection(reopened, 5) == legacy,
+        "deleting or undoing the last pair does not revive the old source after reopen");
+    return ok;
+}
+
 bool testDocumentRegion()
 {
     auto document = SimaiDocument::createEmpty();
@@ -389,27 +451,29 @@ bool testDocumentRegion()
     changedChart.first = QStringLiteral("-0.3");
     ok &= expect(dropInputFingerprint(changedChart, 6, audio) != fingerprint, "first changes the chart input fingerprint");
     ok &= expect(!demoWindow(document).isValid()
-        && resolveIntroWindow(document, 6, {}, IntroWindowMode::Automatic, 30.0, fingerprint).source
+        && resolveIntroWindow(document, 6, {}, IntroWindowMode::Automatic, 30.0).source
             == IntroWindowSource::Default, "automatic intro never borrows a Drop");
     ok &= expect(writeDemoWindow(document, detected.range) && demoWindow(document) == detected.range,
         "an explicit demo edit stores the complete window including durations beyond the intro cap");
     document.extraFields.append({QStringLiteral("miacode_demo_source"), QStringLiteral("auto")});
-    ok &= expect(resolveIntroWindow(document, 6, {}, IntroWindowMode::Automatic, 30.0, fingerprint).source
+    ok &= expect(resolveIntroWindow(document, 6, {}, IntroWindowMode::Automatic, 30.0).source
         == IntroWindowSource::Demo, "legacy demo metadata is independent of the former source flag");
     ok &= expect(writeDemoWindow(document, {3.0, 7.0}), "explicit edit replaces the demo");
-    ok &= expect(resolveIntroWindow(document, 6, {}, IntroWindowMode::Automatic, 30.0, fingerprint).range
+    ok &= expect(resolveIntroWindow(document, 6, {}, IntroWindowMode::Automatic, 30.0).range
         == MediaRange{3.0, 7.0}, "the saved demo is independent of the drop");
-    ok &= expect(resolveIntroWindow(document, 6, {}, IntroWindowMode::FollowDrop, 30.0, fingerprint).range
-        == MediaRange{12.0, 20.5}, "follow drop bypasses demo and retains the intro contract");
-    ok &= expect(resolveIntroWindow(document, 6, MediaRange{27.0, 37.0}, IntroWindowMode::Automatic, 30.0, fingerprint).range
+    ok &= expect(readDropRegions(document, 6).ranges.isEmpty()
+        && resolveIntroWindow(document, 6, {}, IntroWindowMode::FollowDrop, 30.0).source
+            == IntroWindowSource::Default, "even a valid legacy fingerprint does not confirm a Drop");
+    ok &= expect(resolveIntroWindow(document, 6, MediaRange{27.0, 37.0}, IntroWindowMode::Automatic, 30.0).range
         == MediaRange{27.0, 30.0}, "explicit start near the end clips to available media");
     const DropSelection manual{{8.0, 14.0}, DropSource::Manual, audio};
     ok &= expect(writeDropSelection(document, 6, manual), "manual replaces auto");
     const auto reopened = SimaiDocument::fromText(document.toText());
     ok &= expect(readDropSelection(reopened, 6, {}, 30.0) == manual, "manual round-trips without auto fingerprint");
     ok &= expect(!readDropSelection(reopened, 6, {}, 12.0), "manual past media duration requires review");
-    ok &= expect(resolveIntroWindow(reopened, 6, {}, IntroWindowMode::FollowDrop, 30.0, {}, {}, true).source
-        == IntroWindowSource::Default, "authoritative session clear suppresses an on-disk selection");
+    ok &= expect(readDropRegions(reopened, 6).ranges.isEmpty()
+        && resolveIntroWindow(reopened, 6, {}, IntroWindowMode::FollowDrop, 30.0).source
+            == IntroWindowSource::Default, "legacy manual ranges require an explicit source edit");
     ok &= expect(!MediaRange{2.0, std::numeric_limits<double>::infinity()}.isValid(), "reject non-finite times");
     auto cleared = reopened;
     ok &= expect(writeDropSelection(cleared, 6, {}), "clearing stores an explicit manual decision");
@@ -432,7 +496,7 @@ int main(int argc, char** argv)
     const bool movement = testMovementAndEndurance();
     const bool traces = testTouchAndTraceGeometry();
     const bool gaps = testPressureStartsAtActivity();
-    const bool document = testDocumentRegion() && testDropComments() && testCompactDrops();
+    const bool document = testDocumentRegion() && testTimelineActions() && testDropComments() && testCompactDrops();
     const QString lf = QStringLiteral("&lv_5=12\n&inote_5=(120)\n{4}1,2,3,4,E\n");
     QString crlf = lf; crlf.replace(QStringLiteral("\n"), QStringLiteral("\r\n"));
     const bool newlineIdentity = expect(dropChartFingerprint(SimaiDocument::fromText(lf), 5)

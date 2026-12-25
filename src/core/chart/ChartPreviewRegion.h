@@ -29,7 +29,6 @@ struct DropRegions {
 
 // Ordered, non-overlapping media windows. A single-window consumer uses the last pair.
 DropRegions readDropRegions(const SimaiDocument& document, int difficultyId,
-    const QString& currentFingerprint = {}, double mediaDuration = 0.0,
     const SimaiChartGrid* parsedGrid = nullptr);
 struct DropEdit {
     int begin;
@@ -39,6 +38,16 @@ struct DropEdit {
 std::optional<DropEdit> planDropEdit(const QString& chart, const SimaiChartGrid& grid,
     const DropRegions& existing, double first, double duration, int anchor, int position,
     std::optional<MediaRange> recommendation = {});
+
+struct TimelineActions {
+    std::optional<DropEdit> drop;
+    std::optional<DropEdit> vig;
+    MediaRange demo;
+    double markerSecond = 0.0;
+    bool usesSelection = false;
+};
+TimelineActions planTimelineActions(const SimaiDocument& document, int difficultyId,
+    double clickSecond, int anchor, int position);
 
 enum class DropSource { Auto, Manual };
 
@@ -75,8 +84,6 @@ bool writeDemoWindow(SimaiDocument& document, MediaRange range);
 MediaRange demoWindow(const SimaiDocument& document, double mediaDuration = 0.0);
 
 IntroWindow resolveIntroWindow(const SimaiDocument& document, int difficultyId,
-    std::optional<MediaRange> explicitOverride, IntroWindowMode mode, double mediaDuration,
-    const QString& currentFingerprint = {}, std::optional<DropSelection> sessionDrop = {},
-    bool preferSessionDrop = false);
+    std::optional<MediaRange> explicitOverride, IntroWindowMode mode, double mediaDuration);
 
 } // namespace miacode::chart_preview

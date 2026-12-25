@@ -71,13 +71,14 @@ struct SimaiValidationReport {
     QVector<SimaiValidationIssue> issues;
 };
 
-// Comma cells and standalone Drop comments in source order. Positions are UTF-16.
+// Comma cells and standalone effect comments in source order. Positions are UTF-16.
 struct SimaiChartGrid {
     struct Cell { int begin, end; double second, nextSecond; };
     enum class DropMarker { Pair, Start, End };
     struct Boundary { int position; double second; DropMarker marker; };
     QVector<Cell> cells;
     QVector<Boundary> boundaries;
+    QVector<Boundary> vigBoundaries;
     bool valid = false;
 };
 

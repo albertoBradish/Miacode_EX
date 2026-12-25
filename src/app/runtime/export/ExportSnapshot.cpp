@@ -36,7 +36,7 @@ using miacode::timeline::offset::NonFiniteHandling;
 using miacode::timeline::offset::shiftedNoteMarkers;
 
 void resolveFileIntroWindow(IntroBannerSpec& intro, const SimaiDocument& document, int difficultyId,
-                            const QString& trackPath, double duration, bool keepExplicit)
+                            double duration, bool keepExplicit)
 {
     if (!intro.enabled || !intro.pvPreview) return;
     using namespace miacode::chart_preview;
@@ -46,18 +46,8 @@ void resolveFileIntroWindow(IntroBannerSpec& intro, const SimaiDocument& documen
             intro.pvPreviewEndSeconds > intro.pvPreviewStartSeconds
                 ? intro.pvPreviewEndSeconds : intro.pvPreviewStartSeconds + miacode::intro::kPvPreviewHoldSeconds};
     }
-    QString fingerprint;
-    const auto stored = storedDropSelection(document, difficultyId);
-    if (!explicitRange && intro.previewWindowMode == IntroWindowMode::FollowDrop
-        && stored && stored->source == DropSource::Auto && !trackPath.isEmpty()) {
-        QFile track(trackPath);
-        QCryptographicHash hash(QCryptographicHash::Sha256);
-        if (track.open(QIODevice::ReadOnly) && hash.addData(&track)) {
-            fingerprint = dropInputFingerprint(document, difficultyId, QString::fromLatin1(hash.result().toHex()));
-        }
-    }
     freezeIntroPreviewWindow(intro, resolveIntroWindow(
-        document, difficultyId, explicitRange, intro.previewWindowMode, duration, fingerprint), duration);
+        document, difficultyId, explicitRange, intro.previewWindowMode, duration), duration);
 }
 
 // Deliberately NOT named parsedFirstSeconds: the sections in this file are nested types of
@@ -451,8 +441,6 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
     built.difficultyId = resolvedDifficultyId;
     built.difficultyName = SimaiDocument::difficultyShortName(resolvedDifficultyId);
     built.originalChartPath = session_.currentFilePath_;
-    built.editorBeatDrops = requestedTask.editorBeatDrops;
-    built.secondEditorBeatDrops = requestedTask.secondEditorBeatDrops;
     if (!requestedTask.secondChartPath.trimmed().isEmpty()) {
         const QFileInfo secondFile(requestedTask.secondChartPath);
         built.secondChartPath = secondFile.absoluteFilePath();
@@ -584,7 +572,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
             built.intro.chartOutline = chartIntroOutline();
         }
         resolveFileIntroWindow(built.intro, session_.applicationServices_.workspace().document(),
-            resolvedDifficultyId, built.trackPath, session_.previewTrackDurationSeconds_, true);
+            resolvedDifficultyId, session_.previewTrackDurationSeconds_, true);
     }
 
     if (built.skinDirectory.trimmed().isEmpty()) {
@@ -833,7 +821,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshotForChartDirector
     if (hasChartPreviewIntro(built.intro, built.fullRangeExport)) {
         built.intro.chartOutline = chartIntroOutlineForChart(document, shiftedMarkers);
     }
-    resolveFileIntroWindow(built.intro, document, difficultyId, trackPath, trackDurationSeconds, false);
+    resolveFileIntroWindow(built.intro, document, difficultyId, trackDurationSeconds, false);
 
     if (built.skinDirectory.trimmed().isEmpty()) {
         if (errorMessage != nullptr) {
@@ -1099,7 +1087,7 @@ bool miacode::runtime::VideoExportHost::exportPreviewVideoFromCli(
             task.intro.pvPreviewStartSeconds = request.introPvStartSeconds;
         }
         resolveFileIntroWindow(task.intro, services.workspace().document(), difficultyId,
-            task.trackPath, session_.previewTrackDurationSeconds_, true);
+            session_.previewTrackDurationSeconds_, true);
     }
     task.clockCount = miacode::chart_clock::clockCountFromDocument(session_.applicationServices_.workspace().document());
     if (const SimaiDifficultyData* difficulty = session_.applicationServices_.workspace().document().difficulty(difficultyId)) {

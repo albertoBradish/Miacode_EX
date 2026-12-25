@@ -139,8 +139,7 @@ bool Bootstrap::start(const QString& startupOpenTarget)
             const auto& currentStructure = context->chartStructureModel();
             const auto state = workspace.snapshot();
             return ExportSession::ChartPreviewContext{state.filePath, state.documentOpenGeneration,
-                &workspace.document(), currentStructure.inputFingerprintForDifficulty(difficulty),
-                currentStructure.effectiveDropForDifficulty(difficulty), currentStructure.mediaDuration(),
+                &workspace.document(), currentStructure.mediaDuration(),
                 currentStructure.effectiveDropsForDifficulty(difficulty)};
         });
         QObject::connect(&workspace, &miacode::ChartWorkspace::changed,

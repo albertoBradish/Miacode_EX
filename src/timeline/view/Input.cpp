@@ -68,7 +68,8 @@ void TimelineItem::mousePressEvent(QMouseEvent* event)
             event->ignore();
             return;
         }
-        double second = miacode::timeline::SceneBuilder::sceneXToChartSecond(state, position.x());
+        const double pointerSecond = miacode::timeline::SceneBuilder::sceneXToChartSecond(state, position.x());
+        double second = pointerSecond;
         const QPointF hitPosition = position + QPointF(state.horizontalScrollValue, 0);
         for (const auto& hit : state.commentHitAreas) {
             if (hit.rect.contains(hitPosition)) {
@@ -77,7 +78,7 @@ void TimelineItem::mousePressEvent(QMouseEvent* event)
             }
         }
         updateHoverTooltip({}, event->position());
-        emit commentRequested(second, event->position());
+        emit commentRequested(second, event->position(), pointerSecond);
         event->accept();
         return;
     }

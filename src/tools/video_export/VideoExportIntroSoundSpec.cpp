@@ -101,9 +101,9 @@ bool verifySnapshotAndWorkerRoundTrip(QTextStream& err)
     source.chartTextUtf8 = QStringLiteral(
         "&title=Intro Sound Spec\n"
         "&artist=MiaCode\n"
-        "&first=0\n"
+        "&first=42.5\n"
         "&lv_5=12\n"
-        "&inote_5=(120){4}1,\n");
+        "&inote_5=(120){4}\n||Drop\n1,,,,,,,\n||Drop\nE\n");
     source.difficultyId = 5;
     source.originalChartPath = QStringLiteral("C:/charts/intro-sound/maidata.txt");
     source.outputPath = QStringLiteral("C:/charts/intro-sound/out.mp4");
@@ -115,6 +115,7 @@ bool verifySnapshotAndWorkerRoundTrip(QTextStream& err)
     source.intro.chartPreview = true;
     source.intro.pvPreviewStartSeconds = 42.5;
     source.intro.pvPreviewEndSeconds = 46.0;
+    source.intro.previewWindowMode = miacode::chart_preview::IntroWindowMode::FollowDrop;
     source.intro.previewWindowSource = miacode::chart_preview::IntroWindowSource::Drop;
 
     QJsonObject json = source.toJson();
@@ -161,6 +162,13 @@ bool verifySnapshotAndWorkerRoundTrip(QTextStream& err)
             && workerTask.intro.previewWindowSource == miacode::chart_preview::IntroWindowSource::Drop,
         QStringLiteral("worker task receives the resolved chart intro and clips the selected window"),
         err);
+    auto cleared = restored;
+    cleared.chartTextUtf8.remove(QStringLiteral("||Drop\n"));
+    VideoExportTask withoutMarkers;
+    ok &= require(buildVideoExportTaskFromSnapshot(cleared, &withoutMarkers, &error)
+        && withoutMarkers.intro.previewWindowSource == miacode::chart_preview::IntroWindowSource::Default
+        && nearlyEqual(withoutMarkers.intro.pvPreviewStartSeconds, 0.0),
+        QStringLiteral("stale intro seconds cannot revive a deleted Drop"), err);
     auto fullWindow = workerTask.intro;
     fullWindow.pvPreviewEndSeconds = fullWindow.pvPreviewStartSeconds + miacode::intro::kPvPreviewHoldSeconds;
     ok &= require(nearlyEqual(introPreviewMediaSecond(fullWindow, 9.0), 51.5),

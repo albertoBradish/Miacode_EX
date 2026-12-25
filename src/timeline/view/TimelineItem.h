@@ -104,7 +104,7 @@ signals:
     void timelineSurfaceReady();
     void playheadChanged(double second);
     void headerNavigateRequested(double second);
-    void commentRequested(double second, QPointF position);
+    void commentRequested(double second, QPointF position, double pointerSecond);
     void timelineWheelNavigateRequested(double second);
     void centerNavigateRequested(double second);
     void timelineDragStarted();

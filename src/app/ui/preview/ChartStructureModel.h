@@ -24,6 +24,7 @@ class ChartStructureModel final : public QObject
     Q_PROPERTY(bool available READ available NOTIFY changed)
     Q_PROPERTY(bool pressureAvailable READ pressureAvailable NOTIFY changed)
     Q_PROPERTY(bool pending READ pending NOTIFY changed)
+    Q_PROPERTY(bool legacyManualAvailable READ legacyManualAvailable NOTIFY changed)
     Q_PROPERTY(bool dropAvailable READ dropAvailable NOTIFY changed)
     Q_PROPERTY(QVariantList dropRanges READ dropRanges NOTIFY changed)
     Q_PROPERTY(double mediaDuration READ mediaDuration NOTIFY changed)
@@ -48,11 +49,7 @@ public:
 
     chart_preview::MediaRanges effectiveDropsForDifficulty(int difficultyId) const;
     Q_INVOKABLE QVariantMap demoSuggestion(int difficultyId) const;
-    std::optional<chart_preview::DropSelection> effectiveDropForDifficulty(int difficultyId) const;
-    QString inputFingerprintForDifficulty(int difficultyId) const;
     int activeDifficultyId() const { return input_.difficulty; }
-    QString audioFingerprint() const;
-    QString inputFingerprint() const;
     void setHandOrderFeaturesEnabled(bool enabled);
     void setPlaying(bool playing);
     void setLowPerformanceMode(bool enabled);
@@ -60,6 +57,8 @@ public:
 
     Q_INVOKABLE QVariantList heatmapSpans(double start, double end) const;
     Q_INVOKABLE QVariantMap pressureAt(double seconds) const;
+    bool legacyManualAvailable() const;
+    Q_INVOKABLE void adoptLegacyManualDrop();
     Q_INVOKABLE void determineDrop();
     Q_INVOKABLE void cancelAnalysis();
 
@@ -93,7 +92,6 @@ private:
         chart_structure::PressureCurve pressure;
         chart_structure::HandOrderPressureCurve handPressure;
         QVector<chart_structure::DropCandidate> candidates;
-        QString fingerprint;
         QString audioHash;
         double audioDuration = 0.0;
         bool audioAvailable = false;
@@ -103,8 +101,7 @@ private:
     struct DropCache {
         SimaiChartGrid grid;
         chart_preview::DropRegions regions;
-        QString fingerprint;
-        double duration = -1.0;
+        bool resolved = false;
         quint64 revision = 0;
         bool gridReady = false;
     };

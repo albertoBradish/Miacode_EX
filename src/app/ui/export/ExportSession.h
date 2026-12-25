@@ -168,8 +168,6 @@ public:
         QString chartPath;
         quint64 documentGeneration = 0;
         const SimaiDocument* document = nullptr;
-        QString dropFingerprint;
-        std::optional<miacode::chart_preview::DropSelection> drop;
         double mediaDuration = 0.0;
         miacode::chart_preview::MediaRanges ranges;
     };
@@ -462,7 +460,7 @@ private:
     void applyEncodingSettings(const miacode::video_export::VideoEncodingSettings& encoding);
     void applyOwnerLiveFields(VideoExportTask* task) const;
     void invalidateSingleCoverPreparation();
-    std::optional<miacode::chart_preview::DropSelection> currentDrop() const;
+    std::optional<miacode::chart_preview::MediaRange> currentDrop() const;
     void refreshIntroWindow(bool requestPreview = true);
     void updateBatchOutputDirectory();
     ChartPreviewContext chartPreviewContext() const;

@@ -142,7 +142,7 @@ Item {
         stateBridge: root.timelineSession.stateBridge
         lowPerformanceMode: root.preferences.lowPerformanceMode ?? false
         onHeaderNavigateRequested: second => root.timelineSession.headerNavigate(second)
-        onCommentRequested: (second, position) => commentMenu.showAt(second, position)
+        onCommentRequested: (second, position, pointerSecond) => commentMenu.showAt(second, position, pointerSecond)
         onTimelineWheelNavigateRequested: second => root.timelineSession.wheelNavigate(second)
         onCenterNavigateRequested: second => root.timelineSession.centerNavigate(second)
         onTimelineDragStarted: root.timelineSession.dragStarted()
@@ -168,14 +168,18 @@ Item {
         readonly property bool current: !!document && difficulty === document.currentDifficultyId
             && revision === document.documentRevision && generation === document.documentOpenGeneration
             && offset === document.currentDifficultyOffset
-        readonly property string timeLabel: {
-            const second = targetSlot?.second ?? 0
+        property var actionsAtClick: ({})
+        readonly property string timeLabel: formatTime(targetSlot?.second ?? 0)
+        readonly property string markerLabel: actionsAtClick.selection
+            ? formatTime(actionsAtClick.start) + " \u2013 " + formatTime(actionsAtClick.end)
+            : qsTrId("timeline.marker.point").arg(formatTime(actionsAtClick.marker ?? 0))
+        function formatTime(second) {
             const ms = Math.round(Math.abs(second) * 1000)
             return (second < 0 ? "−" : "") + String(Math.floor(ms / 60000)).padStart(2, "0")
                 + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0")
                 + "." + String(ms % 1000).padStart(3, "0")
         }
-        function showAt(second, position) {
+        function showAt(second, position, pointerSecond) {
             if (!parent || !document || document.currentDifficultyId <= 0 || root.sourceEditor.readonly
                     || root.sourceEditor.imeComposing || root.guideSettingsActive)
                 return
@@ -186,6 +190,7 @@ Item {
             revision = document.documentRevision
             generation = document.documentOpenGeneration
             offset = document.currentDifficultyOffset
+            actionsAtClick = root.sourceEditor.prepareTimelineActions(pointerSecond)
             targetSlot = slot
             contentItem.forceLayout()
             const point = timelineItem.mapToItem(parent, position)
@@ -196,7 +201,15 @@ Item {
         onClosed: {
             const entry = pending
             pending = null
-            if (!current || !entry || !root.visible) return
+            if (!entry || !root.visible) return
+            if (entry.operation) {
+                const error = current ? root.sourceEditor.applyTimelineAction(entry.operation)
+                    : qsTrId("timeline.comment.stale")
+                if (error) root.ToolTip.show(error, 3500)
+                else if (entry.operation === "demo") root.ToolTip.show(qsTrId("timeline.demo.saved"), 2500)
+                return
+            }
+            if (!current) return
             commentDialog.position = entry.position
             commentDialog.existing = entry.text !== undefined
             commentField.text = entry.text ?? ""
@@ -207,6 +220,30 @@ Item {
             text: qsTrId("timeline.comment.add")
             shortcutText: commentMenu.timeLabel
             onTriggered: commentMenu.pending = commentMenu.targetSlot
+        }
+        AppMenuSeparator {}
+        AppMenuItem {
+            objectName: "timelineSetDrop"
+            text: qsTrId("timeline.marker.drop")
+            enabled: commentMenu.current && commentMenu.actionsAtClick.drop === true
+            shortcutText: enabled ? commentMenu.markerLabel : qsTrId("timeline.marker.invalid")
+            onTriggered: commentMenu.pending = {operation: "drop"}
+        }
+        AppMenuItem {
+            objectName: "timelineSetDemo"
+            text: qsTrId("timeline.marker.demo")
+            enabled: commentMenu.current && commentMenu.actionsAtClick.demo === true
+            shortcutText: enabled ? commentMenu.formatTime(commentMenu.actionsAtClick.start)
+                + " \u2013 " + commentMenu.formatTime(commentMenu.actionsAtClick.end)
+                : qsTrId("timeline.demo.invalid")
+            onTriggered: commentMenu.pending = {operation: "demo"}
+        }
+        AppMenuItem {
+            objectName: "timelineSetVig"
+            text: qsTrId("timeline.marker.vig")
+            enabled: commentMenu.current && commentMenu.actionsAtClick.vig === true
+            shortcutText: enabled ? commentMenu.markerLabel : qsTrId("timeline.marker.invalid")
+            onTriggered: commentMenu.pending = {operation: "vig"}
         }
         Instantiator {
             model: commentMenu.targetSlot?.comments ?? []

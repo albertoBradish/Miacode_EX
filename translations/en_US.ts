@@ -6999,6 +6999,38 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</tra
         <source>Lane order</source>
         <translation>Lane order</translation>
     </message>
+    <message id="timeline.marker.drop">
+        <source>Set as Drop</source>
+        <translation>Set as Drop</translation>
+    </message>
+    <message id="timeline.marker.demo">
+        <source>Set as preview</source>
+        <translation>Set as preview</translation>
+    </message>
+    <message id="timeline.marker.vig">
+        <source>Add vignette</source>
+        <translation>Add vignette</translation>
+    </message>
+    <message id="timeline.marker.point">
+        <source>One marker at %1</source>
+        <translation>One marker at %1</translation>
+    </message>
+    <message id="timeline.marker.invalid">
+        <source>Check beat or marker pairing</source>
+        <translation>Check beat or marker pairing</translation>
+    </message>
+    <message id="timeline.demo.invalid">
+        <source>No valid preview time</source>
+        <translation>No valid preview time</translation>
+    </message>
+    <message id="timeline.demo.saved">
+        <source>Preview time updated</source>
+        <translation>Preview time updated</translation>
+    </message>
+    <message id="structure.adopt_legacy">
+        <source>Insert previous manual Drop on the beat grid</source>
+        <translation>Insert previous manual Drop on the beat grid</translation>
+    </message>
     <message id="timeline.comment.add">
         <source>Add comment</source>
         <translation>Add comment</translation>
@@ -7130,6 +7162,10 @@ Matched %1 patterns; %2 alternatives; %3 defaults would change annotations.</tra
     <message id="structure.manual_audio_changed">
         <source>Audio changed. Review the manual drop</source>
         <translation>Audio changed. Review the manual drop</translation>
+    </message>
+    <message id="structure.marked">
+        <source>Drop marked in chart</source>
+        <translation>Drop marked in chart</translation>
     </message>
     <message id="structure.manual">
         <source>Manual drop</source>

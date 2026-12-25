@@ -311,9 +311,6 @@ struct VideoExportTask : VideoExportChartData {
     bool combineDuoAchievement = false;
     QString secondChartTextUtf8;
     std::shared_ptr<const VideoExportChartData> secondChart;
-    // An engaged, empty list suppresses on-disk Drops.
-    std::optional<miacode::chart_preview::MediaRanges> editorBeatDrops;
-    std::optional<miacode::chart_preview::MediaRanges> secondEditorBeatDrops;
     QString backgroundMediaPath;
     QString trackPath;
     QString skinDirectory;

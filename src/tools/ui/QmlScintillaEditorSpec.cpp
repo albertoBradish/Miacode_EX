@@ -133,7 +133,7 @@ bool testUndoSelection(QTextStream& out)
         const auto grid = SimaiParser::parseGrid(document.text());
         auto doc = SimaiDocument::createEmpty();
         doc.ensureDifficulty(4).chart = document.text();
-        const auto occupied = miacode::chart_preview::readDropRegions(doc, 4, {}, 0, &grid);
+        const auto occupied = miacode::chart_preview::readDropRegions(doc, 4, &grid);
         const auto drop = miacode::chart_preview::planDropEdit(document.text(), grid, occupied, 0, 0, start, finish);
         if (!drop) return false;
         const QByteArray replacement = drop->replacement.toUtf8();
@@ -158,6 +158,31 @@ bool testUndoSelection(QTextStream& out)
         document.undo();
         return document.text() == chart;
     };
+    for (bool vig : {false, true}) {
+        auto doc = SimaiDocument::createEmpty();
+        doc.ensureDifficulty(4).chart = document.text();
+        const auto actions = miacode::chart_preview::planTimelineActions(doc, 4, 0.52, 0, 0);
+        const auto& point = vig ? actions.vig : actions.drop;
+        // Earlier single Drop insertion would steal an existing partner.
+        if (!vig) {
+            if (point) return false;
+            continue;
+        }
+        if (!point || point->begin != point->end) return false;
+        const auto bytes = point->replacement.toUtf8();
+        editor.send(SCI_BEGINUNDOACTION);
+        editor.send(SCI_SETTARGETSTART, document.bytePosition(point->begin));
+        editor.send(SCI_SETTARGETEND, document.bytePosition(point->end));
+        editor.sends(SCI_REPLACETARGET, bytes.size(), bytes.constData());
+        editor.send(SCI_ENDUNDOACTION);
+        const auto inserted = document.text();
+        if (!inserted.contains(QStringLiteral("||Vig\r\n2,"))) return false;
+        document.undo();
+        if (document.text() != chart) return false;
+        editor.send(SCI_REDO);
+        if (document.text() != inserted) return false;
+        document.undo();
+    }
     const int startTap = chart.indexOf(QStringLiteral("2,"));
     const int hold = chart.indexOf(QStringLiteral("3h"));
     const int rest = chart.indexOf(QStringLiteral(",  ,"));

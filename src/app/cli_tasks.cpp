@@ -3,7 +3,6 @@
 #include "app/services/VideoWatermarkPreferences.h"
 #include "app/MainEntrypoints.h"
 #include "app/services/AutomaticChartPreparation.h"
-#include "app/services/ChartFileSafety.h"
 #include "app/CliRequest.h"
 #include "AppVersion.h"
 #include "app/services/CliIntegration.h"
@@ -367,18 +366,8 @@ bool prepareTask(const CliRequest& request, const ChartInput& chart, const QStri
             const double start = request.values.value(QStringLiteral("intro-pv-start")).toDouble();
             requestedRange = MediaRange{start, start + miacode::intro::kPvPreviewHoldSeconds};
         }
-        QString fingerprint;
-        const auto savedDrop = storedDropSelection(chart.document, chart.difficulty);
-        const QFileInfo track(snapshot.trackPath);
-        if (!requestedRange && snapshot.intro.previewWindowMode == IntroWindowMode::FollowDrop
-            && savedDrop && savedDrop->source == DropSource::Auto
-            && track.size() > 0 && track.size() <= 128LL * 1024 * 1024) {
-            const QByteArray hash = miacode::chart_file_safety::fileDigest(snapshot.trackPath);
-            if (!hash.isEmpty())
-                fingerprint = dropInputFingerprint(chart.document, chart.difficulty, QString::fromLatin1(hash.toHex()));
-        }
         freezeIntroPreviewWindow(snapshot.intro, resolveIntroWindow(chart.document, chart.difficulty,
-            requestedRange, snapshot.intro.previewWindowMode, musicDuration > 0.0 ? musicDuration : contentEnd, fingerprint),
+            requestedRange, snapshot.intro.previewWindowMode, musicDuration > 0.0 ? musicDuration : contentEnd),
             musicDuration > 0.0 ? musicDuration : contentEnd);
     }
     miacode::hand_order_features::applyExportPolicy(snapshot);

@@ -30,6 +30,7 @@ namespace miacode::hand_order {
 namespace {
 using phrases::Stroke;
 using phrases::timingTolerance;
+constexpr double restedGap = 0.45;
 
 bool equivalentNativeMarker(const TimelineNoteMarker& a, const TimelineNoteMarker& b)
 {
@@ -434,7 +435,7 @@ void connectStrokes(QVector<Stroke>& strokes, const Layout& layout, int noteCoun
     for (int i = 0; i < strokes.size(); ++i) {
         auto& s = strokes[i];
         if (s.trace) continue;
-        if (isSlide(*s.note) && !s.chord && (lastStrike < 0 || s.start - strokes.at(lastStrike).start >= 0.45)) {
+        if (isSlide(*s.note) && !s.chord && (lastStrike < 0 || s.start - strokes.at(lastStrike).start >= restedGap)) {
             s.preferred = indexOf(chart_transform::basicLayoutHeadHand(*s.note));
             s.preference = 5.0;
             const int body = traces.at(s.note->parseOrder);
@@ -538,7 +539,7 @@ struct Route {
 double travelCost(const Stroke& previous, const Stroke& next, bool pairedLaunch)
 {
     const double gap = next.start - previous.end;
-    if (gap > 0.45) return 0.0;
+    if (gap > restedGap) return 0.0;
     const double distance = QLineF(previous.exit, next.entry).length();
     const bool strikePair = !previous.trace && !next.trace;
     const bool touchGroup = strikePair && previous.touch && next.touch
@@ -818,10 +819,10 @@ QVector<int> solveRoute(const QVector<Stroke>& strokes, int width, BasicResult& 
 // changes. Do not propagate a fingering across the sweep or rebound limit.
 constexpr int repeatLength = 5;
 
-QString tapShape(const QVector<Stroke>& strokes, int first, double sweepGap, bool mirror)
+QString tapShape(const QVector<Stroke>& strokes, int first, double sweepGap, bool mirror, int length = repeatLength)
 {
     double unit = std::numeric_limits<double>::infinity();
-    for (int j = first; j < first + repeatLength; ++j) {
+    for (int j = first; j < first + length; ++j) {
         if (!strokes.at(j).freeTap) return {};
         if (j == first) continue;
         const double gap = strokes.at(j).start - strokes.at(j - 1).start;
@@ -829,10 +830,10 @@ QString tapShape(const QVector<Stroke>& strokes, int first, double sweepGap, boo
         unit = qMin(unit, gap);
     }
     QString result = QStringLiteral("T");
-    for (int j = first; j < first + repeatLength; ++j) {
+    for (int j = first; j < first + length; ++j) {
         const int lane = strokes.at(j).note->lane;
         result.append(QChar('0' + (mirror ? 9 - lane : lane)));
-        if (j + 1 == first + repeatLength) break;
+        if (j + 1 == first + length) break;
         const double gap = strokes.at(j + 1).start - strokes.at(j).start;
         const int band = int(gap <= sweepGap + timingTolerance)
             + 2 * int(gap <= chart::handOrderFastRepeatGapSeconds + timingTolerance);
@@ -1214,6 +1215,107 @@ void reviewRepeatedRoute(BasicResult& output, QVector<Outcome>& outcomes, const 
     takeVerified(output, proposed);
     outcomes = replay;
     hands = std::move(candidate);
+}
+
+// A marked, self-contained run carries more information than votes on
+// overlapping five-note windows. Only reuse it inside this chart, with
+// both hands free on entry and exit. Conflicting examples remain local.
+void reviewMarkedRepeats(BasicResult& output, QVector<Outcome>& outcomes, const QString& text,
+    const SimaiParseResult& parsed, const simai::SimaiTimingMetadata& metadata,
+    const QVector<Source>& sources, const QVector<const TimelineNoteMarker*>& notes,
+    const QVector<Stroke>& strokes, QVector<int>& hands, int sweepThreshold)
+{
+    if (outcomes.isEmpty() || std::none_of(strokes.cbegin(), strokes.cend(), [](const auto& s) {
+            return s.freeTap && s.fixed >= 0;
+        })) return;
+    struct Run { int first, length; bool mirror, marked; };
+    QHash<QString, QVector<Run>> groups;
+    const double sweepGap = chart::handOrderSweepGapSeconds(sweepThreshold);
+    for (int first = 0; first < strokes.size();) {
+        task::CancellationScope::checkpoint();
+        int end = first;
+        double until = strokes.at(first).end;
+        bool marked = false, complete = true;
+        do {
+            task::CancellationScope::checkpoint();
+            const auto& s = strokes.at(end);
+            until = qMax(until, s.end);
+            marked |= s.fixed >= 0;
+            complete &= s.freeTap && (s.fixed >= 0 || s.editable) && hands.at(end) >= 0;
+            ++end;
+        } while (end < strokes.size() && strokes.at(end).start - until < restedGap - timingTolerance);
+        if (complete && end - first >= repeatLength) {
+            const bool mirror = strokes.at(first).note->lane >= 5;
+            const auto shape = tapShape(strokes, first, sweepGap, mirror, end - first);
+            if (!shape.isEmpty()) groups[shape].append({first, end - first, mirror, marked});
+        }
+        first = end;
+    }
+
+    auto candidate = hands;
+    QVector<Run> targets;
+    const auto gap = [&](int i) { return strokes.at(i).start - strokes.at(i - 1).start; };
+    for (const auto& group : std::as_const(groups)) {
+        task::CancellationScope::checkpoint();
+        if (group.size() < 2) continue;
+        const auto source = std::find_if(group.cbegin(), group.cend(), [](const auto& r) { return r.marked; });
+        if (source == group.cend()) continue;
+        const auto handAt = [&](const Run& r, int k) {
+            return hands.at(source->first + k) ^ int(r.mirror != source->mirror);
+        };
+        bool unanimous = true;
+        for (const auto& r : group) {
+            if (!r.marked) continue;
+            for (int j = 0; j < r.length; ++j) {
+                task::CancellationScope::checkpoint();
+                const int index = r.first + j;
+                if (hands.at(index) != handAt(r, j)
+                    || outcomes.at(2 * strokes.at(index).note->parseOrder).grade != PlayGrade::Critical)
+                    unanimous = false;
+            }
+        }
+        if (!unanimous) continue;
+        for (const auto& r : group) {
+            if (r.marked) continue;
+            bool similar = true;
+            for (int j = 1; j < r.length; ++j) {
+                task::CancellationScope::checkpoint();
+                const double a = gap(source->first + j), b = gap(r.first + j);
+                if (std::abs(a - b) > 0.08 * qMin(a, b) + timingTolerance) { similar = false; break; }
+            }
+            if (!similar) continue;
+            for (int j = 0; j < r.length; ++j) candidate[r.first + j] = handAt(r, j);
+            targets.append(r);
+        }
+    }
+    // A run is indivisible. If a mirrored approach costs a judgement,
+    // restore that run in full, then verify the remaining edits together.
+    for (int attempt = 0; attempt < 2 && candidate != hands; ++attempt) {
+        task::CancellationScope::check();
+        BasicResult proposed;
+        serialize(proposed, parsed, sources, notes, strokes, candidate);
+        if (proposed.patches.size() != output.patches.size()) return;
+        auto replay = audit(proposed, text, parsed, metadata);
+        if (replay.size() != outcomes.size()) return;
+        if (std::equal(outcomes.cbegin(), outcomes.cend(), replay.cbegin(), preserves)) {
+            takeVerified(output, proposed);
+            outcomes = std::move(replay);
+            hands = std::move(candidate);
+            return;
+        }
+        if (attempt) return;
+        bool reverted = false;
+        for (const auto& r : std::as_const(targets)) {
+            for (int j = r.first; j < r.first + r.length; ++j) {
+                const int slot = 2 * strokes.at(j).note->parseOrder;
+                if (preserves(outcomes.at(slot), replay.at(slot))) continue;
+                std::copy_n(hands.cbegin() + r.first, r.length, candidate.begin() + r.first);
+                reverted = true;
+                break;
+            }
+        }
+        if (!reverted) return;
+    }
 }
 
 enum class Recovery { CrossingsOnly, SharedContacts, FailedContacts };
@@ -1601,6 +1703,7 @@ BasicResult optimizeHandOrder(const QString& text, const SimaiParseResult& parse
     report({Work::Replay, 0, 2, 0, 0, 0, -1, Work::VerifyAssignments});
     auto outcomes = audit(output, text, parsed, metadata);
     reviewRepeatedRoute(output, outcomes, text, parsed, metadata, sources, notes, strokes, path, firstPass);
+    reviewMarkedRepeats(output, outcomes, text, parsed, metadata, sources, notes, strokes, path, parameters.sweepThreshold);
     report({Work::Replay, 1, 2, 0, 0, 0, -1, Work::VerifyAssignments});
     const auto recover = [&](Recovery mode) {
         return tryRecovery(output, outcomes, text, parsed, metadata, sources, notes, strokes, path,

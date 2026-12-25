@@ -87,6 +87,24 @@ int main(int argc, char** argv)
     }
     expect(heads("(150){16}3,2,3,(180)4,3,2,3,,,,,,,,,,(179){16}6,7,6,5,6,7,6,")
         == "RLRLRLRLRLRLRL", "a tempo change keeps a pivot, a later mirror reflects it");
+    const QString marked = "(180){16}1~l,8,1,8,1,8,1,{1},,";
+    const QString repeated = "(180){32}1,,8,,1,,8,,1,,8,,1,{1},,";
+    const QString reflected = "(184){16}8,1,8,1,8,1,8,{1},,";
+    expect(heads(marked + repeated + reflected) == "LRLRLRLLRLRLRLRLRLRLR"
+        && heads(repeated + reflected + marked) == "LRLRLRLRLRLRLRLRLRLRL",
+        "a marked rested run also guides a repeated grid and a slightly faster reflection");
+    const QString contrary = "(180){16}1~r,8,1,8,1,8,1,{1},,";
+    expect(heads(marked + contrary + repeated) == "LRLRLRLRLRLRLRRLRLRLR",
+        "conflicting examples preserve their own entries and leave the unmarked run independent");
+    expect(heads("(180){16}2~l,2,2,2,2,2,{1},,(180){16}2,2,2,2,2,2,{1},,(90){16}2,2,2,2,2,2,{1},,")
+        == "LRLRLRLRLRLRRRRRRR", "a long rest cannot transfer a jack across the interaction limit");
+    expect(heads(marked + "(180){16}6h[2:1]~l,1,8,1,8,1,8,1,{1},,") == "LRLRLRLLRRRRRRR",
+        "a repeated fragment with an occupied hand still follows the real Hold");
+    const QString fixedRun = "(180){16}1~l,8~r,1~l,8~r,1~l,8~r,1~l,{1},,";
+    const auto selectedRun = solve(fixedRun + repeated + reflected, master, fixedRun.size(),
+        fixedRun.size() + repeated.size());
+    expect(selectedRun.startsWith(fixedRun) && selectedRun.endsWith(reflected)
+        && selectedRun.contains("1~l,,8~r,,1~l"), "only a complete selected repetition may be updated");
     expect(heads("(175){8}8/1,8/1,7/8,7/8,6/7,5/6,4/5,3/4,") == "LRLRLRLRRLRLRLRL"
         && heads("(175){8}1/8,1/8,2/1,2/1,3/2,4/3,5/4,6/5,") == "RLRLRLRLLRLRLRLR",
         "moderate walking chords release and re-grip in spatial order");

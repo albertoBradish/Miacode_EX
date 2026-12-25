@@ -339,6 +339,13 @@ QJsonObject referenceAgreement(const QVector<TimelineNoteMarker>& actual,
         counts["matched"] = counts.value("matched").toInt() + int(correct);
         groups.insert(group, counts);
     };
+    const auto tempoBand = [](double bpm) {
+        if (!std::isfinite(bpm) || bpm <= 0) return QStringLiteral("unknown");
+        if (bpm < 140) return QStringLiteral("below_140");
+        if (bpm < 180) return QStringLiteral("140_179");
+        if (bpm < 210) return QStringLiteral("180_209");
+        return QStringLiteral("210_up");
+    };
     QHash<qint64, int> hits, launches;
     QHash<qint64, QSet<int>> keys;
     const auto tick = [](double seconds) { return qRound64(seconds * 100000.0); };
@@ -367,7 +374,10 @@ QJsonObject referenceAgreement(const QVector<TimelineNoteMarker>& actual,
                 const auto time = tick(marker.second);
                 const bool chord = hits.value(time) > 1;
                 const bool correct = marker.handOrderHead == expected.handOrderHead;
-                if (isStrike(marker)) observe("physical_heads", correct);
+                if (isStrike(marker)) {
+                    observe("physical_heads", correct);
+                    observe("tempo/head/" + tempoBand(marker.tempoBpm), correct);
+                }
                 const QString role = marker.type + (chord ? "/chord" : "/single")
                     + (launches.contains(time) ? "/launch" : "/ordinary");
                 observe("head/" + role, correct);
@@ -406,6 +416,11 @@ QJsonObject referenceAgreement(const QVector<TimelineNoteMarker>& actual,
             if (wanted.isEmpty()) return;
             if (diagnostics) {
                 const bool correct = stops(predicted) == stops(wanted);
+                if (marker.type == "slide" && concrete(wanted.first().hand)) {
+                    const bool entry = trackHandAt(predicted, 0.0) == wanted.first().hand;
+                    observe("slide_entries", entry);
+                    observe("tempo/entry/" + tempoBand(marker.tempoBpm), entry);
+                }
                 const auto time = tick(marker.slideTraceSecond);
                 const QString type = marker.type == "wifi" ? "wifi" : marker.slideBranchIndex ? "branch"
                     : launches.value(time) > 1 ? "each" : "single";
@@ -653,8 +668,10 @@ int main(int argc, char** argv)
         if (!reference.ok || !reference.annotationErrors.isEmpty()) return fail("Invalid reference.");
         const auto text = compare ? stripAnnotations(difficulty->chart) : difficulty->chart;
         const auto parsed = SimaiParser::validateSyntax(text, metadata);
-        if (!parsed.ok || parsed.noteMarkers.size() != reference.noteMarkers.size()) return fail("Invalid input.");
+        if (!parsed.ok || parsed.noteMarkers.size() != reference.noteMarkers.size()
+            || (compare && fingerprint(parsed) != fingerprint(reference))) return fail("Invalid input.");
         parameters.overwriteExisting = false;
+        parameters.difficulty = chartDifficulty(doc, difficultyId);
         QElapsedTimer timer;
         timer.start();
         const auto result = optimizeHandOrder(text, parsed, 0, text.size(), parameters, metadata);
@@ -669,6 +686,7 @@ int main(int argc, char** argv)
             || fingerprint(verified) != fingerprint(parsed)
             || verified.noteMarkers.size() != parsed.noteMarkers.size()) return fail("Invalid output.");
         QJsonObject report{{"source_sha256", sha256(bytes)}, {"difficulty", difficultyId},
+            {"display_level", QString::number(parameters.difficulty.level) + (parameters.difficulty.plus ? "+" : "")},
             {"markers", verified.noteMarkers.size()}, {"changed", changed}, {"elapsed_ms", elapsed},
             {"algorithm", result.algorithmVersion}, {"truncated", result.truncated}};
         int unassigned = 0;
@@ -699,6 +717,7 @@ int main(int argc, char** argv)
                 event["slide_each"] = marker.slideEach;
                 event["segment_times"] = numbers(marker.slideSegmentShootSeconds);
                 event["time"] = marker.second;
+                event["tempo_bpm"] = marker.tempoBpm;
                 event["type"] = marker.type;
                 event["lane"] = marker.lane;
                 event["end_lane"] = marker.endLane;
@@ -714,6 +733,8 @@ int main(int argc, char** argv)
         if (cli.isSet("check-only")) {
             const auto again = optimizeHandOrder(difficulty->chart, verified, 0, difficulty->chart.size(), parameters, metadata);
             report["idempotent"] = again.error.isEmpty() && again.patches.isEmpty();
+            report["repeat_changes"] = again.patches.size();
+            if (!again.error.isEmpty()) report["repeat_error"] = again.error;
         } else if (compare) report["agreement"] = referenceAgreement(verified.noteMarkers, reference.noteMarkers, cli.isSet("diagnostics"));
         else if (changed && !writeFile(outputDir + "/maidata_sticking.txt", doc.toText().toUtf8()))
             return fail("Cannot write output.");

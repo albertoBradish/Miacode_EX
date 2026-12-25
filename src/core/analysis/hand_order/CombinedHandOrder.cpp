@@ -8,6 +8,7 @@
 #include "core/analysis/hand_order/HandPlayRating.h"
 #include "core/chart/transform/BasicHandOrderLayout.h"
 #include "core/analysis/hand_order/PatternHandOrderOptimization.h"
+#include "core/chart/document/AdvancedMetadata.h"
 #include "core/chart/model/HandOrderHoldLock.h"
 #include "core/chart/parser/HandOrderAnnotationSyntax.h"
 #include "core/chart/transform/ChartNormalization.h"
@@ -258,6 +259,7 @@ QVector<Stroke> makeStrokes(const QVector<TimelineNoteMarker>& notes, const Layo
         };
         return when(a) < when(b);
     });
+    chart::orderHandOrderTapPairs(strokes, [](const Stroke& s) { return s.trace ? nullptr : s.note; });
     return strokes;
 }
 
@@ -285,7 +287,7 @@ void planFork(Stroke& a, Stroke& b)
     a.preference = b.preference = 10.0;
 }
 
-void connectStrokes(QVector<Stroke>& strokes, const Layout& layout, int noteCount, int sweepThreshold)
+void connectStrokes(QVector<Stroke>& strokes, const Layout& layout, int noteCount, const BasicParameters& parameters)
 {
     QVector<int> heads(noteCount, -1), traces(noteCount, -1);
     for (int i = 0; i < strokes.size(); ++i) {
@@ -433,7 +435,7 @@ void connectStrokes(QVector<Stroke>& strokes, const Layout& layout, int noteCoun
     }
     // Carry a sweep through an opening jack. Its last hit is also the first
     // key of the sweep, so a rapid return can change hands at that key.
-    const double sweepGap = chart::handOrderSweepGapSeconds(sweepThreshold);
+    const double sweepGap = chart::handOrderSweepGapSeconds(parameters.sweepThreshold);
     const auto step = [](int a, int b) {
         const int diff = (b - a + 8) % 8;
         return diff == 1 ? 1 : diff == 7 ? -1 : 0;
@@ -462,20 +464,34 @@ void connectStrokes(QVector<Stroke>& strokes, const Layout& layout, int noteCoun
             a.links.append({i - 1, true, 46.0});
     }
 
-    // A pair of single hits crossing the seam between two chords is reached
-    // by both hands moving inward and back, unless a sweep already spans it.
-    for (int i = 1; i + 2 < strokes.size(); ++i) {
+    // Two single hits at the seam can be an inward motion before an
+    // outgoing Each. Either member of the Each could otherwise create
+    // an accidental three-key sweep just by being written first.
+    for (int i = 0; i + 2 < strokes.size(); ++i) {
         auto& a = strokes[i];
         auto& b = strokes[i + 1];
-        if (a.trace || b.trace || a.touch || b.touch || a.chord || b.chord || a.sweep || b.sweep
-            || !strokes.at(i - 1).chord || !strokes.at(i + 2).chord
+        if (a.trace || b.trace || a.touch || b.touch || a.chord || b.chord || !strokes.at(i + 2).chord
             || a.entry.x() * b.entry.x() >= 0 || !step(a.note->lane, b.note->lane)) continue;
+        const auto& first = strokes.at(i + 2);
+        const double gap = b.start - a.start;
+        const auto neighbour = [&](const Stroke& next) {
+            return next.note->type == "tap" && next.note->lane != a.note->lane
+                && next.note->lane != b.note->lane && (step(a.note->lane, next.note->lane)
+                || step(b.note->lane, next.note->lane));
+        };
+        const bool landing = i + 3 < strokes.size() && first.start == strokes.at(i + 3).start
+            && first.entry.x() * strokes.at(i + 3).entry.x() < 0 && neighbour(first) && neighbour(strokes.at(i + 3))
+            && a.note->type == "tap" && b.note->type == "tap"
+            && gap >= 0.06 - timingTolerance && gap <= chart::handOrderFastRepeatGapSeconds + timingTolerance
+            && std::abs(first.start - b.start - gap) < timingTolerance
+            && (!i || strokes.at(i - 1).chord || a.start - strokes.at(i - 1).start > 1.5 * gap);
+        if (!landing && (a.sweep || b.sweep || !i || !strokes.at(i - 1).chord)) continue;
         a.preferred = indexOf(chart_transform::basicLayoutHeadHand(*a.note));
         b.preferred = indexOf(chart_transform::basicLayoutHeadHand(*b.note));
-        a.preference = b.preference = 6.0;
-        b.links.append({i, true, 5.0});
+        a.preference = b.preference = landing ? 14.0 : 6.0;
+        b.links.append({i, true, landing ? 32.0 : 5.0});
     }
-    phrases::connectPlayerPhrases(strokes, heads, sweepThreshold);
+    phrases::connectPlayerPhrases(strokes, heads, parameters.sweepThreshold, parameters.difficulty);
     // Reject even a proposed Hold that would consume a later explicit
     // contact. This matters when the fixed note is outside the selection.
     for (int i = 0; i < strokes.size(); ++i) {
@@ -554,7 +570,7 @@ double travelCost(const Stroke& previous, const Stroke& next)
     if (strikePair && !previous.touch && !next.touch && !previous.hold && !next.hold
         && !(previous.sweep && next.sweep)) {
         if (gap < 0.048) cost += 12.0;
-        else if (gap < 0.120 && !chart::handOrderIsEighthOrSlower(gap, *previous.note))
+        else if (gap < 0.120 - timingTolerance && !chart::handOrderIsEighthOrSlower(gap, *previous.note))
             cost += 1.0 + 3.0 * (0.120 - gap) / 0.072;
     }
     return cost;
@@ -571,19 +587,42 @@ bool advance(Route& route, int i, int hand, const QVector<Stroke>& strokes)
     auto& held = route.held[hand];
     auto& tracing = route.tracing[hand];
     bool shared = false;
+    double releaseTravel = 0.0;
     for (int& anchor : held) {
         if (anchor >= 0 && strokes.at(anchor).end + timingTolerance < action.start) anchor = -1;
         if (anchor < 0 || samePad(strokes.at(anchor), action) || action.fixed >= 0) continue;
         if (!action.allowSharing || !canShareHold(strokes.at(anchor), action)) return false;
         shared = true;
+        const auto& hold = strokes.at(anchor);
+        if (touchAtRelease(*hold.note, *action.note))
+            releaseTravel = qMax(releaseTravel, QLineF(hold.exit, action.entry).length());
+    }
+    if (action.hold && action.allowSharing && action.fixed < 0) {
+        // Simultaneous touches may precede their held neighbour in the
+        // source. Check the entire palm, including contacts before last.
+        for (int j = i - 1; j >= 0 && i - j <= 64; --j) {
+            const auto& other = strokes.at(j);
+            if (other.start < action.start - timingTolerance) break;
+            const auto bit = quint64(1) << (i - j - 1);
+            if (!(route.assigned & bit) || int(bool(route.right & bit)) != hand) continue;
+            if (!samePad(other, action) && !canShareHold(action, other)) return false;
+        }
     }
     if (tracing >= 0 && strokes.at(tracing).end + timingTolerance < action.start) tracing = -1;
     if (action.fixed < 0 && action.hold && tracing >= 0) return false;
 
     double cost = action.preferred >= 0 && action.preferred != hand ? action.preference : 0.0;
+    // Split a fan between the two departing palms before relying on a
+    // single-hand cluster. The replay still needs to see every contact.
+    const auto& otherHolds = route.held[1 - hand];
+    const bool releasingBoth = releaseTravel > 0.0 && std::any_of(otherHolds.begin(), otherHolds.end(), [&](int j) {
+        return j >= 0 && strokes.at(j).touch && touchAtRelease(*strokes.at(j).note, *action.note);
+    });
+    if (releasingBoth) cost = 24.0 * releaseTravel * releaseTravel;
     const double across = hand == 0 ? action.entry.x() : -action.entry.x();
     if (across > 0.0) cost += (action.sweep ? 0.22 : 1.30) * across * across;
     for (const auto& link : action.links) {
+        if (releasingBoth && strokes.at(link.previous).touch && !strokes.at(link.previous).hold) continue;
         const int offset = i - link.previous - 1;
         if (offset < 0 || offset >= 64 || !((route.assigned >> offset) & 1)) continue;
         const int earlier = (route.right >> offset) & 1;
@@ -601,7 +640,9 @@ bool advance(Route& route, int i, int hand, const QVector<Stroke>& strokes)
             }
         }
         cost += shared ? 2.0 + 3.0 * QLineF(previous.exit, action.entry).length() : travelCost(previous, action);
-        if (previous.hold && action.start > previous.end && action.start - previous.end < 0.12
+        if (releasingBoth && previous.touch && std::abs(previous.start - action.start) <= timingTolerance)
+            cost -= 2.0;
+        if (previous.hold && action.start > previous.end && action.start - previous.end < 0.12 - timingTolerance
             && !samePad(previous, action)) cost += 1.0;
     }
     if (opposite >= 0) {
@@ -667,6 +708,13 @@ QVector<int> solveRoute(const QVector<Stroke>& strokes, int width, BasicResult& 
         pending >>= 1;
         if (i > 0 && std::abs(strokes.at(i).start - strokes.at(i - 1).start) < timingTolerance)
             pending |= 1;
+        // A shared Hold checks the entire simultaneous palm in advance().
+        if (strokes.at(i).hold && strokes.at(i).allowSharing) {
+            for (int j = i - 1; j >= 0 && i - j <= 64; --j) {
+                if (strokes.at(j).start < strokes.at(i).start - timingTolerance) break;
+                pending |= quint64(1) << (i - j - 1);
+            }
+        }
         for (const auto& link : strokes.at(i).links) {
             const int delta = i - link.previous;
             if (delta >= 1 && delta <= 64) pending |= quint64(1) << (delta - 1);
@@ -685,7 +733,10 @@ QVector<int> solveRoute(const QVector<Stroke>& strokes, int width, BasicResult& 
         const auto& action = strokes.at(i);
         for (const auto& route : std::as_const(current)) {
             bool placed = false;
-            for (int hand : {0, 1}) {
+            // Stable ties mirror with the incoming gesture, including a
+            // symmetric pattern with identical total cost on either hand.
+            const int near = int(action.entry.x() > timingTolerance);
+            for (int hand : {near, 1 - near}) {
                 if ((action.fixed >= 0 && action.fixed != hand)
                     || (action.pinned >= 0 && action.pinned != hand)) continue;
                 if (output.workUsed >= budget) {
@@ -735,11 +786,39 @@ QVector<int> solveRoute(const QVector<Stroke>& strokes, int width, BasicResult& 
     return result;
 }
 
-// Learn a soft entry preference from identical local shapes. Compare actual
-// timings, pads and paths, independent of grid notation and source offsets.
-bool linkRepeatedShapes(QVector<Stroke>& strokes, const QVector<int>& hands)
+// Match unoccupied button phrases across mirrors and proportional tempo
+// changes. Do not propagate a fingering across the sweep or rebound limit.
+constexpr int repeatLength = 5;
+
+QString tapShape(const QVector<Stroke>& strokes, int first, double sweepGap, bool mirror)
 {
-    QHash<QString, QVector<int>> runs;
+    double unit = std::numeric_limits<double>::infinity();
+    for (int j = first; j < first + repeatLength; ++j) {
+        if (!strokes.at(j).freeTap) return {};
+        if (j == first) continue;
+        const double gap = strokes.at(j).start - strokes.at(j - 1).start;
+        if (gap < 0.035 || gap > chart::handOrderMaximumInteractionGapSeconds + timingTolerance) return {};
+        unit = qMin(unit, gap);
+    }
+    QString result = QStringLiteral("T");
+    for (int j = first; j < first + repeatLength; ++j) {
+        const int lane = strokes.at(j).note->lane;
+        result.append(QChar('0' + (mirror ? 9 - lane : lane)));
+        if (j + 1 == first + repeatLength) break;
+        const double gap = strokes.at(j + 1).start - strokes.at(j).start;
+        const int band = int(gap <= sweepGap + timingTolerance)
+            + 2 * int(gap <= chart::handOrderFastRepeatGapSeconds + timingTolerance);
+        result.append(QChar('A' + band));
+        result.append(QChar(qRound(16.0 * gap / unit)));
+    }
+    return result;
+}
+
+bool linkRepeatedShapes(QVector<Stroke>& strokes, const QVector<int>& hands, int sweepThreshold)
+{
+    struct Occurrence { int index; int orientation; };
+    QHash<QString, QVector<Occurrence>> runs;
+    const double sweepGap = chart::handOrderSweepGapSeconds(sweepThreshold);
     QVector<QString> shapes;
     shapes.reserve(strokes.size());
     for (const auto& s : std::as_const(strokes)) {
@@ -748,30 +827,42 @@ bool linkRepeatedShapes(QVector<Stroke>& strokes, const QVector<int>& hands)
         shapes.append(QStringLiteral("%1,%2,%3,%4,%5,%6,%7").arg(m.type).arg(m.lane).arg(m.touchPad)
             .arg(m.slideTrackKey).arg(s.trace).arg(s.sector).arg(qRound64((s.end - s.start) * 1000)));
     }
-    constexpr int length = 5;
-    for (int i = 0; i + length <= strokes.size(); ++i) {
+    for (int i = 0; i + repeatLength <= strokes.size(); ++i) {
         task::CancellationScope::checkpoint();
+        const bool mirror = strokes.at(i).note->lane >= 5;
+        const auto taps = tapShape(strokes, i, sweepGap, mirror);
+        if (!taps.isEmpty()) {
+            auto& group = runs[taps];
+            if (group.isEmpty() || i - group.last().index >= repeatLength)
+                group.append({i, mirror ? -1 : 1});
+            continue;
+        }
+        // For occupied gestures retain the exact time, pad and path.
         QString key = shapes.at(i);
-        for (int j = i + 1; j < i + length; ++j) {
+        for (int j = i + 1; j < i + repeatLength; ++j) {
             const double gap = strokes.at(j).start - strokes.at(j - 1).start;
             if (gap > 0.6) { key.clear(); break; }
             key += QLatin1Char('/') + QString::number(qRound64(gap * 1000)) + QLatin1Char(':') + shapes.at(j);
         }
-        if (!key.isEmpty()) runs[key].append(i);
+        if (!key.isEmpty()) runs[key].append({i, 1});
     }
     QVector<int> votes(strokes.size(), 0);
     for (const auto& group : std::as_const(runs)) {
-        if (group.size() < 2 || group.at(1) - group.at(0) < length) continue;
-        for (int j = 0; j < length; ++j) {
+        if (group.size() < 2 || group.at(1).index - group.at(0).index < repeatLength) continue;
+        for (int j = 0; j < repeatLength; ++j) {
             int sum = 0;
-            for (int i : group) {
+            for (auto [i, direction] : group) {
                 if (hands.at(i + j) < 0) continue;
                 const int weight = strokes.at(i + j).fixed >= 0 ? 3 : 1;
-                sum += hands.at(i + j) == 0 ? -weight : weight;
+                sum += direction * (hands.at(i + j) == 0 ? -weight : weight);
             }
-            if (sum == 0 && hands.at(group.first() + j) < 0) continue;
-            if (sum == 0) sum = hands.at(group.first() + j) == 0 ? -1 : 1;
-            for (int i : group) votes[i + j] += sum < 0 ? -1 : 1;
+            if (sum == 0) {
+                const auto first = group.first();
+                const int hand = hands.at(first.index + j);
+                if (hand < 0) continue;
+                sum = first.orientation * (hand == 0 ? -1 : 1);
+            }
+            for (auto [i, direction] : group) votes[i + j] += sum < 0 ? -direction : direction;
         }
     }
     bool changed = false;
@@ -780,7 +871,8 @@ bool linkRepeatedShapes(QVector<Stroke>& strokes, const QVector<int>& hands)
         auto& s = strokes[i];
         const int preferred = votes.at(i) > 0 ? 1 : 0;
         changed |= preferred != hands.at(i);
-        const double weight = qMin(2.0, 0.65 * std::abs(votes.at(i)));
+        const double weight = s.freeTap ? qMin(4.0, 1.25 * std::abs(votes.at(i)))
+                                        : qMin(2.0, 0.65 * std::abs(votes.at(i)));
         if (s.preferred < 0) s.preference = 0;
         s.preference = weight + (s.preferred == preferred ? s.preference : -s.preference);
         s.preferred = s.preference >= 0 ? preferred : 1 - preferred;
@@ -904,8 +996,13 @@ bool observedTouch(const HandPlaySimulation& simulation, const TimelineNoteMarke
     if (hand < 0 || !nearbyTouch(hold, note)) return false;
     const bool release = touchAtRelease(hold, note);
     constexpr double tick = 1.0 / FullReplayProfile::ticksPerSecond;
-    for (int k = -1; k <= 8; ++k) {
-        const double now = hit + k * tick;
+    // A fan can be judged on its first few pads before the departing
+    // palm reaches the last one. Require a real contact before the
+    // original Critical deadline, even if the group already scored.
+    const double first = release ? note.second : hit - tick;
+    const int ticks = release ? qRound(FullReplayProfile::touchCriticalSeconds / tick) : 9;
+    for (int k = 0; k <= ticks; ++k) {
+        const double now = first + k * tick;
         if (std::abs(now - note.second) > FullReplayProfile::touchCriticalSeconds + timingTolerance) continue;
         const auto frame = simulation.sample(now, false);
         const auto& palm = frame.contacts.hands[hand];
@@ -928,7 +1025,7 @@ struct Outcome {
 // Check the actual serialized markers, including holds on either side of a
 // selection. Do not turn a player-model timing error into a destructive edit.
 QVector<Outcome> audit(BasicResult& output, const QString& text, const SimaiParseResult& original,
-    const simai::SimaiTimingMetadata& metadata, bool requireSharedProof = false)
+    const simai::SimaiTimingMetadata& metadata, bool requireSharedProof = false, QSet<int>* rejected = nullptr)
 {
     QString candidate;
     int cursor = 0;
@@ -962,7 +1059,9 @@ QVector<Outcome> audit(BasicResult& output, const QString& text, const SimaiPars
         if (isLockingHold(m)) holds.append(m);
     }
     const auto validLocks = [&](const VerifiedHoldContacts* evidence) {
-        return respectsHoldLocks(markers, changed, evidence) && respectsHoldLocks(holds, markers, evidence);
+        const bool valid = respectsHoldLocks(markers, changed, evidence, rejected);
+        if (!valid && !rejected) return false;
+        return respectsHoldLocks(holds, markers, evidence, rejected) && valid;
     };
     if (!requireSharedProof && !validLocks(nullptr)) {
         output.error = QStringLiteral("hold_conflict");
@@ -1012,7 +1111,10 @@ QVector<Outcome> audit(BasicResult& output, const QString& text, const SimaiPars
                     evidence.launches.insert({hold.parseOrder, other.parseOrder});
             }
         }
-        if (!validLocks(&evidence)) return {};
+        if (!validLocks(&evidence)) {
+            if (!rejected) return {};
+            output.error = QStringLiteral("hold_conflict");
+        }
     }
     for (int i = 0; i < output.rows.size(); ++i) {
         auto& row = output.rows[i];
@@ -1040,7 +1142,154 @@ void takeVerified(BasicResult& output, BasicResult& proposed)
     output.confirmedConflictNotes = proposed.confirmedConflictNotes;
 }
 
+constexpr double recoveryRadius = 0.22;
+
+// A repeated shape can have a different approach or exit. If its vote
+// costs a judgement, retry the original motion for the entire changed
+// run, including the hand that prepared the next strike.
+void reviewRepeatedRoute(BasicResult& output, QVector<Outcome>& outcomes, const QString& text,
+    const SimaiParseResult& parsed, const simai::SimaiTimingMetadata& metadata,
+    const QVector<Source>& sources, const QVector<const TimelineNoteMarker*>& notes,
+    const QVector<Stroke>& strokes, QVector<int>& hands, const QVector<int>& firstPass)
+{
+    if (outcomes.isEmpty() || !output.confirmedConflictNotes || hands == firstPass
+        || firstPass.contains(-1) || hands.contains(-1)) return;
+    QVector<double> losses;
+    for (const auto& s : strokes) {
+        if (outcomes.at(2 * s.note->parseOrder + int(s.trace)).grade >= PlayGrade::Perfect)
+            losses.append(s.start);
+    }
+    auto candidate = hands;
+    int loss = 0;
+    for (int i = 0; i < strokes.size();) {
+        task::CancellationScope::checkpoint();
+        if (hands.at(i) == firstPass.at(i)) { ++i; continue; }
+        int end = i + 1;
+        double until = strokes.at(i).end;
+        while (end < strokes.size() && strokes.at(end).start <= until + recoveryRadius
+            && hands.at(end) != firstPass.at(end)) {
+            until = qMax(until, strokes.at(end).end);
+            ++end;
+        }
+        while (loss < losses.size() && losses.at(loss) < strokes.at(i).start - recoveryRadius) ++loss;
+        if (loss < losses.size() && losses.at(loss) <= until + recoveryRadius)
+            std::copy(firstPass.cbegin() + i, firstPass.cbegin() + end, candidate.begin() + i);
+        i = end;
+    }
+    if (candidate == hands) return;
+    BasicResult proposed;
+    serialize(proposed, parsed, sources, notes, strokes, candidate);
+    if (proposed.patches.size() != output.patches.size()) return;
+    const auto replay = audit(proposed, text, parsed, metadata);
+    if (replay.size() != outcomes.size() || proposed.confirmedConflictNotes >= output.confirmedConflictNotes
+        || !std::equal(outcomes.cbegin(), outcomes.cend(), replay.cbegin(), preserves)) return;
+    takeVerified(output, proposed);
+    outcomes = replay;
+    hands = std::move(candidate);
+}
+
 enum class Recovery { CrossingsOnly, SharedContacts, FailedContacts };
+
+// In a fan between two releasing palms the far edge can be reachable
+// from either direction. Try the other approach once for the least
+// accessible failed pad in each group, without moving an assigned note.
+bool retryReleaseEdges(const QVector<Stroke>& strokes, const QVector<int>& hands,
+    QVector<int>& trial, const QSet<int>& rejected)
+{
+    std::array<int, 2> holds{-1, -1};
+    bool changed = false;
+    for (int i = 0; i < strokes.size();) {
+        task::CancellationScope::checkpoint();
+        int end = i + 1;
+        while (end < strokes.size() && std::abs(strokes.at(end).start - strokes.at(i).start) < timingTolerance) ++end;
+        int candidate = -1;
+        double farthest = 0.0;
+        for (int j = i; j < end; ++j) {
+            const auto& s = strokes.at(j);
+            const int hand = trial.at(j);
+            if (hand < 0 || !s.touch || s.hold || !s.editable || hands.at(j) >= 0
+                || !rejected.contains(s.note->parseOrder) || holds[0] < 0 || holds[1] < 0) continue;
+            const auto& from = strokes.at(holds[hand]);
+            const auto& other = strokes.at(holds[1 - hand]);
+            if (!touchAtRelease(*from.note, *s.note) || !touchAtRelease(*other.note, *s.note)
+                || !canShareHold(other, s)) continue;
+            const double distance = QLineF(from.exit, s.entry).length();
+            if (distance > farthest) {
+                farthest = distance;
+                candidate = j;
+            }
+        }
+        if (candidate >= 0) {
+            trial[candidate] = 1 - trial.at(candidate);
+            changed = true;
+        }
+        for (int j = i; j < end; ++j) {
+            if (trial.at(j) >= 0 && strokes.at(j).touch && strokes.at(j).hold) holds[trial.at(j)] = j;
+        }
+        i = end;
+    }
+    return changed;
+}
+
+QSet<int> brokenAssignments(const QVector<Stroke>& strokes, const QVector<int>& hands,
+    const QVector<int>& trial, bool sharing)
+{
+    QSet<int> rejected;
+    std::array<int, 2> restoredHold{-1, -1};
+    for (int i = 0; i < strokes.size(); ++i) {
+        task::CancellationScope::checkpoint();
+        const auto& stroke = strokes.at(i);
+        if (hands.at(i) < 0) {
+            if (sharing && stroke.editable && stroke.hold && trial.at(i) >= 0)
+                restoredHold[trial.at(i)] = i;
+            continue;
+        }
+        if (trial.at(i) < 0) {
+            rejected.insert(stroke.note->parseOrder);
+            continue;
+        }
+        for (const auto& link : stroke.links) {
+            if (link.weight < 6.0 || hands.at(link.previous) < 0) continue;
+            const bool wasSatisfied = (hands.at(i) != hands.at(link.previous)) == link.alternate;
+            const bool stillSatisfied = (trial.at(i) != trial.at(link.previous)) == link.alternate;
+            if (!wasSatisfied || stillSatisfied) continue;
+            // A restored Hold can leave only one hand for two outer
+            // keys. Their individual judgements still have to pass.
+            const int occupied = restoredHold[1 - trial.at(i)];
+            const auto& previous = strokes.at(link.previous);
+            if (link.alternate && occupied >= 0 && !previous.touch && !previous.trace
+                && !stroke.touch && !stroke.trace && strokes.at(occupied).start <= previous.start
+                && strokes.at(occupied).end >= stroke.start) continue;
+            rejected.insert(stroke.note->parseOrder);
+            rejected.insert(previous.note->parseOrder);
+        }
+    }
+    return rejected;
+}
+
+bool restoreRejected(const QVector<Stroke>& strokes, const QVector<int>& hands,
+    QVector<int>& trial, const QSet<int>& rejected)
+{
+    QVector<double> blocked;
+    for (const auto& s : strokes)
+        if (rejected.contains(s.note->parseOrder)) blocked.append(s.start);
+    bool reverted = false;
+    int next = 0;
+    for (int i = 0; i < strokes.size(); ++i) {
+        const auto& s = strokes.at(i);
+        if (trial.at(i) == hands.at(i)) continue;
+        while (next < blocked.size() && blocked.at(next) < s.start - recoveryRadius) ++next;
+        // Overlapping held pads can belong to separate palms. A
+        // verified hold is not part of a later failed group merely
+        // because it is still down when the group arrives.
+        const double until = s.touch && s.hold ? s.start : s.end;
+        if (next < blocked.size() && blocked.at(next) <= until + recoveryRadius) {
+            trial[i] = hands.at(i);
+            reverted = true;
+        }
+    }
+    return reverted && trial != hands;
+}
 
 // Return whether a follow-up replay needs physical evidence for shared Holds.
 bool tryRecovery(BasicResult& output, QVector<Outcome>& original, const QString& text,
@@ -1073,31 +1322,37 @@ bool tryRecovery(BasicResult& output, QVector<Outcome>& original, const QString&
         }
     }
     QVector<double> failures;
+    QVector<QPair<double, double>> missingHolds;
     if (!changedCrossing) {
         if (mode == Recovery::CrossingsOnly || budget - output.workUsed < 2LL * width * strokes.size())
             return false;
         for (int i = 0; i < strokes.size(); ++i) {
             const auto& s = strokes.at(i);
-            if (s.editable && (sharing ? hands.at(i) < 0 : original.at(outcomeIndex(s)).grade >= PlayGrade::Great))
-                failures.append(s.start);
+            const bool failed = sharing ? hands.at(i) < 0 : original.at(outcomeIndex(s)).grade >= PlayGrade::Great;
+            if (!s.editable || !failed) continue;
+            if (sharing && s.hold && s.touch) missingHolds.append({s.start, s.end});
+            failures.append(s.start);
         }
         if (failures.isEmpty()) return false;
     }
     int first = 0;
+    int hold = 0;
     bool verifySharing = sharing;
-    const double radius = sharing ? timingTolerance : 0.22;
+    const double radius = sharing ? timingTolerance : recoveryRadius;
     for (int i = 0; !changedCrossing && i < strokes.size(); ++i) {
         auto& s = strokes[i];
         while (first < failures.size() && failures.at(first) < s.start - radius) ++first;
+        while (hold < missingHolds.size() && missingHolds.at(hold).second < s.start - timingTolerance) ++hold;
+        const bool restoringHold = hold < missingHolds.size() && missingHolds.at(hold).first <= s.start + timingTolerance;
         const double until = sharing && s.hold ? s.end : s.start;
-        if (first == failures.size() || failures.at(first) > until + radius || !s.editable
+        if ((!restoringHold && (first == failures.size() || failures.at(first) > until + radius)) || !s.editable
             || s.crosses() || s.sector >= 0) {
             s.pinned = hands.at(i);
         } else if (sharing) {
-            // The earlier strikes of a moving phrase stay fixed. Only a
-            // co-located Touch Hold may move to free its partner's hand.
+            // A missing held pad needs one wrist for its entire span.
+            // Reconsider the other contacts only inside that span.
             s.allowSharing = true;
-            if (!s.touch || !s.hold) s.pinned = hands.at(i);
+            if (!restoringHold && (!s.touch || !s.hold)) s.pinned = hands.at(i);
         } else {
             // A marked Touch can still have missed because the other
             // hand held a neighboring pad. Permit a shared retry only
@@ -1113,46 +1368,79 @@ bool tryRecovery(BasicResult& output, QVector<Outcome>& original, const QString&
             }
         }
     }
-    const auto trial = changedCrossing ? hands : solveRoute(strokes, width, output, budget);
+    auto trial = changedCrossing ? hands : solveRoute(strokes, width, output, budget);
     if (trial.size() != hands.size() || (!changedCrossing && trial == hands)) return false;
-    for (int i = 0; i < strokes.size(); ++i) {
-        if (hands.at(i) < 0) continue;
-        if (trial.at(i) < 0) return false;
-        for (const auto& link : strokes.at(i).links) {
-            if (link.weight < 6.0 || hands.at(link.previous) < 0) continue;
-            if ((hands.at(i) != hands.at(link.previous)) == link.alternate
-                && (trial.at(i) != trial.at(link.previous)) != link.alternate) return false;
-        }
-    }
 
-    BasicResult proposed;
-    serialize(proposed, parsed, sources, notes, strokes, trial);
-    if (proposed.patches.size() < output.patches.size() + int(sharing)) return false;
-    const auto replay = audit(proposed, text, parsed, metadata, verifySharing);
-    if (replay.size() != original.size()) return false;
-    bool improved = false;
-    for (int i = 0; i < original.size(); ++i) {
-        const auto& before = original.at(i);
-        const auto& after = replay.at(i);
-        if (sharing && before.grade == PlayGrade::None && after.grade == PlayGrade::Critical) continue;
-        if (!preserves(before, after)) return false;
-        improved |= before.grade >= PlayGrade::Great && after.grade < before.grade;
-    }
-    if (sharing) {
-        for (int i = 0; i < strokes.size(); ++i) {
-            if (hands.at(i) >= 0 || trial.at(i) < 0 || !strokes.at(i).editable) continue;
-            if (replay.at(outcomeIndex(strokes.at(i))).grade != PlayGrade::Critical) return false;
-            improved = true;
+    // A missed sensor in one chord must not veto independent recoveries.
+    // Discard just the implicated changes, then replay the entire remaining
+    // proposal. Bound the number of replays independently of chart size.
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        task::CancellationScope::check();
+        auto rejected = brokenAssignments(strokes, hands, trial, sharing);
+
+        BasicResult proposed;
+        serialize(proposed, parsed, sources, notes, strokes, trial);
+        const auto replay = audit(proposed, text, parsed, metadata, verifySharing, &rejected);
+        if (replay.size() != original.size()) return false;
+        bool improved = false;
+        for (int i = 0; i < original.size(); ++i) {
+            const auto& before = original.at(i);
+            const auto& after = replay.at(i);
+            if (sharing && before.grade == PlayGrade::None && after.grade == PlayGrade::Critical) continue;
+            if (!preserves(before, after)) rejected.insert(i / 2);
+            improved |= before.grade >= PlayGrade::Great && after.grade < before.grade;
         }
+        if (sharing) {
+            for (int i = 0; i < strokes.size(); ++i) {
+                if (hands.at(i) >= 0 || trial.at(i) < 0 || !strokes.at(i).editable) continue;
+                if (replay.at(outcomeIndex(strokes.at(i))).grade != PlayGrade::Critical)
+                    rejected.insert(strokes.at(i).note->parseOrder);
+                else improved = true;
+            }
+        }
+        if (sharing && attempt == 0 && !rejected.isEmpty() && retryReleaseEdges(strokes, hands, trial, rejected))
+            continue;
+        if (!improved) return false;
+        if (rejected.isEmpty()) {
+            if (!proposed.error.isEmpty() || proposed.patches.size() < output.patches.size() + int(sharing))
+                return false;
+            takeVerified(output, proposed);
+            original = replay;
+            accepted = std::move(strokes);
+            hands = std::move(trial);
+            return verifySharing;
+        }
+        if (changedCrossing || !restoreRejected(strokes, hands, trial, rejected)) return false;
     }
-    if (!improved) return false;
-    takeVerified(output, proposed);
-    original = replay;
-    accepted = std::move(strokes);
-    hands = trial;
-    return verifySharing;
+    return false;
 }
 
+}
+
+ChartDifficulty chartDifficulty(const SimaiDocument& document, int slot)
+{
+    ChartDifficulty result;
+    const auto* chart = document.difficulty(slot);
+    if (!chart) return result;
+    result.slot = slot;
+    const auto display = [](const QString& value) {
+        const QString raw = value.trimmed();
+        if (raw.endsWith('+') && !raw.contains('.')) {
+            const QString base = metadata::displayLevelForConstant(raw.chopped(1));
+            return base.isEmpty() ? QString() : base + '+';
+        }
+        return metadata::displayLevelForConstant(raw);
+    };
+    QString level = display(chart->level);
+    if (level.isEmpty())
+        level = display(metadata::fieldValue(document, QStringLiteral("level_constant_%1").arg(slot)));
+    const bool plus = level.endsWith('+');
+    const int number = (plus ? level.chopped(1) : level).toInt();
+    if (number > 0 && number <= 15) {
+        result.level = number;
+        result.plus = plus;
+    }
+    return result;
 }
 
 QString handOrderPatternFingerprint(const PatternSuggestion& suggestion)
@@ -1266,22 +1554,25 @@ BasicResult optimizeHandOrder(const QString& text, const SimaiParseResult& parse
         }
         report({Work::Patterns, 1, 1});
         strokes = makeStrokes(parsed.noteMarkers, layout, hints, owners, sources);
-        connectStrokes(strokes, layout, int(notes.size()), parameters.sweepThreshold);
+        connectStrokes(strokes, layout, int(notes.size()), parameters);
     }
     output.windowCount = strokes.isEmpty() ? 0 : 1;
     output.maxWindowTasks = int(strokes.size());
     const int width = qBound(2, parameters.beamWidth, 24);
     auto path = solveRoute(strokes, width, output, parameters.maxWorkUnits, progress, 1);
     if (path.size() != strokes.size()) return output;
+    const auto firstPass = path;
     if (parameters.maxWorkUnits - output.workUsed >= 2LL * width * strokes.size()
-        && linkRepeatedShapes(strokes, path)) {
+        && linkRepeatedShapes(strokes, path, parameters.sweepThreshold)) {
         path = solveRoute(strokes, width, output, parameters.maxWorkUnits, progress, 2);
+        if (path.size() != firstPass.size() || path.count(-1) > firstPass.count(-1)) path = firstPass;
     }
     const int total = 2 * int(strokes.size());
     report({Work::Decisions, total, total, 1, 1, 0, -1, Work::ContextSearch});
     serialize(output, parsed, sources, notes, strokes, path);
     report({Work::Replay, 0, 2, 0, 0, 0, -1, Work::VerifyAssignments});
     auto outcomes = audit(output, text, parsed, metadata);
+    reviewRepeatedRoute(output, outcomes, text, parsed, metadata, sources, notes, strokes, path, firstPass);
     report({Work::Replay, 1, 2, 0, 0, 0, -1, Work::VerifyAssignments});
     const auto recover = [&](Recovery mode) {
         return tryRecovery(output, outcomes, text, parsed, metadata, sources, notes, strokes, path,

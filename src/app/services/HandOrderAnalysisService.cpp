@@ -131,6 +131,7 @@ bool HandOrderAnalysisService::request(const QString& text, int begin, int end)
     const int caret = begin == end ? begin : -1;
     if (begin == end) { begin = 0; end = int(text.size()); }
     const auto timing = simai::buildTimingMetadata(workspace_.document());
+    const auto difficulty = hand_order::chartDifficulty(workspace_.document(), identity_.activeDifficultyId);
     const auto options = analysis_ ? analysis_->playOptions() : MuriRenderOptions{};
     const auto sequence = sequence_;
     const auto flag = cancellation_ = std::make_shared<std::atomic_bool>(false);
@@ -143,7 +144,7 @@ bool HandOrderAnalysisService::request(const QString& text, int begin, int end)
     }
     emit changed();
     // The destructor cancels and joins this pool before QObject drops queued deliveries.
-    worker_.start([this, sequence, text, begin, end, caret, timing, options, flag, execution] {
+    worker_.start([this, sequence, text, begin, end, caret, timing, difficulty, options, flag, execution] {
         task::CancellationScope scope(flag, execution);
         HandOrderWorkflowProgress stages;
         QElapsedTimer clock;
@@ -171,7 +172,9 @@ bool HandOrderAnalysisService::request(const QString& text, int begin, int end)
             int assigned = 0, skipped = 0;
             const char* message = "hand_order.solve.syntax";
             if (parsed.ok && parsed.annotationErrors.isEmpty()) {
-                const auto result = hand_order::optimizeHandOrder(text, parsed, begin, end, {}, timing, options, {},
+                hand_order::BasicParameters parameters;
+                parameters.difficulty = difficulty;
+                const auto result = hand_order::optimizeHandOrder(text, parsed, begin, end, parameters, timing, options, {},
                     [&](const Work& update) {
                         if (update.phase != Work::Finished || update.pass != Work::None) report(update);
                     });

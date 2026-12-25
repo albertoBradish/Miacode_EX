@@ -39,14 +39,25 @@ inline bool sameKeyHoldLaunch(const TimelineNoteMarker& hold, const TimelineNote
 }
 
 inline bool respectsHoldLocks(const QVector<TimelineNoteMarker>& chart, const QVector<TimelineNoteMarker>& proposed,
-    const VerifiedHoldContacts* verified = nullptr)
+    const VerifiedHoldContacts* verified = nullptr, QSet<int>* conflicts = nullptr)
 {
+    bool valid = true;
     for (const auto& hold : chart) {
         if (!isLockingHold(hold) || !concreteHoldHand(hold.handOrderHead)) continue;
         for (const auto& note : proposed) {
+            const auto reject = [&] {
+                valid = false;
+                if (conflicts) {
+                    conflicts->insert(hold.parseOrder);
+                    conflicts->insert(note.parseOrder);
+                }
+            };
             if (holdLocksHead(hold, note, note.handOrderHead)
                 && !(verified && hold.type == "touch_hold" && (note.type == "touch_hold" || note.type == "touch")
-                    && verified->touchPairs.contains({hold.parseOrder, note.parseOrder}))) return false;
+                    && verified->touchPairs.contains({hold.parseOrder, note.parseOrder}))) {
+                if (!conflicts) return false;
+                reject();
+            }
             if (note.parseOrder == hold.parseOrder || (note.type != "slide" && note.type != "wifi")) continue;
             const auto conflict = [&](const QVector<HandOrderTrackStop>& stops) {
                 for (int i = 0; i < stops.size(); ++i) {
@@ -60,11 +71,15 @@ inline bool respectsHoldLocks(const QVector<TimelineNoteMarker>& chart, const QV
                 }
                 return false;
             };
-            if (note.handOrderWifiMode == HandOrderWifiMode::Split) {
-                for (const auto& sector : note.handOrderWifiSectorStops) if (conflict(sector)) return false;
-            } else if (conflict(note.handOrderTrackStops)) return false;
+            const bool blocked = note.handOrderWifiMode == HandOrderWifiMode::Split
+                ? std::any_of(note.handOrderWifiSectorStops.cbegin(), note.handOrderWifiSectorStops.cend(), conflict)
+                : conflict(note.handOrderTrackStops);
+            if (blocked) {
+                if (!conflicts) return false;
+                reject();
+            }
         }
     }
-    return true;
+    return valid;
 }
 } // namespace miacode::hand_order

@@ -1,5 +1,7 @@
 #include "core/analysis/hand_order/HandOrderPhrases.h"
 #include "common/TaskCancellation.h"
+#include "core/analysis/hand_order/BasicHandOrder.h"
+#include "core/chart/model/HandOrderRhythm.h"
 #include "core/chart/model/HandOrderSweepThreshold.h"
 #include <QLineF>
 #include <algorithm>
@@ -9,20 +11,35 @@
 namespace miacode::hand_order::phrases {
 namespace {
 
+// Only the ambiguous band between fast runs and relaxed taps depends on
+// the chart. A high-level Expert can still contain the same fast patterns
+// as a Master. The chart slot alone is weak evidence.
+double interactionGap(const ChartDifficulty& difficulty)
+{
+    const double slotBias = difficulty.slot <= 4 ? -0.5 : difficulty.slot == 6 ? 0.5 : 0.0;
+    const double grade = difficulty.level + (difficulty.plus ? 0.5 : 0.0) + slotBias;
+    const double support = std::clamp((grade - 11.0) / 4.0, 0.0, 1.0);
+    return std::lerp(chart::handOrderFastRepeatGapSeconds, 0.162, support);
+}
+
 struct PhrasePlan {
     QVector<Stroke>& strokes;
     const QVector<int>& heads;
     double sweepGap;
+    double interactionLimit;
     struct Beat {
         double time;
         QVector<int> keys;
+        bool occupied = false;
     };
     QVector<Beat> beats;
     QVector<int> traces;
     QVector<bool> pairedArc;
 
-    PhrasePlan(QVector<Stroke>& actions, const QVector<int>& headIndices, int threshold)
-        : strokes(actions), heads(headIndices), sweepGap(chart::handOrderSweepGapSeconds(threshold)) {}
+    PhrasePlan(QVector<Stroke>& actions, const QVector<int>& headIndices, int threshold,
+        const ChartDifficulty& difficulty)
+        : strokes(actions), heads(headIndices), sweepGap(chart::handOrderSweepGapSeconds(threshold)),
+          interactionLimit(interactionGap(difficulty)) {}
 
     int lane(int i) const { return strokes.at(i).note->lane; }
 
@@ -48,6 +65,14 @@ struct PhrasePlan {
 
     int nearHand(int index) const { return strokes.at(index).entry.x() < 0 ? 0 : 1; }
 
+    // On one side the outside arm reaches over the inside arm.
+    int chordHand(int a, int b) const {
+        const auto& p = strokes.at(a).entry;
+        const auto& q = strokes.at(b).entry;
+        if (std::abs(p.x() - q.x()) > timingTolerance) return int(p.x() > q.x());
+        return p.y() < q.y() ? nearHand(a) : 1 - nearHand(a);
+    }
+
     int atLane(const Beat& beat, int key) const {
         for (int i : beat.keys) if (lane(i) == key) return i;
         return -1;
@@ -64,7 +89,26 @@ struct PhrasePlan {
 
     int key(int i) const { return beats.at(i).keys.first(); }
 
+    bool freeTap(int i) const {
+        return single(i) && !beats.at(i).occupied && strokes.at(key(i)).note->type == "tap";
+    }
+
+    bool consecutiveTaps(int i) const {
+        return freeTap(i - 1) && freeTap(i) && key(i) == key(i - 1) + 1;
+    }
+
     static bool similar(double a, double b) { return std::abs(a - b) < 0.012; }
+
+    // Compare physical spacing first. A tempo change can preserve a
+    // subdivision even when the gap changes. An empty slot still counts.
+    bool samePulse(int first, int next) const {
+        const double a = gap(first), b = gap(next);
+        if (std::abs(a - b) <= 0.08 * qMin(a, b) + timingTolerance) return true;
+        if (qMax(a, b) > qMin(a, b) * 1.25 + timingTolerance) return false;
+        const double bpmA = strokes.at(key(first - 1)).note->tempoBpm;
+        const double bpmB = strokes.at(key(next - 1)).note->tempoBpm;
+        return bpmA > 0 && bpmB > 0 && std::abs(a * bpmA - b * bpmB) < 0.5;
+    }
 
     static int step(int a, int b) {
         const int d = (b - a + 8) % 8;
@@ -90,7 +134,12 @@ struct PhrasePlan {
 
     void indexContacts();
     void connectSweeps();
+    void connectWalkingChords();
     void connectDoubleHits();
+    void connectRolls();
+    void connectTouchAxis();
+    void connectSweepPairs();
+    void anchorBalancedRuns();
     void connectInteractions();
     void connectSwing();
     void returnToSide();
@@ -103,18 +152,26 @@ struct PhrasePlan {
 
 void PhrasePlan::indexContacts()
 {
+    double occupiedUntil = -1e9;
     for (int i = 0; i < strokes.size(); ++i) {
         task::CancellationScope::checkpoint();
         const auto& s = strokes.at(i);
+        if (s.trace || s.touch || s.hold) {
+            occupiedUntil = qMax(occupiedUntil, s.end);
+            if (!beats.isEmpty() && std::abs(beats.last().time - s.start) <= timingTolerance)
+                beats.last().occupied = true;
+        }
         if (s.trace) {
             if (s.sector < 0 && std::abs(s.start - s.note->slideTraceSecond) < timingTolerance)
                 traces.append(i);
         } else if (!s.touch) {
             if (beats.isEmpty() || s.start - beats.last().time > timingTolerance)
-                beats.append(Beat{s.start, {}});
+                beats.append(Beat{s.start, {}, occupiedUntil >= s.start - timingTolerance});
             beats.last().keys.append(i);
         }
     }
+    for (int i = 0; i < beats.size(); ++i)
+        if (freeTap(i)) strokes[key(i)].freeTap = true;
 }
 
 void PhrasePlan::connectSweeps()
@@ -179,6 +236,52 @@ void PhrasePlan::connectSweeps()
     }
 }
 
+void PhrasePlan::connectWalkingChords()
+{
+    // Two adjacent keys can walk around the rim one position per beat.
+    // At a moderate pace there is time to lift and reset at the side.
+    // Fast twin sweeps have continuous rails and must not be re-gripped.
+    const auto adjacent = [&](int n) {
+        if (n >= beats.size() || beats.at(n).occupied) return false;
+        const auto& keys = beats.at(n).keys;
+        return keys.size() == 2 && step(lane(keys.first()), lane(keys.last()))
+            && std::all_of(keys.cbegin(), keys.cend(), [&](int k) {
+                return strokes.at(k).note->type == "tap" && !strokes.at(k).rail;
+            });
+    };
+    for (int i = 0; i + 2 < beats.size(); ++i) {
+        task::CancellationScope::checkpoint();
+        if (!adjacent(i)) continue;
+        int j = i;
+        int direction = 0, steps = 0;
+        while (adjacent(j + 1) && gap(j + 1) > qMax(sweepGap, 0.12) + timingTolerance
+            && gap(j + 1) <= chart::handOrderMaximumInteractionGapSeconds + timingTolerance
+            && samePulse(i + 1, j + 1)) {
+            const auto& current = beats.at(j);
+            const auto& next = beats.at(j + 1);
+            const int a = lane(current.keys.first()), b = lane(current.keys.last());
+            const bool keepsA = atLane(next, a) >= 0, keepsB = atLane(next, b) >= 0;
+            if (!keepsA && !keepsB) break;
+            if (keepsA != keepsB) {
+                const int move = keepsB ? step(a, b) : step(b, a);
+                if (direction && direction != move) break;
+                direction = move;
+                ++steps;
+            }
+            ++j;
+        }
+        if (steps >= 2) {
+            for (int k = i; k <= j; ++k) {
+                const auto& pair = beats.at(k).keys;
+                const int outside = chordHand(pair.first(), pair.last());
+                prefer(pair.first(), outside, 14.0);
+                prefer(pair.last(), 1 - outside, 14.0);
+            }
+        }
+        i = qMax(i, j - 1);
+    }
+}
+
 void PhrasePlan::connectDoubleHits()
 {
     // A short isolated AAB is a two-hit jack with the free hand already
@@ -224,10 +327,82 @@ void PhrasePlan::connectDoubleHits()
     for (int i = 0; i + 1 < beats.size(); ++i) {
         task::CancellationScope::checkpoint();
         const double dt = gap(i + 1);
-        if (!single(i) || !single(i + 1) || dt < 0.06 || dt > 0.12
+        // End at the same boundary as the rapid-strike cost. A hold
+        // releasing on the first hit may free a hand for the second.
+        if (!single(i) || !single(i + 1) || dt < 0.06 - timingTolerance || dt >= 0.12 - timingTolerance
             || gap(i) < 1.5 * dt || gap(i + 2) < 1.5 * dt) continue;
         const int a = key(i), b = key(i + 1);
         if (lane(a) != lane(b)) attach(a, b, true, 16.0);
+    }
+}
+
+void PhrasePlan::connectRolls()
+{
+    // Three or more rapid contacts at one button are a roll. An isolated
+    // double remains a rebound. A held hand always wins over this soft link.
+    for (int i = 0; i + 2 < beats.size(); ++i) {
+        task::CancellationScope::checkpoint();
+        if (!freeTap(i) || gap(i + 1) < 0.035 || gap(i + 1) > interactionLimit + timingTolerance) continue;
+        int j = i;
+        while (consecutiveTaps(j + 1) && lane(key(i)) == lane(key(j + 1))
+            && gap(j + 1) <= interactionLimit + timingTolerance && samePulse(i + 1, j + 1)) ++j;
+        if (j - i < 2) continue;
+        const bool sustained = j - i >= 4;
+        const bool isolated = qMin(gap(i), gap(j + 1)) > 1.5 * gap(i + 1);
+        const bool rapid = gap(i + 1) <= chart::handOrderFastRepeatGapSeconds + timingTolerance;
+        if ((rapid && isolated) || (sustained && (isolated || rapid))) {
+            for (int n = i + 1; n <= j; ++n) attach(key(n - 1), key(n), true, 32.0);
+            if (gap(i) > 1.5 * gap(i + 1)) prefer(key(i), nearHand(key(i)), 8.0);
+        }
+        i = j;
+    }
+}
+
+// A steady outer button can keep the pulse while the other hand travels
+// through several inner pads. Do not split a chord or steal slide touches.
+void PhrasePlan::connectTouchAxis()
+{
+    for (int i = 0; i + 4 < strokes.size(); ++i) {
+        task::CancellationScope::checkpoint();
+        if (!strokes.at(i).freeTap || !strokes.at(i + 1).touch) continue;
+        const double dt = strokes.at(i + 1).start - strokes.at(i).start;
+        if (dt < 0.035 || dt > interactionLimit + timingTolerance) continue;
+        int end = i;
+        while (end + 1 < strokes.size()) {
+            const auto& next = strokes.at(end + 1);
+            const bool sensor = (end - i) % 2 == 0;
+            if (sensor ? !next.touch || next.hold || next.note->onSlide || next.chord
+                       : !next.freeTap || lane(end + 1) != lane(i)) break;
+            if (std::abs(next.start - strokes.at(end).start - dt) > dt * 0.08 + timingTolerance) break;
+            ++end;
+        }
+        if (end - i < 4) continue;
+        for (int j = i + 1; j <= end; ++j) attach(j - 1, j, true, 16.0);
+        prefer(i, nearHand(i), 8.0);
+        i = end;
+    }
+}
+
+// A balanced moving trill has no net left/right bias. Anchor a fresh
+// entry on the near hand, never a suffix inside an occupied phrase.
+void PhrasePlan::anchorBalancedRuns()
+{
+    for (int i = 0; i + 3 < beats.size(); ++i) {
+        task::CancellationScope::checkpoint();
+        const double dt = gap(i + 1);
+        if (!freeTap(i) || gap(i) <= 1.5 * dt || dt < 0.035
+            || dt > chart::handOrderMaximumInteractionGapSeconds + timingTolerance) continue;
+        int j = i;
+        double balance = strokes.at(key(i)).entry.x();
+        while (consecutiveTaps(j + 1) && samePulse(i + 1, j + 1)
+            && lane(key(j)) != lane(key(j + 1))) {
+            ++j;
+            balance += ((j - i) % 2 ? -1 : 1) * strokes.at(key(j)).entry.x();
+        }
+        if (j - i >= 3 && std::abs(balance) < 0.01 && gap(j + 1) > 1.5 * dt
+            && (!strokes.at(key(i)).sweep || !step(lane(key(i)), lane(key(i + 1)))))
+            prefer(key(i), nearHand(key(i)), 9.0);
+        i = j;
     }
 }
 
@@ -239,10 +414,14 @@ void PhrasePlan::connectInteractions()
         task::CancellationScope::checkpoint();
         if (!single(i)) continue;
         const double interval = gap(i + 1);
-        if (interval < 0.035 || interval > 0.13) continue;
+        if (interval < 0.035 || interval > interactionLimit + timingTolerance) continue;
+        const bool fast = interval <= chart::handOrderFastRepeatGapSeconds + timingTolerance;
+        if (!fast && !freeTap(i)) continue;
         int j = i;
-        while (single(j + 1) && similar(gap(j + 1), interval)
-            && lane(key(j + 1)) != lane(key(j))) ++j;
+        while (single(j + 1) && gap(j + 1) <= interactionLimit + timingTolerance && samePulse(i + 1, j + 1)
+            && lane(key(j + 1)) != lane(key(j))
+            && ((fast && gap(j + 1) <= chart::handOrderFastRepeatGapSeconds + timingTolerance)
+                || consecutiveTaps(j + 1))) ++j;
         if (j - i < 2) continue;
         bool twoLanes = true;
         for (int k = i + 2; k <= j; ++k) twoLanes &= lane(key(k)) == lane(key(k - 2));
@@ -251,8 +430,9 @@ void PhrasePlan::connectInteractions()
             const auto d = step(lane(key(k - 2)), lane(key(k - 1)));
             if (d && d == step(lane(key(k - 1)), lane(key(k)))) lastSweep = k - 2;
         }
-        if (lastSweep < 0 && (twoLanes || j - i >= 3)) {
-            for (int k = i + 1; k <= j; ++k) attach(key(k - 1), key(k), true, 36.0);
+        if (lastSweep < 0 && (twoLanes || j - i >= (fast ? 3 : 4))) {
+            const double strength = fast ? 36.0 : 14.0;
+            for (int k = i + 1; k <= j; ++k) attach(key(k - 1), key(k), true, strength);
             const double dx = strokes.at(key(i)).entry.x() - strokes.at(key(i + 1)).entry.x();
             const bool axisEntry = j - i >= 3 && lane(key(i)) == lane(key(i + 2))
                 && lane(key(i + 1)) == lane(key(i + 3));
@@ -271,20 +451,48 @@ void PhrasePlan::connectInteractions()
                     && lane(key(k + 1)) == lane(key(k + 3)) && lane(key(k)) != lane(key(j))
                     && step(lane(key(k + 2)), lane(key(k + 3))) != 0
                     && step(lane(key(k + 2)), lane(key(k + 3))) == step(lane(key(k + 3)), lane(key(j)))) {
-                    for (int n = k + 1; n < j; ++n) attach(key(n - 1), key(n), true, 42.0);
+                    for (int n = k + 1; n < j; ++n) attach(key(n - 1), key(n), true, 48.0);
                     attach(key(j - 1), key(j), false, 25.0);
                     if (k <= lastSweep) prefer(key(k), nearHand(key(k)), 12.0);
                     continue;
                 }
                 if (lane(key(k)) != lane(key(k + 2)) || lane(key(k)) != lane(key(k + 4))) continue;
                 if (lane(key(k + 1)) == lane(key(k + 3))) continue;
-                for (int n = k + 1; n <= k + 4; ++n) attach(key(n - 1), key(n), true, 42.0);
+                for (int n = k + 1; n <= k + 4; ++n) attach(key(n - 1), key(n), true, 48.0);
                 if (k <= lastSweep) prefer(key(k), nearHand(key(k)), 12.0);
             }
             // The suffix after the final sweep can start a new
             // interaction. Avoid rescanning every prefix of a long roll.
             i = lastSweep;
         }
+    }
+}
+
+void PhrasePlan::connectSweepPairs()
+{
+    // At very short spacing a hand cannot cross the diameter between
+    // two strikes. Look for repeated, alternating two-key brushes.
+    for (int i = 0; i + 5 < beats.size(); ++i) {
+        task::CancellationScope::checkpoint();
+        const double dt = gap(i + 1);
+        if (dt < 0.025 || dt > qMin(0.060, sweepGap) + timingTolerance) continue;
+        int end = i;
+        while (consecutiveTaps(end + 1) && samePulse(i + 1, end + 1)
+            && step(lane(key(end)), lane(key(end + 1)))
+            && nearHand(key(end)) == nearHand(key(end + 1))) {
+            if (end > i && (!consecutiveTaps(end) || !samePulse(i + 1, end)
+                || nearHand(key(end)) == nearHand(key(end - 1))
+                || QLineF(strokes.at(key(end - 1)).entry, strokes.at(key(end)).entry).length() < 1.25)) break;
+            end += 2;
+        }
+        if (end - i < 6) continue;
+        for (int n = i; n < end; n += 2) {
+            attach(key(n), key(n + 1), false, 48.0);
+            if (n > i) attach(key(n - 1), key(n), true, 48.0);
+            strokes[key(n)].sweep = strokes[key(n + 1)].sweep = true;
+        }
+        prefer(key(i), nearHand(key(i)), 14.0);
+        i = end - 1;
     }
 }
 
@@ -336,12 +544,12 @@ void PhrasePlan::returnToSide()
             const auto& stroke = strokes.at(played++);
             if (stroke.hold || stroke.trace) release = qMax(release, stroke.end);
         }
-        if (release + 0.12 > group.time || !single(i)) continue;
+        if (release + 0.12 > group.time + timingTolerance || !single(i)) continue;
         const int a = key(i);
         if (strokes.at(a).note->type != "tap" || strokes.at(a).sweep) continue;
         const double dt = qMin(gap(i), gap(i + 1));
-        if (dt >= 0.235) prefer(a, nearHand(a), 4.0);
-        else if (dt >= 0.16 && !strokes.at(a).chord && strokes.at(a).links.isEmpty())
+        if (dt >= 0.235 - timingTolerance) prefer(a, nearHand(a), 4.0);
+        else if (dt >= 0.16 - timingTolerance && !strokes.at(a).chord && strokes.at(a).links.isEmpty())
             prefer(a, nearHand(a), 2.5);
     }
 }
@@ -577,7 +785,40 @@ void PhrasePlan::connectLaunches()
         const int button = atLane(launch, lane(body));
         const bool interrupted = head >= 0 && beat > 0
             && beats.at(beat - 1).time > strokes.at(head).start + timingTolerance;
+        const bool dual = (t > 0 && std::abs(strokes.at(traces.at(t - 1)).start - s.start) < timingTolerance)
+            || (t + 1 < traces.size() && std::abs(strokes.at(traces.at(t + 1)).start - s.start) < timingTolerance);
         if (button < 0) {
+            // After a rest the outside hand can wait at its own star.
+            // Two taps on the opposite half are one free-hand motion.
+            if (!dual && interrupted && beat >= 2 && single(beat - 2) && key(beat - 2) == head
+                && !beats.at(beat - 2).occupied && gap(beat - 2) >= 0.45
+                && freeTap(beat - 1) && single(beat) && strokes.at(key(beat)).note->type == "tap"
+                && !s.crosses() && !s.note->slideBranchIndex
+                && nearHand(head) != nearHand(key(beat)) && nearHand(key(beat)) == nearHand(key(beat - 1))
+                && similar(gap(beat - 1), gap(beat)) && step(lane(key(beat - 1)), lane(key(beat)))) {
+                prefer(head, nearHand(head), 14.0);
+                attach(head, body, false, 18.0);
+                attach(body, key(beat), true, 24.0);
+                attach(key(beat - 1), key(beat), false, 10.0);
+            }
+            // An adjacent tap and star prepare both hands. If another
+            // star arrives on the first launch, keep the initial spatial
+            // order and let the free hand strike the incoming star.
+            if (!dual && head >= 0 && strokes.at(head).chord && !interrupted && !s.crosses()
+                && single(beat) && strokes.at(key(beat)).note->type == "slide"
+                && s.end - s.start < gap(beat) - timingTolerance && !strokes.at(head).sweep) {
+                const int opening = atHead(head);
+                const int partner = companion(opening, lane(head));
+                if (partner >= 0 && !beats.at(opening).occupied && !strokes.at(partner).sweep
+                    && strokes.at(partner).note->type == "tap" && step(lane(partner), lane(head))
+                    && gap(opening) >= 0.12 - timingTolerance && gap(beat) >= 0.20 - timingTolerance) {
+                    const int hand = chordHand(head, partner);
+                    prefer(head, hand, 14.0);
+                    prefer(partner, 1 - hand, 14.0);
+                    attach(head, body, false, 18.0);
+                    attach(body, key(beat), true, 24.0);
+                }
+            }
             // Strike the far end of a short line as the tracing hand
             // arrives there. The two flanking taps belong to the free
             // hand, which can already move while the star is waiting.
@@ -585,7 +826,7 @@ void PhrasePlan::connectLaunches()
                 && head >= 0 && !strokes.at(head).chord && !s.crosses()
                 && s.note->slideSegmentKeys.size() == 1 && s.note->slideDisplayKey.contains('-')
                 && s.note->endLane == lane(key(beat)) && s.end - s.start <= 0.18
-                && gap(beat) >= 0.12 && similar(gap(beat), gap(beat + 1))
+                && gap(beat) >= 0.12 - timingTolerance && similar(gap(beat), gap(beat + 1))
                 && step(lane(key(beat - 1)), lane(key(beat)))
                 && step(lane(key(beat - 1)), lane(key(beat))) == step(lane(key(beat)), lane(key(beat + 1)))
                 && beat >= 2 && key(beat - 2) == head) {
@@ -648,8 +889,6 @@ void PhrasePlan::connectLaunches()
         } else {
             attach(button, body, false, 72.0);
             const bool solo = launch.keys.size() == 1;
-            const bool dual = (t > 0 && std::abs(strokes.at(traces.at(t - 1)).start - s.start) < timingTolerance)
-                || (t + 1 < traces.size() && std::abs(strokes.at(traces.at(t + 1)).start - s.start) < timingTolerance);
             const int partner = companion(beat, lane(body));
             const int headBeat = head < 0 ? -1 : atHead(head);
             const int firstPartner = companion(headBeat, lane(body));
@@ -743,13 +982,19 @@ void PhrasePlan::connectLaunches()
 // Link the playable gestures before choosing their entry hands. A link is
 // relative, so a manually assigned strike or an occupied hand can flip a
 // phrase without forcing a different fingering halfway through it.
-void connectPlayerPhrases(QVector<Stroke>& strokes, const QVector<int>& heads, int sweepThreshold)
+void connectPlayerPhrases(QVector<Stroke>& strokes, const QVector<int>& heads, int sweepThreshold,
+    const ChartDifficulty& difficulty)
 {
-    PhrasePlan plan(strokes, heads, sweepThreshold);
+    PhrasePlan plan(strokes, heads, sweepThreshold, difficulty);
     plan.indexContacts();
     plan.connectSweeps();
+    plan.connectWalkingChords();
     plan.connectDoubleHits();
+    plan.connectRolls();
+    plan.connectTouchAxis();
     plan.connectInteractions();
+    plan.connectSweepPairs();
+    plan.anchorBalancedRuns();
     plan.connectSwing();
     plan.returnToSide();
     plan.connectEchoes();

@@ -17,6 +17,15 @@
 namespace miacode::hand_order {
 inline constexpr int basicAlgorithmVersion = chart::handOrderFeatureVersion;
 inline constexpr int basicJudgeProfileRevision = 2;
+
+// Copy the active chart's difficulty into the request. It is independent
+// of the simulated player's rating and never changes judgement windows.
+struct ChartDifficulty {
+    int slot = 5;
+    int level = 14;
+    bool plus = false;
+};
+
 struct BasicParameters {
     static constexpr double minReturnSpeed = 1.0;
     static constexpr double maxReturnSpeed = 8.0;
@@ -52,6 +61,7 @@ struct BasicParameters {
     std::shared_ptr<const QVector<PatternSuggestion>> recognizedPatterns;
     bool capturePhysicalReplay = false;
     std::optional<PlayProfile> poseProfile;
+    ChartDifficulty difficulty;
 };
 struct BasicReplayEvidence;
 struct BasicAssignmentEvaluation {

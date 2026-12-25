@@ -4,8 +4,11 @@
 #include "core/analysis/MuriRenderOptions.h"
 #include <QSet>
 
+class SimaiDocument;
+
 namespace miacode::hand_order {
 
+ChartDifficulty chartDifficulty(const SimaiDocument& document, int slot);
 QString handOrderPatternFingerprint(const PatternSuggestion& suggestion);
 
 BasicResult optimizeHandOrder(const QString& text, const SimaiParseResult& parsed, int begin, int end,

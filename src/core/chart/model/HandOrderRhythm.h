@@ -10,6 +10,42 @@ inline constexpr double handOrderMaximumInteractionGapSeconds = 0.2;
 inline constexpr double handOrderFastRepeatGapSeconds = 0.13;
 inline constexpr double handOrderMaximumReboundGapSeconds = 0.43;
 
+// An Each is unordered. Give the incoming and outgoing tap runs their
+// nearest endpoints, independently of slash order. Only reorder the
+// solver's local view, retaining parseOrder and every source offset.
+template<typename Items, typename Marker>
+void orderHandOrderTapPairs(Items& items, Marker marker)
+{
+    for (int i = 1; i < items.size(); ++i) {
+        const auto* a = marker(items.at(i - 1));
+        const auto* b = marker(items.at(i));
+        if (!a || !b || a->second != b->second || a->type != "tap" || b->type != "tap"
+            || a->isMine || b->isMine || a->lane == b->lane) continue;
+        const auto* before = i >= 2 ? marker(items.at(i - 2)) : nullptr;
+        const auto* after = i + 1 < items.size() ? marker(items.at(i + 1)) : nullptr;
+        if ((before && before->second == a->second) || (after && after->second == a->second)) continue;
+        const auto hasGesture = [&](const TimelineNoteMarker* m) {
+            return m && m->type != "tap" && std::abs(m->second - a->second) <= handOrderMaximumInteractionGapSeconds;
+        };
+        if (hasGesture(before) || hasGesture(after)) continue;
+        const auto proximity = [&](const TimelineNoteMarker* neighbour) {
+            if (!neighbour || neighbour->isEach || neighbour->type != "tap" || neighbour->isMine
+                || std::abs(neighbour->second - a->second) > handOrderMaximumInteractionGapSeconds + 1e-8) return 0;
+            const auto distance = [&](int lane) {
+                const int delta = std::abs(neighbour->lane - lane);
+                return qMin(delta, 8 - delta);
+            };
+            return distance(b->lane) - distance(a->lane);
+        };
+        const int entry = proximity(before), exit = proximity(after);
+        const int difference = entry == exit ? -exit : entry - exit;
+        const int rowA = qMin(a->lane, 9 - a->lane), rowB = qMin(b->lane, 9 - b->lane);
+        if (difference < 0 || (!difference && (rowA > rowB || (rowA == rowB && a->lane > b->lane))))
+            items.swapItemsAt(i - 1, i);
+        ++i;
+    }
+}
+
 inline bool handOrderHasStarStrike(const TimelineNoteMarker& marker)
 {
     return !marker.isMine && !marker.headMine && marker.hasHeadStar

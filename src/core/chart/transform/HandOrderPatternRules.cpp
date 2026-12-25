@@ -56,6 +56,13 @@ Hand gestureHand(const QVector<Token>& tokens, const QVector<int>& ids) {
     if (concreteHoldHand(existing) && std::all_of(ids.cbegin(), ids.cend(), [&](int id) {
         return tokens.at(id).first().handOrderHead == existing;
     })) return existing;
+    // A Touch on the centre line has no handedness. Follow the first
+    // lateral movement so reflecting the sweep also reflects its entry.
+    for (int id : ids) {
+        const auto& token = tokens.at(id);
+        if (token.first().type != "touch" || std::abs(token.first().touchPoint.x() - 270.0) > epsilon)
+            return pointHand(token);
+    }
     return pointHand(tokens.at(ids.first()));
 }
 QVector<Token> tokenize(const QString& text, const SimaiParseResult& parsed, int begin, int end) {
@@ -732,7 +739,7 @@ QVector<PatternSuggestion> recognizeHandOrderPatterns(const QString& text,
     if (!parsed.ok || !parsed.annotationErrors.isEmpty()) return result;
     begin = qBound(0, begin, int(text.size())); end = qBound(begin, end, int(text.size()));
     if (begin == end) { begin = 0; end = text.size(); }
-    const auto tokens = tokenize(text, parsed, begin, end);
+    auto tokens = tokenize(text, parsed, begin, end);
     const auto sustained = sustainedInteractionContext(parsed.noteMarkers);
     const bool prioritized = mode == PatternRecognitionMode::Prioritized;
     QSet<int> claimed;
@@ -740,6 +747,9 @@ QVector<PatternSuggestion> recognizeHandOrderPatterns(const QString& text,
         if (!prioritized) for (int id : ids) claimed.insert(id);
     };
     if (prioritized) {
+        chart::orderHandOrderTapPairs(tokens, [](const Token& token) {
+            return token.markers.size() == 1 ? &token.first() : nullptr;
+        });
         QVector<QVector<int>> moments;
         for (int i = 0; i < tokens.size(); ++i) {
             if (moments.isEmpty() || std::abs(tokens.at(i).first().second

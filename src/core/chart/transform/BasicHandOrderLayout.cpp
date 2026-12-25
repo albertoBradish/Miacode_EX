@@ -24,6 +24,49 @@ constexpr double kMinimumOneStrokeJoinSeconds = 1.0 / 180.0;
 constexpr double kMaximumOneStrokeJoinSeconds = 0.15;
 constexpr double kStarHitWindowSeconds = 27.0 / 180.0;
 
+// An evenly spaced tap run can be written using a finer grid with empty
+// slots. Give layout the effective pulse, without changing the source,
+// the spacing at a rest or the grid that controls a slide or hold.
+void useTapPulse(QVector<TimelineNoteMarker>& notes)
+{
+    for (int i = 0; i + 2 < notes.size(); ++i) {
+        task::CancellationScope::checkpoint();
+        const auto& start = notes.at(i);
+        if ((start.type != "tap" && start.type != "hold") || start.isMine || start.tempoBpm <= 0.0
+            || (i > 0 && start.second == notes.at(i - 1).second)) continue;
+        int next = i + 1;
+        while (next < notes.size() && notes.at(next).second == start.second) ++next;
+        if (next == notes.size()) break;
+        const double gap = notes.at(next).second - start.second;
+        if (gap < 0.025 || gap > chart::handOrderMaximumInteractionGapSeconds + 1e-8) continue;
+        const double pulse = 240.0 / (start.tempoBpm * gap);
+        if (!std::isfinite(pulse) || pulse < 1.0 || pulse > 384.0
+            || std::abs(pulse - std::round(pulse)) > 1e-6) continue;
+        const int grid = qRound(pulse);
+        int end = i;
+        while (end + 1 < notes.size()) {
+            const auto& member = notes.at(end + 1);
+            if (member.type != "tap" || member.isMine || member.tempoBpm != start.tempoBpm) break;
+            const double step = member.second - notes.at(end).second;
+            if (step > 1e-6 && std::abs(step - gap) > 1e-6) break;
+            ++end;
+        }
+        if (notes.at(end).second - start.second < 2.0 * gap - 1e-6) continue;
+        // A change of spacing inside a longer gesture is significant.
+        // Keep the transition to a chord, sweep or landing hold intact.
+        if ((i > 0 && start.second - notes.at(i - 1).second < 1.5 * gap - 1e-6)
+            || (end + 1 < notes.size() && notes.at(end + 1).second - notes.at(end).second < 1.5 * gap - 1e-6)) {
+            i = end - 1;
+            continue;
+        }
+        for (int n = start.type == "hold" ? i + 1 : i; n <= end; ++n) {
+            if (notes.at(n).subdivision > grid && notes.at(n).subdivision % grid == 0)
+                notes[n].subdivision = grid;
+        }
+        i = end - 1;
+    }
+}
+
 double oneStrokeJoinSeconds(const TimelineNoteMarker& first, const TimelineNoteMarker& second)
 {
     if (!std::isfinite(first.tempoBpm) || !std::isfinite(second.tempoBpm)
@@ -243,12 +286,11 @@ int relaxedEighthSteps(const LayoutHead& first, const LayoutHead& second)
     return (rounded == 1 || rounded == 2) && std::abs(units - rounded) <= 0.1 + 1e-9 ? rounded : 0;
 }
 
-void identifyLocalPatterns(QVector<LayoutHead>* heads, QVector<LayoutSustain>* sustains,
+void identifyLocalPatterns(QVector<LayoutHead>* heads, QVector<LayoutSustain>* sustains, const QVector<int>& order,
     const QVector<bool>& canRewrite, const QVector<bool>& selectedTokens,
     int sweepThreshold, QVector<bool>* rewriteTokens)
 {
     const double maximumSweepGap = chart::handOrderSweepGapSeconds(sweepThreshold);
-    const auto order = orderedHeads(*heads);
     QVector<QVector<int>> headsByToken(canRewrite.size());
     QVector<QVector<int>> sustainsByToken(canRewrite.size());
     QVector<QVector<int>> sustainsByHead(heads->size());
@@ -1729,10 +1771,9 @@ bool wifiOccupiesHand(const TimelineNoteMarker& marker, int hand, double second)
 }
 
 // This is a local scheduling constraint, not a judgement or playability proof.
-void assignLocalHands(QVector<LayoutHead>* heads, QVector<LayoutSustain>* sustains,
+void assignLocalHands(QVector<LayoutHead>* heads, QVector<LayoutSustain>* sustains, const QVector<int>& order,
     const QVector<LayoutWifiOccupancy>& wifiTracks, double returnSpeed)
 {
-    const auto order = orderedHeads(*heads);
     QPointF position[2] = {chart::handOrderNaturalRestPoint(0), chart::handOrderNaturalRestPoint(1)};
     double positionTime[2] = {-std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()};
     double lastHoldRelease = -std::numeric_limits<double>::infinity();
@@ -2251,11 +2292,12 @@ BasicHandOrderLayoutPlan basicHandOrderLayoutInSelection(const QString& text, in
     begin = first == last ? 0 : first;
     end = first == last ? int(text.size()) : last;
     plan.replacement = text.mid(begin, end - begin);
-    const auto parsed = SimaiParser::validateSyntax(text, metadata);
+    auto parsed = SimaiParser::validateSyntax(text, metadata);
     if (!parsed.errors.isEmpty()) {
         plan.diagnostics = parsed.errors;
         return result;
     }
+    if (recognizedPatterns) useTapPulse(parsed.noteMarkers);
     QVector<const TimelineNoteMarker*> byOrder(parsed.noteMarkers.size(), nullptr);
     for (const auto& marker : parsed.noteMarkers)
         if (marker.parseOrder >= 0 && marker.parseOrder < byOrder.size()) byOrder[marker.parseOrder] = &marker;
@@ -2318,7 +2360,9 @@ BasicHandOrderLayoutPlan basicHandOrderLayoutInSelection(const QString& text, in
             }
         }
     }
-    identifyLocalPatterns(&heads, &sustains, canRewrite, selectedTokens,
+    auto order = orderedHeads(heads);
+    if (recognizedPatterns) chart::orderHandOrderTapPairs(order, [&](int index) { return heads.at(index).marker; });
+    identifyLocalPatterns(&heads, &sustains, order, canRewrite, selectedTokens,
         sweepThreshold, &rewriteTokens);
     // Structural defaults are shared with the candidate pane. Keep their
     // gesture relationships in inference, rather than only colouring a preview.
@@ -2434,7 +2478,7 @@ BasicHandOrderLayoutPlan basicHandOrderLayoutInSelection(const QString& text, in
         }
     }
     QHash<int, int> previousInPhase;
-    for (int index : orderedHeads(heads)) {
+    for (int index : std::as_const(order)) {
         const auto& head = heads.at(index);
         if (head.interactionGroup < 0 || phasedHeads.contains(index)) continue;
         const int previous = previousInPhase.value(head.interactionGroup, -1);
@@ -2476,7 +2520,7 @@ BasicHandOrderLayoutPlan basicHandOrderLayoutInSelection(const QString& text, in
         if (sustain.keySweepKeep)
             result.keySweepKeepTracks.insert(sustain.marker->parseOrder);
     if (!std::isfinite(returnSpeed)) returnSpeed = chart::handOrderDefaultReturnSpeed;
-    assignLocalHands(&heads, &sustains, wifiTracks, qBound(chart::handOrderMinReturnSpeed, returnSpeed,
+    assignLocalHands(&heads, &sustains, order, wifiTracks, qBound(chart::handOrderMinReturnSpeed, returnSpeed,
         chart::handOrderMaxReturnSpeed));
     int delta = 0;
     for (int tokenIndex = 0; tokenIndex < parsed.sourceTokens.size(); ++tokenIndex) {

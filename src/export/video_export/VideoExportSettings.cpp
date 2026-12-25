@@ -1,5 +1,5 @@
 #include "export/video_export/VideoExportSettings.h"
-
+#include "export/video_export/VideoExportAudioRenderPlan.h"
 
 #include "core/video/AssetPaths.h"
 #include <QRegularExpression>
@@ -8,6 +8,23 @@
 #include <algorithm>
 
 namespace miacode::video_export {
+
+VideoRatePlan applyHandOrderVideoProfile(VideoExportTask& task, bool publish)
+{
+    task.outputWidth = task.outputHeight = publish ? 1080 : 480;
+    task.fps = 60;
+    task.audioBitrateKbps = publish ? 320 : 128;
+    task.encoding.mode = publish ? VideoRateMode::CappedBitrate : VideoRateMode::FileSize;
+    task.encoding.sizeLimitMb = 20;
+    task.encoding.videoBitrateKbps = 6000;
+
+    const auto timing = videoExportTiming(task);
+    VideoRateInputs inputs;
+    inputs.videoFrameCount = timing.outputFrameCount;
+    inputs.seconds = timing.outputSeconds;
+    inputs.audioKbps = task.audioBitrateKbps;
+    return planVideoRate(task.encoding, inputs);
+}
 
 bool hasHandOrderAnnotations(const QVector<TimelineNoteMarker>& markers)
 {

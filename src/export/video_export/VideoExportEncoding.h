@@ -86,7 +86,15 @@ struct VideoRatePlan {
     int audioKbps = 0;
     qint64 sizeLimitBytes = 0;
     qint64 estimatedBytes = 0;
+
+    bool exceedsSizeLimit(qint64 bytes) const { return sizeLimitBytes > 0 && bytes > sizeLimitBytes; }
 };
+
+// CFR video payload only. Compare integers so an exact boundary frame is accepted.
+inline bool exceedsVideoBitrate(qint64 bytes, int frames, int fps, int kbps)
+{
+    return bytes * fps > qint64(kbps) * 125 * frames;
+}
 
 // The single rate computation shared by the export page estimate and the encoder.
 VideoRatePlan planVideoRate(const VideoEncodingSettings& settings, const VideoRateInputs& inputs);

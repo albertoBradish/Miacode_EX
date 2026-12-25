@@ -2241,6 +2241,10 @@ Restore the backup from %1?</translation>
         <source>The encoder exceeded the video bitrate limit.</source>
         <translation>The encoder exceeded the video bitrate limit.</translation>
     </message>
+    <message id="video_export.hand_order_package.review_budget">
+        <source>The selected range leaves too little room for video in each 20 MB review file. Shorten the range or select Publish.</source>
+        <translation>The selected range leaves too little room for video in each 20 MB review file. Shorten the range or select Publish.</translation>
+    </message>
     <message id="video_export.hand_order_package.too_large">
         <source>%1 exceeded 20 MB. Shorten the export range.</source>
         <translation>%1 exceeded 20 MB. Shorten the export range.</translation>

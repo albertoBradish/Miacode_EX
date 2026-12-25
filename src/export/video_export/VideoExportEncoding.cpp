@@ -151,14 +151,17 @@ VideoRatePlan planVideoRate(const VideoEncodingSettings& requested, const VideoR
         plan.valid = plan.videoKbps >= kVideoBudgetMinKbps;
         break;
     }
-    case VideoRateMode::CappedBitrate:
+    case VideoRateMode::CappedBitrate: {
         plan.control = VideoRateControl::CappedBitrate;
-        // A one-second VBV buffer can push short clips over the requested
-        // average even in CBR mode. Reserve it independently of the AAC track.
-        plan.videoKbps = static_cast<qint64>(std::floor(settings.videoBitrateKbps * seconds / (seconds + 1.0)));
-        plan.maxRateKbps = plan.bufSizeKbps = plan.videoKbps;
+        // Reserve 100 ms of VBV burst inside every second, not just once
+        // across the whole movie. The AAC track has its own budget.
+        const double window = qMin(1.0, seconds);
+        plan.videoKbps = static_cast<qint64>(std::floor(settings.videoBitrateKbps * window / (window + 0.1)));
+        plan.maxRateKbps = plan.videoKbps;
+        plan.bufSizeKbps = plan.videoKbps / 10;
         plan.valid = plan.videoKbps >= kVideoBudgetMinKbps;
         break;
+    }
     case VideoRateMode::Bitrate:
         plan.control = VideoRateControl::AverageBitrate;
         plan.videoKbps = settings.videoBitrateKbps;

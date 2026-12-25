@@ -1317,6 +1317,7 @@ bool miacode::runtime::VideoExportHost::exportHandOrderPackage(
         return {};
     }();
     VideoExportSnapshot snapshots[2];
+    miacode::video_export::VideoRatePlan plans[2];
     for (int index = 0; index < 2; ++index) {
         const auto& part = parts[index];
         QFile templateFile(QLatin1String(part.templatePath));
@@ -1331,13 +1332,9 @@ bool miacode::runtime::VideoExportHost::exportHandOrderPackage(
         task.exportStartSeconds = requestedTask.exportStartSeconds;
         task.contentDurationSeconds = requestedTask.contentDurationSeconds;
         task.fullRangeExport = requestedTask.fullRangeExport;
-        task.outputWidth = task.outputHeight = publish ? 1080 : 480;
-        task.fps = 60;
-        task.audioBitrateKbps = publish ? 320 : 128;
-        using miacode::video_export::VideoRateMode;
-        task.encoding.mode = publish ? VideoRateMode::CappedBitrate : VideoRateMode::FileSize;
-        task.encoding.sizeLimitMb = 20;
-        task.encoding.videoBitrateKbps = 6000;
+        plans[index] = miacode::video_export::applyHandOrderVideoProfile(task, publish);
+        if (!publish && !plans[index].valid)
+            return fail(qtTrId("video_export.hand_order_package.review_budget"));
         task.showHandOrderAnnotations = task.handOrderExportMode == HandOrderExportMode::Annotated;
         task.staticTapOnSlideThresholdSeconds = timing;
         task.muriRenderOptions = videoExportMuriOptions(task.muriAnalysisEnabled, task.muriRenderOptions);
@@ -1376,7 +1373,9 @@ bool miacode::runtime::VideoExportHost::exportHandOrderPackage(
                         miacode::LocalizedText(name + QLatin1Char('\n') + label));
                 }, canceled)) return canceledPart;
         const QFileInfo video(snapshots[index].outputPath);
-        if (!publish && video.size() > 20'000'000)
+        if (!video.isFile() || video.size() <= 0)
+            return fail(qtTrId("dialog.video_export.error.encode_failed"));
+        if (plans[index].exceedsSizeLimit(video.size()))
             return fail(qtTrId("video_export.hand_order_package.too_large").arg(name));
     }
     if (canceled()) return true;

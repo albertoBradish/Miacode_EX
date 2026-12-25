@@ -2241,6 +2241,10 @@ Restore the backup from %1?</source>
         <source>The encoder exceeded the video bitrate limit.</source>
         <translation>映像ビットレートが上限を超えました。</translation>
     </message>
+    <message id="video_export.hand_order_package.review_budget">
+        <source>The selected range leaves too little room for video in each 20 MB review file. Shorten the range or select Publish.</source>
+        <translation>選択範囲が長すぎるため、確認用の各ファイルの上限（20 MB）に映像が収まりません。範囲を短くするか、公開用の設定を選んでください。</translation>
+    </message>
     <message id="video_export.hand_order_package.too_large">
         <source>%1 exceeded 20 MB. Shorten the export range.</source>
         <translation>%1 が 20 MB を超えました。書き出し範囲を短くしてください。</translation>

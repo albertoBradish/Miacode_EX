@@ -2241,6 +2241,10 @@ Restore the backup from %1?</source>
         <source>The encoder exceeded the video bitrate limit.</source>
         <translation>编码器输出的视频超过了码率上限。</translation>
     </message>
+    <message id="video_export.hand_order_package.review_budget">
+        <source>The selected range leaves too little room for video in each 20 MB review file. Shorten the range or select Publish.</source>
+        <translation>所选范围过长，每个 20 MB 的审核文件都没有足够空间容纳视频。请缩短导出范围或勾选「发布」。</translation>
+    </message>
     <message id="video_export.hand_order_package.too_large">
         <source>%1 exceeded 20 MB. Shorten the export range.</source>
         <translation>%1 超过 20 MB，请缩短导出范围。</translation>

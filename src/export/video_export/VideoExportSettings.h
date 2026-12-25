@@ -71,6 +71,7 @@ inline constexpr VideoTemplateJudgeEffect kVideoTemplateJudgeEffects[] = {
 QJsonObject videoExportTemplateSettings(const VideoExportTask& task);
 bool applyVideoExportTemplateSettings(const QJsonObject& settings, VideoExportTask* task);
 bool hasHandOrderAnnotations(const QVector<TimelineNoteMarker>& markers);
+VideoRatePlan applyHandOrderVideoProfile(VideoExportTask& task, bool publish);
 
 QString sanitizeVideoExportTimestamp(QString text);
 QString formatVideoExportTimestamp(double seconds);

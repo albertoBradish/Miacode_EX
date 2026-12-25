@@ -110,6 +110,46 @@ bool verifyTemplateEffects(QTextStream& err)
             "malformed judgement toggle cannot partially apply", err);
 }
 
+bool verifyMixerThroughWorker(QTextStream& err)
+{
+    using namespace miacode::video_export;
+    const auto fresh = PreviewAudioSettings::fromJson({});
+    const auto saved = PreviewAudioSettings::fromJson({
+        {"global_volume", 0.5}, {"answer_volume", 0.7}, {"tap_volume", 0.0}, {"tap_restore_volume", 0.6}});
+    for (const auto& mix : {fresh, saved}) {
+        for (const auto mode : {RenderMode::Native, RenderMode::SimulatedPlay}) {
+            VideoExportSnapshot snapshot;
+            snapshot.chartTextUtf8 = QStringLiteral("&title=Mix\n&lv_5=13\n&inote_5=(120){4},,1~r,\nE\n");
+            snapshot.difficultyId = 5;
+            snapshot.originalChartPath = QStringLiteral("C:/fixture/maidata.txt");
+            snapshot.outputPath = QStringLiteral("C:/fixture/mix.mp4");
+            snapshot.contentDurationSeconds = 3.0;
+            snapshot.muriAnalysisEnabled = true;
+            snapshot.muriRenderOptions.renderMode = mode;
+            snapshot.audioSettings = mix;
+            VideoExportSnapshot wire;
+            VideoExportTask restored;
+            VideoExportAudioRenderPlan plan;
+            QString error;
+            if (!require(VideoExportSnapshot::fromJson(snapshot.toJson(), &wire, &error)
+                    && buildVideoExportTaskFromSnapshot(wire, &restored, &error)
+                    && restored.muriRenderOptions.renderMode == mode && restored.audioSettings == mix
+                    && buildVideoExportAudioRenderPlan(restored, &plan, &error),
+                    QStringLiteral("preview and simulated play retain the complete mixer: %1").arg(error), err))
+                return false;
+            double answer = 0.0, tap = 0.0;
+            for (const auto& sound : plan.scheduledSfxPlaybacks) {
+                if (sound.kind == "answer") answer += sound.gain;
+                if (sound.kind == "judge") tap += sound.gain;
+            }
+            if (!require(qAbs(answer - previewSfxVolumeForKind(mix, "answer")) < 1e-9
+                    && qAbs(tap - previewSfxVolumeForKind(mix, "judge")) < 1e-9,
+                    "export applies the preview gains once and respects muted taps", err)) return false;
+        }
+    }
+    return true;
+}
+
 bool verifyPolicy(QTextStream& err)
 {
     using miacode::video_export::shouldRequestOffscreenPboReadback;
@@ -121,7 +161,7 @@ bool verifyPolicy(QTextStream& err)
     settings.sizeLimitMb = 20;
     VideoRateInputs inputs;
     inputs.audioKbps = 128;
-    for (int seconds : {3, 120, 480, 900}) {
+    for (int seconds : {3, 120, 180, 240, 480, 900}) {
         inputs.seconds = seconds;
         inputs.videoFrameCount = seconds * 60;
         const auto plan = planVideoRate(settings, inputs);
@@ -130,6 +170,29 @@ bool verifyPolicy(QTextStream& err)
         if (!require(plan.valid == (seconds != 900) && plan.sizeLimitBytes == 20'000'000
                 && (!plan.valid || total <= plan.sizeLimitBytes), "review MP4 budget", err)) return false;
     }
+    VideoExportTask part;
+    part.fullRangeExport = false;
+    part.exportStartSeconds = 25.0;
+    part.contentDurationSeconds = 3.0;
+    part.intro.enabled = false;
+    const auto review = applyHandOrderVideoProfile(part, false);
+    if (!require(review.valid && part.outputWidth == 480 && part.outputHeight == 480
+            && part.fps == 60 && review.audioKbps == 128 && review.sizeLimitBytes == 20'000'000
+            && !review.exceedsSizeLimit(20'000'000) && review.exceedsSizeLimit(20'000'001)
+            && videoExportTiming(part).outputFrameCount == 270, "review includes partial-range lead-in", err))
+        return false;
+    const auto publish = applyHandOrderVideoProfile(part, true);
+    if (!require(publish.valid && part.outputWidth == 1080 && part.outputHeight == 1080
+            && part.fps == 60 && publish.audioKbps == 320 && part.encoding.videoBitrateKbps == 6000
+            && !publish.exceedsSizeLimit(20'000'001) && !exceedsVideoBitrate(3'375'000, 270, 60, 6000)
+            && exceedsVideoBitrate(3'375'001, 270, 60, 6000)
+            && publish.maxRateKbps + publish.bufSizeKbps <= 6000
+            && !exceedsVideoBitrate(750'000, 60, 60, 6000) && exceedsVideoBitrate(750'001, 60, 60, 6000),
+            "publication limits both the full video and every one-second window", err))
+        return false;
+    part.contentDurationSeconds = 900.0;
+    if (!require(!applyHandOrderVideoProfile(part, false).valid && part.audioBitrateKbps == 128,
+            "switching back to review rejects overlong ranges before packaging", err)) return false;
     settings.mode = VideoRateMode::CappedBitrate;
     settings.videoBitrateKbps = 6000;
     inputs.audioKbps = 320;
@@ -256,7 +319,7 @@ int main(int argc, char* argv[])
     QTextStream err(stderr);
     QTextStream out(stdout);
 
-    if (!verifyTemplateEffects(err) || !verifyPolicy(err)) {
+    if (!verifyTemplateEffects(err) || !verifyMixerThroughWorker(err) || !verifyPolicy(err)) {
         return 1;
     }
 

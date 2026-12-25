@@ -2,8 +2,10 @@
 #include "export/video_export/VideoExportOutput.h"
 #include "export/video_export/VideoExportSnapshot.h"
 #include "export/video_export/VideoExportSettings.h"
+#include "common/RuntimePaths.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTextStream>
@@ -12,6 +14,21 @@ int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);
     QTemporaryDir directory;
+    const auto runtime = directory.filePath("runtime");
+    QFile marker(directory.filePath("StickingPackage.marker"));
+    QFile executable(directory.filePath("app/MiaCode.exe"));
+    if (!directory.isValid() || !QDir().mkpath(runtime) || !QDir().mkpath(directory.filePath("app"))
+        || !marker.open(QIODevice::WriteOnly) || !executable.open(QIODevice::WriteOnly)) return 2;
+    marker.write("MiaCodeSticking portable package v1");
+    marker.close();
+    executable.close();
+    qputenv("MIACODE_HAND_ORDER_RUNTIME_ROOT", runtime.toUtf8());
+    QString runtimeError;
+    if (!miacode::runtime_paths::initializeFromEnvironment(&runtimeError)
+        || !miacode::runtime_paths::configureProcessEnvironment(&runtimeError)) {
+        QTextStream(stderr) << runtimeError << Qt::endl;
+        return 2;
+    }
     QTextStream error(stderr);
     bool ok = true;
     const auto require = [&](bool condition, const char* message) {

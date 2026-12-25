@@ -62,6 +62,10 @@
 #include <memory>
 #include <optional>
 
+extern "C" {
+#include <libavformat/avformat.h>
+}
+
 #ifdef Q_OS_WIN
 #include <windows.h>
 #endif
@@ -77,6 +81,38 @@
 using namespace miacode::video_export::detail;
 
 namespace miacode::video_export::detail {
+
+// The fast-start MP4 already has a complete sample index. Count just the
+// video samples without reading the payload or estimating AAC/container bytes.
+struct VideoPayload {
+    qint64 total = 0;
+    qint64 peak = 0;
+};
+
+static VideoPayload indexedVideoBytes(const QString& path, int expectedFrames, int fps)
+{
+    AVFormatContext* format = nullptr;
+    if (avformat_open_input(&format, path.toUtf8().constData(), nullptr, nullptr) < 0)
+        return {};
+    const auto closeInput = qScopeGuard([&] { avformat_close_input(&format); });
+    for (unsigned i = 0; i < format->nb_streams; ++i) {
+        AVStream* stream = format->streams[i];
+        if (stream->codecpar->codec_type != AVMEDIA_TYPE_VIDEO) continue;
+        if (avformat_index_get_entries_count(stream) != expectedFrames) return {};
+        VideoPayload bytes;
+        qint64 window = 0;
+        for (int frame = 0; frame < expectedFrames; ++frame) {
+            const auto* sample = avformat_index_get_entry(stream, frame);
+            if (!sample || sample->size <= 0) return {};
+            bytes.total += sample->size;
+            window += sample->size;
+            if (frame >= fps) window -= avformat_index_get_entry(stream, frame - fps)->size;
+            bytes.peak = qMax(bytes.peak, window);
+        }
+        return bytes;
+    }
+    return {};
+}
 
 class ExportTempDirRegistry
 {
@@ -2290,15 +2326,22 @@ VideoExportResult VideoExportController::exportPreparedTask(
     }
     const qint64 remuxElapsedMs = remuxTimer.elapsed();
     const qint64 videoOutputBytes = QFileInfo(remuxStagePath).size();
-    if (ratePlan.mode == miacode::video_export::VideoRateMode::CappedBitrate
-        && videoOutputBytes - rateInputs.audioBytes > task.encoding.videoBitrateKbps * 125.0 * rateInputs.seconds) {
-        result.message = QStringLiteral("Video bitrate limit exceeded.");
-        result.details = withExportLogPath(QStringLiteral("codec=%1 bytes=%2 audioBytes=%3 seconds=%4")
-            .arg(encoderConfig.codec).arg(videoOutputBytes).arg(rateInputs.audioBytes).arg(rateInputs.seconds));
-        appendVideoExportLog(QStringLiteral("video_rate_cap_exceeded"), result.details);
-        return result;
+    if (ratePlan.mode == miacode::video_export::VideoRateMode::CappedBitrate) {
+        const auto bytes = indexedVideoBytes(remuxStagePath, frameCount, task.fps);
+        const auto cap = task.encoding.videoBitrateKbps;
+        const QString details = QStringLiteral("codec=%1 videoBytes=%2 frames=%3 fps=%4 capKbps=%5 peakWindowBytes=%6")
+            .arg(encoderConfig.codec).arg(bytes.total).arg(frameCount).arg(task.fps).arg(cap).arg(bytes.peak);
+        appendVideoExportLog(QStringLiteral("video_rate_check"), details);
+        using miacode::video_export::exceedsVideoBitrate;
+        if (bytes.total <= 0 || exceedsVideoBitrate(bytes.total, frameCount, task.fps, cap)
+            || exceedsVideoBitrate(bytes.peak, qMin(frameCount, task.fps), task.fps, cap)) {
+            result.message = bytes.total <= 0 ? QStringLiteral("ffmpeg remux failed.")
+                                              : QStringLiteral("Video bitrate limit exceeded.");
+            result.details = withExportLogPath(details);
+            return result;
+        }
     }
-    if (ratePlan.sizeLimitBytes > 0 && videoOutputBytes > ratePlan.sizeLimitBytes) {
+    if (ratePlan.exceedsSizeLimit(videoOutputBytes)) {
         // The file is still delivered. The encoder ignored its VBV bound, so its
         // profile in VideoExportEncoderProfiles.cpp needs correcting.
         appendVideoExportLog(

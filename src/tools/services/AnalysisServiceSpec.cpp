@@ -127,11 +127,33 @@ bool verifyPlayAnalysisUsesCurrentProfileAndChart(QTextStream& out)
     QTimer::singleShot(10000, &loop, &QEventLoop::quit);
     loop.exec();
     const auto& current = service.playSnapshot();
+    const auto& parsed = service.parsedSnapshot();
+    const auto& markers = parsed.parseResult.noteMarkers;
+    const auto& shifted = parsed.previewState.shiftedNoteMarkers;
+    // A simulated hand may start reaching before the note is due. Check both
+    // the exact note timestamp and the offset of the actual contact interval.
+    using namespace miacode::hand_order;
+    const auto reference = HandPlaySimulation(markers, settings, true, PlayScope::FullChart).detectIssues(markers);
     bool found = false;
-    for (const auto& issue : current.issues)
-        found |= issue.kind == miacode::hand_order::PlayIssueKind::Occupied && qAbs(issue.second - 1.375) < 0.001;
-    bool ok = expect(current.enabled && !current.pending && !stale && found,
+    for (const auto& issue : current.issues) {
+        if (issue.kind != PlayIssueKind::Occupied || issue.source != 1 || issue.handMask != 1) continue;
+        for (const auto& cue : reference) {
+            if (cue.kind != issue.kind || cue.source != issue.source || cue.handMask != issue.handMask) continue;
+            found |= qAbs(issue.second - cue.second - 1.25) < 0.001
+                && qAbs(issue.endSecond - cue.endSecond - 1.25) < 0.001;
+        }
+    }
+    bool ok = expect(current.enabled && !current.pending && !stale && found && shifted.size() == 2
+        && qAbs(shifted.at(1).second - 1.375) < 0.001 && current.revision == edited.revision
+        && current.generation == generation,
         QStringLiteral("play diagnostics publish the last settings and chart identity at the offset-adjusted time"), out);
+    if (!ok) {
+        out << "play enabled=" << current.enabled << " pending=" << current.pending << " stale=" << stale
+            << " generation=" << current.generation << " expected=" << generation << Qt::endl;
+        for (const auto& issue : current.issues)
+            out << "issue=" << int(issue.kind) << " at " << issue.second << " end=" << issue.endSecond
+                << " judge=" << issue.judgeSecond << " source=" << issue.source << Qt::endl;
+    }
     settings.renderMode = RenderMode::Native;
     service.setMuriParameters(settings, -1.0);
     ok &= expect(!service.playSnapshot().enabled && service.playSnapshot().issues.isEmpty(),

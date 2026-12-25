@@ -178,7 +178,7 @@ miacode_add_dev_tool(qml_analysis_model_spec TEST
         src/app/services/AnalysisProjection.cpp
         src/app/services/AnalysisProjection.h
         src/app/services/DocumentProjection.h
-    LIBS Qt6::Core
+    LIBS Qt6::Core Qt6::Gui
     INCLUDES src
 )
 

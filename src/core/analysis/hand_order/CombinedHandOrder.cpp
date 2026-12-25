@@ -5,6 +5,7 @@
 #include "core/analysis/hand_order/BasicHandOrderActions.h"
 #include "core/analysis/hand_order/HandPlaySimulation.h"
 #include "core/chart/model/HandOrderRhythm.h"
+#include "core/chart/model/TouchPadAdjacency.h"
 #include "core/analysis/hand_order/HandPlayRating.h"
 #include "core/chart/transform/BasicHandOrderLayout.h"
 #include "core/analysis/hand_order/PatternHandOrderOptimization.h"
@@ -259,7 +260,7 @@ QVector<Stroke> makeStrokes(const QVector<TimelineNoteMarker>& notes, const Layo
         };
         return when(a) < when(b);
     });
-    chart::orderHandOrderTapPairs(strokes, [](const Stroke& s) { return s.trace ? nullptr : s.note; });
+    chart::orderHandOrderContacts(strokes, [](const Stroke& s) { return s.trace ? nullptr : s.note; });
     return strokes;
 }
 
@@ -534,7 +535,7 @@ struct Route {
     int hand = -1;
 };
 
-double travelCost(const Stroke& previous, const Stroke& next)
+double travelCost(const Stroke& previous, const Stroke& next, bool pairedLaunch)
 {
     const double gap = next.start - previous.end;
     if (gap > 0.45) return 0.0;
@@ -544,6 +545,12 @@ double travelCost(const Stroke& previous, const Stroke& next)
         && std::abs(previous.start - next.start) < timingTolerance
         && (distance < 0.48 || touchPadsAdjacent(previous.note->touchPad, next.note->touchPad));
     if (touchGroup) return 0.05;
+    // Consecutive zones on a moving palm need no second button strike.
+    // A quick two-handed fan still has two distinct contacts at each tick.
+    if (strikePair && previous.touch && next.touch && !previous.hold && !next.hold
+        && !previous.note->onSlide && !next.note->onSlide && gap > timingTolerance && gap < 0.024
+        && chart::touchPadsCanSweep(previous.note->touchPad, next.note->touchPad))
+        return distance / (gap + FullReplayProfile::touchCriticalSeconds) * 0.082;
     if (strikePair && gap < 0.024 && !samePad(previous, next)) return 70.0;
     if (strikePair && !previous.touch && !next.touch && previous.sweep && gap < 0.085) {
         // A change of direction or a jump to a new page requires lifting.
@@ -569,6 +576,14 @@ double travelCost(const Stroke& previous, const Stroke& next)
         && previous.note->lane == next.note->endLane && std::abs(gap) <= timingTolerance) return 0.0;
     if (next.trace && !previous.touch && !previous.trace && !previous.hold && !previous.sweep
         && previous.note->lane != next.note->lane && std::abs(gap) <= timingTolerance
+        && distance > 0.50) return 28.0;
+    // At a tail, the free hand can strike the next star while the tracing
+    // hand is still finishing at a different button. An exit on the star
+    // itself, an early landing or a swept pair can reuse that hand. In a
+    // windmill the other hand is already starting a different slide.
+    if (previous.trace && !previous.earlyLanding && !previous.crosses() && !next.trace
+        && next.note->type == "slide" && !pairedLaunch && !next.chord && !next.sweep && !next.rail
+        && previous.note->endLane != next.note->lane && std::abs(gap) <= timingTolerance
         && distance > 0.50) return 28.0;
     // Radius units. At a tail the previous stroke already decelerates, and
     // at a launch the first zone tolerates a small delay.
@@ -648,7 +663,11 @@ bool advance(Route& route, int i, int hand, const QVector<Stroke>& strokes)
                 shared = true;
             }
         }
-        cost += shared ? 2.0 + 3.0 * QLineF(previous.exit, action.entry).length() : travelCost(previous, action);
+        const bool pairedLaunch = i + 1 < strokes.size() && strokes.at(i + 1).trace
+            && std::abs(strokes.at(i + 1).start - action.start) <= timingTolerance
+            && strokes.at(i + 1).note->lane != action.note->lane;
+        cost += shared ? 2.0 + 3.0 * QLineF(previous.exit, action.entry).length()
+                       : travelCost(previous, action, pairedLaunch);
         if (releasingBoth && previous.touch && std::abs(previous.start - action.start) <= timingTolerance)
             cost -= 2.0;
         if (previous.hold && action.start > previous.end && action.start - previous.end < 0.12 - timingTolerance

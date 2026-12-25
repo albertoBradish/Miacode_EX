@@ -123,6 +123,38 @@ int main(int argc, char** argv)
     expect(heads("(180){16}7,A2,7,A3,7,A4,7,A5,7,A6,7,A7,") == "LRLRLRLRLRLR"
         && heads("(180){16}2,A7,2,A6,2,A5,2,A4,2,A3,2,A2,") == "RLRLRLRLRLRL",
         "a Touch stream leaves the repeated outer key to one hand");
+    expect(heads("(168){8}3/B2,3/B1,3/B8,") == "RLRLRL"
+        && heads("(168){8}B2/3,B1/3,B8/3,") == "LRLRLR"
+        && heads("(168){8}B2/3~l,B1/3,B8/3,") == "RLRLRL",
+        "a repeated key and moving sensor are separate hands in either spelling");
+    expect(heads("(180){8}6/E8,6/E1,6~r/E2,6/E3,6/E4,") == "RLRLRLRLRL"
+        && heads("(180){8}3/B6,3/B5,3/B4,6h[2:1]~l,B2,B1,") == "RLRLRLLRR",
+        "a marked middle beat anchors the pair, a new Hold stops it");
+    expect(heads("(180){80}A1/A8,D2/D8,A2/A7,D3/D7,A3/A6,D4/D6,A4/A5,") == "RLRLRLRLRLRLRL"
+        && heads("(180){80}A8/A1,D8/D2,A7/A2,D7/D3,A6/A3,D6/D4,A5/A4,") == "LRLRLRLRLRLRLR"
+        && heads("(180){80}A1/A8,A2/A7,A3/A6,A4/A5,") == "RLRLRLRL",
+        "two palms can pass through consecutive sensors within a button contact");
+    expect(heads("(168){4}B1/B8/B2,B5/B4/B6,") == "RRRLLL"
+        && heads("(168){4}B8/B1/B7,B4/B5/B3,") == "LLLRRR"
+        && heads("(168){4}B3/B2/B4,B7/B6/B8,") == heads("(168){4}B4/B2/B3,B8/B6/B7,"),
+        "compact clusters preserve their palm across a seam and a permutation");
+    expect(heads("(168){8}3h[4:1]/2h[4:1],,,7/6,7/6,") == "LRLRLR"
+        && heads("(168){8}2h[4:1]/3h[4:1],,,6/7,6/7,") == "RLRLRL",
+        "vertically aligned Holds use height when both keys have the same horizontal position");
+    expect(heads("(168){4}3-7[8:1],3/2,7/2,") == "LLRLR"
+        && heads("(168){4}6-2[8:1],6/7,2/7,") == "RRLRL"
+        && heads("(168){4}3-7[8:1],2/3,2/7,") == "LRLRL",
+        "a launch accompanied by a key in the same column reflects and survives a slash swap");
+    expect(heads("(170){8}2-6[8:1],,6,5-2[8:1],,5/4-1[8:1],,,") == "RLLLR"
+        && heads("(170){8}2-6[8:1],,6,5-2[8:1],,4-1[8:1]/5,,,") == "RLLRL"
+        && heads("(170){8}7-3[8:1],,3,4-7[8:1],,4/5-8[8:1],,,") == "LRRRL",
+        "a paired star interrupts a relaxed sweep and the other hand finishes its previous trace");
+    for (const auto* tempo : {"(90)", "(150)", "(210)"}) {
+        const auto forward = heads(QString(tempo) + "{4}1-5[4:1],2-6[4:1],3-7[4:1],4-8[4:1],5-1[4:1],,,");
+        const auto reverse = heads(QString(tempo) + "{4}8-4[4:1],7-3[4:1],6-2[4:1],5-1[4:1],4-8[4:1],,,");
+        expect((forward == "LRLRL" && reverse == "RLRLR") || (forward == "RLRLR" && reverse == "LRLRL"),
+            "a new launch at the previous tail keeps both hands available in turn");
+    }
     expect(heads("(160){16}D1,D8,D7,D6,D5,D4,D3,D2,D1,") == "LLLLLLLLL"
         && heads("(160){16}D1,D2,D3,D4,D5,D6,D7,D8,D1,") == "RRRRRRRRR",
         "a central sensor follows the direction of the sweep");

@@ -379,7 +379,7 @@ void identifyLocalPatterns(QVector<LayoutHead>* heads, QVector<LayoutSustain>* s
         if (!adjacentTapPair(initial)) { ++first; continue; }
         const auto& firstHead = heads->at(initial.first());
         const auto& secondHead = heads->at(initial.last());
-        const int firstHand = firstHead.point.x() < secondHead.point.x() ? 0 : 1;
+        const int firstHand = chart::handOrderPairSide(firstHead.point, secondHead.point);
         int nextFirst = firstHead.marker->lane;
         int direction = 0, last = first + 1;
         QVector<int> firstRail{initial.first()}, secondRail{initial.last()};
@@ -999,8 +999,9 @@ void identifyLocalPatterns(QVector<LayoutHead>* heads, QVector<LayoutSustain>* s
         allowRecalculation(returning.token); returning.relaxedReboundPrevious = order.at(first);
     }
 
-    // A free hand can keep an eighth-note gesture through a star while
-    // the other hand finishes an incoming trace at the gesture entrance.
+    // A free hand can keep an eighth-note gesture through a single star
+    // as the other hand finishes a trace. A paired star starts a new
+    // gesture, even if its later trace has no simultaneous partner.
     for (int first = 0; first + 2 < order.size();) {
         const auto& start = heads->at(order.at(first));
         int last = first + 1, direction = 0;
@@ -1010,7 +1011,7 @@ void identifyLocalPatterns(QVector<LayoutHead>* heads, QVector<LayoutSustain>* s
             const auto& b = heads->at(order.at(last));
             const int step = adjacentLaneStep(a.marker->lane, b.marker->lane), units = relaxedEighthSteps(a, b);
             if (!step || (direction && step != direction) || !units || a.patternHand >= 0 || b.patternHand >= 0
-                || a.marker->isEach || b.marker->isEach
+                || a.marker->isEach || b.marker->isEach || a.marker->headEach || b.marker->headEach
                 || (a.marker->type != QStringLiteral("tap") && !playableStar(a))
                 || (b.marker->type != QStringLiteral("tap") && !playableStar(b))) break;
             direction = step; eighth |= units == 1; ++last;
@@ -1451,7 +1452,8 @@ void identifyLocalPatterns(QVector<LayoutHead>* heads, QVector<LayoutSustain>* s
         if (startingTap < 0 || neighbour < 0
             || heads->at(startingTap).patternHand >= 0
             || heads->at(neighbour).patternHand >= 0) continue;
-        const int strikingHand = heads->at(sustain.head).point.x() < heads->at(neighbour).point.x() ? 0 : 1;
+        const int strikingHand = chart::handOrderPairSide(heads->at(sustain.head).point, heads->at(neighbour).point);
+        if (strikingHand < 0) continue;
         allowRecalculation(sustain.token);
         allowRecalculation(heads->at(startingTap).token);
         allowRecalculation(heads->at(neighbour).token);
@@ -1772,7 +1774,7 @@ bool wifiOccupiesHand(const TimelineNoteMarker& marker, int hand, double second)
 
 // This is a local scheduling constraint, not a judgement or playability proof.
 void assignLocalHands(QVector<LayoutHead>* heads, QVector<LayoutSustain>* sustains, const QVector<int>& order,
-    const QVector<LayoutWifiOccupancy>& wifiTracks, double returnSpeed)
+    const QVector<LayoutWifiOccupancy>& wifiTracks, double returnSpeed, bool groupedContacts)
 {
     QPointF position[2] = {chart::handOrderNaturalRestPoint(0), chart::handOrderNaturalRestPoint(1)};
     double positionTime[2] = {-std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()};
@@ -2039,6 +2041,15 @@ void assignLocalHands(QVector<LayoutHead>* heads, QVector<LayoutSustain>* sustai
                 && (head.reboundPrevious >= 0 || head.patternHand < 0)) head.patternHand = previousHand;
         }
         QVector<SharedHeadUnit> headUnits;
+        const auto pairedSide = [&](const QPointF& a, const QPointF& b) {
+            if (!groupedContacts) return a.x() == b.x() ? -1 : int(a.x() > b.x());
+            // At speed the entry and exit matter more than the static
+            // upper-arm preference for a pair in one column.
+            if (std::abs(a.x() - b.x()) < kCentreTolerance && first > 0
+                && anchor.marker->second - heads->at(order.at(first - 1)).marker->second
+                    <= chart::handOrderFastRepeatGapSeconds + 1e-9) return -1;
+            return chart::handOrderPairSide(a, b);
+        };
         for (int i = first; i < last; ++i) {
             const auto& head = heads->at(order.at(i));
             int key = i;
@@ -2106,8 +2117,8 @@ void assignLocalHands(QVector<LayoutHead>* heads, QVector<LayoutSustain>* sustai
                     cost += unitCost(headUnits.at(1), 1 - candidate);
                     const auto& a = representative(headUnits.at(0));
                     const auto& b = representative(headUnits.at(1));
-                    if ((a.point.x() < b.point.x() && candidate != 0)
-                        || (a.point.x() > b.point.x() && candidate != 1)) cost += 2.0;
+                    const int side = pairedSide(a.point, b.point);
+                    if (side >= 0 && side != candidate) cost += 2.0;
                 }
                 if (cost < best) { best = cost; firstHand = candidate; }
             }
@@ -2146,8 +2157,8 @@ void assignLocalHands(QVector<LayoutHead>* heads, QVector<LayoutSustain>* sustai
                     || (!b.fixed && headUnavailable(order.at(first + 1), 1 - candidate))) continue;
                 double cost = headCost(order.at(first), candidate)
                     + headCost(order.at(first + 1), 1 - candidate);
-                if ((a.point.x() < b.point.x() && candidate != 0)
-                    || (a.point.x() > b.point.x() && candidate != 1)) cost += 2.0;
+                const int side = pairedSide(a.point, b.point);
+                if (side >= 0 && side != candidate) cost += 2.0;
                 if (cost < best) { best = cost; firstHand = candidate; }
             }
             if (firstHand >= 0) {
@@ -2361,7 +2372,7 @@ BasicHandOrderLayoutPlan basicHandOrderLayoutInSelection(const QString& text, in
         }
     }
     auto order = orderedHeads(heads);
-    if (recognizedPatterns) chart::orderHandOrderTapPairs(order, [&](int index) { return heads.at(index).marker; });
+    if (recognizedPatterns) chart::orderHandOrderContacts(order, [&](int index) { return heads.at(index).marker; });
     identifyLocalPatterns(&heads, &sustains, order, canRewrite, selectedTokens,
         sweepThreshold, &rewriteTokens);
     // Structural defaults are shared with the candidate pane. Keep their
@@ -2527,7 +2538,7 @@ BasicHandOrderLayoutPlan basicHandOrderLayoutInSelection(const QString& text, in
             result.keySweepKeepTracks.insert(sustain.marker->parseOrder);
     if (!std::isfinite(returnSpeed)) returnSpeed = chart::handOrderDefaultReturnSpeed;
     assignLocalHands(&heads, &sustains, order, wifiTracks, qBound(chart::handOrderMinReturnSpeed, returnSpeed,
-        chart::handOrderMaxReturnSpeed));
+        chart::handOrderMaxReturnSpeed), recognizedPatterns != nullptr);
     int delta = 0;
     for (int tokenIndex = 0; tokenIndex < parsed.sourceTokens.size(); ++tokenIndex) {
         task::CancellationScope::checkpoint();

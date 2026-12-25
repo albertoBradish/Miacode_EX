@@ -747,7 +747,7 @@ QVector<PatternSuggestion> recognizeHandOrderPatterns(const QString& text,
         if (!prioritized) for (int id : ids) claimed.insert(id);
     };
     if (prioritized) {
-        chart::orderHandOrderTapPairs(tokens, [](const Token& token) {
+        chart::orderHandOrderContacts(tokens, [](const Token& token) {
             return token.markers.size() == 1 ? &token.first() : nullptr;
         });
         QVector<QVector<int>> moments;
@@ -1174,7 +1174,9 @@ QVector<PatternSuggestion> recognizeHandOrderPatterns(const QString& text,
                     || std::abs(tokens[peer].first().second-tokens[launch].first().second) > epsilon) continue;
                 const auto x = [&](const Token& token) { return token.first().type == "touch" ? (token.first().touchPoint.x()-270)/240
                     : std::sin((token.first().lane-0.5)*3.14159265358979323846/4); };
-                const Hand launchHand = x(tokens[launch]) < x(tokens[peer]) ? Hand::Left : Hand::Right;
+                const Hand launchHand = tokens[peer].first().type == "tap"
+                    ? spatialPairHand(tokens[launch].first(), tokens[peer].first())
+                    : (x(tokens[launch]) < x(tokens[peer]) ? Hand::Left : Hand::Right);
                 ids.append(peer); a[peer] = whole(tokens[peer],flip(launchHand));
                 a[id].head = launchHand;
                 a[launch].head = launchHand; a[id].tracks = {{{0,launchHand}}};

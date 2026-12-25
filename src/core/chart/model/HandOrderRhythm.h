@@ -1,7 +1,9 @@
 #pragma once
 
 #include "core/chart/model/TimelineData.h"
+#include <algorithm>
 #include <cmath>
+#include <tuple>
 
 namespace miacode::chart {
 // A real-time ceiling for a soft alternation prior, not a nominal Simai
@@ -10,12 +12,72 @@ inline constexpr double handOrderMaximumInteractionGapSeconds = 0.2;
 inline constexpr double handOrderFastRepeatGapSeconds = 0.13;
 inline constexpr double handOrderMaximumReboundGapSeconds = 0.43;
 
-// An Each is unordered. Give the incoming and outgoing tap runs their
-// nearest endpoints, independently of slash order. Only reorder the
-// solver's local view, retaining parseOrder and every source offset.
-template<typename Items, typename Marker>
-void orderHandOrderTapPairs(Items& items, Marker marker)
+// Compare points relative to the centre of the cabinet. Keys in the
+// same column differ by floating-point noise after projection. Use the
+// outside arm above the inside arm, also on the reflected cabinet.
+inline int handOrderPairSide(const QPointF& first, const QPointF& other)
 {
+    constexpr double epsilon = 1e-6;
+    const double dx = first.x() - other.x();
+    if (std::abs(dx) > epsilon) return int(dx > 0);
+    if (std::abs(first.x()) < epsilon || std::abs(first.y() - other.y()) < epsilon) return -1;
+    return int((first.y() < other.y()) == (first.x() > 0));
+}
+
+// Only reorder the local inference view. Source ranges, ownership of
+// slide branches, manual markings and parse order stay on the token.
+template<typename Items, typename Marker>
+void orderHandOrderContacts(Items& items, Marker marker)
+{
+    for (int first = 0; first < items.size();) {
+        const auto* initial = marker(items.at(first));
+        if (!initial || !std::isfinite(initial->second)) { ++first; continue; }
+        const double time = initial->second;
+        int end = first;
+        bool simple = true, mixed = false;
+        int sensors = 0;
+        double balance = 0.0;
+        while (end < items.size()) {
+            const auto* m = marker(items.at(end));
+            if (!m || m->second != time) break;
+            simple &= !m->isMine && !m->headMine && (m->type == "tap" || m->type == "hold"
+                || m->type == "touch"
+                || (m->type == "slide" && m->hasHeadStar && !m->sameHeadSlide && !m->slideBranchIndex));
+            if (m->type == "touch") {
+                ++sensors;
+                simple &= m->touchPad != "C";
+                balance += m->touchPoint.x() - 270.0;
+            }
+            mixed |= m->type != "tap";
+            ++end;
+        }
+        // Keep large fans and shared Touch Holds with the palm solver.
+        const int size = end - first;
+        if (simple && mixed && (size == 2 || (size == 3 && sensors == 3))) {
+            const auto* previous = first > 0 ? marker(items.at(first - 1)) : nullptr;
+            const bool landing = !sensors && previous && previous->type == "tap" && !previous->isEach
+                && time - previous->second <= handOrderFastRepeatGapSeconds + 1e-8;
+            const auto position = [&](const auto& item) {
+                const auto& m = *marker(item);
+                const bool touch = m.type == "touch";
+                const int role = touch ? 3 : m.type == "hold" ? 0 : m.type == "slide" ? 1 : 2;
+                // Walk down a ring. At the seam, follow the side of
+                // the group to keep adjacent pads together on mirrors.
+                const int row = touch ? qRound(m.touchPoint.y() * 1000.0) : qMin(m.lane, 9 - m.lane);
+                int column = touch ? qRound(m.touchPoint.x() * 1000.0) : m.lane;
+                if (touch && balance * (m.touchPoint.y() - 270.0) > 1e-6) column = -column;
+                // A quick approach ends on the nearer member of the
+                // pair, even when the other member starts a slide.
+                const int distance = landing ? std::abs(previous->lane - m.lane) : 0;
+                return std::tuple(qMin(distance, 8 - distance), role, row, column);
+            };
+            std::stable_sort(items.begin() + first, items.begin() + end, [&](const auto& a, const auto& b) {
+                return position(a) < position(b);
+            });
+        }
+        first = end;
+    }
+    // Give incoming and outgoing tap runs their nearest endpoints.
     for (int i = 1; i < items.size(); ++i) {
         const auto* a = marker(items.at(i - 1));
         const auto* b = marker(items.at(i));

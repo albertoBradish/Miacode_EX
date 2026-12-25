@@ -3,6 +3,7 @@
 #include "core/analysis/hand_order/BasicHandOrder.h"
 #include "core/chart/model/HandOrderRhythm.h"
 #include "core/chart/model/HandOrderSweepThreshold.h"
+#include "core/chart/model/TouchPadAdjacency.h"
 #include <QLineF>
 #include <algorithm>
 #include <cmath>
@@ -31,6 +32,7 @@ struct PhrasePlan {
         double time;
         QVector<int> keys;
         bool occupied = false;
+        int pairedTouch = -1;
     };
     QVector<Beat> beats;
     QVector<int> traces;
@@ -158,8 +160,14 @@ void PhrasePlan::indexContacts()
         const auto& s = strokes.at(i);
         if (s.trace || s.touch || s.hold) {
             occupiedUntil = qMax(occupiedUntil, s.end);
-            if (!beats.isEmpty() && std::abs(beats.last().time - s.start) <= timingTolerance)
-                beats.last().occupied = true;
+            if (!beats.isEmpty() && std::abs(beats.last().time - s.start) <= timingTolerance) {
+                auto& beat = beats.last();
+                if (s.touch && !s.hold && !s.note->onSlide && !beat.occupied && beat.keys.size() == 1
+                    && strokes.at(beat.keys.first()).note->type == "tap"
+                    && (i + 1 == strokes.size() || strokes.at(i + 1).start > s.start + timingTolerance))
+                    beat.pairedTouch = i;
+                beat.occupied = true;
+            }
         }
         if (s.trace) {
             if (s.sector < 0 && std::abs(s.start - s.note->slideTraceSecond) < timingTolerance)
@@ -398,6 +406,42 @@ void PhrasePlan::connectRolls()
 // through several inner pads. Do not split a chord or steal slide touches.
 void PhrasePlan::connectTouchAxis()
 {
+    // A repeated outside tap and a moving Touch can also arrive together.
+    // Only continue through a single ring with a clear direction. A held
+    // key, another contact or a change of direction ends the gesture.
+    for (int i = 0; i + 2 < beats.size(); ++i) {
+        task::CancellationScope::checkpoint();
+        if (beats.at(i).pairedTouch < 0) continue;
+        int end = i, direction = 0;
+        while (end + 1 < beats.size() && beats.at(end + 1).pairedTouch >= 0
+            && key(end + 1) == beats.at(end).pairedTouch + 1
+            && lane(key(end + 1)) == lane(key(i)) && gap(end + 1) >= 0.05 - timingTolerance
+            && gap(end + 1) <= 0.25 + timingTolerance && samePulse(i + 1, end + 1)) {
+            const auto& a = strokes.at(beats.at(end).pairedTouch).note->touchPad;
+            const auto& b = strokes.at(beats.at(end + 1).pairedTouch).note->touchPad;
+            if (a.size() != 2 || b.size() != 2 || chart::touchPadRingIndex(a) != chart::touchPadRingIndex(b)) break;
+            const int move = step(a.at(1).digitValue(), b.at(1).digitValue());
+            if (!move || (direction && move != direction)) break;
+            direction = move;
+            ++end;
+        }
+        if (end - i < 2) continue;
+        prefer(key(i), nearHand(key(i)), 8.0);
+        for (int j = i; j <= end; ++j) {
+            const int pad = beats.at(j).pairedTouch;
+            attach(key(j), pad, true, 24.0);
+            if (j > i) attach(key(j - 1), key(j), false, 24.0);
+            strokes[pad].rail = true;
+            for (int at : {key(j), pad}) {
+                if (at == key(i)) continue;
+                strokes[at].followsSweepEntry = true;
+                strokes[at].preferred = -1;
+                strokes[at].preference = 0.0;
+            }
+        }
+        i = end;
+    }
+
     for (int i = 0; i + 4 < strokes.size(); ++i) {
         task::CancellationScope::checkpoint();
         if (!strokes.at(i).freeTap || !strokes.at(i + 1).touch) continue;

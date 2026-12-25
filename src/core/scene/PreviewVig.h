@@ -35,6 +35,15 @@ public:
         }
     }
 
+    bool isEmpty() const { return fades_.isEmpty(); }
+
+    // Radius is measured in half-widths and half-heights of this chart's viewport.
+    static double edgeOpacity(double radius)
+    {
+        const double t = std::clamp((radius - 0.40) / 0.75, 0.0, 1.0);
+        return 0.96 * t * t * (3.0 - 2.0 * t);
+    }
+
     double opacity(const QVector<TimelineTimingPoint>& timingPoints, double mediaSecond) const
     {
         if (fades_.isEmpty() || timingPoints.isEmpty() || !std::isfinite(mediaSecond)) return 1.0;

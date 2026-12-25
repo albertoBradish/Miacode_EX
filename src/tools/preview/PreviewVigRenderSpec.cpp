@@ -1,6 +1,7 @@
 #include "tools/RenderSpecPlatform.h"
 #include "app/services/AnalysisService.h"
 #include "core/scene/AudioSpectrum.h"
+#include "core/video/ChartPairLayout.h"
 #include "export/session/PreviewQuickExportSession.h"
 #include "export/video_export/VideoExportQuickRenderBackend.h"
 #include "export/video_export/VideoExportSnapshot.h"
@@ -120,14 +121,20 @@ bool verifyFrames(PreviewQuickExportSession& renderer, PreviewRuntime& live,
         // Keep the isolated measurements above separate from the full gameplay samples.
         auto stage = frame;
         stage.render.showHandOrderWatermark = true;
+        stage.render.backgroundPolicy = BackgroundPolicy::Normal;
+        stage.media.stageMediaAvailable = true;
+        QImage field(64, 64, QImage::Format_RGBA8888);
+        field.fill(QColor(102, 156, 190));
         renderer.setLayerFlags(BackdropLayer | HeadLayer | HudLayer);
         renderer.setFrameState(stage);
+        renderer.setBackgroundFrame(field, true, false, 1.0);
         for (const auto& sample : samples) {
             const auto name = label + "-stage-" + QString::fromLatin1(sample.name) + ".png";
             const auto image = draw(sample.second);
             ok &= check(!image.isNull() && image.save(QDir(output).filePath(name)), name + " " + error);
         }
         if (stage.render.videoHudVersion) {
+            stage.render.backgroundPolicy = BackgroundPolicy::OpaqueBlack;
             // Use the same synthetic band levels, chart and time for each style.
             auto spectrum = std::make_shared<AudioSpectrum>();
             spectrum->durationSeconds = 4.0;
@@ -162,6 +169,140 @@ bool verifyFrames(PreviewQuickExportSession& renderer, PreviewRuntime& live,
     ok &= check(!focus.isNull() && !ring.isNull() && focus == gameplay && gameplay != ring
                 && measure(ring).total > 10000,
                 label + " focus preserves the rendered tap and judgement line " + error);
+    return ok;
+}
+
+bool verifyEdges(PreviewQuickExportSession& renderer, const PreviewFrameState& source, const QString& output)
+{
+    // Feed a flat synthetic media frame through the production background item.
+    // No HUD, notes or outline in this pass: measure the vignette alone.
+    PreviewFrameState marked;
+    marked.vig = source.vig;
+    marked.timingPoints = source.timingPoints;
+    marked.render.backgroundBrightnessInner = marked.render.backgroundBrightnessOuter = 1.0;
+    marked.media.stageMediaAvailable = true;
+    QImage media(64, 64, QImage::Format_RGBA8888);
+    media.fill(QColor(220, 200, 184));
+    renderer.setLayerFlags(BackdropLayer);
+    QString error;
+    bool ok = true;
+    const auto draw = [&](double t, const QString& name = {}) {
+        renderer.applyExportFrameTick(t, false, false, true, 0, 60);
+        const auto image = renderer.renderFrame(&error);
+        ok &= check(!image.isNull(), name + " " + error);
+        if (!output.isEmpty() && !name.isEmpty())
+            ok &= check(image.save(QDir(output).filePath(name + ".png")), name + " write");
+        return image;
+    };
+    auto plain = marked;
+    plain.vig = {};
+    for (const QSize size : {QSize(540, 540), QSize(960, 540), QSize(1260, 540)}) {
+        const QString prefix = QStringLiteral("edges-%1-").arg(size.width());
+        renderer.setFrameSize(size);
+        renderer.setFrameState(plain);
+        renderer.setBackgroundFrame(media, true, false, 1.0);
+        const auto baseline = draw(1.625);
+        renderer.setFrameState(marked);
+        renderer.setBackgroundFrame(media, true, false, 1.0);
+        const auto cut = draw(1.625); // A partial export may start fully focused.
+        const auto normal = draw(0.625, prefix + "before");
+        const auto half = draw(1.0, prefix + "half-in");
+        const auto full = draw(1.625, prefix + "full");
+        const auto returning = draw(3.0, prefix + "half-out");
+        const auto restored = draw(3.375, prefix + "restored");
+        if (!ok) return false;
+        ok &= check(baseline == normal && restored == normal && full == cut && half == returning
+                    && full == draw(1.625), prefix + "seeking, cuts and recovery are deterministic");
+        const int x = size.width() / 2, y = size.height() / 2;
+        const int r = size.width() - 2, b = size.height() - 2;
+        const QRect center(x - x / 5, y - y / 5, 2 * (x / 5), 2 * (y / 5));
+        ok &= check(normal.pixelColor(x, y).red() > 190 && full.copy(center) == normal.copy(center)
+                    && half.copy(center) == normal.copy(center), prefix + "central pixels unchanged");
+        for (const auto p : {QPoint(1, y), QPoint(r, y), QPoint(x, 1), QPoint(x, b),
+                             QPoint(1, 1), QPoint(r, 1), QPoint(1, b), QPoint(r, b)}) {
+            const int base = normal.pixelColor(p).red();
+            const int dim = full.pixelColor(p).red();
+            const int mid = half.pixelColor(p).red();
+            ok &= check(base > 190 && dim < base / 5 && dim > 0 && qAbs(2 * mid - base - dim) <= 4,
+                        prefix + "smooth attenuation at each edge and corner");
+        }
+        for (int i = x + 1; i < size.width(); ++i) {
+            const int delta = full.pixelColor(i - 1, y).red() - full.pixelColor(i, y).red();
+            if (delta < -1 || delta > 4) {
+                ok &= check(false, prefix + "abrupt edge in radial ramp");
+                break;
+            }
+        }
+        QTextStream(stdout) << prefix << "right " << normal.pixelColor(r, y).red() << " / "
+            << half.pixelColor(r, y).red() << " / " << full.pixelColor(r, y).red()
+            << " center " << full.pixelColor(x, y).red() << Qt::endl;
+    }
+
+    renderer.setFrameSize({960, 540});
+    auto effects = marked;
+    auto spectrum = std::make_shared<AudioSpectrum>();
+    spectrum->durationSeconds = 4.0;
+    AudioSpectrum::Bands bands;
+    bands.fill(0.9f);
+    spectrum->frames.assign(4 * AudioSpectrum::kFramesPerSecond, bands);
+    effects.spectrum = spectrum;
+    effects.beatDrops = {{1.5, 3.5}};
+    effects.render.effects.dropSpectrum = {true, 0, 100};
+    effects.render.effects.dropFlash = {true, 0, 100};
+    effects.render.effects.beat = {true, 2, 100};
+    renderer.setFrameState(effects);
+    renderer.setBackgroundFrame(media, true, false, 1.0);
+    const auto subdued = draw(1.625, "edges-effects-full");
+    effects.vig = {};
+    renderer.setFrameState(effects);
+    renderer.setBackgroundFrame(media, true, false, 1.0);
+    const auto bright = draw(1.625, "edges-effects-unmarked");
+    if (!ok) return false;
+    const QRect corner(0, 0, 96, 20);
+    ok &= check(bright.pixelColor(4, 2) != media.pixelColor(0, 0)
+                && measure(subdued.copy(corner)).total < measure(bright.copy(corner)).total * 0.1
+                && subdued.pixel(480, 270) == bright.pixel(480, 270),
+                "the vignette covers bright background effects but leaves the center clear");
+
+    marked.media.stageMediaAvailable = false;
+    renderer.setFrameState(marked);
+    renderer.setBackgroundFrame({}, false, false, 1.0);
+    const auto empty = draw(0.625);
+    const auto focused = draw(1.625, "edges-no-media");
+    if (!ok) return false;
+    ok &= check(focused.pixelColor(1, 1).blue() < empty.pixelColor(1, 1).blue()
+                && focused.pixel(480, 270) == empty.pixel(480, 270),
+                "no-media stage retains its central disc and darkens the surrounding fill");
+    auto transparent = marked;
+    transparent.render.backgroundPolicy = BackgroundPolicy::Transparent;
+    renderer.setFrameState(transparent);
+    const auto alpha = draw(1.625);
+    if (!ok) return false;
+    ok &= check(alpha.pixelColor(1, 1).alpha() == 0 && alpha.pixelColor(480, 270).alpha() == 0,
+                "transparent chart-only rendering remains transparent");
+
+    // Each chart samples the same media, with its own local center and cue list.
+    marked.media.stageMediaAvailable = true;
+    for (const QSize size : {QSize(961, 540), QSize(540, 961)}) {
+        const auto [a, b] = miacode::video_export::chartPairLayout(size, false);
+        renderer.setFrameSize(size);
+        renderer.setSecondFrameState(plain);
+        renderer.setFrameState(marked);
+        renderer.setBackgroundFrame(media, true, false, 1.0);
+        const auto pair = draw(1.625, QStringLiteral("edges-pair-%1").arg(size.width()));
+        if (!ok) return false;
+        ok &= check(pair.pixelColor(a.center()).red() > 190 && pair.pixelColor(a.bottomRight()).red() < 30
+                    && pair.pixelColor(b.topLeft()).red() > 190 && pair.pixelColor(b.center()).red() > 190,
+                    "only A is focused, right up to the split");
+        renderer.setSecondFrameState(marked);
+        renderer.setFrameState(plain);
+        renderer.setBackgroundFrame(media, true, false, 1.0);
+        const auto reversed = draw(1.625);
+        if (!ok) return false;
+        ok &= check(reversed.pixelColor(a.bottomRight()).red() > 190
+                    && reversed.pixelColor(b.topLeft()).red() < 30 && reversed.pixelColor(b.center()).red() > 190,
+                    "only B is focused after reversing the pair");
+    }
     return ok;
 }
 
@@ -241,6 +382,7 @@ int main(int argc, char** argv)
             frame.videoHudLogo = live.frameStateSnapshot()->videoHudLogo;
         }
         ok &= verifyFrames(renderer, live, frame, paired ? "paired-ex" : "legacy-normal", output);
+        if (paired) ok &= verifyEdges(renderer, frame, output);
         live.refreshPlayingVig(original.parseResult, original.firstSeconds + 0.5);
         ok &= check(live.frameStateSnapshot()->vigOpacity() == 0, "a changed offset waits for the next full install");
         live.refreshPlayingVig(original.parseResult, original.firstSeconds);

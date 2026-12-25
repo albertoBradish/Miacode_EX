@@ -25,9 +25,14 @@
 #include <QMetaObject>
 #include <QMouseEvent>
 #include <QKeyEvent>
+#include <QMatrix4x4>
 #include <QPainter>
 #include <QMutexLocker>
 #include <QQuickWindow>
+#include <QSGGeometry>
+#include <QSGGeometryNode>
+#include <QSGVertexColorMaterial>
+#include <QSGTransformNode>
 #include <QSGSimpleTextureNode>
 #include <QSGSimpleRectNode>
 #include <QSGOpacityNode>
@@ -35,12 +40,13 @@
 #include <rhi/qrhi.h>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <utility>
 
 namespace {
 
-constexpr int kPreviewQuickSceneLayerSlotCount = 26;
+constexpr int kPreviewQuickSceneLayerSlotCount = 27;
 constexpr qint64 kNoteLayersEmptyAnomalyLogIntervalMs = 2000;
 
 class PreviewQuickRootNode final : public QSGNode
@@ -236,6 +242,60 @@ QSGNode* auxiliarySlot(QSGNode* slot, qreal opacity)
     slot->appendChildNode(group);
     return group;
 }
+
+// One normalized mesh per playfield. Resize by transform and animate only
+// the parent opacity, including when seeking back into an earlier fade.
+class VigEdgeNode final : public QSGOpacityNode
+{
+public:
+    VigEdgeNode()
+    {
+        constexpr int steps = 48;
+        constexpr int stride = steps + 1;
+        auto* mesh = new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(),
+            stride * stride, steps * steps * 6);
+        mesh->setDrawingMode(QSGGeometry::DrawTriangles);
+        mesh->setVertexDataPattern(QSGGeometry::StaticPattern);
+        mesh->setIndexDataPattern(QSGGeometry::StaticPattern);
+        auto* vertex = mesh->vertexDataAsColoredPoint2D();
+        auto* index = mesh->indexDataAsUShort();
+        for (int y = 0; y <= steps; ++y) {
+            for (int x = 0; x <= steps; ++x) {
+                const double u = double(x) / steps;
+                const double v = double(y) / steps;
+                const double radius = std::hypot(2 * u - 1, 2 * v - 1);
+                const auto alpha = miacode::preview::scene::PreviewVig::edgeOpacity(radius);
+                (vertex++)->set(float(u), float(v), 0, 0, 0, qRound(255 * alpha));
+                if (x == steps || y == steps) continue;
+                const int a = y * stride + x;
+                for (const int i : {a, a + 1, a + stride, a + stride, a + 1, a + stride + 1})
+                    *index++ = static_cast<quint16>(i);
+            }
+        }
+        auto* gradient = new QSGGeometryNode;
+        gradient->setGeometry(mesh);
+        gradient->setFlag(QSGNode::OwnsGeometry);
+        gradient->setMaterial(new QSGVertexColorMaterial);
+        gradient->setFlag(QSGNode::OwnsMaterial);
+        transform_->appendChildNode(gradient);
+        appendChildNode(transform_);
+    }
+
+    void sync(const QSize& size, qreal strength)
+    {
+        if (size_ != size) {
+            size_ = size;
+            QMatrix4x4 transform;
+            transform.scale(size.width(), size.height());
+            transform_->setMatrix(transform);
+        }
+        setOpacity(strength);
+    }
+
+private:
+    QSGTransformNode* transform_ = new QSGTransformNode;
+    QSize size_;
+};
 
 PreviewTextureLayerStats& ensureLayerProfileStat(
     QVector<PreviewTextureLayerStats>* layerStats,
@@ -1277,6 +1337,16 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
             return backdropLayer_.updateBeatNode(oldChild, *state, renderSize);
         });
     const qreal vigOpacity = state->vigOpacity();
+    // Dim media and background effects once, before any skin or gameplay.
+    updateLayerSlotProfiled(layerSlotAt(root, slotIndex++),
+        !state->vig.isEmpty() && state->render.backgroundPolicy != BackgroundPolicy::Transparent
+            && miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::BackdropLayer),
+        "vig_edges", layerStatsForFrame, [&](QSGNode* oldChild) -> QSGNode* {
+            if (!oldChild && vigOpacity >= 1.0) return nullptr;
+            auto* edges = oldChild ? static_cast<VigEdgeNode*>(oldChild) : new VigEdgeNode;
+            edges->sync(renderSize, 1.0 - vigOpacity);
+            return edges;
+        });
     auto* centerSlot = auxiliarySlot(layerSlotAt(root, slotIndex++), vigOpacity);
     if (vigOpacity > 0.0)
         updateCenterDisplaySlot(centerSlot, *state, renderSize, window(), cachedCenterDisplayKey_);

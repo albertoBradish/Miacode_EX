@@ -5,6 +5,9 @@
 #include "core/scene/PreviewSlideTiming.h"
 #include "core/scene/PreviewOpacityCurves.h"
 #include "core/scene/PreviewTrackLayerState.h"
+#include "core/scene/PreviewHeadLayerState.h"
+#include "core/scene/PreviewSlideMotionLayerState.h"
+#include "core/scene/PreviewSceneConstants.h"
 
 #include <QCoreApplication>
 #include <QJsonObject>
@@ -333,6 +336,80 @@ bool launchBeats()
         "a nearby but differently timed note is not a launch beat");
     return ok;
 }
+bool movingStars()
+{
+    bool ok = true;
+    const QRectF field(0, 0, kLogicalCanvasSize, kLogicalCanvasSize);
+    for (const auto& token : {QStringLiteral("1-5[4:1]"), QStringLiteral("1w5[4:1]"),
+                              QStringLiteral("1-5[0##0.5]"), QStringLiteral("1w5[0.25##0.5]")}) {
+        PreviewFrameState state;
+        state.noteMarkers = {parse(token)};
+        const auto& note = state.noteMarkers.constFirst();
+        const int count = token.contains(QLatin1Char('w')) ? 3 : 1;
+        const double launch = note.slideTraceSecond;
+        const double wait = launch - note.second;
+        if (!require(launch >= note.second && note.endSecond > launch, "valid moving star fixture")) return false;
+        state.skin.starImage = QImage(126, 126, QImage::Format_ARGB32_Premultiplied);
+        state.skin.starImage.fill(Qt::white);
+        PreviewPreparedSceneCache cache;
+        for (int step = -10; step <= 10; ++step) {
+            state.render.starFadeTiming = step / 10.0;
+            ok &= require(cache.sync(state), "setting changes invalidate prepared visibility");
+            PreviewLayerWindowCursor cursor;
+            auto sample = [&](double second) {
+                state.playheadSeconds = second;
+                syncPreviewLayerWindowCursor(cache.slideLikeLayer(), second, &cursor);
+                const PreviewActiveMarkerView view(state.noteMarkers, cache.slideLikeLayer(), cursor);
+                const auto sprites = buildPreviewSlideMotionLayerState(state, view, field).sprites;
+                const auto direct = buildPreviewSlideMotionLayerState(state, PreviewActiveMarkerView(state.noteMarkers), field).sprites;
+                ok &= require(sprites.size() == direct.size() && !cache.sync(state),
+                    "prepared and direct motion agree across seeks without rebuilding");
+                return sprites;
+            };
+            const double start = note.second + wait * state.render.starFadeTiming;
+            ok &= require(sample(start - 1e-6).isEmpty(), "hidden before relative appearance");
+            if (start < launch) {
+                const auto first = sample(start);
+                const auto middle = sample((start + launch) / 2);
+                ok &= require(first.size() == count && middle.size() == count
+                    && near(first.first().opacity, .5) && near(middle.first().opacity, .75)
+                    && first.first().center == middle.first().center, "waiting animation spans remaining wait");
+            }
+            const auto full = sample(launch);
+            const auto moving = sample(launch + .01);
+            ok &= require(full.size() == count && moving.size() == count
+                && full.first().width == 90 && near(full.first().opacity, 1)
+                && moving.first().width == full.first().width && near(moving.first().opacity, 1)
+                && moving.first().center != full.first().center, "full size at launch and moving immediately");
+            if (step == 10) {
+                const double beforeLaunch = wait > 0 ? std::nextafter(launch, note.second) : launch - 1e-6;
+                ok &= require(sample(beforeLaunch).isEmpty(), "seek before +1 hides moving star");
+                state.playheadSeconds = note.second - .05;
+                ok &= require(!buildPreviewHeadLayerState(state, PreviewActiveMarkerView(state.noteMarkers), field).sprites.isEmpty(),
+                    "+1 retains the approaching head star");
+            }
+        }
+        if (wait > 0) {
+            auto immediate = state;
+            immediate.noteMarkers[0].headlessImmediate = true;
+            immediate.noteMarkers[0].hasHeadStar = false;
+            immediate.playheadSeconds = note.second;
+            const PreviewActiveMarkerView view(immediate.noteMarkers);
+            ok &= require(buildPreviewSlideMotionLayerState(immediate, view, field).sprites.isEmpty(),
+                "immediate headless stars respect the +1 visibility gate");
+            immediate.render.starFadeTiming = 0;
+            const auto atHead = buildPreviewSlideMotionLayerState(immediate, view, field).sprites;
+            ok &= require(atHead.size() == count && near(atHead.first().opacity, 1) && atHead.first().width == 90,
+                "immediate headless stars skip the default waiting animation");
+        }
+    }
+    const auto changes = SimaiParser::parseForTimeline(QStringLiteral("(120){4}1-5[4:1],(240)1-5[4:1],\nE"));
+    ok &= require(changes.noteMarkers.size() == 2
+        && near(previewMovingStarAppearSecond(changes.noteMarkers[0], .5), .25)
+        && near(previewMovingStarAppearSecond(changes.noteMarkers[1], .5), .625),
+        "successive tempos use each marker's own wait");
+    return ok;
+}
 bool rendering()
 {
     bool ok = true;
@@ -419,7 +496,7 @@ bool rendering()
 int main(int argc, char** argv)
 {
     QCoreApplication app(argc,argv);
-    const bool ok = timing() & shapes() & launchBeats() & rendering();
+    const bool ok = timing() & shapes() & launchBeats() & movingStars() & rendering();
     if (ok) QTextStream(stdout) << "preview_slide_timing_spec ok" << Qt::endl;
     return ok ? 0 : 1;
 }

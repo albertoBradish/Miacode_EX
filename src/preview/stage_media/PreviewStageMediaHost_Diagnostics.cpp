@@ -261,27 +261,28 @@ qint64 PreviewStageMediaHost::videoFrameCountTotal() const
 }
 
 
-double PreviewStageMediaHost::videoFrameRateEstimate() const
+miacode::preview::scene::PreviewFrameMetrics PreviewStageMediaHost::videoFrameMetrics() const
 {
-    return videoFpsMonitor_.snapshot(
-        miacode::preview::scene::PreviewFrameRateMonitor::steadyNowNs()).fps;
+    auto metrics = videoFpsMonitor_.snapshot(
+        miacode::preview::scene::PreviewFrameRateMonitor::steadyNowNs());
+    if (!metrics.active) metrics.avgFrameMs = videoFpsMonitor_.lastActiveAvgFrameMs();
+    return metrics;
 }
 
+double PreviewStageMediaHost::videoFrameRateEstimate() const
+{
+    return videoFrameMetrics().fps;
+}
 
 double PreviewStageMediaHost::videoFrameIntervalAvgMs() const
 {
-    const auto metrics = videoFpsMonitor_.snapshot(
-        miacode::preview::scene::PreviewFrameRateMonitor::steadyNowNs());
-    return metrics.active ? metrics.avgFrameMs : videoFpsMonitor_.lastActiveAvgFrameMs();
+    return videoFrameMetrics().avgFrameMs;
 }
-
 
 double PreviewStageMediaHost::videoFrameIntervalMaxMs() const
 {
-    return videoFpsMonitor_.snapshot(
-        miacode::preview::scene::PreviewFrameRateMonitor::steadyNowNs()).maxFrameMs;
+    return videoFrameMetrics().maxFrameMs;
 }
-
 
 qint64 PreviewStageMediaHost::videoFrameStallCount() const
 {
@@ -305,9 +306,16 @@ void PreviewStageMediaHost::reportImageLoadFailure(const QUrl& source)
 }
 
 
-void PreviewStageMediaHost::setObservedPlayheadSecond(double second)
+void PreviewStageMediaHost::setObservedPlayheadSecond(double second, bool refreshHud)
 {
-    observedPlayheadSecond_ = qMax(0.0, second);
+    const double clampedSecond = qMax(0.0, second);
+    // syncPlayback already observed this tick. Re-emitting here queries the player,
+    // rebuilds FPS statistics and publishes another HUD snapshot at display rate.
+    if (videoPlaybackActive_ && transportPlaying_ && observedPlayheadSecond_ == clampedSecond) {
+        if (refreshHud) emit diagnosticsChanged();  // Frame age changes even between PV deliveries.
+        return;
+    }
+    observedPlayheadSecond_ = clampedSecond;
     updateClockDelta();
     updateVideoFrameStallState(true);
     emit diagnosticsChanged();
@@ -338,6 +346,7 @@ void PreviewStageMediaHost::handleDecodedVideoFrame(const QVideoFrame& frame,
         return;
     }
 
+    ++receivedVideoFrameCount_;
     // Never throttle the first/paused/seek-landing frame. Automatic mode keeps
     // the decoder's native PTS cadence, including fractional and variable FPS.
     const bool bypassFrameLimit = !videoPlaybackActive_ || preparedPlaybackPending_
@@ -768,6 +777,7 @@ void PreviewStageMediaHost::resetVideoFrameDiagnostics()
     videoFrameElapsed_.invalidate();
     videoPlaybackActiveElapsed_.invalidate();
     videoFpsMonitor_.reset();
+    receivedVideoFrameCount_ = 0;
     videoFrameCountTotal_ = 0;
     videoFrameStallCount_ = 0;
     videoFrameStalled_ = false;
@@ -824,7 +834,9 @@ qint64 PreviewStageMediaHost::currentVideoFrameAgeForDiagnosticsMs() const
 
 qint64 PreviewStageMediaHost::videoFrameStallThresholdMs() const
 {
-    const double baseIntervalMs = qMax(0.0, videoFrameIntervalAvgMs());
+    // Use completed intervals. Including the growing gap in its own threshold
+    // masks stalls and computes the full FPS distribution on every chart tick.
+    const double baseIntervalMs = videoFpsMonitor_.lastActiveAvgFrameMs();
     const double scaledThresholdMs = qMax(
         static_cast<double>(kVideoFrameStallMinMs),
         qMax(33.0, baseIntervalMs) * kVideoFrameStallMultiplier

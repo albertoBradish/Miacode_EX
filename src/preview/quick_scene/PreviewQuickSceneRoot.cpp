@@ -1051,7 +1051,7 @@ void PreviewQuickSceneRoot::syncVisibleHostWindowBinding(const char* reason)
             Qt::DirectConnection);
         renderFrameSwapProfileConnection_ = QObject::connect(
             boundWindow_, &QQuickWindow::frameSwapped, this,
-            [this]() { recordRenderPhaseProfile(); },
+            [this, binding]() { recordRenderPhaseProfile(binding->cadence); },
             Qt::DirectConnection);
     }
 }
@@ -1590,6 +1590,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     root->renderedFrame = frameKey;
     if (presentationBinding_) {
         presentationBinding_->previewFrameInSwap = true;
+        if (renderDiagEnabled) presentationBinding_->cadence.stage(playheadSeconds);
     }
     if (miacode::debug_options::previewProfileOutputEnabled()) {
         enqueueTextureStatsForPresentation(mergedTextureStats(*textures, layerProfileStats_));
@@ -1616,6 +1617,7 @@ void PreviewQuickSceneRoot::noteFirstLayerDraws()
             continue;
         }
         layersFirstDrawn_.insert(stat.name);
+        renderPhaseFirstDraw_ = true;
         appendQuickSceneLog(
             QStringLiteral("layer_first_draw"),
             QString("layer=%1 update_paint_count=%2 build_ms=%3 candidates=%4 active=%5")
@@ -1690,12 +1692,11 @@ void PreviewQuickSceneRoot::logNoteLayersEmptyAnomaly(const miacode::preview::sc
     noteLayersEmptyAnomalyFrames_ = 0;
 }
 
-void PreviewQuickSceneRoot::recordRenderPhaseProfile()
+void PreviewQuickSceneRoot::recordRenderPhaseProfile(miacode::preview::PreviewSwapCadence& cadence)
 {
     // Runs on the render thread (DirectConnection from frameSwapped). Read the phase
     // timestamps captured by the sibling signal handlers and log a single compact summary.
-    // Rate-limited: log once per sample interval, plus log slow frames unconditionally to
-    // catch spikes. All timestamps are monotonic nsecs from the same QElapsedTimer.
+    // Aggregate every swap. Between samples retain first draws and slow frames for stall triage.
     if (runtime_ == nullptr || !renderPhaseTimer_.isValid()) {
         return;
     }
@@ -1725,18 +1726,36 @@ void PreviewQuickSceneRoot::recordRenderPhaseProfile()
     const double renderSubmitMs = deltaMs(renderEnd, renderStart);
     const double swapGpuMs = deltaMs(swapNs, renderEnd);
     const bool freshPaint = paintStart > renderPhaseLastSwapNs_;
-    const double presentMs = deltaMs(swapNs, renderPhaseLastSwapNs_);
+    const auto sample = cadence.recordSwap(swapNs);
+    const double presentMs = sample.swapGapMs;
     renderPhaseLastSwapNs_ = swapNs;
     const double totalMs = freshPaint ? deltaMs(swapNs, paintStart) : -1.0;
-    const bool contentChanged = freshPaint
-        && (!std::isfinite(renderPhaseLastContentPlayheadSeconds_)
-            || qAbs(renderPhasePlayheadSeconds_ - renderPhaseLastContentPlayheadSeconds_) > 0.000001);
-    const double playheadStep = std::isfinite(renderPhaseLastContentPlayheadSeconds_)
-        ? renderPhasePlayheadSeconds_ - renderPhaseLastContentPlayheadSeconds_ : 0.0;
-    const double contentPresentMs = contentChanged ? deltaMs(swapNs, renderPhaseLastContentSwapNs_) : -1.0;
-    if (contentChanged) {
-        renderPhaseLastContentSwapNs_ = swapNs;
-        renderPhaseLastContentPlayheadSeconds_ = renderPhasePlayheadSeconds_;
+    const bool contentChanged = sample.changed;
+    const double playheadStep = sample.stepSeconds;
+    const double contentPresentMs = sample.chartGapMs;
+    const qint64 nowMs = swapNs / 1000000LL;
+    const qint64 sampleMs = miacode::debug_options::previewFramePacingDiagnosticSampleMs();
+    constexpr double kRenderStallContextMs = 250.0;
+    const bool firstStall = !renderStallContextEmitted_ && renderSubmitMs >= kRenderStallContextMs;
+    const qint64 windowMs = presentMs < 0 ? 0 : nowMs - renderPhaseLastLogMs_;
+    // "Slow" = total frame pipeline > ~2 target intervals. Use 30ms as a fixed floor since the
+    // render-thread code has no direct access to target interval and vsync is typically 16.67ms.
+    constexpr double kSlowFrameMs = 30.0;
+    const bool slowFrame = freshPaint
+        && (totalMs >= kSlowFrameMs || presentMs >= kSlowFrameMs || contentPresentMs >= kSlowFrameMs);
+    const bool firstDraw = std::exchange(renderPhaseFirstDraw_, false);
+    const bool sampleReady = presentMs < 0 || windowMs >= sampleMs;
+    if (!sampleReady && !firstStall && !firstDraw && !slowFrame) return;
+    if (sampleReady) {
+        renderPhaseLastLogMs_ = nowMs;
+        const auto counts = cadence.takeWindow();
+        appendQuickSceneLog(QStringLiteral("swap_cadence"),
+            QStringLiteral("window_ms=%1 swaps=%2 chart_builds=%3 chart_advances=%4 chart_repeats=%5 "
+                           "chart_backwards=%6 max_swap_gap_ms=%7 max_chart_gap_ms=%8 max_chart_step_ms=%9 instance=%10")
+                .arg(windowMs).arg(counts.swaps).arg(counts.builds).arg(counts.advances)
+                .arg(counts.repeats).arg(counts.backwards)
+                .arg(counts.maxSwapGapMs, 0, 'f', 3).arg(counts.maxChartGapMs, 0, 'f', 3)
+                .arg(counts.maxStepMs, 0, 'f', 3).arg(instanceId_));
     }
     double completedGpuMs = -1.0;
     if (boundWindow_ != nullptr) {
@@ -1776,21 +1795,6 @@ void PreviewQuickSceneRoot::recordRenderPhaseProfile()
             topLayerName = stat.name;
         }
     }
-
-    const qint64 nowMs = static_cast<qint64>(swapNs / 1000000LL);
-    const qint64 sampleMs = miacode::debug_options::previewFramePacingDiagnosticSampleMs();
-    // "Slow" = total frame pipeline > ~2 target intervals. Use 30ms as a fixed floor since the
-    // render-thread code has no direct access to target interval and vsync is typically 16.67ms.
-    constexpr double kSlowFrameMs = 30.0;
-    const bool slowFrame = freshPaint
-        && (totalMs >= kSlowFrameMs || presentMs >= kSlowFrameMs || contentPresentMs >= kSlowFrameMs);
-    const bool sampleReady =
-        renderPhaseLastLogMs_ < 0 || (nowMs - renderPhaseLastLogMs_) >= sampleMs;
-    // Retain each content frame to locate stalls within a dense chart section.
-    if (!freshPaint && !sampleReady) {
-        return;
-    }
-    renderPhaseLastLogMs_ = nowMs;
 
     const auto msOrNa = [](double value) {
         return value < 0 ? QStringLiteral("na") : QString::number(value, 'f', 3);
@@ -1834,8 +1838,7 @@ void PreviewQuickSceneRoot::recordRenderPhaseProfile()
     // COM work here: this runs on the QSG render thread. The adapter + VRAM context for
     // the same moment is emitted from the GUI-thread first-play trace instead
     // (PreviewStageMediaHost::emitFirstPlaybackRenderTrace).
-    constexpr double kRenderStallContextMs = 250.0;
-    if (!renderStallContextEmitted_ && renderSubmitMs >= kRenderStallContextMs) {
+    if (firstStall) {
         renderStallContextEmitted_ = true;
         QString dominant = QStringLiteral("unknown");
         if (resourcePrepMs >= 0 && passRecordMs >= 0 && submitTailMs >= 0) {

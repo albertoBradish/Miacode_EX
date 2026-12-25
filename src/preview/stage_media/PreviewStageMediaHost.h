@@ -135,6 +135,8 @@ public:
     double clockDeltaSeconds() const;
     qint64 videoFrameAgeMs() const;
     qint64 videoFrameCountTotal() const;
+    qint64 receivedVideoFrameCount() const { return receivedVideoFrameCount_; }
+    miacode::preview::scene::PreviewFrameMetrics videoFrameMetrics() const;
     double videoFrameRateEstimate() const;
     double videoFrameIntervalAvgMs() const;
     double videoFrameIntervalMaxMs() const;
@@ -149,7 +151,7 @@ public:
                                       double visualSecond,
                                       double audioSecond);
     Q_INVOKABLE void reportImageLoadFailure(const QUrl& source);
-    void setObservedPlayheadSecond(double second);
+    void setObservedPlayheadSecond(double second, bool refreshHud = true);
     QString debugMediaTypeName() const;
 
     // Video decode-mode preference (硬件渲染 / 软件渲染 toggle). false = the
@@ -347,6 +349,7 @@ private:
     QElapsedTimer videoFrameElapsed_;
     QElapsedTimer videoPlaybackActiveElapsed_;
     miacode::preview::scene::PreviewFrameRateMonitor videoFpsMonitor_;
+    qint64 receivedVideoFrameCount_ = 0;
     qint64 videoFrameCountTotal_ = 0;
     qint64 videoFrameStallCount_ = 0;
     bool videoFrameStalled_ = false;

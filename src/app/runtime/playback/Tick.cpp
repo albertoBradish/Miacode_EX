@@ -452,12 +452,15 @@ void miacode::runtime::PlaybackCoordinator::onQtPreviewTickAtSecond(double secon
                     previewTickCount = snapshot->tickCount;
                 }
             }
+            const auto* pv = state_.previewStageMediaHost_;
+            if (pv && !pv->hasVideoMedia()) pv = nullptr;
             appendPreviewFramePacingDiagLog(
                 isAnomaly ? QStringLiteral("tick_large_step") : QStringLiteral("tick_sample"),
                 QStringLiteral(
                     "tick=%1 wall_ms=%2 playhead_delta_ms=%3 speed_ratio=%4 second=%5 mode=%6 "
                     "fallback_delta_ms=%7 audio_delta_ms=%8 audio_minus_fallback_ms=%9 time_authority=%10 "
-                    "tick_exec_ms=%11 sync_media_ms=%12 notes_ms=%13 apply_position_ms=%14 smoothing_ms=%15 drain_events_ms=%16"
+                    "tick_exec_ms=%11 sync_media_ms=%12 notes_ms=%13 apply_position_ms=%14 smoothing_ms=%15 drain_events_ms=%16 "
+                    "pv_source_fps=%17 pv_limit=%18 pv_received=%19 pv_accepted=%20 pv_stalls=%21 pv_age_ms=%22 pv_max_ms=%23"
                 )
                     .arg(previewTickCount)
                     .arg(static_cast<double>(wallDeltaNs) / 1000000.0, 0, 'f', 3)
@@ -479,6 +482,13 @@ void miacode::runtime::PlaybackCoordinator::onQtPreviewTickAtSecond(double secon
                     .arg(static_cast<double>(applyPositionElapsedNs) / 1000000.0, 0, 'f', 3)
                     .arg(static_cast<double>(smoothingElapsedNs) / 1000000.0, 0, 'f', 3)
                     .arg(static_cast<double>(drainEventsElapsedNs) / 1000000.0, 0, 'f', 3)
+                    .arg(pv ? pv->sourceFrameRate() : 0, 0, 'f', 3)
+                    .arg(pv ? pv->previewFrameRateLimit() : 0)
+                    .arg(pv ? pv->receivedVideoFrameCount() : 0)
+                    .arg(pv ? pv->videoFrameCountTotal() : 0)
+                    .arg(pv ? pv->videoFrameStallCount() : 0)
+                    .arg(pv ? pv->videoFrameAgeMs() : -1)
+                    .arg(pv ? pv->videoFrameIntervalMaxMs() : 0, 0, 'f', 3)
             );
         }
     }

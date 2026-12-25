@@ -242,7 +242,8 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
         if ((slideMarker && marker.slideSegmentPoints.isEmpty()) || (!slideMarker && marker.wifiLanePoints.isEmpty())) {
             continue;
         }
-        if (state.playheadSeconds < marker.second
+        const double appearSecond = previewMovingStarAppearSecond(marker, state.render.starFadeTiming);
+        if (state.playheadSeconds < appearSecond
             || state.playheadSeconds > marker.endSecond + (showTrail ? kPreviewTrailLifetimeSeconds : 0.0)) {
             continue;
         }
@@ -261,31 +262,31 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
             : PreviewAnimatedSpriteEffect::None;
         const bool cacheable = true;
 
+        // Only the waiting animation changes. At launch (including +1 and zero wait)
+        // both slide types use the full-size motion sprite and the original path clock.
+        const bool waiting = state.playheadSeconds < marker.slideTraceSecond;
+        qreal imageScale = kStarAssetScale;
+        qreal imageOpacity = 1.0;
+        if (waiting && !marker.headlessImmediate) {
+            const qreal waitT = (state.playheadSeconds - appearSecond) / (marker.slideTraceSecond - appearSecond);
+            const qreal startScale = slideStartupStarInitialScale(state.skin, *renderImage);
+            imageScale = startScale + (kStarAssetScale - startScale) * waitT;
+            imageOpacity = waitingStarOpacity(waitT, kObjectWaitStateStartOpacity, kObjectWaitStateOpacityDelta);
+        }
+
         if (slideMarker) {
             qreal angle = 0.0;
             QPointF logicalPoint;
-            qreal imageScale = kStarAssetScale;
-            qreal imageOpacity = 1.0;
             qreal movementProgress = 0.0;
 
-            if (state.playheadSeconds < marker.slideTraceSecond) {
+            if (waiting) {
                 const QVector<QPointF>& points = marker.slideSegmentPoints.constFirst();
-                const QVector<double>& angles = marker.slideSegmentAngles.constFirst();
                 if (points.isEmpty()) {
                     continue;
                 }
                 logicalPoint = points.constFirst();
-                angle = angles.isEmpty() ? 0.0 : angles.constFirst();
-                if (!marker.headlessImmediate) {
-                    const qreal waitDuration = qMax<qreal>(kRenderDurationEpsilon, static_cast<qreal>(marker.slideTraceSecond - marker.second));
-                    const qreal waitT = qBound<qreal>(
-                        0.0,
-                        static_cast<qreal>((state.playheadSeconds - marker.second) / waitDuration),
-                        1.0
-                    );
-                    const qreal startScale = slideStartupStarInitialScale(state.skin, *renderImage);
-                    imageScale = startScale + (kStarAssetScale - startScale) * waitT;
-                    imageOpacity = waitingStarOpacity(waitT, kObjectWaitStateStartOpacity, kObjectWaitStateOpacityDelta);
+                if (!marker.slideSegmentAngles.isEmpty() && !marker.slideSegmentAngles.constFirst().isEmpty()) {
+                    angle = marker.slideSegmentAngles.constFirst().constFirst();
                 }
             } else {
                 // Shared with the track layer so a track erasure keyed to the
@@ -326,25 +327,7 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
             continue;
         }
 
-        qreal imageScale = kStarAssetScale;
-        qreal imageOpacity = 1.0;
-        qreal proportion = 0.0;
-        const bool waiting = state.playheadSeconds < marker.slideTraceSecond;
-        if (waiting) {
-            if (!marker.headlessImmediate) {
-                const qreal waitDuration = qMax<qreal>(kRenderDurationEpsilon, static_cast<qreal>(marker.slideTraceSecond - marker.second));
-                const qreal waitT = qBound<qreal>(
-                    0.0,
-                    static_cast<qreal>((state.playheadSeconds - marker.second) / waitDuration),
-                    1.0
-                );
-                const qreal startScale = slideStartupStarInitialScale(state.skin, *renderImage);
-                imageScale = startScale + (kStarAssetScale - startScale) * waitT;
-                imageOpacity = waitingStarOpacity(waitT, kObjectWaitStateStartOpacity, kObjectWaitStateOpacityDelta);
-            }
-        } else {
-            proportion = wifiProgress(marker, state.playheadSeconds);
-        }
+        const qreal proportion = waiting ? 0.0 : wifiProgress(marker, state.playheadSeconds);
 
         for (int laneIndex = 0; laneIndex < marker.wifiLanePoints.size(); ++laneIndex) {
             const QVector<QPointF>& points = marker.wifiLanePoints[laneIndex];

@@ -1,6 +1,9 @@
 #include "core/scene/PreviewProgressStatsCache.h"
 #include "core/chart/IntroConfig.h"
 #include "core/scene/PreviewPreparedSceneCache.h"
+#include "core/scene/PreviewHeadLayerState.h"
+#include "core/video/PreviewFrameRatePolicy.h"
+#include "preview/quick_scene/PreviewSwapCadence.h"
 #include "preview/runtime/PreviewRuntime.h"
 
 #include <QGuiApplication>
@@ -88,6 +91,79 @@ bool verifySetPlayheadIgnoresNonFiniteSeconds(QTextStream& err)
     return ok;
 }
 
+bool verifyPreviewCadence(QTextStream& err)
+{
+    using namespace miacode::preview::scene;
+    bool ok = true;
+    QVector<QPointF> reference;
+    for (int fps : {0, 24, 30, 60}) {
+        PreviewRuntime runtime;
+        runtime.setTapFlowSpeed(1.0);
+        runtime.setNoteMarkers(tapMarkers(1));
+        PreviewRuntime::ExternalStageMediaState pv;
+        pv.mediaType = PreviewExternalStageMediaType::Video;
+        pv.hasVideoMedia = pv.videoPlaybackActive = true;
+        miacode::preview_video::FrameRateGate gate;
+        miacode::preview::PreviewSwapCadence cadence;
+        PreviewPreparedSceneCache cache;
+        PreviewLayerWindowCursor cursor;
+        QVector<QPointF> centers;
+        QImage tap(32, 32, QImage::Format_ARGB32_Premultiplied);
+        tap.fill(Qt::white);
+        for (int i = 0; i < 120; ++i) {
+            const double now = i / 120.0;
+            runtime.noteTickForProfiling();
+            runtime.setPlayheadSeconds(now, false);
+            const auto scene = runtime.sceneFrameStateSnapshot();
+            if (fps && i % (120 / fps) == 0 && gate.accept(now, 0, 1, false)) {
+                pv.playbackSecond = now;
+                ++pv.videoFrameCountTotal;
+                runtime.setExternalStageMediaState(pv, false);
+            }
+            runtime.requestFramePresentation();
+            if (!require(scene && scene == runtime.sceneFrameStateSnapshot()
+                    && scene->playheadSeconds == now && scene->tickCount == i + 1,
+                    QStringLiteral("PV and presentation updates preserve the tick snapshot"), err)) return false;
+            auto frame = *scene;
+            frame.skin.tapImage = tap;
+            if (cache.sync(frame)) cursor.reset();
+            syncPreviewLayerWindowCursor(cache.headLayer(), now, &cursor);
+            const PreviewActiveMarkerView active(frame.noteMarkers, cache.headLayer(), cursor);
+            const auto heads = buildPreviewHeadLayerState(frame, active, QRectF(0, 0, 720, 720));
+            if (!require(!heads.sprites.isEmpty(), QStringLiteral("tap is in flight"), err)) return false;
+            const auto center = heads.sprites.first().center;
+            ok &= require(centers.isEmpty() || center != centers.last(), QStringLiteral("tap advances every tick"), err);
+            centers.append(center);
+            cadence.stage(scene->playheadSeconds);
+            cadence.recordSwap(i * 1'000'000'000LL / 120);
+        }
+        const auto window = cadence.takeWindow();
+        ok &= require(pv.videoFrameCountTotal == fps && window.swaps == 120 && window.builds == 120
+            && window.advances == 119 && !window.repeats && window.maxChartGapMs < 8.34,
+            QStringLiteral("independent PV and 120 Hz chart cadence"), err);
+        if (!fps) reference = centers;
+        else ok &= require(centers == reference, QStringLiteral("PV cadence does not alter note positions"), err);
+    }
+
+    miacode::preview::PreviewSwapCadence cadence;
+    cadence.stage(1.0);
+    cadence.recordSwap(0);
+    cadence.takeWindow();
+    cadence.recordSwap(8'000'000);
+    cadence.stage(1.0);
+    cadence.recordSwap(16'000'000);
+    cadence.stage(1.01);
+    cadence.stage(1.05);
+    cadence.recordSwap(50'000'000);
+    cadence.stage(.2);
+    cadence.recordSwap(58'000'000);
+    const auto mixed = cadence.takeWindow();
+    return require(mixed.swaps == 4 && mixed.builds == 3 && mixed.repeats == 1
+        && mixed.advances == 1 && mixed.backwards == 1 && mixed.maxSwapGapMs == 34
+        && mixed.maxChartGapMs == 50 && qAbs(mixed.maxStepMs - 50) < 1e-6,
+        QStringLiteral("reuse, repeats, coalescing, stalls and seeks remain distinct across windows"), err) && ok;
+}
+
 bool verifyPartnerPreview(QTextStream& err)
 {
     using namespace miacode::preview::scene;
@@ -168,6 +244,7 @@ int main(int argc, char** argv)
     bool ok = verifyResetNeverReplaysACachedRevision(err);
     ok &= verifySetPlayheadIgnoresNonFiniteSeconds(err);
     ok &= verifyChartIntroInnerBrightness(err);
+    ok &= verifyPreviewCadence(err);
     ok &= verifyPartnerPreview(err);
     if (!ok) {
         return 1;

@@ -8,6 +8,11 @@
 
 namespace {
 
+double slideDisplayOffset(const TimelineNoteMarker& marker, double starFadeTiming)
+{
+    return starFadeTiming * qMax(0.0, marker.slideTraceSecond - marker.second);
+}
+
 qreal touchPreHitElapsedSeconds(qreal deltaSeconds, qreal touchDurationSeconds)
 {
     return qBound<qreal>(0.0, deltaSeconds + touchDurationSeconds, touchDurationSeconds);
@@ -123,11 +128,17 @@ PreviewSlideTrackTiming previewSlideTrackTimingForMarker(
     const TimelineNoteMarker& marker, double tapFlowSpeed, double starFadeTiming)
 {
     auto timing = previewSlideTrackTimingForEffectiveFlowSpeed(tapFlowSpeed * marker.hsMultiplier);
-    const double wait = qMax(0.0, marker.slideTraceSecond - marker.second);
-    const double offset = starFadeTiming * wait;
+    const double offset = slideDisplayOffset(marker, starFadeTiming);
     timing.appearLeadInSeconds -= offset;
     timing.fullBrightLeadInSeconds -= offset;
     return timing;
+}
+
+double previewMovingStarAppearSecond(const TimelineNoteMarker& marker, double starFadeTiming)
+{
+    // Keep the exact launch boundary even when subtracting and adding the wait loses precision.
+    return starFadeTiming >= 1.0 ? marker.slideTraceSecond
+        : marker.second + slideDisplayOffset(marker, starFadeTiming);
 }
 
 PreviewTouchTiming previewTouchTimingForEffectiveFlowSpeed(qreal effectiveFlowSpeed)

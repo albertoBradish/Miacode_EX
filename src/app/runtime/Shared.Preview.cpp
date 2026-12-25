@@ -48,7 +48,8 @@ void syncPreviewStageMediaRoutePlayback(RuntimeContext::State& state, double sec
 void setPreviewStageMediaRouteObservedPlayheadSecond(RuntimeContext::State& state, double second)
 {
     if (state.previewStageMediaHost_ != nullptr) {
-        state.previewStageMediaHost_->setObservedPlayheadSecond(second);
+        const bool refreshHud = state.scene_ && state.scene_->frameState().render.showDebugInfo;
+        state.previewStageMediaHost_->setObservedPlayheadSecond(second, refreshHud);
     }
 }
 
@@ -258,9 +259,10 @@ void refreshPreviewStageMediaRouteDebugState(RuntimeContext::State& state, bool 
         clockDeltaSeconds = state.previewStageMediaHost_->clockDeltaSeconds();
         videoFrameAgeMs = state.previewStageMediaHost_->videoFrameAgeMs();
         videoFrameCountTotal = state.previewStageMediaHost_->videoFrameCountTotal();
-        videoFrameRate = state.previewStageMediaHost_->videoFrameRateEstimate();
-        videoFrameIntervalAvgMs = state.previewStageMediaHost_->videoFrameIntervalAvgMs();
-        videoFrameIntervalMaxMs = state.previewStageMediaHost_->videoFrameIntervalMaxMs();
+        const auto metrics = state.previewStageMediaHost_->videoFrameMetrics();
+        videoFrameRate = metrics.fps;
+        videoFrameIntervalAvgMs = metrics.avgFrameMs;
+        videoFrameIntervalMaxMs = metrics.maxFrameMs;
         videoFrameStallCount = state.previewStageMediaHost_->videoFrameStallCount();
         videoFrameStalled = state.previewStageMediaHost_->videoFrameStalled();
     }

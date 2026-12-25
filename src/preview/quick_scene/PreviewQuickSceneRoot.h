@@ -1,8 +1,8 @@
 #pragma once
 
 #include "preview/quick_scene/PreviewQuickHudLayer.h"
+#include "preview/quick_scene/PreviewSwapCadence.h"
 #include <optional>
-#include <limits>
 
 #include <QElapsedTimer>
 #include <QColor>
@@ -114,7 +114,7 @@ private:
     void enqueueTextureStatsForPresentation(const PreviewTextureStats& stats);
     PreviewTextureStats takePendingTextureStatsForPresentation() const;
     void syncVisibleHostWindowBinding(const char* reason = "unspecified");
-    void recordRenderPhaseProfile();
+    void recordRenderPhaseProfile(miacode::preview::PreviewSwapCadence& cadence);
     void noteFirstLayerDraws();
     void logNoteLayersEmptyAnomaly(const miacode::preview::scene::PreviewFrameState& state);
 
@@ -163,6 +163,7 @@ private:
         // Written during scene synchronization and consumed by the same render thread.
         bool fireworkInFrame = false;
         bool previewFrameInSwap = false;
+        miacode::preview::PreviewSwapCadence cadence;
         std::atomic<bool> fireworkPresented{false};
         QMutex swapTimestampsMutex;
         QVector<qint64> pendingPreviewSwapTimestampsNs;
@@ -244,11 +245,10 @@ private:
     qint64 renderPhasePassStartNs_ = -1;
     qint64 renderPhasePassEndNs_ = -1;
     qint64 renderPhaseRenderEndNs_ = -1;
+    bool renderPhaseFirstDraw_ = false;
     qint64 renderPhaseLastLogMs_ = -1;
     qint64 renderPhaseLastSwapNs_ = -1;
     double renderPhasePlayheadSeconds_ = 0.0;
-    qint64 renderPhaseLastContentSwapNs_ = -1;
-    double renderPhaseLastContentPlayheadSeconds_ = std::numeric_limits<double>::quiet_NaN();
     // One-shot: the first frame whose render_submit crosses the stall threshold emits a
     // GPU/driver context line (adapter, UMD version, VRAM budget) next to the profile so
     // the field report carries the variables §5.6 asks for. Render-thread only.

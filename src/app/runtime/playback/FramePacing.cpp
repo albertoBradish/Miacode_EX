@@ -410,13 +410,10 @@ void miacode::runtime::PlaybackCoordinator::advanceFixedIntervalGateAfterPresent
                 state_.qtPreviewFramePacingDiagLastFixedGateLogMs_ = nowMs;
                 appendPreviewFramePacingDiagLog(
                     QStringLiteral("fixed_gate_tick"),
-                    QStringLiteral("source=%1 gate_wait_ms=%2 target_ms=%3 awaiting_frame=0 time_authority=%4")
+                    QStringLiteral("source=%1 gate_wait_ms=%2 target_ms=%3 awaiting_frame=0 time_authority=elapsed_fallback")
                         .arg(previewCanvasUsesFramePreparationPacing() ? QStringLiteral("prepare") : QStringLiteral("present"))
                         .arg(static_cast<double>(sinceLastNs) / 1000000.0, 0, 'f', 3)
                         .arg(static_cast<double>(targetIntervalNs) / 1000000.0, 0, 'f', 3)
-                        .arg(state_.previewSfxRuntime_ != nullptr
-                            ? QStringLiteral("audio")
-                            : QStringLiteral("elapsed_fallback"))
                 );
             }
         }

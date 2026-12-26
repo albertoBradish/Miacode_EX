@@ -1,4 +1,6 @@
 #include <QCoreApplication>
+#include <QDir>
+#include <QTemporaryFile>
 #include <QTextStream>
 
 #include <optional>
@@ -212,8 +214,15 @@ bool verifyNvencSize(QTextStream& err)
     task.encoding.quality = VideoQualityLevel::Small;
     if (!require(estimate() < standard && standard < high, "ordered CQ presets", err)) return false;
     task.encoding.quality = VideoQualityLevel::High;
-    task.backgroundMediaPath = QStringLiteral("pv.mp4");
-    if (!require(estimate() > high, "moving background adds to NVENC estimate", err)) return false;
+    QTemporaryFile pv(QDir::temp().filePath(QStringLiteral("size-XXXXXX.mp4")));
+    if (!require(pv.open() && pv.resize(20'000'000), "synthetic PV size", err)) return false;
+    task.backgroundMediaPath = pv.fileName();
+    pv.close();
+    const auto moving = estimate();
+    if (!require(pv.open() && pv.resize(400'000), "resize synthetic PV", err)) return false;
+    pv.close();
+    if (!require(moving > high && estimate() > high && estimate() < moving,
+                 "a small PV adds less than the full moving background estimate", err)) return false;
     task.includePv = false;
     if (!require(estimate() == high, "PV checkbox excludes moving background", err)) return false;
     task.includePv = true;

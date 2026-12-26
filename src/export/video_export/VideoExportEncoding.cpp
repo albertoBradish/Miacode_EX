@@ -8,6 +8,7 @@
 #include "export/video_export/VideoExportAudioRenderPlan.h"
 #include "export/video_export/VideoExportSettings.h"
 
+#include <QFileInfo>
 #include <QtMath>
 
 #include <cmath>
@@ -189,7 +190,17 @@ qint64 qualityEstimateKbps(const VideoExportTask& task, const VideoExportTiming&
     const double mediaScale = std::pow(area, 0.8);
     const bool video = task.includePv && miacode::chart_assets::isVideoBackgroundPath(task.backgroundMediaPath);
     const bool normal = usesBackgroundMedia(backgroundPolicyForRenderMode(task.muriRenderOptions.renderMode));
-    const double pv = video ? profile.pv * mediaScale : 0.0;
+    double pv = video ? profile.pv * mediaScale : 0.0;
+    if (video && body > 0) {
+        // A nearly static MP4 needs far less than the moving-background reference.
+        // Use the whole file as a conservative proxy for the selected segment,
+        // allowing 2x for transcoding. Never probe or decode media on the UI thread.
+        const qint64 bytes = QFileInfo(task.backgroundMediaPath).size();
+        if (bytes > 0) {
+            const double sourceKbps = double(bytes) * task.fps / (125.0 * body);
+            pv = qMin(pv, 2.0 * sourceKbps);
+        }
+    }
     const double still = profile.still * std::sqrt(area);
     const double layout = miacode::preview_video::normalizedLayoutSquareScale(task.layoutSquareScale);
     const auto motion = [&](double start, int count, bool split) {

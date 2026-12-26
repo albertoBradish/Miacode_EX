@@ -935,21 +935,6 @@ Item {
             opacity: root.stageOpacity("bars")
             color: root.template.colors.placeholderFill
             antialiasing: true
-            // Only the standalone metadata card supplies a chart version.
-            Text {
-                anchors.fill: parent
-                anchors.margins: 3
-                text: root.fitToContent ? root.oneLine(root.trackOverrides?.version) : ""
-                textFormat: Text.PlainText
-                color: root.template.colors.labelOnWhite
-                font.family: bodyFont.name
-                font.pixelSize: 18
-                minimumPixelSize: 10
-                fontSizeMode: Text.HorizontalFit
-                elide: Text.ElideRight
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
         }
         Rectangle {
             property var b: root.template.layout.uiRank

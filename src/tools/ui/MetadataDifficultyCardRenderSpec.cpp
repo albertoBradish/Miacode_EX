@@ -95,6 +95,20 @@ int main(int argc, char** argv)
     if (capture.selected != 4 || image.size() != QSize(420, 690) || !image.hasAlphaChannel()
         || image.pixelColor(419, 0).alpha() != 0 || image.pixelColor(210, 210).green() < 230
         || image.pixelColor(210, 210).alpha() < 240) return 1;
+    // Even a legacy track override with a version must leave the achievement bar blank.
+    const auto layout = banner.value("layout").toMap();
+    const auto bar = layout.value("uiAchievement").toMap();
+    const int top = layout.value("mbaseTab").toMap().value("y").toInt();
+    const QRect interior = QRect(bar.value("x").toInt(), bar.value("y").toInt() - top,
+        bar.value("w").toInt(), bar.value("h").toInt()).adjusted(6, 6, -6, -6);
+    for (int y = interior.top(); y <= interior.bottom(); ++y) {
+        for (int x = interior.left(); x <= interior.right(); ++x) {
+            if (image.pixel(x, y) != image.pixel(interior.topLeft())) {
+                QTextStream(stderr) << "Unexpected text on the achievement bar" << Qt::endl;
+                return 1;
+            }
+        }
+    }
     for (int y = 0; y < 54; ++y) {
         for (int x = 0; x < image.width(); ++x) {
             if (image.pixelColor(x, y).alpha() > 220) return 0;

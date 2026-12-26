@@ -365,7 +365,6 @@ QVariantMap DocumentModel::difficultyCardTrack(int difficultyId) const
         || difficultyCardGeneration_ != snapshot.documentOpenGeneration) {
         difficultyCardTrack_ = introBannerTrackMap(
             miacode::chart_banner::forDifficulty(workspace_->document(), difficultyId));
-        difficultyCardTrack_.insert(QStringLiteral("version"), metadataVersion());
         difficultyCardId_ = difficultyId;
         difficultyCardRevision_ = snapshot.revision;
         difficultyCardGeneration_ = snapshot.documentOpenGeneration;

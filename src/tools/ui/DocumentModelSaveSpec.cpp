@@ -114,11 +114,13 @@ bool verifyDifficultyCardProjection()
     const auto master = model.difficultyCardTrack(5);
     bool ok = expect(expert.value("difficulty") == "EXPERT" && expert.value("level") == "12"
         && expert.value("designer") == "Expert designer" && expert.value("bpm") == "174.5"
-        && expert.value("mode") == "Standard" && expert.value("version") == "PRiSM"
+        && expert.value("mode") == "Standard"
         && master.value("difficulty") == "MASTER"
         && master.value("level") == "14+" && master.value("designer") == "Shared"
         && master.value("bpm") == "200" && master.value("mode") == "DX",
         "card projection uses the requested difficulty's level, designer, BPM and chart type");
+    ok &= expect(model.metadataVersion() == "PRiSM" && !expert.contains("version") && !master.contains("version"),
+        "the chart version stays in metadata and out of difficulty cards");
     ok &= expect(model.currentDifficultyId() == 5 && workspace.snapshot().revision == revision
         && !workspace.snapshot().dirty && model.difficultyCardTrack(7).isEmpty(),
         "previewing a card neither selects an editor difficulty nor changes the document");
@@ -131,7 +133,7 @@ bool verifyDifficultyCardProjection()
         "metadata and chart edits invalidate the card cache");
     workspace.openSource("&title=Next\n&wholebpm=150\n&lv_5=8\n&inote_5=(100){4}1,E\n", {}, 5);
     const auto replacement = model.difficultyCardTrack(5);
-    ok &= expect(replacement.value("title") == "Next" && replacement.value("version").toString().isEmpty()
+    ok &= expect(replacement.value("title") == "Next" && model.metadataVersion().isEmpty()
         && replacement.value("level") == "8"
         && replacement.value("bpm") == "150",
         "replacement documents refresh the card and preserve the whole-BPM priority");

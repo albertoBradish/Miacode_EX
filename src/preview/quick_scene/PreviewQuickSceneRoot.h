@@ -55,6 +55,7 @@ class PreviewQuickSceneRoot : public QQuickItem
     Q_PROPERTY(QObject* partnerSource READ partnerSource WRITE setPartnerSource FINAL)
     Q_PROPERTY(QObject* runtime READ runtimeObject WRITE setRuntimeObject NOTIFY runtimeChanged)
     Q_PROPERTY(bool innerBrightnessOnly READ innerBrightnessOnly WRITE setInnerBrightnessOnly NOTIFY innerBrightnessOnlyChanged)
+    Q_PROPERTY(qreal introBackdropExtension READ introBackdropExtension WRITE setIntroBackdropExtension FINAL)
     Q_PROPERTY(bool backgroundOnly READ backgroundOnly WRITE setBackgroundOnly FINAL)
     Q_PROPERTY(bool stageBrightnessEnabled READ stageBrightnessEnabled WRITE setStageBrightnessEnabled FINAL)
     Q_PROPERTY(bool stageBackgroundEnabled READ stageBackgroundEnabled WRITE setStageBackgroundEnabled NOTIFY stageBackgroundEnabledChanged)
@@ -78,6 +79,8 @@ public:
     }
     bool innerBrightnessOnly() const { return innerBrightnessOnly_; }
     void setInnerBrightnessOnly(bool enabled);
+    qreal introBackdropExtension() const { return introBackdropExtension_; }
+    void setIntroBackdropExtension(qreal width);
     bool stageBackgroundEnabled() const { return stageBackgroundEnabled_; }
     bool stageBrightnessEnabled() const { return stageBrightnessEnabled_; }
     void setStageBrightnessEnabled(bool enabled);
@@ -124,6 +127,7 @@ private:
     bool stageBackgroundEnabled_ = true;
     bool stageBrightnessEnabled_ = true;
     bool innerBrightnessOnly_ = false;
+    qreal introBackdropExtension_ = 0;
     QColor backgroundColor_{QStringLiteral("#191A1B")};
     Qt::MouseButton touchPadAuthoringPressedButton_ = Qt::NoButton;
     bool selectionDragActive_ = false;

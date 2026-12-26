@@ -37,6 +37,7 @@ void ExportQuickChartPair::applyGeometry(QSize output, bool chartPreview, bool f
     firstScene->setPosition(a.topLeft());
     firstScene->setSize(a.size());
     firstScene->setClip(true);
+    firstScene->setIntroBackdropExtension(0);
     firstScene->setInnerBrightnessOnly(chartPreview);
     firstHud->setPosition(a.topLeft());
     firstHud->setSize(a.size());

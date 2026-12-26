@@ -297,6 +297,77 @@ bool verify(Session& session, const Step& step, bool pipelined)
         && overMedia.pixelColor(98, 20) == QColor(Qt::red),
         QStringLiteral("Drop is translucent above green media and below the opaque skin"));
 
+    // Exercise the same slot as IntroOverlay without loading banner assets.
+    QTemporaryDir fixture(QDir::current().filePath(QStringLiteral("drop-overlay-spec-XXXXXX")));
+    if (!fixture.isValid()) return false;
+    QFile overlay(fixture.filePath(QStringLiteral("Intro.qml")));
+    if (!overlay.open(QIODevice::WriteOnly)) return false;
+    overlay.write(R"(import QtQuick
+Item {
+    property int frame: 0
+    property bool chartPreviewMode: false
+    property bool stagePreviewHold: frame < 10
+    property size dropViewport
+    Item {
+        objectName: "introDropSlot"
+        anchors.centerIn: parent
+        width: parent.dropViewport.width
+        height: parent.dropViewport.height
+        visible: parent.stagePreviewHold && !parent.chartPreviewMode
+    }
+})");
+    overlay.close();
+    if (!require(session.setupIntroOverlay(QUrl::fromLocalFile(overlay.fileName()), &error), error)) return false;
+    session.setIntroBannerData({}, {}, {}, {}, {{"chartPreviewMode", true}});
+    for (const QSize output : {QSize(960, 540), QSize(480, 480)}) {
+        session.setFrameSize(output);
+        auto intro = beatState;
+        intro.assets.outlineImage = {};
+        intro.render.layoutSquareScale = 0.95;
+        intro.render.effects = {};
+        intro.render.effects.dropFlash = {true, 0, 100};
+        intro.render.effects.dropSpectrum = {true, PreviewEffects::Ribbon, 100};
+        const auto draw = [&](double second) {
+            intro.playheadSeconds = second;
+            session.setFrameState(intro);
+            session.setBackgroundFrame(background, true, true, 1.0);
+            return session.renderFrame(&error);
+        };
+        session.setIntroFrame(2, true);
+        const auto clear = draw(0.2);
+        const auto flash = draw(0.4);
+        intro.render.effects.dropFlash.enabled = false;
+        const auto wave = draw(0.55);
+        if (!require(clear.size() == output && flash.size() == output && wave.size() == output, error)) return false;
+        const int w = output.width(), h = output.height();
+        for (int y : {1, h - 2}) {
+            for (int x : {2, w / 4, w / 2 - 2, w / 2 + 2, w - 3}) {
+                ok &= require(flash.pixel(x, y) != clear.pixel(x, y) && wave.pixel(x, y) != clear.pixel(x, y),
+                    QStringLiteral("chart intro Drop reaches both edges across the card and chart"));
+            }
+        }
+        const int radius = qRound(w * 0.95 / 4);
+        for (int y : {h / 2 - radius + 1, h / 2 + radius - 2}) {
+            const int x = 3 * w / 4;
+            ok &= require(flash.pixel(x, y) == clear.pixel(x, y) && wave.pixel(x, y) == clear.pixel(x, y),
+                QStringLiteral("the intro protects the actual right-hand ring"));
+        }
+        intro.render.effects = {};
+        intro.vig = miacode::preview::scene::PreviewVig({{0, true}, {4, false}});
+        const auto dark = draw(0.55);
+        ok &= require(!dark.isNull() && dark.pixelColor(1, h / 2).green() < 60
+            && dark.pixelColor(w / 2, h / 2) == clear.pixelColor(w / 2, h / 2),
+            QStringLiteral("intro Vig uses the full background without a center seam"));
+        session.setIntroFrame(10, true);
+        const auto full = draw(0.55);
+        ok &= require(!full.isNull() && full.pixelColor(1, h / 2).green() < 60
+            && full.pixelColor(w / 2, h / 2).green() > 150,
+            QStringLiteral("the wipe restores the main playfield geometry"));
+    }
+    session.setIntroFrame(0, false);
+    session.setIntroBannerData({}, {}, {}, {}, {{"chartPreviewMode", false}});
+    session.setBackgroundFrame({}, false, false, 1.0);
+
     // Distinct synthetic outlines expose duplicated, stretched or misaligned panels.
     state.assets.outlineImage.fill(Qt::red);
     state.render.layoutSquareScale = 0.8;
@@ -381,27 +452,6 @@ bool verify(Session& session, const Step& step, bool pipelined)
         && pv.pixelColor(pv.width() - 2, pv.height() - 2) == QColor(Qt::green),
         QStringLiteral("one full-frame intro background replaces both playfields"));
 
-    // Exercise the same slot as IntroOverlay without loading banner assets.
-    QTemporaryDir fixture(QDir::current().filePath(QStringLiteral("drop-overlay-spec-XXXXXX")));
-    if (!fixture.isValid()) return false;
-    QFile overlay(fixture.filePath(QStringLiteral("Intro.qml")));
-    if (!overlay.open(QIODevice::WriteOnly)) return false;
-    overlay.write(R"(import QtQuick
-Item {
-    property int frame: 0
-    property bool chartPreviewMode: false
-    property bool stagePreviewHold: frame < 10
-    property size dropViewport
-    Item {
-        objectName: "introDropSlot"
-        anchors.centerIn: parent
-        width: parent.dropViewport.width
-        height: parent.dropViewport.height
-        visible: parent.stagePreviewHold
-    }
-})");
-    overlay.close();
-    if (!require(session.setupIntroOverlay(QUrl::fromLocalFile(overlay.fileName()), &error), error)) return false;
     state.render.effects.dropFlash = {true, 0, 100};
     state.render.effects.dropSpectrum = {true, PreviewEffects::Ribbon, 100};
     state.spectrum = spectrum;

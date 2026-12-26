@@ -5,6 +5,7 @@ import MiaCode.Preview
 
 Item {
     id: root
+    clip: chartPreviewSplit
 
     property var runtime: null
     readonly property var introStyle: runtime ? runtime.introBannerStyle : null
@@ -281,7 +282,8 @@ Item {
         y: root.firstRect.y
         width: root.firstRect.width
         height: root.firstRect.height
-        clip: root.chartPreviewSplit || root.paired
+        clip: root.paired
+        introBackdropExtension: root.chartPreviewSplit && !root.paired ? x : 0
         z: 1
         opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
         runtime: root.runtime

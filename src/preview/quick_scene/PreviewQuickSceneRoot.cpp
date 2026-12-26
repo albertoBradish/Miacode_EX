@@ -29,6 +29,7 @@
 #include <QPainter>
 #include <QMutexLocker>
 #include <QQuickWindow>
+#include <QSGClipNode>
 #include <QSGGeometry>
 #include <QSGGeometryNode>
 #include <QSGVertexColorMaterial>
@@ -40,6 +41,7 @@
 #include <rhi/qrhi.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <utility>
@@ -61,6 +63,7 @@ public:
         bool stageBackground;
         bool stageBrightness;
         bool innerBrightnessOnly;
+        qreal introBackdropExtension;
         std::optional<QRectF> selectionBox;
         bool operator==(const FrameKey&) const = default;
     };
@@ -70,7 +73,10 @@ public:
         : window_(window)
     {
         textures_.setWindow(window_);
-        createLayerSlots();
+        for (auto& slot : layerSlots_) {
+            slot = new QSGNode;
+            appendChildNode(slot);
+        }
     }
 
     ~PreviewQuickRootNode() override
@@ -86,46 +92,53 @@ public:
     quint64 generation() const { return generation_; }
     PreviewTextureRepository* textures() { return &textures_; }
 
-    void ensureLayerSlots()
+    QSGNode* layerSlot(int index) const
     {
-        if (childCount() == kPreviewQuickSceneLayerSlotCount) {
-            return;
-        }
-        destroyAllChildren();
-        createLayerSlots();
-        renderedFrame.reset();
+        Q_ASSERT(index >= 0 && index < kPreviewQuickSceneLayerSlotCount);
+        return layerSlots_[index];
     }
 
-    void clearLayerContentsFrom(int firstSlotIndex)
+    // While the card is on screen, clip only the playfield layers. Retain their
+    // nodes when entering or leaving the split so cached textures stay valid.
+    void setGameplayClip(int firstGameplaySlot, const QRectF& rect)
     {
-        int slotIndex = 0;
-        for (QSGNode* slot = firstChild(); slot != nullptr; slot = slot->nextSibling(), ++slotIndex) {
-            if (slotIndex < firstSlotIndex) {
-                continue;
+        if (!rect.isEmpty() && !gameplayClip_) {
+            gameplayClip_ = new QSGClipNode;
+            gameplayClip_->setIsRectangular(true);
+            appendChildNode(gameplayClip_);
+            for (int i = firstGameplaySlot; i < kPreviewQuickSceneLayerSlotCount; ++i) {
+                removeChildNode(layerSlots_[i]);
+                gameplayClip_->appendChildNode(layerSlots_[i]);
             }
-            while (QSGNode* child = slot->firstChild()) {
-                slot->removeChildNode(child);
-                delete child;
+        } else if (rect.isEmpty() && gameplayClip_) {
+            while (auto* slot = gameplayClip_->firstChild()) {
+                gameplayClip_->removeChildNode(slot);
+                appendChildNode(slot);
             }
+            removeChildNode(gameplayClip_);
+            delete gameplayClip_;
+            gameplayClip_ = nullptr;
         }
+        if (gameplayClip_ && gameplayClip_->clipRect() != rect) gameplayClip_->setClipRect(rect);
     }
 
     void resetTextureGeneration()
     {
         renderedFrame.reset();
-        clearLayerContentsFrom(0);
+        for (auto* slot : layerSlots_) {
+            while (auto* child = slot->firstChild()) {
+                slot->removeChildNode(child);
+                delete child;
+            }
+        }
         textures_.clear();
         textures_.setWindow(window_);
         ++generation_;
     }
 
 private:
-    void createLayerSlots()
-    {
-        for (int index = 0; index < kPreviewQuickSceneLayerSlotCount; ++index) {
-            appendChildNode(new QSGNode());
-        }
-    }
+    std::array<QSGNode*, kPreviewQuickSceneLayerSlotCount> layerSlots_{};
+    QSGClipNode* gameplayClip_ = nullptr;
 
     void destroyAllChildren()
     {
@@ -201,25 +214,11 @@ PreviewQuickRootNode* ensureLayerSlotRoot(QSGNode* oldNode, QQuickWindow* window
 {
     auto* root = dynamic_cast<PreviewQuickRootNode*>(oldNode);
     if (root != nullptr && root->window() == window) {
-        root->ensureLayerSlots();
         return root;
     }
 
     delete oldNode;
     return new PreviewQuickRootNode(window);
-}
-
-QSGNode* layerSlotAt(QSGNode* root, int index)
-{
-    if (root == nullptr || index < 0) {
-        return nullptr;
-    }
-
-    QSGNode* slot = root->firstChild();
-    for (int currentIndex = 0; slot != nullptr && currentIndex < index; ++currentIndex) {
-        slot = slot->nextSibling();
-    }
-    return slot;
 }
 
 // Wrap just the auxiliary slots, lazily. A cached center texture can stay
@@ -281,12 +280,13 @@ public:
         appendChildNode(transform_);
     }
 
-    void sync(const QSize& size, qreal strength)
+    void sync(const QRectF& rect, qreal strength)
     {
-        if (size_ != size) {
-            size_ = size;
+        if (rect_ != rect) {
+            rect_ = rect;
             QMatrix4x4 transform;
-            transform.scale(size.width(), size.height());
+            transform.translate(rect.x(), rect.y());
+            transform.scale(rect.width(), rect.height());
             transform_->setMatrix(transform);
         }
         setOpacity(strength);
@@ -294,7 +294,7 @@ public:
 
 private:
     QSGTransformNode* transform_ = new QSGTransformNode;
-    QSize size_;
+    QRectF rect_;
 };
 
 PreviewTextureLayerStats& ensureLayerProfileStat(
@@ -795,6 +795,13 @@ void PreviewQuickSceneRoot::setInnerBrightnessOnly(bool enabled)
     update();
 }
 
+void PreviewQuickSceneRoot::setIntroBackdropExtension(qreal width)
+{
+    if (introBackdropExtension_ == width) return;
+    introBackdropExtension_ = width;
+    update();
+}
+
 void PreviewQuickSceneRoot::setStageBrightnessEnabled(bool enabled)
 {
     if (stageBrightnessEnabled_ == enabled) return;
@@ -1228,7 +1235,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
 
     const PreviewQuickRootNode::FrameKey frameKey{
         runtimeStateSnapshot, renderSize, backgroundColor_, layerFlags_, window()->effectiveDevicePixelRatio(),
-        stageBackgroundEnabled_, stageBrightnessEnabled_, innerBrightnessOnly_,
+        stageBackgroundEnabled_, stageBrightnessEnabled_, innerBrightnessOnly_, introBackdropExtension_,
         selectionDragActive_ ? std::optional{QRectF(selectionDragStart_, selectionDragEnd_).normalized()} : std::nullopt};
     // A present used to pace playback can carry the same immutable snapshot.
     // Keep its geometry and transient textures alive until the snapshot changes.
@@ -1309,7 +1316,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     const bool showChartReview = !preparedCache_.key().showSimulatedPlay;
     int slotIndex = 0;
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         innerBrightnessOnly_ || (stageBackgroundEnabled_ && miacode::preview::scene::previewRenderLayerEnabled(
             layerFlags_, miacode::preview::scene::StageBackgroundLayer)),
         "stage_background",
@@ -1319,16 +1326,16 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
                                                     backgroundColor_, innerBrightnessOnly_, stageBrightnessEnabled_);
         });
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         state->render.effects.hasDropEffects()
             && miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::BackdropLayer),
         "drop_background",
         layerStatsForFrame,
         [&](QSGNode* oldChild) {
-            return backdropLayer_.updateDropNode(oldChild, *state, renderSize);
+            return backdropLayer_.updateDropNode(oldChild, *state, renderSize, introBackdropExtension_);
         });
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         state->render.effects.beat.active()
             && miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::BackdropLayer),
         "beat_background",
@@ -1338,22 +1345,25 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         });
     const qreal vigOpacity = state->vigOpacity();
     // Dim media and background effects once, before any skin or gameplay.
-    updateLayerSlotProfiled(layerSlotAt(root, slotIndex++),
+    updateLayerSlotProfiled(root->layerSlot(slotIndex++),
         !state->vig.isEmpty() && state->render.backgroundPolicy != BackgroundPolicy::Transparent
             && miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::BackdropLayer),
         "vig_edges", layerStatsForFrame, [&](QSGNode* oldChild) -> QSGNode* {
             if (!oldChild && vigOpacity >= 1.0) return nullptr;
             auto* edges = oldChild ? static_cast<VigEdgeNode*>(oldChild) : new VigEdgeNode;
-            edges->sync(renderSize, 1.0 - vigOpacity);
+            const QRectF backdrop(-introBackdropExtension_, 0,
+                                  renderSize.width() + introBackdropExtension_, renderSize.height());
+            edges->sync(backdrop, 1.0 - vigOpacity);
             return edges;
         });
-    auto* centerSlot = auxiliarySlot(layerSlotAt(root, slotIndex++), vigOpacity);
+    root->setGameplayClip(slotIndex, introBackdropExtension_ > 0 ? boundingRect() : QRectF());
+    auto* centerSlot = auxiliarySlot(root->layerSlot(slotIndex++), vigOpacity);
     if (vigOpacity > 0.0)
         updateCenterDisplaySlot(centerSlot, *state, renderSize, window(), cachedCenterDisplayKey_);
     // The skin overlays the full-circle firework through its own alpha.
     bool judgeFireworkNodeProduced = false;
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(
             layerFlags_, miacode::preview::scene::JudgeFireworkLayer),
         "judge_firework",
@@ -1379,7 +1389,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         judgeFireworkCursor_.activePreparedIndices.size()
     );
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::BackdropLayer),
         "backdrop",
         layerStatsForFrame,
@@ -1387,7 +1397,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
             return backdropLayer_.updateNode(oldChild, *state, renderSize, window(), textures);
         });
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::MuriPadStateLayer),
         "muri_pad",
         layerStatsForFrame,
@@ -1395,7 +1405,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
             return muriPadLayer_.updateNode(oldChild, *state, muriPadIndices_, renderSize, window(), textures);
         });
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::MuriActionLayer),
         "muri_action",
         layerStatsForFrame,
@@ -1403,7 +1413,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
             return muriActionLayer_.updateNode(oldChild, *state, muriActionIndices_, renderSize, window(), textures);
         });
     updateLayerSlotProfiled(
-        auxiliarySlot(layerSlotAt(root, slotIndex++), vigOpacity),
+        auxiliarySlot(root->layerSlot(slotIndex++), vigOpacity),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::VisualAidLayer)
             && state->render.showMeasureLines,
         "measure_lines", layerStatsForFrame,
@@ -1412,7 +1422,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
             return measureLineLayer_.updateNode(oldChild, *state, &preparedCache_, &trackCursor_, renderSize, true);
         });
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::GuideLayer),
         "guide",
         layerStatsForFrame,
@@ -1428,7 +1438,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         });
     applyWindowCounts("guide", preparedCache_.guideLayer().entries.size(), guideCursor_.activePreparedIndices.size());
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::GuideLayer),
         "touch_hover",
         layerStatsForFrame,
@@ -1441,7 +1451,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
                 textures);
         });
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::TrackLayer),
         "track",
         layerStatsForFrame,
@@ -1461,7 +1471,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         trackCursor_.activePreparedIndices.size()
     );
     updateLayerSlotProfiled(
-        auxiliarySlot(layerSlotAt(root, slotIndex++), vigOpacity),
+        auxiliarySlot(root->layerSlot(slotIndex++), vigOpacity),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::VisualAidLayer)
             && state->render.showJudgementSkeleton,
         "judgement_skeleton", layerStatsForFrame,
@@ -1470,7 +1480,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
             return judgementSkeletonLayer_.updateNode(oldChild, *state, &preparedCache_, &trackCursor_, renderSize, false);
         });
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::SlideMotionLayer),
         "slide_motion",
         layerStatsForFrame,
@@ -1494,7 +1504,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     // per-note judge TEXT (which stays on the top chart_review/maimuri_dx_judge
     // slots). Matches MajdataPlay, where Slide-OK sprites sit under the notes.
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         showChartReview && miacode::preview::scene::previewRenderLayerEnabled(
             layerFlags_, miacode::preview::scene::ChartReviewLayer),
         "slide_shape_native",
@@ -1511,7 +1521,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
                 miacode::preview::scene::SlideJudgeRenderGroup::SlideShapeOnly);
         });
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::MaimuriDxJudgeLayer),
         "slide_shape_dx",
         layerStatsForFrame,
@@ -1527,7 +1537,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
                 miacode::preview::scene::SlideJudgeRenderGroup::SlideShapeOnly);
         });
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(
             layerFlags_, miacode::preview::scene::JudgeTouchLayer),
         "touch_judge",
@@ -1548,7 +1558,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         touchJudgeCursor_.activePreparedIndices.size()
     );
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::HeadLayer),
         "head",
         layerStatsForFrame,
@@ -1564,7 +1574,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         });
     applyWindowCounts("head", preparedCache_.headLayer().entries.size(), headCursor_.activePreparedIndices.size());
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::TouchLayer),
         "touch",
         layerStatsForFrame,
@@ -1580,7 +1590,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         });
     applyWindowCounts("touch", preparedCache_.touchLayer().entries.size(), touchCursor_.activePreparedIndices.size());
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::TouchHoldLayer),
         "touch_hold",
         layerStatsForFrame,
@@ -1600,7 +1610,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         touchHoldCursor_.activePreparedIndices.size()
     );
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(
             layerFlags_, miacode::preview::scene::JudgeLayer),
         "judge_effect",
@@ -1621,7 +1631,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         judgeEffectCursor_.activePreparedIndices.size()
     );
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         showChartReview && miacode::preview::scene::previewRenderLayerEnabled(
             layerFlags_, miacode::preview::scene::ChartReviewLayer),
         "chart_review",
@@ -1642,7 +1652,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         preparedCache_.chartReviewLayer().entries.size(),
         chartReviewCursor_.activePreparedIndices.size()
     );
-    updateLayerSlotProfiled(layerSlotAt(root, slotIndex++),
+    updateLayerSlotProfiled(root->layerSlot(slotIndex++),
         preparedCache_.key().showSimulatedPlay
             && miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::SimulatedPlayLayer),
         "simulated_play", layerStatsForFrame, [&](QSGNode* oldChild) {
@@ -1651,7 +1661,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
                 playfieldRectForStage(stageRectForSize(renderSize), state->render.layoutSquareScale));
         });
     updateLayerSlotProfiled(
-        layerSlotAt(root, slotIndex++),
+        root->layerSlot(slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::MaimuriDxJudgeLayer),
         "maimuri_dx_judge",
         layerStatsForFrame,
@@ -1672,11 +1682,11 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         maimuriDxJudgeCursor_.activePreparedIndices.size()
     );
     // Selection is transient editor feedback. Export roots have no runtime.
-    updateLayerSlotProfiled(layerSlotAt(root, slotIndex++), runtime_ != nullptr,
+    updateLayerSlotProfiled(root->layerSlot(slotIndex++), runtime_ != nullptr,
         "selection", layerStatsForFrame, [&](QSGNode* oldChild) {
             return selectionLayer_.updateNode(oldChild, *state, renderSize, window(), textures);
         });
-    updateLayerSlotProfiled(layerSlotAt(root, slotIndex++), runtime_ != nullptr && selectionDragActive_,
+    updateLayerSlotProfiled(root->layerSlot(slotIndex++), runtime_ != nullptr && selectionDragActive_,
         "selection_box", layerStatsForFrame, [&](QSGNode* oldChild) -> QSGNode* {
             delete oldChild;
             const QRectF rect = *frameKey.selectionBox;
@@ -1688,6 +1698,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
             band->appendChildNode(new QSGSimpleRectNode(QRectF(rect.right() - 1, rect.top(), 1, rect.height()), edge));
             return band;
         });
+    Q_ASSERT(slotIndex == kPreviewQuickSceneLayerSlotCount);
     root->renderedFrame = frameKey;
     if (presentationBinding_) {
         presentationBinding_->previewFrameInSwap = true;

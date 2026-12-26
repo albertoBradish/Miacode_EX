@@ -3,6 +3,7 @@ import MiaCode.Preview
 
 Rectangle {
     id: root
+    clip: chartPreviewSplit
 
     property var runtime: null
     readonly property var introStyle: runtime ? runtime.introBannerStyle : null
@@ -44,7 +45,7 @@ Rectangle {
         x: root.chartPreviewSplit ? parent.width * 0.5 : 0
         width: parent.width - x
         height: parent.height
-        clip: root.chartPreviewSplit
+        introBackdropExtension: x
         z: 1
         backgroundColor: root.chartPreviewSplit ? "#1F2833" : root.color
         opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1

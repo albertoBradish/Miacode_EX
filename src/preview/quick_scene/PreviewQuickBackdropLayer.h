@@ -14,7 +14,8 @@ public:
     QSGNode* updateDropNode(
         QSGNode* oldNode,
         const miacode::preview::scene::PreviewFrameState& state,
-        const QSize& renderSize
+        const QSize& renderSize,
+        qreal leftExtension = 0.0
     ) const;
 
     QSGNode* updateBeatNode(

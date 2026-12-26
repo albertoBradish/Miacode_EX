@@ -54,7 +54,8 @@ QSGGeometryNode* effectGeometryNode(QSGNode* oldNode)
 } // namespace
 
 QSGNode* PreviewQuickBackdropLayer::updateDropNode(
-    QSGNode* oldNode, const miacode::preview::scene::PreviewFrameState& state, const QSize& renderSize) const
+    QSGNode* oldNode, const miacode::preview::scene::PreviewFrameState& state, const QSize& renderSize,
+    qreal leftExtension) const
 {
     using namespace miacode::preview::scene;
     const auto sample = sampleDropEffects(state);
@@ -70,8 +71,10 @@ QSGNode* PreviewQuickBackdropLayer::updateDropNode(
     }
     if (!flash && !bars) return nullptr;
 
-    const auto stage = stageRectForSize(renderSize);
-    const auto field = playfieldRectForStage(stage, state.render.layoutSquareScale);
+    // The intro shares a backdrop with the card. Keep the skin exclusion in chart coordinates.
+    const auto chart = stageRectForSize(renderSize);
+    const auto field = playfieldRectForStage(chart, state.render.layoutSquareScale);
+    const auto stage = chart.adjusted(-leftExtension, 0, 0, 0);
     const auto [primary, secondary] = miacode::preview::hud::videoHudThemeColors(
         state.render.videoHudVersion.value_or(miacode::chart_version::Version{}));
     constexpr int columns = AudioSpectrum::kBands * 2;
@@ -87,7 +90,7 @@ QSGNode* PreviewQuickBackdropLayer::updateDropNode(
     const auto strip = [&](double left, double right, double edge, double leftDepth, double rightDepth,
                            const QColor& color, double outer, double inner) {
         const auto put = [&](double x, double y, double a) {
-            (vertex++)->set(float(x), float(y), qRound(color.red() * a), qRound(color.green() * a),
+            (vertex++)->set(float(stage.left() + x), float(y), qRound(color.red() * a), qRound(color.green() * a),
                 qRound(color.blue() * a), qRound(255 * a));
         };
         put(left, edge, outer); put(right, edge, outer); put(left, edge + leftDepth, inner);
@@ -96,7 +99,7 @@ QSGNode* PreviewQuickBackdropLayer::updateDropNode(
     std::array<double, columns> room;
     for (int i = 0; i < columns; ++i) {
         // Clip each whole strip at its nearest point to the skin, including the AA fringe.
-        const double dx = std::max(0.0, std::abs((i + 0.5) * step - field.center().x()) - step * 0.5);
+        const double dx = std::max(0.0, std::abs(stage.left() + (i + 0.5) * step - field.center().x()) - step * 0.5);
         room[i] = std::max(0.0, field.center().y() - std::sqrt(std::max(0.0, radius * radius - dx * dx)));
     }
     if (bars) {

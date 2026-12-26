@@ -603,14 +603,7 @@ VideoExportResult VideoExportController::exportPreparedTask(
     const QString encodedTempPath = QDir(tempDir.path()).filePath(QStringLiteral("encoded_raw.mp4"));
     const bool producesMp4 = videoExportProducesMp4(task.outputMode);
     const bool producesWav = videoExportProducesWav(task.outputMode);
-    miacode::video_export::VideoRateInputs rateInputs;
-    rateInputs.width = frameWidth;
-    rateInputs.height = frameHeight;
-    rateInputs.fps = task.fps;
-    rateInputs.videoFrameCount = frameCount;
-    rateInputs.seconds = timing.outputSeconds;
-    rateInputs.audioKbps = miacode::video_export::normalizedVideoExportAudioBitrateKbps(task.audioBitrateKbps);
-    rateInputs.encoder = miacode::video_export::plannedVideoEncoder();
+    auto rateInputs = miacode::video_export::videoRateInputsForTask(task, timing);
     miacode::video_export::VideoRatePlan ratePlan =
         miacode::video_export::planVideoRate(task.encoding, rateInputs);
     const auto failSizeBudget = [&]() {
@@ -2414,7 +2407,13 @@ VideoExportResult VideoExportController::exportPreparedTask(
     setProgressPercent(100, QStringLiteral("Export completed."));
     result.success = true;
     result.message = QStringLiteral("ok");
-    // What the page promised against what was written.
+    // Report the selected codec on a cold probe or fallback without changing encoder arguments.
+    if (ratePlan.control == miacode::video_export::VideoRateControl::ConstantQuality
+        && (encoderConfig.codec != rateInputs.encoder || encoderConfig.rateControl != ratePlan.control)) {
+        rateInputs.qualityEstimateKbps = encoderConfig.rateControl == ratePlan.control
+            ? miacode::video_export::qualityEstimateKbps(task, timing, encoderConfig.codec) : 0;
+        ratePlan.estimatedBytes = miacode::video_export::planVideoRate(task.encoding, rateInputs).estimatedBytes;
+    }
     appendVideoExportLog(
         QStringLiteral("encoding_report"),
         QStringLiteral("codec=%1 rate=%2 videoKbps=%3 audioKbps=%4 frames=%5 limitBytes=%6 estimatedBytes=%7 actualBytes=%8")

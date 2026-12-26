@@ -510,6 +510,7 @@ private:
     int duoDifficulty_ = 0;
     bool combineDuoAchievement_ = false;
     double duoDuration_ = 0.0;
+    std::shared_ptr<const VideoExportChartData> duoEstimate_;
     void refreshDuoDuration();
     void updatePartnerPreview();
     quint64 duoPickerGeneration_ = 0;

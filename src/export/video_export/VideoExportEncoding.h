@@ -3,7 +3,11 @@
 #include <QString>
 #include <QtGlobal>
 
+struct VideoExportTask;
+
 namespace miacode::video_export {
+
+struct VideoExportTiming;
 
 enum class VideoRateMode {
     Quality,
@@ -70,6 +74,8 @@ struct VideoRateInputs {
     qint64 audioBytes = -1;
     // Encoder the quality-mode estimate assumes; see plannedVideoEncoder().
     QString encoder;
+    // Display only. Zero keeps the reference estimate for uncalibrated codecs.
+    qint64 qualityEstimateKbps = 0;
 };
 
 struct VideoRatePlan {
@@ -77,9 +83,7 @@ struct VideoRatePlan {
     VideoRateMode mode = VideoRateMode::Quality;
     VideoQualityLevel quality = VideoQualityLevel::Standard;
     VideoRateControl control = VideoRateControl::ConstantQuality;
-    // Average-bitrate target. In quality mode this is the quality level's measured
-    // rate on inputs.encoder, used for the size estimate and as the fallback when an
-    // encoder's constant-quality mode is unavailable.
+    // Average-bitrate target, or the original fallback if constant quality is unavailable.
     qint64 videoKbps = 0;
     qint64 maxRateKbps = 0;
     qint64 bufSizeKbps = 0;
@@ -96,6 +100,9 @@ inline bool exceedsVideoBitrate(qint64 bytes, int frames, int fps, int kbps)
     return bytes * fps > qint64(kbps) * 125 * frames;
 }
 
+VideoRateInputs videoRateInputsForTask(const ::VideoExportTask& task, const VideoExportTiming& timing);
+qint64 qualityEstimateKbps(const ::VideoExportTask& task, const VideoExportTiming& timing, const QString& encoder);
+
 // The single rate computation shared by the export page estimate and the encoder.
 VideoRatePlan planVideoRate(const VideoEncodingSettings& settings, const VideoRateInputs& inputs);
 
@@ -103,8 +110,7 @@ VideoRatePlan planVideoRate(const VideoEncodingSettings& settings, const VideoRa
 qint64 qualityLevelReferenceKbps(
     VideoQualityLevel level, int width, int height, int fps, const QString& encoder);
 
-// The encoder an export is expected to use: the last hardware encoder that
-// worked on this machine, else libx264. The page and the worker both plan with it.
+// Prefer the last successful hardware probe. An estimate never selects the encoder.
 QString plannedVideoEncoder();
 
 // MP4 index and header bytes for this many video samples plus the AAC samples of

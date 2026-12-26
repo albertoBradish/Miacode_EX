@@ -12,6 +12,7 @@
 #include "common/RuntimePaths.h"
 #include "core/chart/document/SimaiDocument.h"
 #include "export/video_export/VideoExportSettings.h"
+#include "export/video_export/EncoderProbeCache.h"
 #include "tools/ui/FakePreviewBackend.h"
 #include <QFile>
 #include <QJsonDocument>
@@ -800,6 +801,46 @@ ApplicationWindow {
         const auto saved = miacode::app_preferences::loadDialogPreferences();
         expect(!saved.contains("add_intro") && saved.value("intro_style").toString() == "pv_preview",
                "the last successful style is persistent and the enable switch remains per export");
+    }
+    {
+        using namespace miacode::video_export;
+        struct Cache final : EncoderProbeCache {
+            QString codec = QStringLiteral("libx264");
+            QString preferredHardwareEncoder() const override { return codec; }
+            void rememberPreferredHardwareEncoder(const QString& value) override { codec = value; }
+            void invalidate() override { codec = QStringLiteral("h264_nvenc"); }
+        };
+        const auto oldCache = encoderProbeCache();
+        installEncoderProbeCache(std::make_shared<Cache>());
+        seed.task = VideoExportTask{};
+        seed.task.contentDurationSeconds = 18;
+        seed.task.backgroundMediaPath = QStringLiteral("pv.mp4");
+        for (int i = 0; i < 144; ++i) {
+            TimelineNoteMarker tap;
+            tap.type = QStringLiteral("tap");
+            tap.second = i / 8.0;
+            seed.task.noteMarkers.append(tap);
+        }
+        miacode::ui::ExportSession session(notifications, historyRequests, progress, appearance, seedSlot, preview);
+        session.enter(5);
+        wait();
+        session.setResolutionIndex(3);
+        session.setFps(60);
+        session.setIntroEnabled(false);
+        session.setRateModeIndex(0);
+        session.setQualityLevelIndex(0);
+        session.setIncludePv(false);
+        const double software = session.estimatedSizeBytes();
+        QSignalSpy refreshed(&session, &miacode::ui::ExportSession::estimateChanged);
+        emit notifications.videoExportWorkerRunningChanged(false);
+        const double nvenc = session.estimatedSizeBytes();
+        expect(!refreshed.isEmpty() && nvenc > software * 1.5, "worker probe refreshes the live size estimate");
+        session.setIncludePv(true);
+        expect(session.estimatedSizeBytes() > nvenc, "PV changes the NVENC quality estimate");
+        session.setIncludePv(false);
+        session.setQualityLevelIndex(1);
+        expect(session.estimatedSizeBytes() < nvenc, "standard estimates fewer bytes than high");
+        installEncoderProbeCache(oldCache);
     }
     miacode::FileRequest save;
     save.saveMode = true;

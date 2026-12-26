@@ -13,6 +13,12 @@ namespace miacode::runtime {
 // Encoder probing is a machine cache, separate from portable user preferences.
 class SettingsEncoderProbeCache final : public miacode::video_export::EncoderProbeCache {
 public:
+    void invalidate() override
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        loaded_ = false;
+    }
+
     QString preferredHardwareEncoder() const override
     {
         const std::lock_guard<std::mutex> lock(mutex_);

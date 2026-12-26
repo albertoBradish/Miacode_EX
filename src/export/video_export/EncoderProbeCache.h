@@ -11,6 +11,8 @@ public:
     virtual ~EncoderProbeCache() = default;
     virtual QString preferredHardwareEncoder() const = 0;
     virtual void rememberPreferredHardwareEncoder(const QString& codec) = 0;
+    // The export worker may have updated another process's copy.
+    virtual void invalidate() {}
 };
 
 // Shared ownership covers calls already in progress when a host replaces it.

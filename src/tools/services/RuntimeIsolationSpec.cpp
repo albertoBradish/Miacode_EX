@@ -82,6 +82,10 @@ int main(int argc, char** argv)
     encoder.rememberPreferredHardwareEncoder(QStringLiteral("synthetic_encoder"));
     expect(encoder.preferredHardwareEncoder() == QStringLiteral("synthetic_encoder")
         && QFileInfo::exists(QDir(cacheDirectory()).filePath(QStringLiteral("video_export_runtime.ini"))), "encoder cache isolated");
+    miacode::runtime::SettingsEncoderProbeCache workerCache;
+    workerCache.rememberPreferredHardwareEncoder(QStringLiteral("h264_nvenc"));
+    encoder.invalidate();
+    expect(encoder.preferredHardwareEncoder() == QStringLiteral("h264_nvenc"), "refresh worker encoder result");
     QProcess worker;
     worker.start(app.applicationFilePath(), {QStringLiteral("--probe")});
     expect(worker.waitForFinished(15000) && worker.exitStatus() == QProcess::NormalExit && worker.exitCode() == 0

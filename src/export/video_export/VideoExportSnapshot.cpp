@@ -692,12 +692,17 @@ std::shared_ptr<const VideoExportChartData> prepareExportPartner(const VideoExpo
     return chart;
 }
 
-double videoExportPartnerDuration(const QString& text, int difficultyId)
+double videoExportPartnerDuration(const QString& text, int difficultyId,
+                                  std::shared_ptr<const VideoExportChartData>& estimate)
 {
-    VideoExportChartData chart;
-    if (!buildChartData(VideoExportSnapshot{}, text, difficultyId, chart, nullptr) || chart.noteMarkers.isEmpty())
+    estimate.reset();
+    VideoExportSnapshot snapshot;
+    snapshot.muriAnalysisEnabled = false;
+    auto chart = std::make_shared<VideoExportChartData>();
+    if (!buildChartData(snapshot, text, difficultyId, *chart, nullptr) || chart->noteMarkers.isEmpty())
         return 0.0;
-    return miacode::content_duration::totalContentDurationSeconds(chart.lastMarkerEndSecond(), 0.0, true);
+    estimate = std::move(chart);
+    return miacode::content_duration::totalContentDurationSeconds(estimate->lastMarkerEndSecond(), 0.0, true);
 }
 
 bool buildVideoExportTaskFromSnapshot(

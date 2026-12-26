@@ -185,6 +185,89 @@ bool verifyMixerThroughWorker(QTextStream& err)
     return true;
 }
 
+bool verifyNvencSize(QTextStream& err)
+{
+    using namespace miacode::video_export;
+    VideoExportTask task;
+    task.outputWidth = task.outputHeight = 1080;
+    task.fps = 60;
+    task.contentDurationSeconds = 18;
+    task.audioBitrateKbps = 192;
+    task.encoding.quality = VideoQualityLevel::High;
+    for (int i = 0; i < 144; ++i) {
+        TimelineNoteMarker tap;
+        tap.type = QStringLiteral("tap");
+        tap.second = i / 8.0;
+        task.noteMarkers.append(tap);
+    }
+    const auto estimate = [&](const QString& codec = QStringLiteral("h264_nvenc")) {
+        return qualityEstimateKbps(task, videoExportTiming(task), codec);
+    };
+    const auto high = estimate();
+    if (!require(high > 9000 && high < 11500 && estimate("hevc_nvenc") < high
+        && estimate("hevc_nvenc") > 0 && !estimate("libx264") && !estimate("h264_amf") && !estimate("h264_qsv"),
+        "NVENC uses its own quality estimate for 144 taps in 20 seconds", err)) return false;
+    task.encoding.quality = VideoQualityLevel::Standard;
+    const auto standard = estimate();
+    task.encoding.quality = VideoQualityLevel::Small;
+    if (!require(estimate() < standard && standard < high, "ordered CQ presets", err)) return false;
+    task.encoding.quality = VideoQualityLevel::High;
+    task.backgroundMediaPath = QStringLiteral("pv.mp4");
+    if (!require(estimate() > high, "moving background adds to NVENC estimate", err)) return false;
+    task.includePv = false;
+    if (!require(estimate() == high, "PV checkbox excludes moving background", err)) return false;
+    task.includePv = true;
+    task.muriRenderOptions.renderMode = RenderMode::Debug;
+    if (!require(estimate() == high, "debug black suppresses PV motion", err)) return false;
+    task.muriRenderOptions.renderMode = RenderMode::Native;
+    task.backgroundMediaPath.clear();
+    task.fps = 120;
+    if (!require(estimate() > high && estimate() < high * 2, "frame rate scales sublinearly", err)) return false;
+    task.fps = 60;
+    task.fullRangeExport = false;
+    task.contentDurationSeconds = 4;
+    const auto busy = estimate();
+    task.exportStartSeconds = 20;
+    const auto quiet = estimate();
+    TimelineNoteMarker hold;
+    hold.type = QStringLiteral("hold");
+    hold.second = 19;
+    hold.endSecond = 22;
+    task.noteMarkers.append(hold);
+    if (!require(quiet < estimate() && estimate() < busy, "selection counts only visible activity", err)) return false;
+    auto partner = std::make_shared<VideoExportChartData>();
+    partner->noteMarkers = task.noteMarkers;
+    task.secondChart = partner;
+    const auto pair = estimate();
+    partner->noteMarkers.clear();
+    if (!require(estimate() < pair, "partner motion in its own viewport", err)) return false;
+    task.secondChart.reset();
+    task.fullRangeExport = true;
+    task.exportStartSeconds = 0;
+    task.intro.enabled = task.intro.pvPreview = task.intro.chartPreview = true;
+    const auto early = estimate();
+    task.intro.pvPreviewStartSeconds = 25;
+    if (!require(estimate() < early, "chart intro samples its own segment", err)) return false;
+
+    auto inputs = videoRateInputsForTask(task, videoExportTiming(task));
+    inputs.encoder = QStringLiteral("h264_nvenc");
+    inputs.audioBytes = 12345;
+    for (const auto mode : {VideoRateMode::Quality, VideoRateMode::FileSize,
+                            VideoRateMode::CappedBitrate, VideoRateMode::Bitrate}) {
+        task.encoding.mode = mode;
+        inputs.qualityEstimateKbps = 0;
+        const auto original = planVideoRate(task.encoding, inputs);
+        inputs.qualityEstimateKbps = high;
+        const auto plan = planVideoRate(task.encoding, inputs);
+        if (!require(plan.videoKbps == original.videoKbps && plan.control == original.control
+                && plan.maxRateKbps == original.maxRateKbps && plan.bufSizeKbps == original.bufSizeKbps
+                && plan.sizeLimitBytes == original.sizeLimitBytes && plan.valid == original.valid
+                && (plan.estimatedBytes != original.estimatedBytes) == (mode == VideoRateMode::Quality),
+                "size estimation cannot alter rate control or a non-quality estimate", err)) return false;
+    }
+    return true;
+}
+
 bool verifyPolicy(QTextStream& err)
 {
     using miacode::video_export::shouldRequestOffscreenPboReadback;
@@ -354,7 +437,7 @@ int main(int argc, char* argv[])
     QTextStream err(stderr);
     QTextStream out(stdout);
 
-    if (!verifyTemplateEffects(err) || !verifyMixerThroughWorker(err) || !verifyPolicy(err)) {
+    if (!verifyTemplateEffects(err) || !verifyMixerThroughWorker(err) || !verifyNvencSize(err) || !verifyPolicy(err)) {
         return 1;
     }
 

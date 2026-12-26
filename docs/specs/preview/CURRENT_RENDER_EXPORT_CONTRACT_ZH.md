@@ -21,6 +21,15 @@
 - Windows headless 导出保留 D3D11/QRhi 会话 `PreviewQuickD3D11ExportSession`，以及
   `PreviewQuickExportSession` 的 OpenGL 路线（均在 `src/export/session/`）；后端选择见 `src/app/main.cpp` 与导出 backend。
 
+## NVENC 画质优先的体积估算
+
+导出页和 worker 通过 `videoRateInputsForTask` 取同一组帧数、音频设置和画面参数。界面按选定的 AAC 码率估计音频，worker 在混音完成后计入实际音频字节数。两边均计入 MP4 封装开销。
+
+- H.264 与 HEVC NVENC 的高、标准、精简三档使用独立的显示估算。优先读上次硬件探测结果，Windows 没有历史结果时根据 NVIDIA 适配器预估。导出结束后刷新探测缓存。最终编码器仍由 FFmpeg 探测决定。
+- 以 1080×1080、60 fps 的合成谱实测为基准，按谱面区域、帧率、选区内的音符及持续动作估计画面变化。双谱分别计算两个区域。视频背景单独计算，关闭 PV 时去掉这部分。片头区分普通卡片、PV 和谱面预览，后者取实际片头区间。
+- `qualityEstimateKbps` 只用于预计字节数。原来的参考码率用于恒定画质不可用时的回退，指定码率、文件体积限制及手序发布和审核档沿用原策略。预估不会运行试编码，也不会修改画质或偏好。
+- 画面复杂度和驱动实现仍会造成偏差，尤其是动静差异大的 PV。估算值不构成文件大小上限。
+
 ## 共享契约
 
 | 行为 | 单一复用入口与同步面 |

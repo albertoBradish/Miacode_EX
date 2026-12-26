@@ -1,7 +1,12 @@
 #include "export/video_export/VideoExportEncoding.h"
 
 #include "audio/PreviewAudioMixConfig.h"
+#include "common/GpuDevicePolicy.h"
+#include "core/chart/ChartAssetPaths.h"
+#include "core/video/ChartPairLayout.h"
 #include "export/video_export/EncoderProbeCache.h"
+#include "export/video_export/VideoExportAudioRenderPlan.h"
+#include "export/video_export/VideoExportSettings.h"
 
 #include <QtMath>
 
@@ -26,6 +31,45 @@ constexpr int kAacSamplesPerFrame = 1024;
 qint64 bytesForKbps(qint64 kbps, double seconds)
 {
     return qRound64(static_cast<double>(kbps) * 125.0 * seconds);
+}
+
+// NVENC CQ measurements, 1080-square at 60 fps. Columns are the static floor,
+// marginal motion per tap/s and extra moving background cost, all in kbps.
+struct NvencProfile {
+    double still;
+    double tap;
+    double pv;
+};
+constexpr NvencProfile kNvencProfiles[] = {
+    {190, 1900, 3800}, {140, 1160, 2150}, {110, 780, 1350}
+};
+
+double chartMotion(const VideoExportChartData& chart, double start, double seconds, QSize size,
+                   double layoutScale, const NvencProfile& profile)
+{
+    if (seconds <= 0 || size.isEmpty()) return 0;
+    const double end = start + seconds;
+    double events = 0;
+    for (const auto& note : chart.noteMarkers) {
+        if (note.second >= end || (note.second < start && note.endSecond <= start)) continue;
+        const bool slide = note.type == QLatin1String("slide") || note.type == QLatin1String("wifi");
+        if (note.second >= start) {
+            events += slide ? 1.8 : 1.0;
+            if (note.isFirework) events += 0.5;
+        }
+        // Sustained motion also matters for a selection starting mid-note.
+        if (note.endSecond > note.second) {
+            const double overlap = qMin(end, note.endSecond) - qMax(start, note.second);
+            events += qMax(0.0, overlap) * (slide ? 1.5 : 0.5);
+        }
+    }
+    const double density = events / seconds;
+    const double side = qMin(size.width(), size.height());
+    const double aspect = qMax(size.width(), size.height()) / side;
+    const double scale = side / 1080.0 * layoutScale / miacode::preview_video::kLayoutSquareScaleDefault;
+    // Dense patterns reuse pixels. A wider canvas adds less motion than a larger playfield.
+    return profile.tap * density / (1.0 + 0.045 * density)
+        * std::pow(scale, 1.35) * std::pow(aspect, 0.22);
 }
 
 }  // namespace
@@ -115,7 +159,78 @@ QString plannedVideoEncoder()
 {
     const auto cache = encoderProbeCache();
     const QString preferred = cache ? cache->preferredHardwareEncoder().trimmed().toLower() : QString();
-    return preferred.isEmpty() ? QStringLiteral("libx264") : preferred;
+    if (!preferred.isEmpty()) return preferred;
+#ifdef Q_OS_WIN
+    // Before the first export, follow Windows probe order without running FFmpeg on the UI thread.
+    static const bool hasNvidia = [] {
+        for (const auto& adapter : miacode::gpu::enumerateHighPerformanceAdapters())
+            if (adapter.vendorId == 0x10de && !adapter.software) return true;
+        return false;
+    }();
+    if (hasNvidia) return QStringLiteral("h264_nvenc");
+#endif
+    return QStringLiteral("libx264");
+}
+
+qint64 qualityEstimateKbps(const VideoExportTask& task, const VideoExportTiming& timing, const QString& encoder)
+{
+    const bool hevc = encoder == QLatin1String("hevc_nvenc");
+    if (task.encoding.mode != VideoRateMode::Quality || (!hevc && encoder != QLatin1String("h264_nvenc"))
+        || timing.outputFrameCount <= 0 || task.fps <= 0 || task.outputWidth <= 0 || task.outputHeight <= 0)
+        return 0;
+
+    const auto& profile = kNvencProfiles[static_cast<int>(task.encoding.quality)];
+    const int frames = timing.outputFrameCount;
+    const int intro = qMin(frames, timing.introFrameCount);
+    const int lead = qMin(frames - intro, qRound(timing.leadInSeconds * task.fps));
+    const int body = frames - intro - lead;
+    const QSize canvas(task.outputWidth, task.outputHeight);
+    const double area = double(canvas.width()) * canvas.height() / (1080.0 * 1080.0);
+    const double mediaScale = std::pow(area, 0.8);
+    const bool video = task.includePv && miacode::chart_assets::isVideoBackgroundPath(task.backgroundMediaPath);
+    const bool normal = usesBackgroundMedia(backgroundPolicyForRenderMode(task.muriRenderOptions.renderMode));
+    const double pv = video ? profile.pv * mediaScale : 0.0;
+    const double still = profile.still * std::sqrt(area);
+    const double layout = miacode::preview_video::normalizedLayoutSquareScale(task.layoutSquareScale);
+    const auto motion = [&](double start, int count, bool split) {
+        const double seconds = double(count) / task.fps;
+        if (!task.secondChart) {
+            const QSize panel = split ? QSize(canvas.width() / 2, canvas.height()) : canvas;
+            return chartMotion(task, start, seconds, panel, layout, profile);
+        }
+        const auto pair = chartPairLayout(canvas, split);
+        return chartMotion(task, start, seconds, pair.first.size(), layout, profile)
+            + chartMotion(*task.secondChart, start, seconds, pair.second.size(), layout, profile);
+    };
+    double total = (lead + body) * still + body * (motion(task.exportStartSeconds, body, false) + (normal ? pv : 0));
+    if (intro > 0) {
+        // The card and wipe have a fixed motion cost. Only the selected preview
+        // segment carries moving media and (in chart mode) the right-hand chart.
+        const int preview = task.intro.pvPreview
+            ? qMin(intro, qRound(introPreviewMusicSeconds(task.intro) * task.fps)) : 0;
+        const bool chart = task.intro.chartPreview && preview > 0;
+        const double card = task.intro.pvPreview ? 1.45 : 2.0;
+        total += intro * profile.tap * card * mediaScale;
+        if (normal || chart) total += preview * pv;
+        if (chart) total += preview * motion(task.intro.pvPreviewStartSeconds, preview, true);
+    }
+    const double frameScale = std::pow(task.fps / 60.0, 0.75);
+    return qMax<qint64>(1, qRound64(total / frames * frameScale * (hevc ? 0.76 : 1.0)));
+}
+
+VideoRateInputs videoRateInputsForTask(const VideoExportTask& task, const VideoExportTiming& timing)
+{
+    VideoRateInputs inputs;
+    inputs.width = task.outputWidth;
+    inputs.height = task.outputHeight;
+    inputs.fps = task.fps;
+    inputs.videoFrameCount = timing.outputFrameCount;
+    inputs.seconds = timing.outputSeconds;
+    inputs.audioKbps = normalizedVideoExportAudioBitrateKbps(task.audioBitrateKbps);
+    inputs.encoder = plannedVideoEncoder();
+    const auto forced = qEnvironmentVariable("MIACODE_EXPORT_FORCE_ENCODER").trimmed().toLower();
+    inputs.qualityEstimateKbps = qualityEstimateKbps(task, timing, forced.isEmpty() ? inputs.encoder : forced);
+    return inputs;
 }
 
 qint64 estimatedMp4OverheadBytes(int videoFrameCount, double seconds)
@@ -180,7 +295,9 @@ VideoRatePlan planVideoRate(const VideoEncodingSettings& requested, const VideoR
         break;
     }
     if (plan.valid) {
-        plan.estimatedBytes = bytesForKbps(plan.videoKbps, seconds) + audioBytes + overheadBytes;
+        const qint64 estimate = settings.mode == VideoRateMode::Quality && inputs.qualityEstimateKbps > 0
+            ? inputs.qualityEstimateKbps : plan.videoKbps;
+        plan.estimatedBytes = bytesForKbps(estimate, seconds) + audioBytes + overheadBytes;
     }
     return plan;
 }

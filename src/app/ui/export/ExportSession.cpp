@@ -16,6 +16,7 @@
 #include "core/scene/PreviewSfxAssets.h"
 #include "core/video/PreviewRenderSettings.h"
 #include "app/services/VideoExportPreferences.h"
+#include "export/video_export/EncoderProbeCache.h"
 #include "export/video_export/VideoExportAudioRenderPlan.h"
 #include "export/video_export/VideoExportSettings.h"
 #include "export/video_export/VideoExportSnapshot.h"
@@ -104,7 +105,11 @@ ExportSession::ExportSession(miacode::ShellNotifications& notifications,
                 emit batchChanged();
             });
     connect(&notifications, &miacode::ShellNotifications::videoExportWorkerRunningChanged, this, [this](bool running) {
-        if (!running) pendingIntroStyle_.clear();
+        if (!running) {
+            pendingIntroStyle_.clear();
+            if (const auto cache = miacode::video_export::encoderProbeCache()) cache->invalidate();
+            if (pageSessionActive_) emit estimateChanged();
+        }
         if (batchExportRunning_ || handOrderPackageRunning_ || exportRunning_ == running) {
             return;
         }
@@ -417,17 +422,12 @@ int ExportSession::qualityLevelIndex() const
 double ExportSession::estimatedSizeBytes() const
 {
     VideoExportTask task = requestedTaskSettings();
+    if (duoEnabled_) task.secondChart = duoEstimate_;
+    if (engine()) task.muriRenderOptions = videoExportMuriOptions(task.muriAnalysisEnabled, engine()->muriRenderOptions());
     if (duoEnabled_ && task.fullRangeExport && exportEndSeconds() + 1e-6 >= chartDurationSeconds_)
         task.contentDurationSeconds = qMax(task.contentDurationSeconds, duoDuration_ - task.exportStartSeconds);
     const miacode::video_export::VideoExportTiming timing = miacode::video_export::videoExportTiming(task);
-    miacode::video_export::VideoRateInputs inputs;
-    inputs.width = task.outputWidth;
-    inputs.height = task.outputHeight;
-    inputs.fps = task.fps;
-    inputs.videoFrameCount = timing.outputFrameCount;
-    inputs.seconds = timing.outputSeconds;
-    inputs.audioKbps = miacode::video_export::normalizedVideoExportAudioBitrateKbps(task.audioBitrateKbps);
-    inputs.encoder = miacode::video_export::plannedVideoEncoder();
+    const auto inputs = miacode::video_export::videoRateInputsForTask(task, timing);
     const miacode::video_export::VideoRatePlan plan = miacode::video_export::planVideoRate(task.encoding, inputs);
     return plan.valid ? static_cast<double>(plan.estimatedBytes) : -1.0;
 }
@@ -1198,14 +1198,15 @@ void ExportSession::updatePartnerPreview()
 void ExportSession::refreshDuoDuration()
 {
     duoDuration_ = 0.0;
+    duoEstimate_.reset();
     if (!duoDifficulty_) return;
     if (duoChartPath_.isEmpty()) {
         const auto context = chartPreviewContext();
         if (context.document)
-            duoDuration_ = videoExportPartnerDuration(context.document->toText(), duoDifficulty_);
+            duoDuration_ = videoExportPartnerDuration(context.document->toText(), duoDifficulty_, duoEstimate_);
     } else {
         duoPreviewText_ = readVideoExportChartText(duoChartPath_);
-        duoDuration_ = videoExportPartnerDuration(duoPreviewText_, duoDifficulty_);
+        duoDuration_ = videoExportPartnerDuration(duoPreviewText_, duoDifficulty_, duoEstimate_);
     }
 }
 
@@ -1244,6 +1245,7 @@ void ExportSession::setDuoEnabled(bool enabled)
     duoDifficulty_ = 0;
     combineDuoAchievement_ = false;
     duoDuration_ = 0.0;
+    duoEstimate_.reset();
     updatePartnerPreview();
     emit outputChanged();
 }

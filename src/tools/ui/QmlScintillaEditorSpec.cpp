@@ -163,11 +163,6 @@ bool testUndoSelection(QTextStream& out)
         doc.ensureDifficulty(4).chart = document.text();
         const auto actions = miacode::chart_preview::planTimelineActions(doc, 4, 0.52, 0, 0);
         const auto& point = vig ? actions.vig : actions.drop;
-        // Earlier single Drop insertion would steal an existing partner.
-        if (!vig) {
-            if (point) return false;
-            continue;
-        }
         if (!point || point->begin != point->end) return false;
         const auto bytes = point->replacement.toUtf8();
         editor.send(SCI_BEGINUNDOACTION);
@@ -176,7 +171,9 @@ bool testUndoSelection(QTextStream& out)
         editor.sends(SCI_REPLACETARGET, bytes.size(), bytes.constData());
         editor.send(SCI_ENDUNDOACTION);
         const auto inserted = document.text();
-        if (!inserted.contains(QStringLiteral("||Vig\r\n2,"))) return false;
+        const auto marker = vig ? QStringLiteral("||Vig\r\n") : QStringLiteral("||Drop\r\n");
+        if (inserted != QString(chart).insert(chart.indexOf(QStringLiteral("2,")),
+                QStringLiteral("\r\n") + marker)) return false;
         document.undo();
         if (document.text() != chart) return false;
         editor.send(SCI_REDO);

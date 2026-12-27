@@ -1483,7 +1483,10 @@ QString ScintillaEditorBridge::applyTimelineAction(const QString& action)
         || request->generation != documentSession_->documentOpenGeneration()
         || request->revision != documentSession_->documentRevision()
         || request->difficulty != documentSession_->currentDifficultyId()
-        || document_.text() != documentSession_->chartText() || request->ranges != selectionRanges())
+        || document_.text() != documentSession_->chartText())
+        return qtTrId("timeline.comment.stale");
+    // Drop uses the positions shown at right-click, even if focus moves the selection while closing.
+    if (action != QLatin1String("drop") && request->ranges != selectionRanges())
         return qtTrId("timeline.comment.stale");
     const auto& actions = request->actions;
     if (action == QLatin1String("demo") && actions.demo.isValid())

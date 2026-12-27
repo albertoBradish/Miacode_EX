@@ -183,15 +183,17 @@ Item {
             if (!parent || !document || document.currentDifficultyId <= 0 || root.sourceEditor.readonly
                     || root.sourceEditor.imeComposing || root.guideSettingsActive)
                 return
+            // A render snapshot may still describe the previous edit. Only comments need its offsets.
             const slot = timelineItem.commentTarget(second, root.sourceEditor.text, document.currentDifficultyOffset)
-            if (slot.position === undefined) return
+            const actions = root.sourceEditor.prepareTimelineActions(pointerSecond)
+            if (slot.position === undefined && !actions.drop && !actions.vig && !actions.demo) return
             pending = null
             difficulty = document.currentDifficultyId
             revision = document.documentRevision
             generation = document.documentOpenGeneration
             offset = document.currentDifficultyOffset
-            actionsAtClick = root.sourceEditor.prepareTimelineActions(pointerSecond)
-            targetSlot = slot
+            actionsAtClick = actions
+            targetSlot = slot.position !== undefined ? slot : null
             contentItem.forceLayout()
             const point = timelineItem.mapToItem(parent, position)
             x = Math.max(0, Math.min(point.x, parent.width - width))
@@ -218,7 +220,8 @@ Item {
         }
         AppMenuItem {
             text: qsTrId("timeline.comment.add")
-            shortcutText: commentMenu.timeLabel
+            enabled: commentMenu.current && !!commentMenu.targetSlot
+            shortcutText: enabled ? commentMenu.timeLabel : ""
             onTriggered: commentMenu.pending = commentMenu.targetSlot
         }
         AppMenuSeparator {}
@@ -226,7 +229,7 @@ Item {
             objectName: "timelineSetDrop"
             text: qsTrId("timeline.marker.drop")
             enabled: commentMenu.current && commentMenu.actionsAtClick.drop === true
-            shortcutText: enabled ? commentMenu.markerLabel : qsTrId("timeline.marker.invalid")
+            shortcutText: enabled ? commentMenu.markerLabel : ""
             onTriggered: commentMenu.pending = {operation: "drop"}
         }
         AppMenuItem {

@@ -387,11 +387,23 @@ bool testTimelineActions()
         && text.contains(QStringLiteral("||Drop\r\n2,|| \u4e2d\u6587\U0001F3B5\r\n"))
         && !demoWindow(doc).isValid(), "a pair keeps the inline comment, UTF-16 offsets and CRLF");
     auto same = planTimelineActions(doc, 5, 1.5, text.indexOf(QStringLiteral("2,")), text.indexOf(QStringLiteral("3,")) + 1);
-    if (!expect(!same.drop && same.vig, "overlap is blocked per kind, allowing Vig on the same beats")) return false;
+    if (!expect(same.drop && same.vig, "timeline Drop can mark a selection already covered by Drop")) return false;
+    const auto marked = text;
+    apply(*same.drop);
+    ok &= expect(text.count(QStringLiteral("||Drop")) == 4
+        && text.contains(QStringLiteral("||Drop\r\n||Drop\r\n2,"))
+        && text.contains(QStringLiteral("3,\r\n||Drop\r\n||Drop")),
+        "timeline selection inserts both lines in place without replacing the original markers");
+    text = marked;
     apply(*same.vig);
     const auto parsed = SimaiParser::parseForTimeline(text);
     ok &= expect(parsed.vigCues.size() == 2 && parsed.noteMarkers.size() == 5
         && readDropRegions(doc, 5).ranges == current.ranges, "Vig and Drop survive together without retiming");
+    const auto inside = planTimelineActions(doc, 5, 1.26, 0, 0);
+    if (!expect(inside.drop && !inside.vig, "only Drop ignores a same-kind interval")) return false;
+    apply(*inside.drop);
+    ok &= expect(text.contains(QStringLiteral("||Drop\r\n(60){4}3,")),
+        "a point inside an existing pair writes a literal Drop at the clicked beat");
     text = original;
     writeDemoWindow(doc, {1, 17});
     const auto outside = planTimelineActions(doc, 5, 2.28, a, b);
@@ -399,15 +411,27 @@ bool testTimelineActions()
         && std::abs(outside.demo.startSeconds - 2.28) < 1e-9
         && std::abs(outside.demo.endSeconds - 18.28) < 1e-9, "outside click snaps only the marker and keeps demo length")) return false;
     apply(*outside.drop);
-    ok &= expect(readDropRegions(doc, 5).ranges.isEmpty()
-        && !planTimelineActions(doc, 5, 2.25, 0, 0).drop
-        && !planTimelineActions(doc, 5, 0.75, 0, 0).drop,
-        "one point is pending, and another click cannot steal its partner");
+    ok &= expect(readDropRegions(doc, 5).ranges.isEmpty(), "one point alone is not a playback interval");
+    const auto pending = text;
+    for (double time : {2.25, 0.75}) {
+        const auto next = planTimelineActions(doc, 5, time, 0, 0);
+        if (!expect(next.drop && next.markerSecond == time, "same and earlier beats remain writable")) return false;
+        apply(*next.drop);
+        ok &= expect(text.contains(time == 2.25 ? QStringLiteral("||Drop\r\n||Drop\r\n4,")
+                                               : QStringLiteral("||Drop\r\n2,")),
+            "single Drop is inserted at the requested beat without checking its partner");
+        text = pending;
+    }
     const auto close = planTimelineActions(doc, 5, 4.24, 0, 0);
     if (!expect(close.drop.has_value(), "the last comma is a writable end")) return false;
     apply(*close.drop);
     ok &= expect(readDropRegions(doc, 5).ranges == MediaRanges{{2.25, 4.25}}
         && demoWindow(doc) == MediaRange{1,17}, "a second point closes the pair without changing the demo");
+    text = QStringLiteral("E");
+    const auto empty = planTimelineActions(doc, 5, 1, 0, 0);
+    if (!expect(empty.drop && !empty.vig && empty.markerSecond == 0.25, "empty chart has a start anchor")) return false;
+    apply(*empty.drop);
+    ok &= expect(text == QStringLiteral("||Drop\nE"), "first marker precedes the terminator");
     text = original;
     writeDropSelection(doc, 5, DropSelection{{0.75, 2.25}, DropSource::Manual, {}});
     const auto legacy = storedDropSelection(doc, 5);

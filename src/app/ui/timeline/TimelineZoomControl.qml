@@ -12,6 +12,7 @@ Control {
     required property var stateBridge
     property bool borderless: false
     readonly property alias menuActive: zoomMenu.active
+    signal menuOpening(var menu)
 
     readonly property var presets: root.stateBridge ? root.stateBridge.zoomPresetValues : []
     readonly property real currentZoom: stateBridge?.zoomScale ?? 0.5
@@ -250,5 +251,6 @@ Control {
         id: zoomMenu
         objectName: "timelineZoomMenu"
         stateBridge: root.stateBridge
+        onAboutToShow: root.menuOpening(zoomMenu)
     }
 }

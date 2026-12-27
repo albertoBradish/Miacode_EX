@@ -129,10 +129,18 @@ Item {
                     tabs: groupItem.tabs
                     currentTabId: groupItem.selected
                 }
+
+                Item {
+                    id: stripSpace
+                    anchors.right: parent.right
+                    width: Math.max(0, parent.width - Math.ceil(tabBar.minimumWidth))
+                    height: parent.height
+                }
             }
 
             Item {
                 id: panelSlot
+                readonly property Item tabStripSpace: groupItem.showsTabs ? stripSpace : null
                 anchors.top: strip.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right

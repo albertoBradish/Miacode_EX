@@ -877,15 +877,17 @@ int main(int argc, char** argv)
                    && splitView.contains(QStringLiteral("parent: workspaceDock.hostFor(\"muri\")")),
                QStringLiteral("timeline and diagnostics occupy independently dockable panels"));
         const QString dock = timelinePanel.section(QStringLiteral("id: timelineControlsDock"), 1);
-        expect(dock.contains(QStringLiteral("anchors.right: timelineItem.right"))
-                   && dock.contains(QStringLiteral("anchors.bottom: timelineItem.bottom"))
+        expect(dock.contains(QStringLiteral("anchors.right: parent.right"))
+                   && dock.contains(QStringLiteral("anchors.bottom: parent.bottom"))
+                   && dock.contains(QStringLiteral("root.verticalTimeline ? controlsFooter : root"))
+                   && timelinePanel.contains(QStringLiteral("anchors.bottom: controlsFooter.top"))
                    && dock.contains(QStringLiteral("stateBridge: root.timelineSession.stateBridge"))
                    && dock.contains(QStringLiteral("settingsMenu.openAt(brightnessButton)"))
                    && dock.contains(QStringLiteral("acceptedButtons: Qt.AllButtons"))
                    && dock.contains(QStringLiteral("wheel.accepted = true"))
                    && timelinePanel.contains(QStringLiteral("zoomButton?.closeMenu()"))
                    && timelinePanel.contains(QStringLiteral("onSceneWindowChanged: closePopups()")),
-               QStringLiteral("the bottom-right dock isolates input from the ruler and closes menus on reparenting"));
+               QStringLiteral("vertical controls stay outside the ruler and isolate input in either dock position"));
         expect(splitView.contains(QStringLiteral("sourceEditor: root.sourceEditorItem?.inputItem ?? null"))
                    && timelinePanel.contains(QStringLiteral("onCommentRequested:"))
                    && timelinePanel.contains(QStringLiteral("timelineItem.commentTarget("))

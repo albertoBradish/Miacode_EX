@@ -137,7 +137,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.bottom: parent.bottom
+        anchors.bottom: controlsFooter.top
         enabled: visible
         stateBridge: root.timelineSession.stateBridge
         lowPerformanceMode: root.preferences.lowPerformanceMode ?? false
@@ -348,17 +348,49 @@ Item {
         }
     }
 
+    // Vertical lanes use both ends of the view for keys or notes. Reuse spare tab
+    // space when docked, otherwise reserve a row outside the interactive surface.
+    Rectangle {
+        id: controlsFooter
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: root.verticalTimeline && !timelineControlsDock.inTabStrip
+            ? timelineControlsDock.implicitHeight + 2 * Theme.chromePadding : 0
+        color: Theme.surfaceColor(Theme.colors.background.panel)
+    }
+
     Item {
         id: timelineControlsDock
-
-        anchors.right: timelineItem.right
-        anchors.bottom: timelineItem.bottom
-        anchors.rightMargin: 10
-        anchors.bottomMargin: 8
+        objectName: "timelineControlsDock"
+        readonly property Item stripSpace: root.verticalTimeline ? (root.parent?.tabStripSpace ?? null) : null
+        readonly property bool inTabStrip: !!stripSpace && stripSpace.height >= implicitHeight
+            && stripSpace.width >= implicitWidth + 2 * Theme.chromePadding
+        parent: inTabStrip ? stripSpace : root.verticalTimeline ? controlsFooter : root
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: root.verticalTimeline
+            ? Math.min(Theme.rowPaddingX, Math.max(0, (parent.width - width) / 2)) : 10
+        anchors.bottomMargin: root.verticalTimeline ? (parent.height - height) / 2 : 8
+        transformOrigin: Item.Right
+        scale: root.verticalTimeline && implicitWidth > 0 ? Math.min(1, parent.width / implicitWidth) : 1
         z: 5
         visible: timelineItem.visible
         implicitWidth: dockRow.implicitWidth + 8
         implicitHeight: Math.max(zoomButton.height, brightnessButton.implicitHeight) + 6
+
+        function placeMenu(menu, fallbackX) {
+            const overlay = root.Overlay.overlay
+            menu.x = fallbackX
+            if (!root.verticalTimeline || inTabStrip || !overlay) return
+            const bounds = root.mapToItem(overlay, 0, 0, root.width, root.height)
+            const right = bounds.x + bounds.width + Theme.menuPadding
+            const left = bounds.x - Theme.menuPadding - menu.width
+            if (right + menu.width <= overlay.width)
+                menu.x = menu.parent.mapFromItem(overlay, right, 0).x
+            else if (left >= 0)
+                menu.x = menu.parent.mapFromItem(overlay, left, 0).x
+        }
 
         readonly property bool engaged: dockHover.hovered
             || dockBlocker.containsMouse
@@ -370,7 +402,7 @@ Item {
             || settingsMenu.active
             || root.guideSettingsActive
 
-        opacity: engaged ? 0.96 : 0.48
+        opacity: root.verticalTimeline ? 1 : engaged ? 0.96 : 0.48
 
         Behavior on opacity {
             enabled: Theme.animationsEnabled
@@ -423,6 +455,7 @@ Item {
                 borderless: true
                 height: Theme.compactControlHeight
                 stateBridge: root.timelineSession.stateBridge
+                onMenuOpening: menu => timelineControlsDock.placeMenu(menu, 0)
             }
 
             Rectangle {
@@ -434,6 +467,7 @@ Item {
 
             IconButton {
                 id: brightnessButton
+                objectName: "timelineSettingsButton"
                 anchors.verticalCenter: parent.verticalCenter
                 compact: true
                 iconSource: Qt.resolvedUrl("icons/sliders-horizontal-fill.svg")
@@ -456,6 +490,7 @@ Item {
 
     TimelineSettingsMenu {
         id: settingsMenu
+        onAboutToShow: timelineControlsDock.placeMenu(settingsMenu, brightnessButton.width - width)
         stateBridge: root.timelineSession.stateBridge
         timelineSession: root.timelineSession
         preferences: root.preferences

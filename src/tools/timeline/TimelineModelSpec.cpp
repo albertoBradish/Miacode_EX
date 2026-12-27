@@ -2727,7 +2727,7 @@ int main(int argc, char** argv)
             QStringLiteral("scene allocation and paint boundaries are identifiable"));
         if (allocated.hasMatch() && start>=0 && end>start) {
             const QString paint = source.mid(start,end-start);
-            const QRegularExpression consume(QStringLiteral("layerSlotAt\\(root,\\s*slotIndex\\+\\+\\)"));
+            const QRegularExpression consume(QStringLiteral("root->layerSlot\\(slotIndex\\+\\+\\)"));
             const int calls = paint.count(consume);
             expect(calls == allocated.captured(1).toInt(),
                 QStringLiteral("every unconditional scene layer has an allocated QSG slot; selection cannot silently fall off the end"));

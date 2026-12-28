@@ -367,6 +367,10 @@ private:
     QPointer<QQuickWindow> visibleHostWindow_;
     QMetaObject::Connection hostScreenConnection_;
     QMetaObject::Connection hostRefreshRateConnection_;
+#ifdef Q_OS_WIN
+    QMetaObject::Connection presentPacingConnection_;
+    QMetaObject::Connection presentSampleConnection_;
+#endif
     QSize frameSize_;
     QVector<TimelineNoteMarker> comparisonNotes_;
     QSize exportPairSize_{0, 0};

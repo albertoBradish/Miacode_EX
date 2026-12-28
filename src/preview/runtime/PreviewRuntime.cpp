@@ -33,7 +33,55 @@
 #include <cmath>
 #include <limits>
 
+#ifdef Q_OS_WIN
+#include "preview/runtime/PreviewPresentPacing.h"
+#include <QThread>
+#include <qt_windows.h>
+#endif
+
 namespace {
+
+#ifdef Q_OS_WIN
+// Owned by one playback/host binding. Both callbacks run on the render
+// thread and never read the GUI-owned runtime or its playback clock.
+struct D3D11PresentPacer {
+    explicit D3D11PresentPacer(double hz) : policy(qRound64(1e9 / hz)) { clock.start(); }
+    ~D3D11PresentPacer() { if (timer) CloseHandle(timer); }
+
+    void presented()
+    {
+        const qint64 oldInterval = policy.intervalNs();
+        policy.presented(clock.nsecsElapsed());
+        if (diagnostics && oldInterval != policy.intervalNs()) {
+            miacode::debug_log::appendLine(
+                miacode::debug_log::Channel::Runtime, QStringLiteral("preview/frame_pacing"),
+                QStringLiteral("action=d3d11_present_interval interval_ns=%1").arg(policy.intervalNs()));
+        }
+    }
+
+    void beforeSync()
+    {
+        const qint64 waitNs = policy.nextWaitNs(clock.nsecsElapsed());
+        if (waitNs < 100'000 || disabled) return;
+        if (!timer) {
+            timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                           TIMER_MODIFY_STATE | SYNCHRONIZE);
+        }
+        LARGE_INTEGER due{};
+        due.QuadPart = -waitNs / 100;
+        if (!timer || !SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)
+            || WaitForSingleObject(timer, 10) != WAIT_OBJECT_0) {
+            disabled = true;
+        }
+    }
+
+    QElapsedTimer clock;
+    miacode::preview::PreviewPresentPacing policy;
+    HANDLE timer = nullptr;
+    bool disabled = false;
+    const bool diagnostics = miacode::debug_options::previewFramePacingDiagnosticsEnabled();
+};
+#endif
 
 constexpr int kPreviewIntervalWindowSize = 120;
 
@@ -488,6 +536,10 @@ void PreviewRuntime::clearVisibleHostWindow(QQuickWindow* window)
     disconnect(hostScreenConnection_);
     disconnect(hostRefreshRateConnection_);
     visibleHostWindow_.clear();
+#ifdef Q_OS_WIN
+    disconnect(presentPacingConnection_);
+    disconnect(presentSampleConnection_);
+#endif
 }
 
 void PreviewRuntime::notifyVisibleFramePresented()
@@ -631,7 +683,12 @@ void PreviewRuntime::setExternalStageMediaState(const ExternalStageMediaState& s
     frameState_.media.externalVideoFrameStalled = state.videoFrameStalled;
     externalStageMediaSeparateSurfaceActive_ = state.separateSurfaceActive;
     externalStageMediaHasResolvedMedia_ = state.hasResolvedMedia;
-    externalStageMediaHasVideoMedia_ = state.hasVideoMedia;
+    if (externalStageMediaHasVideoMedia_ != state.hasVideoMedia) {
+        externalStageMediaHasVideoMedia_ = state.hasVideoMedia;
+#ifdef Q_OS_WIN
+        if (activePlaybackProfiling_) refreshWindowFrameRateRequest();
+#endif
+    }
     externalStageMediaMediaTypeName_ = state.mediaTypeName.trimmed().isEmpty()
         ? QStringLiteral("none")
         : state.mediaTypeName.trimmed();
@@ -674,6 +731,28 @@ void PreviewRuntime::setFramePacingDebugState(
 
 void PreviewRuntime::refreshWindowFrameRateRequest()
 {
+#ifdef Q_OS_WIN
+    disconnect(presentPacingConnection_);
+    disconnect(presentSampleConnection_);
+    auto* host = visibleHostWindow_.data();
+    const double hz = frameState_.displayRefreshRate;
+    // Video delivery adds its own cadence. Leave that route and fixed caps alone.
+    if (activePlaybackProfiling_ && host && !externalStageMediaHasVideoMedia_ && hz > 120.0
+        && frameState_.framePacingTargetFps >= hz - 0.01
+        && host->rendererInterface()->graphicsApi() == QSGRendererInterface::Direct3D11
+        && !miacode::debug_options::envFlagEnabled("MIACODE_DISABLE_D3D11_PRESENT_PACING")) {
+        const auto pacer = std::make_shared<D3D11PresentPacer>(hz);
+        presentSampleConnection_ = connect(host, &QQuickWindow::frameSwapped, this, [pacer] {
+            pacer->presented();
+        }, Qt::DirectConnection);
+        // Account for DXGI's acquire wait before setting the sync cadence.
+        // This also spaces the GUI's next playhead samples.
+        presentPacingConnection_ = connect(host, &QQuickWindow::beforeSynchronizing, this, [pacer] {
+            // Never sleep in the basic (single-threaded) Qt render loop.
+            if (!QThread::isMainThread()) pacer->beforeSync();
+        }, Qt::DirectConnection);
+    }
+#endif
     if (auto presentation = miacode::quick::windowPresentation(visibleHostWindow_)) {
         const double target = frameState_.framePacingTargetFps > 0.0
             ? frameState_.framePacingTargetFps : 60.0;

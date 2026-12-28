@@ -154,12 +154,13 @@ bool verifyPreviewCadence(QTextStream& err)
     cadence.recordSwap(16'000'000);
     cadence.stage(1.01);
     cadence.stage(1.05);
-    cadence.recordSwap(50'000'000);
+    cadence.recordSwap(50'000'000, 23.5);
     cadence.stage(.2);
-    cadence.recordSwap(58'000'000);
+    cadence.recordSwap(58'000'000, 1.0);
     const auto mixed = cadence.takeWindow();
     return require(mixed.swaps == 4 && mixed.builds == 3 && mixed.repeats == 1
         && mixed.advances == 1 && mixed.backwards == 1 && mixed.maxSwapGapMs == 34
+        && mixed.longestSwapBeginToSyncMs == 23.5 && cadence.takeWindow().longestSwapBeginToSyncMs < 0
         && mixed.maxChartGapMs == 50 && qAbs(mixed.maxStepMs - 50) < 1e-6,
         QStringLiteral("reuse, repeats, coalescing, stalls and seeks remain distinct across windows"), err) && ok;
 }

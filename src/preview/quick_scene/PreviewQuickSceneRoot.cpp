@@ -892,6 +892,7 @@ void PreviewQuickSceneRoot::syncVisibleHostWindowBinding(const char* reason)
     for (QMetaObject::Connection* connection : {
              &sceneGraphInvalidatedConnection_,
              &mmcssBootstrapConnection_,
+             &renderFrameBeginConnection_,
              &renderBeforeSyncConnection_,
              &renderAfterSyncConnection_,
              &renderBeforeRenderConnection_,
@@ -1098,14 +1099,14 @@ void PreviewQuickSceneRoot::syncVisibleHostWindowBinding(const char* reason)
         },
         Qt::DirectConnection);
     if (miacode::debug_options::previewFramePacingDiagnosticsEnabled()) {
-        // Direct-connected render-thread hooks. Qt Quick's threaded render loop runs
-        // beforeSynchronizing → afterSynchronizing → beforeRendering → afterRendering → frameSwapped
-        // in order on the render thread (updatePaintNode also runs on that thread, before this chain).
-        // Timing each phase lets us break the cycle wall_ms into: paint-node build, sync handoff,
-        // render command submission, GPU execute + vsync wait.
+        // D3D11 can block inside beginFrame, before scene synchronization.
         if (!renderPhaseTimer_.isValid()) {
             renderPhaseTimer_.start();
         }
+        renderFrameBeginConnection_ = QObject::connect(
+            boundWindow_, &QQuickWindow::beforeFrameBegin, this,
+            [this]() { renderPhaseFrameBeginNs_ = renderPhaseTimer_.nsecsElapsed(); },
+            Qt::DirectConnection);
         renderBeforeSyncConnection_ = QObject::connect(
             boundWindow_, &QQuickWindow::beforeSynchronizing, this,
             [this]() { renderPhaseSyncStartNs_ = renderPhaseTimer_.nsecsElapsed(); },
@@ -1838,7 +1839,10 @@ void PreviewQuickSceneRoot::recordRenderPhaseProfile(miacode::preview::PreviewSw
     const double renderSubmitMs = deltaMs(renderEnd, renderStart);
     const double swapGpuMs = deltaMs(swapNs, renderEnd);
     const bool freshPaint = paintStart > renderPhaseLastSwapNs_;
-    const auto sample = cadence.recordSwap(swapNs);
+    const qint64 beginNs = std::exchange(renderPhaseFrameBeginNs_, -1);
+    const double beginToSyncMs = beginNs > renderPhaseLastSwapNs_ && syncStart <= swapNs
+        ? deltaMs(syncStart, beginNs) : -1.0;
+    const auto sample = cadence.recordSwap(swapNs, beginToSyncMs);
     const double presentMs = sample.swapGapMs;
     renderPhaseLastSwapNs_ = swapNs;
     const double totalMs = freshPaint ? deltaMs(swapNs, paintStart) : -1.0;
@@ -1863,11 +1867,13 @@ void PreviewQuickSceneRoot::recordRenderPhaseProfile(miacode::preview::PreviewSw
         const auto counts = cadence.takeWindow();
         appendQuickSceneLog(QStringLiteral("swap_cadence"),
             QStringLiteral("window_ms=%1 swaps=%2 chart_builds=%3 chart_advances=%4 chart_repeats=%5 "
-                           "chart_backwards=%6 max_swap_gap_ms=%7 max_chart_gap_ms=%8 max_chart_step_ms=%9 instance=%10")
+                           "chart_backwards=%6 max_swap_gap_ms=%7 max_chart_gap_ms=%8 max_chart_step_ms=%9 instance=%10 "
+                           "longest_swap_begin_to_sync_ms=%11")
                 .arg(windowMs).arg(counts.swaps).arg(counts.builds).arg(counts.advances)
                 .arg(counts.repeats).arg(counts.backwards)
                 .arg(counts.maxSwapGapMs, 0, 'f', 3).arg(counts.maxChartGapMs, 0, 'f', 3)
-                .arg(counts.maxStepMs, 0, 'f', 3).arg(instanceId_));
+                .arg(counts.maxStepMs, 0, 'f', 3).arg(instanceId_)
+                .arg(counts.longestSwapBeginToSyncMs, 0, 'f', 3));
     }
     double completedGpuMs = -1.0;
     if (boundWindow_ != nullptr) {
@@ -1882,18 +1888,14 @@ void PreviewQuickSceneRoot::recordRenderPhaseProfile(miacode::preview::PreviewSw
     // wait is QRhi resource work, first-use pipeline creation inside the render
     // pass, or the endFrame tail.
     //   resource_prep_ms : beforeRendering -> beforeRenderPassRecording
-    //                      (texture/buffer uploads, RHI resource creation, swapchain acquire)
+    //                      (texture/buffer uploads, RHI resource creation)
     //   pass_record_ms   : beforeRenderPassRecording -> afterRenderPassRecording
     //                      (draw-call recording; a first-use PSO/shader variant is built here)
     //   submit_tail_ms   : afterRenderPassRecording -> afterRendering
     const double resourcePrepMs = deltaMs(passStart, renderStart);
     const double passRecordMs = deltaMs(passEnd, passStart);
     const double submitTailMs = deltaMs(renderEnd, passEnd);
-    // pre_render_wait_ms = gap between afterSynchronizing and beforeRendering. In Qt's
-    // threaded RHI render loop the swap-chain image acquire happens here, so a fat value
-    // is the smoking gun for vsync / DXGI flip-queue back-pressure (we'll see this spike
-    // even when the per-node command-buffer build is fast). A near-zero value means the
-    // ~22ms in render_submit_ms is genuinely command-buffer construction.
+    // This gap excludes the earlier beginFrame wait on D3D11.
     const double preRenderWaitMs = deltaMs(renderStart, syncEnd);
 
     // Find the layer with highest buildMs this frame. Acceptable to iterate — at most ~15 entries.
@@ -1917,7 +1919,8 @@ void PreviewQuickSceneRoot::recordRenderPhaseProfile(miacode::preview::PreviewSw
                 "resource_prep_ms=%6 pass_record_ms=%7 submit_tail_ms=%8 "
                 "swap_gpu_ms=%9 layer_sum_ms=%10 top_layer=%11 top_layer_ms=%12 layer_count=%13 slow=%14 "
                 "playhead_s=%15 present_ms=%16 fresh_paint=%17 head_active=%18 guide_active=%19 touch_active=%20 "
-                "gpu_completed_ms=%21 content_changed=%22 content_present_ms=%23 playhead_step_s=%24")
+                "gpu_completed_ms=%21 content_changed=%22 content_present_ms=%23 playhead_step_s=%24 "
+                "begin_to_sync_ms=%25")
             .arg(msOrNa(totalMs))
             .arg(msOrNa(paintMs))
             .arg(msOrNa(syncMs))
@@ -1942,6 +1945,7 @@ void PreviewQuickSceneRoot::recordRenderPhaseProfile(miacode::preview::PreviewSw
             .arg(contentChanged ? 1 : 0)
             .arg(msOrNa(contentPresentMs))
             .arg(playheadStep, 0, 'f', 6)
+            .arg(msOrNa(beginToSyncMs))
     );
 
     // First frame in the process whose submit crosses the "this is the reported stall,

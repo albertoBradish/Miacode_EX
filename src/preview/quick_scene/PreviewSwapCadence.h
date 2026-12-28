@@ -18,6 +18,7 @@ public:
         int repeats = 0;
         int backwards = 0;
         double maxSwapGapMs = 0;
+        double longestSwapBeginToSyncMs = -1;
         double maxChartGapMs = 0;
         double maxStepMs = 0;
     };
@@ -31,13 +32,16 @@ public:
 
     void stage(double chartSeconds) { pending_ = chartSeconds; }
 
-    Sample recordSwap(qint64 nowNs)
+    Sample recordSwap(qint64 nowNs, double beginToSyncMs = -1)
     {
         Sample sample;
         ++window_.swaps;
         if (lastSwapNs_ >= 0) {
             sample.swapGapMs = (nowNs - lastSwapNs_) / 1e6;
-            window_.maxSwapGapMs = qMax(window_.maxSwapGapMs, sample.swapGapMs);
+            if (sample.swapGapMs > window_.maxSwapGapMs) {
+                window_.maxSwapGapMs = sample.swapGapMs;
+                window_.longestSwapBeginToSyncMs = beginToSyncMs;
+            }
         }
         lastSwapNs_ = nowNs;
         if (lastChangeNs_ >= 0) {

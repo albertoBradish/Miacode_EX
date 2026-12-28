@@ -144,6 +144,7 @@ private:
     QMetaObject::Connection guiFrameConnection_;
 #endif
     QMetaObject::Connection windowVisibilityConnection_;
+    QMetaObject::Connection renderFrameBeginConnection_;
     QMetaObject::Connection renderBeforeSyncConnection_;
     QMetaObject::Connection renderAfterSyncConnection_;
     QMetaObject::Connection renderBeforeRenderConnection_;
@@ -235,6 +236,7 @@ private:
     // QQuickWindow fires all sync/render signals in sequence on the same render thread, and
     // QElapsedTimer::nsecsElapsed() is safe to read from one thread after start() is called.
     QElapsedTimer renderPhaseTimer_;
+    qint64 renderPhaseFrameBeginNs_ = -1;
     qint64 renderPhaseUpdatePaintStartNs_ = -1;
     qint64 renderPhaseUpdatePaintEndNs_ = -1;
     qint64 renderPhaseSyncStartNs_ = -1;

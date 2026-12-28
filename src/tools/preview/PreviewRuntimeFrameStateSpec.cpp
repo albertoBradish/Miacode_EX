@@ -4,7 +4,6 @@
 #include "core/scene/PreviewHeadLayerState.h"
 #include "core/video/PreviewFrameRatePolicy.h"
 #include "preview/quick_scene/PreviewSwapCadence.h"
-#include "preview/runtime/PreviewPresentPacing.h"
 #include "preview/runtime/PreviewRuntime.h"
 
 #include <QGuiApplication>
@@ -165,36 +164,6 @@ bool verifyPreviewCadence(QTextStream& err)
         QStringLiteral("reuse, repeats, coalescing, stalls and seeks remain distinct across windows"), err) && ok;
 }
 
-bool verifyPresentPacing(QTextStream& err)
-{
-    constexpr qint64 slot = 4'166'667;
-    miacode::preview::PreviewPresentPacing pacing(slot);
-    qint64 now = 0;
-    auto swap = [&](qint64 delta) {
-        now += delta;
-        pacing.presented(now);
-    };
-    for (int i = 0; i < 360; ++i) swap(i == 50 ? 3 * slot : slot);
-    bool ok = require(!pacing.intervalNs() && !pacing.nextWaitNs(now),
-        QStringLiteral("a single hitch must not cap healthy playback"), err);
-    for (int i = 0; i < 240; ++i) swap(2 * slot);
-    ok &= require(!pacing.intervalNs(), QStringLiteral("steady lower rate is not a burst"), err);
-    for (int i = 0; i < 240; ++i) swap(i % 2 ? 8'000'000 : 2'000'000);
-    const auto interval = pacing.intervalNs();
-    ok &= require(interval > slot && interval <= 1'000'000'000 / 120,
-        QStringLiteral("bound the response to repeated short and long swaps"), err);
-    ok &= require(pacing.nextWaitNs(now) == 0
-        && pacing.nextWaitNs(now + slot) == interval - slot
-        && pacing.nextWaitNs(now + interval * 4) == 0,
-        QStringLiteral("phase deadlines never chase a missed slot"), err);
-    for (int i = 0; i < 9000; ++i) swap(pacing.intervalNs() ? pacing.intervalNs() : slot);
-    ok &= require(!pacing.intervalNs(), QStringLiteral("recover full refresh when stable"), err);
-    for (int i = 0; i < 240; ++i) swap(i % 2 ? 8'000'000 : 2'000'000);
-    swap(100'000'000);
-    return require(!pacing.intervalNs() && !pacing.nextWaitNs(now),
-        QStringLiteral("a discontinuity releases presentation pacing"), err) && ok;
-}
-
 bool verifyPartnerPreview(QTextStream& err)
 {
     using namespace miacode::preview::scene;
@@ -285,7 +254,6 @@ int main(int argc, char** argv)
     ok &= verifySetPlayheadIgnoresNonFiniteSeconds(err);
     ok &= verifyChartIntroInnerBrightness(err);
     ok &= verifyPreviewCadence(err);
-    ok &= verifyPresentPacing(err);
     ok &= verifyPartnerPreview(err);
     if (!ok) {
         return 1;

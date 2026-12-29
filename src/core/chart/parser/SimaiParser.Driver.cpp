@@ -799,9 +799,10 @@ SimaiParseResult parseInternal(
     applyInitialTimingMetadata(&state, timingMetadata);
 
     double meterStartQuarterBeat = 0.0;
+    QString bpmLiteral;
     const auto recordTiming = [&]() {
         const TimelineTimingPoint point{state.second, state.quarterBeat, state.bpm,
-            state.meterNumerator, state.meterDenominator, state.meterExplicit, meterStartQuarterBeat};
+            state.meterNumerator, state.meterDenominator, state.meterExplicit, meterStartQuarterBeat, bpmLiteral};
         const auto sameState = [](const auto& left, const auto& right) {
             return left.bpm == right.bpm && left.meterNumerator == right.meterNumerator
                 && left.meterDenominator == right.meterDenominator
@@ -1054,7 +1055,8 @@ SimaiParseResult parseInternal(
                 }
                 warnDirectiveAfterNote(lineNumber, line, i, close);
                 bool bpmOk = false;
-                const double bpm = line.mid(i + 1, close - i - 1).trimmed().toDouble(&bpmOk);
+                const QString literal = line.mid(i + 1, close - i - 1).trimmed();
+                const double bpm = literal.toDouble(&bpmOk);
                 if (!bpmOk || !std::isfinite(bpm) || bpm <= 0.0) {
                     appendTokenError(&state, lineNumber, i + 1, ValidationMessage::kInvalidBpmValue());
                 } else {
@@ -1065,6 +1067,7 @@ SimaiParseResult parseInternal(
                     state.currentMeasureStartSecond = state.second;
                     appendDistinctSecond(&state.result.measureLineSeconds, state.currentMeasureStartSecond);
                     state.bpm = bpm;
+                    bpmLiteral = literal;
                     recordTiming();
                     recordPendingExplicitSubdivision(&state, lineNumber, i + 1, close + 1);
                 }

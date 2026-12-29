@@ -186,6 +186,8 @@ bool verifyVideoHudLayout(QTextStream& err)
     state.hudStatsSnapshot.finaleRate = 12.34;
     state.hudStatsSnapshot.combo = 228;
     state.hudStatsSnapshot.totalNotes = 1192;
+    state.timingPoints = SimaiParser::parseForTimeline(
+        QStringLiteral("(174.123456){4}1,(174.123457){4}2,E")).timingPoints;
 
     const auto render = [](const PreviewFrameState& state, QSize size,
                            PreviewRenderLayerFlags flags = kPreviewAllRenderLayers) {
@@ -199,6 +201,12 @@ bool verifyVideoHudLayout(QTextStream& err)
     for (const QSize size : {QSize(2488, 1166), QSize(1920, 1080), QSize(1440, 1080), QSize(960, 720),
                             QSize(480, 360), QSize(1080, 1080), QSize(1080, 1920), QSize(480, 270)}) {
         const QImage frame = render(state, size);
+        auto changed = state;
+        changed.render.showTimestamp = false;
+        const QImage firstBpm = render(changed, size);
+        changed.playheadSeconds = 0.5;
+        ok &= require(firstBpm != render(changed, size),
+            "EX HUD shows a tempo change in the sixth decimal place", err);
         bool ringClear = true;
         int leftPixels = 0;
         int rightPixels = 0;
@@ -255,6 +263,12 @@ bool verifyVideoHudLayout(QTextStream& err)
     }
 
     const QSize wide(1920, 1080);
+    auto precise = state;
+    precise.timingPoints = SimaiParser::parseForTimeline(QStringLiteral("(174.12345678901234){4}1,E")).timingPoints;
+    const auto exact = render(precise, wide);
+    precise.timingPoints = SimaiParser::parseForTimeline(QStringLiteral("(174.12345678901235){4}1,E")).timingPoints;
+    ok &= require(exact != render(precise, wide),
+        "EX HUD retains the last chart digit even when both decimals map to the same double", err);
     const QRect badge(1519, 184, 218, 81);
     const QRect countHeader(1519, 464, 310, 68);
     const QImage fallback = render(state, wide);

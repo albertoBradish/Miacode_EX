@@ -414,13 +414,45 @@ void drawChart(QPainter& painter, const PreviewFrameState& state, const Palette&
     }
 }
 
+QString bpmText(const TimelineTimingPoint& timing)
+{
+    // A decimal in the chart can have more significant digits than a double.
+    QString text = timing.bpmLiteral;
+    if (text.isEmpty() || text.contains(u'e', Qt::CaseInsensitive))
+        text = QString::number(timing.bpm, 'f', QLocale::FloatingPointShortest);
+    qsizetype start = text.startsWith(u'+') ? 1 : 0;
+    while (start + 1 < text.size() && text.at(start) == u'0' && text.at(start + 1).isDigit()) ++start;
+    if (start) text.remove(0, start);
+    if (text.startsWith(u'.')) text.prepend(u'0');
+
+    const auto dot = text.indexOf(u'.');
+    if (dot < 0) return text + QStringLiteral(".00");
+    const auto minimumLength = dot + 3;
+    while (text.size() > minimumLength && text.endsWith(u'0')) text.chop(1);
+    return text.leftJustified(minimumLength, u'0');
+}
+
+void drawBpmValue(QPainter& painter, qreal baseline, const TimelineTimingPoint& timing,
+    const QFont& value, qreal width)
+{
+    constexpr int minimumSize = 8;
+    QString text = bpmText(timing);
+    auto font = fittedFont(value, text, width, minimumSize);
+    if (font.pixelSize() == minimumSize && QFontMetricsF(font).horizontalAdvance(text) > width) {
+        // Fall back to the shortest round-trip value only when the literal cannot fit.
+        text = QString::number(timing.bpm, 'g', QLocale::FloatingPointShortest);
+        font = fittedFont(value, text, width, 1);
+    }
+    drawText(painter, {0, baseline}, text, font, kInk, Shadow::Heading);
+}
+
 void drawTiming(QPainter& painter, const PreviewFrameState& state, const Palette& palette,
     const Placement& placement, double second)
 {
     QPainterStateGuard guard(&painter);
     placement.apply(painter);
     const auto label = fontFor(state, PreviewHudFontArea::ExtraInfo, 22, QFont::Bold);
-    const auto value = fontFor(state, PreviewHudFontArea::ExtraInfo, 44, QFont::Bold, true);
+    const auto value = fontFor(state, PreviewHudFontArea::ExtraInfo, placement.compact ? 34 : 44, QFont::Bold, true);
     const auto timing = miacode::chart::timingAt(state.timingPoints, second);
     const QColor ink = labelInk(palette.primary);
     const qreal columnTwo = placement.compact ? 136 : 210;
@@ -428,16 +460,20 @@ void drawTiming(QPainter& painter, const PreviewFrameState& state, const Palette
     const bool firstRow = state.render.showBpmHud || state.render.showMeterHud;
     const qreal secondY = placement.compact ? firstY + (firstRow ? kCompactTimingRowHeight : 0) : 172;
     const qreal leftWidth = placement.compact ? 124 : 194;
-    const qreal rightWidth = (placement.compact ? 246 : kColumnWidth) - columnTwo;
+    const qreal rowWidth = placement.compact ? 246 : kColumnWidth;
+    const qreal rightWidth = rowWidth - columnTwo;
     const auto cell = [&](qreal x, qreal y, const QString& title, const QString& text, qreal width, int size) {
         QFont number = value;
-        if (placement.compact) size = qMin(size, 34);
+        size = qMin(size, value.pixelSize());
         number.setPixelSize(size);
         drawText(painter, {x, y}, title, label, ink);
         drawText(painter, {x, y + 15 + size}, text, fittedFont(number, text, width), kInk, Shadow::Heading);
     };
-    if (state.render.showBpmHud)
-        cell(0, firstY, QStringLiteral("BPM"), QString::number(timing.bpm, 'f', 2), leftWidth, 44);
+    if (state.render.showBpmHud) {
+        drawText(painter, {0, firstY}, QStringLiteral("BPM"), label, ink);
+        drawBpmValue(painter, firstY + 15 + value.pixelSize(), timing, value,
+            state.render.showMeterHud ? leftWidth : rowWidth);
+    }
     if (state.render.showMeterHud)
         cell(columnTwo, firstY, QStringLiteral("METER"),
             QStringLiteral("%1/%2").arg(timing.meterNumerator).arg(timing.meterDenominator), rightWidth, 44);
@@ -473,19 +509,20 @@ void drawSquareTiming(QPainter& painter, const PreviewFrameState& state, const P
         kCornerInset, false, true);
     QPainterStateGuard guard(&painter);
     placement.apply(painter);
-    const auto drawRow = [&](qreal top, PreviewHudFontArea area, const QString& title, const QString& text) {
-        const auto label = fontFor(state, area, 22, QFont::Bold);
-        const auto value = fontFor(state, area, 37, QFont::Bold, true);
-        drawText(painter, {0, top + 23}, title, label, labelInk(palette.primary));
-        drawText(painter, {0, top + 65}, text, fittedFont(value, text, width), kInk, Shadow::Heading);
-    };
     if (bpm) {
         const auto timing = miacode::chart::timingAt(state.timingPoints, second);
-        drawRow(0, PreviewHudFontArea::ExtraInfo, QStringLiteral("BPM"), QString::number(timing.bpm, 'f', 2));
+        const auto label = fontFor(state, PreviewHudFontArea::ExtraInfo, 22, QFont::Bold);
+        const auto value = fontFor(state, PreviewHudFontArea::ExtraInfo, 37, QFont::Bold, true);
+        drawText(painter, {0, 23}, QStringLiteral("BPM"), label, labelInk(palette.primary));
+        drawBpmValue(painter, 65, timing, value, width);
     }
     if (time) {
-        drawRow(bpm ? rowHeight : 0, PreviewHudFontArea::Timestamp, QStringLiteral("TIME"),
-            miacode::preview::scene::formatPreviewHudTimeLabel(second));
+        const qreal top = bpm ? rowHeight : 0;
+        const auto label = fontFor(state, PreviewHudFontArea::Timestamp, 22, QFont::Bold);
+        const auto value = fontFor(state, PreviewHudFontArea::Timestamp, 37, QFont::Bold, true);
+        const auto text = miacode::preview::scene::formatPreviewHudTimeLabel(second);
+        drawText(painter, {0, top + 23}, QStringLiteral("TIME"), label, labelInk(palette.primary));
+        drawText(painter, {0, top + 65}, text, fittedFont(value, text, width), kInk, Shadow::Heading);
     }
 }
 

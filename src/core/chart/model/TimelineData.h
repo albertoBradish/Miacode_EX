@@ -20,6 +20,7 @@ struct TimelineTimingPoint {
     int meterDenominator = 4;
     bool meterExplicit = false;
     double meterStartQuarterBeat = 0.0;
+    QString bpmLiteral; // Display only. Timing and coalescing use the numeric BPM.
 
     bool startsMeter() const { return meterExplicit && quarterBeat == meterStartQuarterBeat; }
 };

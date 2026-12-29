@@ -399,8 +399,21 @@ bool testTimelineActions()
     const auto parsed = SimaiParser::parseForTimeline(text);
     ok &= expect(parsed.vigCues.size() == 2 && parsed.noteMarkers.size() == 5
         && readDropRegions(doc, 5).ranges == current.ranges, "Vig and Drop survive together without retiming");
+    const auto both = text;
+    const auto covered = planTimelineActions(doc, 5, 1.5, text.indexOf(QStringLiteral("2,")),
+        text.indexOf(QStringLiteral("3,")) + 1);
+    if (!expect(covered.usesSelection && covered.vig, "existing Vig does not block a repeated range")) return false;
+    apply(*covered.vig);
+    ok &= expect(text.contains(QStringLiteral("||Vig\r\n||Vig\r\n2,"))
+        && text.contains(QStringLiteral("3,\r\n||Vig\r\n||Vig"))
+        && readDropRegions(doc, 5).ranges == current.ranges, "Vig adds both lines without replacing Drop");
+    text = both;
     const auto inside = planTimelineActions(doc, 5, 1.26, 0, 0);
-    if (!expect(inside.drop && !inside.vig, "only Drop ignores a same-kind interval")) return false;
+    if (!expect(inside.drop && inside.vig, "both markers can be inserted inside existing pairs")) return false;
+    apply(*inside.vig);
+    ok &= expect(text.contains(QStringLiteral("||Vig\r\n(60){4}3,")),
+        "a point inside an existing pair writes a literal Vig at the clicked beat");
+    text = both;
     apply(*inside.drop);
     ok &= expect(text.contains(QStringLiteral("||Drop\r\n(60){4}3,")),
         "a point inside an existing pair writes a literal Drop at the clicked beat");
@@ -410,18 +423,25 @@ bool testTimelineActions()
     if (!expect(!outside.usesSelection && outside.drop && outside.vig && outside.markerSecond == 2.25
         && std::abs(outside.demo.startSeconds - 2.28) < 1e-9
         && std::abs(outside.demo.endSeconds - 18.28) < 1e-9, "outside click snaps only the marker and keeps demo length")) return false;
+    for (const bool vig : {false, true}) {
+        const auto marker = vig ? QStringLiteral("||Vig\r\n") : QStringLiteral("||Drop\r\n");
+        text = original;
+        apply(vig ? *outside.vig : *outside.drop);
+        const auto pending = text;
+        for (double time : {2.25, 0.75}) {
+            text = pending;
+            const auto next = planTimelineActions(doc, 5, time, 0, 0);
+            const auto& edit = vig ? next.vig : next.drop;
+            if (!expect(edit && next.markerSecond == time, "same and earlier beats remain writable")) return false;
+            apply(*edit);
+            ok &= expect(text.contains(time == 2.25 ? marker + marker + QStringLiteral("4,")
+                                                   : marker + QStringLiteral("2,")),
+                "single timeline marker is inserted without checking its partner");
+        }
+    }
+    text = original;
     apply(*outside.drop);
     ok &= expect(readDropRegions(doc, 5).ranges.isEmpty(), "one point alone is not a playback interval");
-    const auto pending = text;
-    for (double time : {2.25, 0.75}) {
-        const auto next = planTimelineActions(doc, 5, time, 0, 0);
-        if (!expect(next.drop && next.markerSecond == time, "same and earlier beats remain writable")) return false;
-        apply(*next.drop);
-        ok &= expect(text.contains(time == 2.25 ? QStringLiteral("||Drop\r\n||Drop\r\n4,")
-                                               : QStringLiteral("||Drop\r\n2,")),
-            "single Drop is inserted at the requested beat without checking its partner");
-        text = pending;
-    }
     const auto close = planTimelineActions(doc, 5, 4.24, 0, 0);
     if (!expect(close.drop.has_value(), "the last comma is a writable end")) return false;
     apply(*close.drop);
@@ -429,7 +449,10 @@ bool testTimelineActions()
         && demoWindow(doc) == MediaRange{1,17}, "a second point closes the pair without changing the demo");
     text = QStringLiteral("E");
     const auto empty = planTimelineActions(doc, 5, 1, 0, 0);
-    if (!expect(empty.drop && !empty.vig && empty.markerSecond == 0.25, "empty chart has a start anchor")) return false;
+    if (!expect(empty.drop && empty.vig && empty.markerSecond == 0.25, "empty chart has a start anchor")) return false;
+    apply(*empty.vig);
+    ok &= expect(text == QStringLiteral("||Vig\nE"), "Vig precedes the terminator");
+    text = QStringLiteral("E");
     apply(*empty.drop);
     ok &= expect(text == QStringLiteral("||Drop\nE"), "first marker precedes the terminator");
     text = original;

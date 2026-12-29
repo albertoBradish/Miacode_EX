@@ -122,7 +122,7 @@ bool testUndoSelection(QTextStream& out)
     // Exercise actual Scintilla byte selections, including a backwards drag
     // across CRLF after multi-byte text, before any preview result exists.
     const QString chart = QStringLiteral("(120){4}1,2,|| \u4e2d\u6587\U0001F3B5\r\n"
-        "3h[4:1],,  ,4/5,\r\n||Drop\r\n6,\r\n||Drop\r\n7,\r\nE");
+        "3h[4:1],,  ,4/5,\r\n||Drop\r\n||Vig\r\n6,\r\n||Drop\r\n||Vig\r\n7,\r\nE");
     document.activate(QStringLiteral("difficulty:4"), chart);
     const auto before = SimaiParser::parseForTimeline(chart);
     const auto mark = [&](int anchor, int caret, const QString& expected) {

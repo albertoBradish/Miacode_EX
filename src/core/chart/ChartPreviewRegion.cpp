@@ -369,32 +369,6 @@ DropEdit timelineMarker(const QString& text, const QString& marker, int begin, i
     if (begin < text.size() && text[begin] != u'\r' && text[begin] != u'\n') insertion += newline;
     return DropEdit{begin, begin, insertion};
 }
-
-std::optional<DropEdit> timelineVig(const QString& text, const QVector<SimaiChartGrid::Boundary>& boundaries,
-    double start, double end, int begin, int finish)
-{
-    using Kind = SimaiChartGrid::DropMarker;
-    const bool single = begin == finish;
-    bool paired = false;
-    bool explicitOpen = false;
-    for (const auto& edge : boundaries) {
-        if (single) {
-            // Inserting one marker before a later bare marker would re-pair it.
-            if (edge.second == start || (edge.marker == Kind::Pair && edge.second > start)) return {};
-            if (edge.second > start) continue;
-            if (paired && edge.marker != Kind::Pair) return {};
-        } else if (edge.second > start) {
-            if (edge.second < end) return {};
-            break;
-        }
-        if (edge.marker == Kind::Pair) paired = !paired;
-        else explicitOpen = edge.marker == Kind::Start;
-        if (!single && edge.position >= begin) begin = int(text.indexOf(u'\n', edge.position)) + 1;
-    }
-    if (explicitOpen || (!single && paired)) return {};
-    if (!single && (begin < 0 || begin >= finish)) return {};
-    return timelineMarker(text, QStringLiteral("||Vig"), begin, finish);
-}
 } // namespace
 
 TimelineActions planTimelineActions(const SimaiDocument& document, int difficultyId,
@@ -411,16 +385,12 @@ TimelineActions planTimelineActions(const SimaiDocument& document, int difficult
     if (clickSecond >= 0) result.demo = {clickSecond, clickSecond + length};
     const auto grid = SimaiParser::parseGrid(text, simai::buildTimingMetadata(document));
     if (!grid.valid) return result;
-    if (grid.cells.isEmpty()) {
-        result.markerSecond = first;
-        result.drop = timelineMarker(text, QStringLiteral("||Drop"), 0, 0);
-        return result;
-    }
 
-    double start = 0, end = 0;
+    double start = 0;
     int begin = 0, finish = 0;
     const auto content = selectedContent(text, anchor, position);
     if (content) {
+        double end = 0;
         for (const auto& cell : grid.cells) {
             if (cell.begin >= content->end) break;
             if (cell.end <= content->begin) continue;
@@ -437,7 +407,7 @@ TimelineActions planTimelineActions(const SimaiDocument& document, int difficult
             result.demo = {std::max(0.0, first + start), first + end};
         }
     }
-    if (!result.usesSelection) {
+    if (!result.usesSelection && !grid.cells.isEmpty()) {
         const double time = clickSecond - first;
         const auto& last = grid.cells.last();
         start = grid.cells.first().second;
@@ -454,12 +424,11 @@ TimelineActions planTimelineActions(const SimaiDocument& document, int difficult
             begin = afterTrailingComment(text, last.end);
         }
         finish = begin;
-        end = start;
     }
     result.markerSecond = first + start;
-    // Timeline Drop is a literal source command. Playback pairs the lines in source order.
+    // Insert both marker types literally. Playback pairs each type in source order.
     result.drop = timelineMarker(text, QStringLiteral("||Drop"), begin, finish);
-    result.vig = timelineVig(text, grid.vigBoundaries, start, end, begin, finish);
+    result.vig = timelineMarker(text, QStringLiteral("||Vig"), begin, finish);
     return result;
 }
 

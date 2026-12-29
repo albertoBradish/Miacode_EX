@@ -1485,12 +1485,12 @@ QString ScintillaEditorBridge::applyTimelineAction(const QString& action)
         || request->difficulty != documentSession_->currentDifficultyId()
         || document_.text() != documentSession_->chartText())
         return qtTrId("timeline.comment.stale");
-    // Drop uses the positions shown at right-click, even if focus moves the selection while closing.
-    if (action != QLatin1String("drop") && request->ranges != selectionRanges())
-        return qtTrId("timeline.comment.stale");
     const auto& actions = request->actions;
-    if (action == QLatin1String("demo") && actions.demo.isValid())
+    if (action == QLatin1String("demo") && actions.demo.isValid()) {
+        if (request->ranges != selectionRanges()) return qtTrId("timeline.comment.stale");
         return documentSession_->applyDemoWindow(actions.demo.startSeconds, actions.demo.endSeconds);
+    }
+    // Both markers keep the positions shown at right-click even if focus moves the selection.
     const auto& edit = action == QLatin1String("drop") ? actions.drop : actions.vig;
     if ((action != QLatin1String("drop") && action != QLatin1String("vig")) || !edit)
         return qtTrId("timeline.marker.invalid");

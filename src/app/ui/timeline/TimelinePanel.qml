@@ -245,7 +245,7 @@ Item {
             objectName: "timelineSetVig"
             text: qsTrId("timeline.marker.vig")
             enabled: commentMenu.current && commentMenu.actionsAtClick.vig === true
-            shortcutText: enabled ? commentMenu.markerLabel : qsTrId("timeline.marker.invalid")
+            shortcutText: enabled ? commentMenu.markerLabel : ""
             onTriggered: commentMenu.pending = {operation: "vig"}
         }
         Instantiator {

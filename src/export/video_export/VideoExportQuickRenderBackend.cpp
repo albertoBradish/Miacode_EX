@@ -6,7 +6,6 @@
 #include "core/chart/ChartAssetPaths.h"
 #include "core/chart/IntroConfig.h"
 #include "core/chart/SlideJudgementTiming.h"
-#include "core/analysis/MuriAnalyzer.h"
 #include "core/video/PreviewGameplayConfig.h"
 #include "core/video/PreviewVideoGeometryConfig.h"
 #include "core/scene/PreviewProgressStatsCache.h"
@@ -171,12 +170,7 @@ bool VideoExportQuickRenderBackend::bootstrap(
         auto second = std::make_shared<miacode::preview::scene::PreviewFrameState>(frameState_);
         const auto& chart = *task.secondChart;
         const auto& markers = secondSceneMarkers ? *secondSceneMarkers : chart.noteMarkers;
-        MuriAnalysisReport report = chart.muriAnalysisReport;
-        if (markers.size() != chart.noteMarkers.size()) {
-            report = !task.muriAnalysisEnabled || markers.isEmpty() ? MuriAnalysisReport{}
-                : MuriAnalyzer::analyze(markers, task.muriRenderOptions, task.staticTapOnSlideThresholdSeconds);
-        }
-        applyVideoExportChartData(*second, chart, task.infoStyle, markers, report);
+        applyVideoExportChartData(*second, chart, task.infoStyle, markers, chart.muriAnalysisReport);
         secondFrameState_ = std::move(second);
     }
     applyVideoExportChartData(frameState_, task, task.infoStyle, noteMarkers, muriAnalysisReport);

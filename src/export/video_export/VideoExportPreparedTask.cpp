@@ -20,7 +20,6 @@
 #include "core/scene/PreviewSceneGeometry.h"
 #include "core/scene/PreviewSfxTimeline.h"
 #include "preview/runtime/PreviewSceneAssetLoader.h"
-#include "core/analysis/MuriAnalyzer.h"
 
 #include <QByteArray>
 #include <QCoreApplication>
@@ -537,15 +536,9 @@ VideoExportResult VideoExportController::exportPreparedTask(
     // A mid-chart cut still needs the movements and posture leading into it.
     const bool simulatePlay = task.showHandOrderAnnotations && task.muriRenderOptions.renderMode == RenderMode::SimulatedPlay;
     const QVector<TimelineNoteMarker>& sceneMarkers = chartPreviewIntro || simulatePlay ? task.noteMarkers : exportMarkers;
-    const MuriAnalysisReport exportMuriAnalysisReport = !task.muriAnalysisEnabled || sceneMarkers.isEmpty()
-        ? MuriAnalysisReport{}
-        : MuriAnalyzer::analyze(
-              sceneMarkers,
-              task.muriRenderOptions,
-              task.staticTapOnSlideThresholdSeconds);
     appendVideoExportLog(
         QStringLiteral("input_probe"),
-        QStringLiteral("media=%1 hasMedia=%2 mediaIsImage=%3 track=%4 hasTrack=%5 segmentStart=%6 segmentEnd=%7 leadIn=%8 timelineOrigin=%9 fullRange=%10 markerFilter=marker.second within simulatedWindow frameWindow=%11..%12 visibleWindow=%13..%14 totalSeconds=%15 alignedSeconds=%16 frameCount=%17 size=%18x%19")
+        QStringLiteral("media=%1 hasMedia=%2 mediaIsImage=%3 track=%4 hasTrack=%5 segmentStart=%6 segmentEnd=%7 leadIn=%8 timelineOrigin=%9 fullRange=%10 markerFilter=marker interval overlaps simulatedWindow frameWindow=%11..%12 visibleWindow=%13..%14 totalSeconds=%15 alignedSeconds=%16 frameCount=%17 size=%18x%19")
             .arg(mediaPath)
             .arg(hasMedia ? 1 : 0)
             .arg(mediaIsImage ? 1 : 0)
@@ -929,7 +922,8 @@ VideoExportResult VideoExportController::exportPreparedTask(
             task,
             mediaPath,
             sceneMarkers,
-            exportMuriAnalysisReport,
+            // Earlier notes outside the clip can already have judged a visible slide.
+            task.muriAnalysisReport,
             frameSize,
             &quickBootstrapError,
             task.secondChart && !chartPreviewIntro && !simulatePlay ? &audioRenderPlan.secondExportMarkers : nullptr)) {
